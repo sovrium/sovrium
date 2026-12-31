@@ -1,0 +1,20 @@
+# Category "ai": the chat with the specimen assistant. Without an AI provider
+# it shows its unavailable state, which the capture records as such.
+name: kit-ai
+path: /kit/ai
+meta:
+  title: AI · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-3xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: AI }
+      - type: ai-chat
+        agent: specimen-helper
+        placeholder: Ask about specimens
+        showHistory: true
+        chatHeight: 480

@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "id": "01JA0000000000000000000001",
+      "name": "Contacts",
+      "description": "Synthetic contacts",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-16T09:31:00.000000Z",
+      "kind": "table",
+      "owner_account_id": 1000001,
+      "owner_user_id": 2000001,
+      "owner_zapier_customuser_id": 2000001,
+      "parent_table_id": null
+    },
+    {
+      "id": "01JA0000000000000000000002",
+      "name": "Companies",
+      "description": null,
+      "created_at": "2024-10-01T08:05:00.000000Z",
+      "edited_at": "2024-10-02T10:00:00.000000Z",
+      "kind": "table",
+      "owner_account_id": 1000001,
+      "owner_user_id": 2000001,
+      "owner_zapier_customuser_id": 2000001,
+      "parent_table_id": null
+    },
+    {
+      "id": "01JA0000000000000000000003",
+      "name": "Active contacts",
+      "description": null,
+      "created_at": "2024-10-03T08:00:00.000000Z",
+      "edited_at": "2024-10-03T08:00:00.000000Z",
+      "kind": "virtual_table",
+      "owner_account_id": 1000001,
+      "owner_user_id": 2000001,
+      "owner_zapier_customuser_id": 2000001,
+      "parent_table_id": "01JA0000000000000000000001"
+    }
+  ],
+  "links": {
+    "next": null
+  }
+}

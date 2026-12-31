@@ -1,0 +1,48 @@
+# Who not to write to: one address, or a whole company by the part of its
+# addresses after the @ sign.
+#
+# The line keeps the address, the day, who asked and how, and nothing else about
+# the person: that is what lets it stay when she is deleted. It is never
+# deleted itself. Somebody who changes her mind has her line lifted, with the
+# reason written.
+id: 8
+name: do_not_contact
+label: '$t:refusals.one'
+labelPlural: '$t:refusals.many'
+fields:
+  - { id: 1, name: address, label: '$t:field.address', type: single-line-text, required: true }
+  - { id: 2, name: asked_on, label: '$t:field.asked-on', type: date }
+  - { id: 3, name: who_asked, label: '$t:field.who-asked', type: single-line-text }
+  - id: 4
+    name: how
+    label: '$t:field.how'
+    type: single-select
+    default: Other
+    options:
+      - { value: Answered a message, label: '$t:how.answered' }
+      - { value: By phone, label: '$t:how.phone' }
+      - { value: In person, label: '$t:how.person' }
+      - { value: Previous tool, label: '$t:how.tool' }
+      - { value: Other, label: '$t:how.other' }
+  - { id: 5, name: note, label: '$t:field.note', type: long-text }
+  - { id: 6, name: lifted, label: '$t:field.lifted', type: checkbox, default: false }
+  - { id: 7, name: why_lifted, label: '$t:field.why-lifted', type: single-line-text }
+
+rules:
+  - name: lifted-with-a-reason
+    kind: validate
+    if: { field: lifted, operator: eq, value: true }
+    require: { field: why_lifted, operator: neq, value: '' }
+    message: '$t:rule.why-lifted'
+  - name: refusals-are-kept
+    kind: lock
+    when: { field: address, operator: neq, value: '' }
+    fields: [address]
+    blocks: [delete]
+    message: '$t:rule.refusals-kept'
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

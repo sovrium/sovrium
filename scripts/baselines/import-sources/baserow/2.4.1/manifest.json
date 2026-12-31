@@ -1,0 +1,296 @@
+{
+  "tool": "baserow",
+  "kinds": [
+    "tables",
+    "automations"
+  ],
+  "version": "2.4.1",
+  "retrieved": "2026-10-19",
+  "pins": "Baserow 2.4.1 as an import source: the REST fields and rows endpoints under a database token (page/size pagination, user_field_names, file values, 10-concurrent-request limit) and the workspace export ZIP (manifest, signature, one JSON per application incl. automation workflows, user files at the root).",
+  "pageContract": null,
+  "account": "A Baserow Cloud workspace (free plan is enough) with one database using every field type, two linked tables, a file field with an image and a PDF, a form and a kanban view, and one automation with a table trigger, a router and two actions: a database token with read access on it for the REST captures, and one 'Export data' ZIP of that workspace (rows and files included) to replace samples/export-zip/*.synthetic.json. Captured 2026-10-20 from sandbox workspace sovrium-fixture-baserow (free): the export ZIP's JSON members (samples/export-zip-real/) and REST reads with a read-only database token. The two user files of the ZIP (a PNG and a PDF from w3.org) are not pinned.",
+  "sources": [
+    {
+      "url": "https://gitlab.com/baserow/baserow/-/tree/2.4.1/backend/src/baserow/core/import_export",
+      "what": "Workspace export/import handler and the manifest JSON schema, at tag 2.4.1 (2026-10-13)."
+    },
+    {
+      "url": "https://gitlab.com/baserow/baserow/-/tree/2.4.1/backend/src/baserow/contrib/automation",
+      "what": "Automation application type, workflows, node types and graph format, at tag 2.4.1."
+    },
+    {
+      "url": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/backend/src/baserow/contrib/database/application_types.py",
+      "what": "Database export_serialized: tables, fields, views, rows, files."
+    },
+    {
+      "url": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/backend/templates/all-fields.json",
+      "what": "Bundled template holding a serialized database with every field type; source of the derived database sample."
+    },
+    {
+      "url": "https://api.baserow.io/api/schema.json",
+      "what": "Public OpenAPI 3.0.3 document of Baserow Cloud, info.version 2.4.1, read 2026-10-19."
+    },
+    {
+      "url": "https://baserow.io/user-docs/export-workspaces",
+      "what": "Export a workspace: contents, structure-only option, Cloud/self-hosted compatibility."
+    },
+    {
+      "url": "https://baserow.io/user-docs/import-workspaces",
+      "what": "Import a workspace: signature, what is not transferred."
+    },
+    {
+      "url": "https://baserow.io/faq",
+      "what": "Cloud API limit: 10 concurrent requests."
+    },
+    {
+      "url": "https://baserow.io/blog/upload-files-api-multipart",
+      "what": "Vendor blog with a file upload response showing files.baserow.io URLs."
+    },
+    {
+      "url": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/docs/installation/configuration.md",
+      "what": "Self-hosted rate limiting settings."
+    },
+    {
+      "url": "https://baserow.io/user-docs/baserow-automation-credits",
+      "what": "Automations metered by credits on Cloud, unlimited on self-hosted."
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, both inputs (REST fetch and export ZIP), no page contract",
+      "bytes": 1775,
+      "sha256": "52c774b2f750056f90ecdc697149b981c66026caad5948c7764dcbae364957dc"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "auth, field vocabulary, rows pagination and values, file URLs, export ZIP layout, automations, rate limits, with verdicts",
+      "bytes": 26166,
+      "sha256": "9e58021a18e3993299e73ac4454d2ef805371254605bf99fb92611df0904755d"
+    },
+    {
+      "path": "samples/error-429.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/backend/src/baserow/api/exceptions.py",
+      "what": "429 body in DRF's Throttled shape raised by ThrottledAPIException when no cooldown is set",
+      "bytes": 41,
+      "sha256": "aee5509bc0ebe426f41b4091a44ff3f65df220c302766240537db8f33fbb5162"
+    },
+    {
+      "path": "samples/export-zip/database__all-fields.json",
+      "origin": "derived",
+      "source": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/backend/templates/all-fields.json",
+      "what": "The template's export[0] (a serialized database: 2 tables, every core field type, grid and gallery views, rows with file values) as it sits in an export ZIP. Changes: the employee email replaced by user@example.com, long text values cut to 120 chars, and the 2.4.1 keys integrations [], data_sync null, field_rules [] added. In a real ZIP the member is named database__<uuid hex>_<sha256>.json",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE-baserow.txt",
+      "bytes": 42063,
+      "sha256": "74abe3014895b57bff8590a1ac54bbf50a0d36f5cbb56b196aaa46df1c06a419"
+    },
+    {
+      "path": "samples/export-zip/automation__client-onboarding.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/backend/src/baserow/contrib/automation/types.py",
+      "what": "An automation application JSON following AutomationDict / AutomationWorkflowDict / AutomationNodeDict and the graph format of core/graph/handler.py: a rows-created trigger, a router with one edge, an smtp_email and an update-row action. Service keys beyond router edges and table_id/integration_id are guesses (facts d13). Real member name automation__<uuid hex>_<sha256>.json",
+      "bytes": 2148,
+      "sha256": "49d6e1cd2bb51425d3343475ae5b0179cbf4a6ad2e9ddde57d8e57c99c2c06d4"
+    },
+    {
+      "path": "samples/export-zip/manifest.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/backend/src/baserow/core/import_export/handler.py",
+      "what": "manifest.json of an export ZIP, following create_manifest and schema_v1.0.0.json: one database and one automation application, checksums per member. Real member name manifest.json",
+      "bytes": 1846,
+      "sha256": "ed7c079858333d80d5c9448a41ede419b7d792ff0438e42842c50f6edc398af7"
+    },
+    {
+      "path": "samples/export-zip/manifest_signature.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/backend/src/baserow/core/import_export/handler.py",
+      "what": "manifest_signature.json following create_manifest_signature ({signature, public_key_pem, timestamp}) with placeholder base64, not a valid signature. Real member name manifest_signature.json",
+      "bytes": 247,
+      "sha256": "e328eacff1d3fa2509b20ca4f9ad53db5d2d0298ea7ae089ad4867ad3023488f"
+    },
+    {
+      "path": "reference/export-manifest-schema-v1.0.0.json",
+      "origin": "upstream-verbatim",
+      "source": "https://gitlab.com/baserow/baserow/-/raw/2.4.1/backend/src/baserow/core/import_export/schema/schema_v1.0.0.json",
+      "what": "The JSON schema every export manifest is validated against on import",
+      "bytes": 4711,
+      "sha256": "c3ec45ccfad01dbe3abd63ffb1043cdf908c7f3af60d476245d205db1bf6c229",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE-baserow.txt"
+    },
+    {
+      "path": "reference/LICENSE-baserow.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://gitlab.com/baserow/baserow/-/raw/2.4.1/LICENSE",
+      "what": "The repository LICENSE at 2.4.1: MIT Expat for the backend (the export manifest schema), CC BY-SA 4.0 for everything under docs/ (the rate-limiting transcription). Verified 2026-12-18.",
+      "bytes": 2092,
+      "sha256": "1c1fa26d7bb6fddee61c4120803a7190ee3199ac29062bcc1ff0f00a0de08e2b",
+      "licence": "MIT AND CC-BY-SA-4.0"
+    },
+    {
+      "path": "reference/self-hosted-rate-limiting.md",
+      "origin": "transcribed",
+      "source": "https://gitlab.com/baserow/baserow/-/blob/2.4.1/docs/installation/configuration.md",
+      "what": "The 'Rate Limiting' section (concurrency throttle, 429, Retry-After only with the blacklist), table padding collapsed",
+      "bytes": 3898,
+      "sha256": "a39ac05385460709beb3b3a922705356553fa61d9fe5407c8b0f401b76923068",
+      "licence": "CC-BY-SA-4.0",
+      "licenceNotice": "reference/LICENSE-baserow.txt"
+    },
+    {
+      "path": "samples/export-zip-real/manifest.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1 free workspace sovrium-fixture-baserow, workspace menu > Export data (UI), ZIP fetched and unzipped in the page, captured 2026-10-20",
+      "what": "The ZIP's manifest.json (Python json.dumps separators, no trailing newline): baserow_version 2.4.1, total_files 6, a database and an automation item, checksums of every member. Also replaced, by an invented value of the same length: the random part of each file name.",
+      "bytes": 1536,
+      "sha256": "e2b864c897f8f20aff09d57d2aa9e3fb05c80519689c47256c3da89c05f29b20"
+    },
+    {
+      "path": "samples/export-zip-real/manifest_signature.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1 free workspace sovrium-fixture-baserow, workspace menu > Export data (UI), ZIP fetched and unzipped in the page, captured 2026-10-20",
+      "what": "manifest_signature.json byte for byte: signature, public_key_pem (Baserow Cloud's public key), timestamp.",
+      "bytes": 1030,
+      "sha256": "b495ce62c3808014070d61dd51e07b0abf02cb6e492ecbc486ca8632294d961e"
+    },
+    {
+      "path": "samples/export-zip-real/database__1c39bc4d9df14ba19de281a113fe6394_41542ad8fc3a2a3b64fe6d64922ffb68366c75f7e674e0781debbb9b3ee27799.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1 free workspace sovrium-fixture-baserow, workspace menu > Export data (UI), ZIP fetched and unzipped in the page, captured 2026-10-20",
+      "what": "The database member (two linked tables, 34 fields of 25 types, grid, kanban and form views, six rows with files): member name kept, .real. inserted. Scrubbed: the operator's email in owned_by, created_by and last_modified_by (operator@example.com), so its SHA-256 no longer matches the name or the manifest checksum. Also replaced, by an invented value of the same length: the random part of each file name. The phone number is from the range reserved for fiction.",
+      "bytes": 20448,
+      "sha256": "87c4aa1e5e467e39ffab5ee15858a12a2b6f6236b3c96b66cf866d7d35af2e0e"
+    },
+    {
+      "path": "samples/export-zip-real/automation__6759ce4e5a234936834286de6dd5c643_85edec78f2a02c3b07b8b07a88d805bb04049b5df39c1bc1016cf4a4dc608bf7.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1 free workspace sovrium-fixture-baserow, workspace menu > Export data (UI), ZIP fetched and unzipped in the page, captured 2026-10-20",
+      "what": "The automation member byte for byte: one draft workflow (rows-created trigger, router with a VIP edge and a default edge, two create-row actions) and its local_baserow integration. Nothing scrubbed.",
+      "bytes": 2442,
+      "sha256": "85edec78f2a02c3b07b8b07a88d805bb04049b5df39c1bc1016cf4a4dc608bf7"
+    },
+    {
+      "path": "samples/list-all-tables.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1, database token sovrium-fixture-read (read permission only) on the sandbox workspace, captured 2026-10-20: GET /api/database/tables/all-tables/",
+      "what": "Verbatim: the two sandbox tables.",
+      "bytes": 130,
+      "sha256": "70d96b25b61757c6a0d34504b703f85f8f1ea98ec1bf829174bbf588e014e797"
+    },
+    {
+      "path": "samples/list-fields.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1, database token sovrium-fixture-read (read permission only) on the sandbox workspace, captured 2026-10-20: GET /api/database/fields/table/{table_id}/ (Contacts)",
+      "what": "Every field with its type-specific keys. Scrubbed: the one available_collaborators entry (id 1000001, Fixture Operator).",
+      "bytes": 7251,
+      "sha256": "a5ab3218f3d8211ec003079fa3cb515ca21257dbf8b6269fe775ccec22519115"
+    },
+    {
+      "path": "samples/list-rows.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1, database token sovrium-fixture-read (read permission only) on the sandbox workspace, captured 2026-10-20: GET /api/database/rows/table/{table_id}/?size=2 (Contacts)",
+      "what": "First page keyed field_<id>, with count and an http:// next URL; file values with unsigned S3 URLs. Also replaced, by an invented value of the same length: the random part of each file name. The phone number is from the range reserved for fiction.",
+      "bytes": 3331,
+      "sha256": "243bb40cdff5871e8232c696426adab2dd86a395073c261f6c38d3cf6bbfdece"
+    },
+    {
+      "path": "samples/list-rows-user-field-names.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1, database token sovrium-fixture-read (read permission only) on the sandbox workspace, captured 2026-10-20: GET /api/database/rows/table/{table_id}/?size=2&user_field_names=true (Contacts)",
+      "what": "The same page keyed by field name, with computed values (formula, lookup, created_on) filled. Also replaced, by an invented value of the same length: the random part of each file name. The phone number is from the range reserved for fiction.",
+      "bytes": 3089,
+      "sha256": "48f151a74d9957cd04ec09db5ef9fdcff3eacebd974b9730c1b73edc040596d1"
+    },
+    {
+      "path": "samples/list-rows-companies.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1, database token sovrium-fixture-read (read permission only) on the sandbox workspace, captured 2026-10-20: GET /api/database/rows/table/{table_id}/?user_field_names=true (Companies)",
+      "what": "Count, rollup, created_by, last_modified_by and a divide-by-zero formula (NaN). Scrubbed: created_by and last_modified_by (id 1000001, Fixture Operator).",
+      "bytes": 1532,
+      "sha256": "f6c80223ff188171590e86575ed27087b1fe97a57b5d5313b6e64671a28524f1"
+    },
+    {
+      "path": "samples/list-rows-full-page.real.json",
+      "origin": "captured",
+      "source": "Baserow Cloud 2.4.1, database token sovrium-fixture-read (read permission only), GET /api/database/rows/table/{table_id}/?size=100 (Contacts), captured 2026-10-20",
+      "what": "The whole Contacts table in one page (count 3, next null), keyed field_<id>. Also replaced, by an invented value of the same length: the random part of each file name. The phone number is from the range reserved for fiction.",
+      "bytes": 3895,
+      "sha256": "f125e5ce0b7562ee583deef502a52fb15c91900668cba8a3eaa8deb2024509d5"
+    }
+  ],
+  "verified": [
+    "Database token auth is 'Authorization: Token <token>'; JWT is 'Authorization: JWT <token>'",
+    "Fields and rows endpoints accept a database token; tables are listed by /api/database/tables/all-tables/ (token only)",
+    "Views and automations are JWT-only over REST, never readable with a database token",
+    "Rows are page/size paginated, default 100, max 200, response {count,next,previous,results}",
+    "Field type vocabulary of 29 types, formula text exposed, lookup/rollup expose through/target fields and rollup_function",
+    "File values carry url, thumbnails, visible_name, name; Cloud files live on files.baserow.io",
+    "The workspace export ZIP holds manifest.json, manifest_signature.json, one JSON per application and user files at the root",
+    "The export includes every application type of the workspace, automation workflows included, plus views, rows and files",
+    "The export works on Cloud and self-hosted",
+    "Cloud allows 10 concurrent API requests; a throttled request is a 429, with Retry-After only when a blacklist TTL is configured",
+    "Cloud file URLs are unsigned S3 URLs",
+    "Real export ZIP layout and automation node serialization",
+    "Computed fields are null in exported rows"
+  ],
+  "unverified": [
+    "Whether integration credentials are included in the export",
+    "Which role may export under enterprise RBAC",
+    "How long a workspace export download stays available",
+    "Cloud's Retry-After / blacklist configuration",
+    "That the ai field type comes from the premium module"
+  ],
+  "disproved": [
+    "Automations are readable through the REST API with a database token",
+    "Cloud file host files.baserow.io"
+  ],
+  "repull": "Read the tags at https://gitlab.com/api/v4/projects/baserow%2Fbaserow/repository/tags; if a new release changed backend/src/baserow/core/import_export/ (EXPORT_FORMAT_VERSION, schema/), contrib/automation/types.py or contrib/database/export_serialized.py, open a new <version>/ folder. Re-download https://api.baserow.io/api/schema.json and re-check securitySchemes, Type8e7Enum, FileFieldResponse and the rows pagination schema. Replacing a synthetic sample with a real capture (a sandbox account) is a re-pull: rewrite its manifest row with origin upstream-verbatim.",
+  "fake": {
+    "realBaseUrl": "https://api.baserow.io",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Token "
+    },
+    "attachmentUrlPattern": "^https://baserow-backend-production[0-9]+\\.s3\\.amazonaws\\.com/",
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": false,
+      "body": {
+        "detail": "Request was throttled."
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/database/tables/all-tables/",
+        "sample": "samples/list-all-tables.real.json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/database/fields/table/{table_id}/",
+        "sample": "samples/list-fields.real.json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/database/rows/table/{table_id}/",
+        "sample": "samples/list-rows-full-page.real.json",
+        "paginate": {
+          "style": "page",
+          "in": "query",
+          "itemsKey": "results",
+          "sizeParam": "size",
+          "cursorParam": "page",
+          "nextKey": "next",
+          "doneValue": "null",
+          "totalKey": "count"
+        }
+      }
+    ]
+  }
+}

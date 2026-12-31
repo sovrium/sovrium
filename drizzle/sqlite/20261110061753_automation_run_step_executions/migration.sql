@@ -1,0 +1,1 @@
+ALTER TABLE `system_automation_runs` ADD `step_executions` integer DEFAULT 0 NOT NULL;

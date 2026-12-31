@@ -1,0 +1,7 @@
+# desktop/.audit-ignore — supply-chain advisory baseline for the desktop shell's lockfile
+#
+# Advisory IDs the `Dependency Audit` [desktop] scope tolerates for `desktop/bun.lock`. Same
+# RULES as the root `.audit-ignore` (read them there): every entry is
+# `<advisory-id> expires: YYYY-MM-DD`, with its reviewed justification in a `#` block directly
+# above it; the gate fails on a missing or past date. A tolerance reviewed for the root tree
+# never carries over here, and this one never carries over there.

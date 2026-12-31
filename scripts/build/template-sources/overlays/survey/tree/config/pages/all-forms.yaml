@@ -1,0 +1,178 @@
+# Every form the app holds, each with its link and its count of answers, so
+# the team finds the right link to share. A form added later is one more card
+# here. Last year's survey is listed too: its link still answers, with a
+# notice pointing to this year's.
+name: all-forms
+path: /all-forms
+# The team's page: it counts the quiz answers and the check-ins, which a
+# viewer does not read.
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Forms · Northlight
+  description: Every form of the app, with its link and how many answers it has.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Forms
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Research survey
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Research survey
+                      - type: kpi
+                        label: Responses
+                        dataSource: { table: research_survey_responses }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: 'Public, one question per screen. Its short address is /survey.'
+                      - type: link
+                        props:
+                          href: /forms/research-survey
+                          className: self-start text-sm font-medium text-primary underline underline-offset-4
+                        content: Open the survey
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Research maturity quiz
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Research maturity quiz
+                      - type: kpi
+                        label: Quiz answers
+                        dataSource: { table: research_maturity_responses }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: 'Public, two questions, scored on the server.'
+                      - type: link
+                        props:
+                          href: /forms/research-maturity
+                          className: self-start text-sm font-medium text-primary underline underline-offset-4
+                        content: Open the quiz
+                      - type: link
+                        props:
+                          href: /all-forms/answers
+                          className: self-start text-sm font-medium text-primary underline underline-offset-4
+                        content: Read the quiz answers
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Interview booking
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Interview booking
+                      - type: kpi
+                        label: Bookings
+                        dataSource: { table: interviews }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: "Public, linked from each volunteer's invitation email."
+                      - type: link
+                        props:
+                          href: /forms/book-an-interview
+                          className: self-start text-sm font-medium text-primary underline underline-offset-4
+                        content: Open the booking form
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Interview check-in
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Interview check-in
+                      - type: kpi
+                        label: Check-ins
+                        dataSource: { table: interview_check_in_responses }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: 'Sent by email once an interview is marked Done.'
+                      - type: link
+                        props:
+                          href: /forms/interview-check-in
+                          className: self-start text-sm font-medium text-primary underline underline-offset-4
+                        content: Open the check-in
+                      - type: link
+                        props:
+                          href: /all-forms/answers
+                          className: self-start text-sm font-medium text-primary underline underline-offset-4
+                        content: Read the check-ins
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Research survey 2025
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Research survey 2025
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Closed since 31 December 2025. Its link shows a notice pointing to this year's survey.
+                      - type: link
+                        props:
+                          href: /forms/research-survey-2025
+                          className: self-start text-sm font-medium text-primary underline underline-offset-4
+                        content: See the closed notice

@@ -1,0 +1,50 @@
+# The day before each booked visit, the patient is emailed a reminder with
+# its time. The run waits until 24 hours before the visit (a visit booked
+# less than a day ahead is reminded at once), then checks the visit is still
+# booked. Times in the mail are in UTC, the clock the team's pages show too:
+# the same as London in winter, an hour behind it in summer.
+name: remind-visit
+label: 'Booked visit: remind the patient the day before'
+description: Email the patient a reminder 24 hours before a booked visit.
+enabled: true
+trigger:
+  type: record
+  table: appointments
+  events:
+    - create
+actions:
+  - name: dayBefore
+    type: delay
+    operator: wait
+    props:
+      until: '{{addHours trigger.data.record.starts_at -24}}'
+  - name: visit
+    type: record
+    operator: read
+    props:
+      table: appointments
+      id: '{{trigger.data.record.id}}'
+  - name: stillBooked
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{steps.visit.record.status}}'
+            operator: equals
+            value: Booked
+          - field: '{{steps.visit.record.email}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: remind
+    type: email
+    operator: send
+    props:
+      from: 'Brightwell Clinic <intake@brightwell.example>'
+      to: '{{steps.visit.record.email}}'
+      subject: Your visit at Brightwell Clinic tomorrow
+      body: |
+        <p>A reminder of your visit at Brightwell Clinic on
+        {{formatDate steps.visit.record.starts_at "EEEE d MMMM 'at' HH:mm" "UTC" "en-GB"}} (UTC).</p>
+        <p>Bring your insurance card. To cancel or move it, reply to this email or use the link in
+        your booking confirmation.</p>

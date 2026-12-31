@@ -1,0 +1,73 @@
+# Shared reads
+
+> **Feature Area**: Infrastructure - Server capacity under load
+> **Schema**: none. Sharing a read is engine behaviour (ADR-069 C1, rule L1); no key in the app's configuration
+> **E2E Specs**: `specs/infrastructure/server-capacity/shared-reads.spec.ts`
+> **Decisions**: DEC-1775 point 1 (identical reads in flight share one computation), DEC-1779 B and D (a reader who leaves, a computation that fails), DEC-1780 A7 (a page's read that finishes after its page was sent), DEC-1863 (a late heartbeat voids nothing; a held answer waits for the listener's next proof), DEC-1886 (a page's late read is handed to its own reader's island even when the app shares nothing between readers) and its Amendment 1 (only under her full permission fingerprint); ADR-073 D3.3; rules SC4.1 and SC4.2
+> **Parent story**: `US-INFRASTRUCTURE-SERVER-CAPACITY-BUSY-ANSWER` in [`../server-capacity.md`](../server-capacity.md)
+
+---
+
+## US-INFRASTRUCTURE-SERVER-CAPACITY-SHARED-READS: Shared reads
+
+> **Status**: `[x]` Complete.
+
+**As a** developer whose app is opened by many readers at the same moment (a Monday morning, a link sent to a team),
+**I want to** have identical reads that are already on their way answered by one computation,
+**so that** a crowd asking for the same list costs the database what one reader costs, while each reader still gets exactly what she may read.
+
+### How It Works
+
+A read that arrives while an identical read is still being computed waits for that computation and takes its answer, instead of asking the database again. Two reads are identical only when all three of these are the same:
+
+1. **The read**: the table or view and the whole query (filter, sort, fields, page).
+2. **The write generations** of everything the read reads, its lookups' tables included. A read that starts after a write is never answered by a computation that started before it.
+3. **The permission fingerprint** of the reader: her role, the fields she may read, the rows a rule lets her read. A reader with another fingerprint never joins; she gets her own computation and her own answer.
+
+A reader who leaves a computation she joined is let go at once: her place is freed, and the computation goes on for the readers still waiting for it (`-004`). When the computation fails, its readers are never handed a failure that was not theirs: if it was stopped at the request deadline, the readers who joined it are answered busy with `Retry-After`, and nothing starts it again for them (`-005`); if it failed otherwise (the database cancelled it, an error), the readers who joined it gather once behind a new computation, and take its answer as it is, even a second failure (`-006`). A crowd behind a failing read therefore costs the database at most two computations, never one per reader.
+
+**A page's read that finishes after its page was sent.** A read that only feeds an island (a board, a grid, a chart) is waited for a short while past the page's draw, never more than a second from its start. When it takes longer, the page arrives without that answer and the island asks after load. If the read is still running, the island joins it. If it has just finished, its answer is handed to the island: the island is answered with no new statement (`-007`). That answer is held once, for that reader alone (the read and her permission fingerprint, `-009`), until the island takes it or the page's own wait ends, whichever comes first, and a write to a table it read voids it at once: the island then reads again, once (`-008`). Only a read the engine can void that way is held: a system endpoint's or a read model's answer is not, and its island reads again. Nothing is held when the read finishes in time. The held answer is taken only when the server can tell it has heard every write another process committed. A busy server hears its own check of that late; it then waits for the next check, a second at most, and hands the answer over (`-011`); hearing late is not a write, and voids nothing. While it cannot tell at all (just after a start, before it hears the database's write notices, after its connection to them was replaced, or on a server that shares its database with another), the island reads again. A held answer sits apart from the reads in flight: another reader of the same list never finds it, and shares a computation as she would without it. The hand-over is the reader's own, so it holds on every app: one whose configuration reads a fact about its callers beyond their role and groups (a row rule, an access role, an attribute) shares no computation between readers, yet its page's late read is still handed to the island of the same reader on the same page (`-013`, `-015`). The same reader means the same account under the same facts: when anything the configuration reads about her changed between her page's read and her island's (her role, groups, grant roles, assignments, record grants, email or attributes), her island reads again and is answered from her access as it now stands (`-014`). Signed-out visitors count as one reader for the hand-over; a key or a token, a share link, an unlocked read password or a language keeps a visitor's read apart.
+
+The shared computation is forgotten the moment it settles. Nothing is kept: a read that arrives after it is answered is a new read, which the read-set cache (DEC-1761) may answer if it holds the answer. Sharing does not widen what that cache keeps.
+
+### Acceptance Criteria
+
+| Spec ID                               | Criterion                                                                                                                                                                                                                                                      | Status |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| APP-SERVER-CAPACITY-SHARED-001        | Three identical reads of a list by one member, all on their way while the table is held, cost the database one statement, and each is answered the same rows once the table is free                                                                            | ✅     |
+| APP-SERVER-CAPACITY-SHARED-002        | Two members and two admins reading the same list at the same moment cost two statements, one per permission fingerprint, and the members' answers never carry the field only admins read                                                                       | ✅     |
+| APP-SERVER-CAPACITY-SHARED-003        | A read that starts after a write to a table its lookup reads is never answered by the computation already on its way: it costs its own statement and shows the new value                                                                                       | ✅     |
+| APP-SERVER-CAPACITY-SHARED-004        | A reader who leaves a computation she joined is let go at once, while the computation goes on and the reader who started it is answered once the table is free                                                                                                 | ✅     |
+| APP-SERVER-CAPACITY-SHARED-005        | When a shared computation is stopped at the request deadline, the reader who started it is answered 504 and each reader who joined it is answered 503 with Retry-After, and the database starts no computation for them                                        | ✅     |
+| APP-SERVER-CAPACITY-SHARED-006        | When a shared computation is cancelled by DATABASE_STATEMENT_TIMEOUT_MS, the readers who joined it cost the database one new statement between them, never one each, and a second cancellation is their answer                                                 | ✅     |
+| APP-SERVER-CAPACITY-SHARED-007        | A visitor's board whose read finishes after its page was sent is answered by that read when it asks after load, without a second statement, after one document load and one read after load                                                                    | ✅     |
+| APP-SERVER-CAPACITY-SHARED-008        | A write to the berths between a visitor's board page and the board's own read after load voids the page's late answer: the board reads the berths again, once, and shows the new name                                                                          | ✅     |
+| APP-SERVER-CAPACITY-SHARED-009        | A member sending the very read an admin's board is about to send never takes the admin's late page answer: her own read runs, and no margin she may not read is answered to her                                                                                | ✅     |
+| APP-SERVER-CAPACITY-SHARED-010        | Two members of one role whose list names its reader (the requests each filed) never share an answer, on its way or kept, on either database: each gets only her own rows, never a field her role may not read                                                  | ✅     |
+| APP-SERVER-CAPACITY-SHARED-011        | A visitor's board whose read finished after its page was sent is still answered by that read, without a second statement, when the server stalled for a moment before the board asked: hearing late is not a write                                             | ✅     |
+| APP-SERVER-CAPACITY-SHARED-012        | A visitor's board whose read reaches the server just as it resumes from a stall, before its write listener has heard itself again, is still answered by the page's finished read, without a second statement: an old proof is waited on, not taken for a write | ✅     |
+| APP-SERVER-CAPACITY-SHARED-013        | A visitor's grid with a view switcher, on an app whose row rule shares no read between readers, is answered by its page's read that finished after the page was sent, without a second statement                                                               | ✅     |
+| APP-SERVER-CAPACITY-SHARED-014        | A reader whose access changed between her page's late read and her grid's read after load is answered from her access as it now stands: the rows she lost are absent, and a second read of the same page still leaves them out                                 | ✅     |
+| APP-SERVER-CAPACITY-SHARED-015        | A signed-in member's grid, on an app whose row rule reads her account, is answered by her page's read that finished after the page was sent, without a second statement, when nothing about her changed in between                                             | ✅     |
+| APP-SERVER-CAPACITY-SHARED-REGRESSION | A crowd opening the same list costs one statement per kind of reader, never one per reader, and a write in between is never hidden                                                                                                                             | ✅     |
+
+### Proved elsewhere (not end to end)
+
+- **SQLite.** A SQLite read cannot be held from outside the server, so the same contract is a unit test of the read path, written with the change: identical reads in flight under the same generations and fingerprint run one statement; another fingerprint or a bumped generation runs its own.
+- **A signed-in reader's island on a page sent in parts.** The hand-over is wired there and unit-tested, not shown end to end: the read-set cache answers that island first whenever it kept the page's late answer, so only a contrived miss would reach the hand-over (DEC-1780 A7, stated limits).
+- **Nothing kept after it settles** is the read-set cache's own criteria (`APP-PAGES-READ-SET-CACHE-*`): their counts must not move when sharing lands.
+
+### Implementation Notes
+
+- **Who leads is set, never raced** (`-004`). The first tab's read is sent alone and waited for until it is the one statement waiting; only then does the second tab ask. A leader who leaves is another case: her read is stopped and the first tab starts a new one. After the close, the statement the first tab started must still be the one waiting (each statement's backend and start, polled): a count alone cannot tell it from a computation stopped and started again.
+- **A late answer, made without load** (`-007` to `-009`, DEC-1780 A7). The board's table is held, so its page arrives without the board's answer; the board's own read after load is held in the browser; the table is let go and the page's read is waited for until it has ended; the table is held again, and only then does the board's read go. Answered first means it was handed an answer the server already had; a statement waiting on the hold means it read the table again. No setting of the server and no machine load decides the miss. `-007` opens a visitor's board because a visitor's reads are never kept between requests: for a signed-in reader the read-set cache often answers the island already, so a signed-in board would measure the cache, not the hand-over. `-008` and `-009` fail a hand-over that ignores a write or the reader's permissions.
+- **A changed reader, made without load** (`-014`, `-015`, DEC-1886 Amendment 1). The late answer is made as for `-007`, for a signed-in skipper whose row rule reads the base set on her account. In `-014` an administrator moves her to another base after her page's read has ended and before her grid's read goes: her grid reads the table again, once, and shows only the yachts of her new base, then and on a second read and a reload. A hand-over keyed by her account, role and groups alone would hand her the page's answer. `-015` changes nothing about her and holds whether the read-set cache or the hand-over answers her grid: either way, no second statement.
+- **SQLite.** The hand-over is engine-agnostic; its key, its voiding and its lifetime are a unit contract written with it.
+- **A late heartbeat, made without load** (`-011`, DEC-1863). The late answer is made as for `-007`; then the server process is stopped by its PID for 1.5 s and resumed, as a loaded host stops scheduling it. Its write listener's heartbeat then comes back late, in order, with nothing written, and the held answer must still stand.
+- **Busy, not timed out** (`-005`). It needs no read before the hold: a session lookup signs nothing, so no first read counts as a write.
+
+### Implementation References
+
+- **Decision**: DEC-1775 point 1; DEC-1779 B and D; DEC-1780 points 1, 2 and 7, and A7
+- **Specs**: `specs/infrastructure/server-capacity/shared-reads.spec.ts`
+- **The model**: the single flight of the calendar's busy times

@@ -1,0 +1,557 @@
+{
+  "$comment": "Organization Door Census (scripts/drift/check-organization-door-census.ts), ADR-185 D8: how each engine table is held to one customer organisation. One hand-written row per table, never regenerated; `column` names the column that holds the organisation. `runTimeNames`: the files that build a table name at run time.",
+  "tables": {
+    "auth.access_request": {
+      "verdict": "instance",
+      "reason": "A request to hold an account in the app, decided by staff."
+    },
+    "auth.account": {
+      "verdict": "person",
+      "reason": "A sign-in method of one person, whichever organisations she belongs to."
+    },
+    "auth.api_key": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A key made in tenant mode works in one organisation and stops with it."
+    },
+    "auth.api_key_tombstone": {
+      "verdict": "person",
+      "reason": "The trace of her own stopped keys: a name and a hash, no customer data."
+    },
+    "auth.device_code": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A sign-in from the binary is approved for one organisation, which the key it yields takes."
+    },
+    "auth.invitation": {
+      "verdict": "identity",
+      "reason": "An invitation into one organisation."
+    },
+    "auth.invite_link": {
+      "verdict": "instance",
+      "reason": "A link to join the app itself, made by staff; it opens no organisation."
+    },
+    "auth.invite_link_invitation": {
+      "verdict": "instance",
+      "reason": "Which app-wide link an account came through."
+    },
+    "auth.jwks": {
+      "verdict": "instance",
+      "reason": "Signing keys of the instance."
+    },
+    "auth.member": {
+      "verdict": "identity",
+      "reason": "The one fact of who belongs to which organisation, read on every request."
+    },
+    "auth.oauth_access_token": {
+      "verdict": "own",
+      "column": "reference_id",
+      "reason": "A token acts in the organisation its consent named."
+    },
+    "auth.oauth_client": {
+      "verdict": "instance",
+      "reason": "A program registered with the app; what it may read is on the consent."
+    },
+    "auth.oauth_client_assertion": {
+      "verdict": "instance",
+      "reason": "Replay protection of client sign-ins."
+    },
+    "auth.oauth_client_resource": {
+      "verdict": "instance",
+      "reason": "Which resource a program may ask for."
+    },
+    "auth.oauth_consent": {
+      "verdict": "own",
+      "column": "reference_id",
+      "reason": "A person consents for one organisation, chosen on the consent page."
+    },
+    "auth.oauth_refresh_token": {
+      "verdict": "own",
+      "column": "reference_id",
+      "reason": "Renews tokens of the organisation its consent named."
+    },
+    "auth.oauth_resource": {
+      "verdict": "instance",
+      "reason": "The resources the instance serves."
+    },
+    "auth.organization": {
+      "verdict": "identity",
+      "reason": "One row per customer organisation; its id is what every other row names."
+    },
+    "auth.passkey": {
+      "verdict": "person",
+      "reason": "A sign-in method of one person."
+    },
+    "auth.phone_code": {
+      "verdict": "person",
+      "reason": "A sign-in code sent to one phone number."
+    },
+    "auth.phone_code_send": {
+      "verdict": "person",
+      "reason": "The send ceiling of one phone number."
+    },
+    "auth.session": {
+      "verdict": "person",
+      "reason": "One person signed in on one device; its active organisation is a preference, checked against the member row."
+    },
+    "auth.team": {
+      "verdict": "identity",
+      "reason": "Groups live on the reserved organisation of the instance, never on a customer organisation."
+    },
+    "auth.team_member": {
+      "verdict": "through",
+      "parent": "auth.team",
+      "reason": "Who is in a group, which is instance-wide."
+    },
+    "auth.two_factor": {
+      "verdict": "person",
+      "reason": "A second factor of one person."
+    },
+    "auth.user": {
+      "verdict": "person",
+      "reason": "One account, which may belong to several organisations."
+    },
+    "auth.verification": {
+      "verdict": "person",
+      "reason": "A short-lived proof of one address or number."
+    },
+    "auth.wallet_address": {
+      "verdict": "person",
+      "reason": "A sign-in method of one person."
+    },
+    "public._webhook_deliveries": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "The delivery log, payload included, of records of one organisation."
+    },
+    "system._admin_search_fts": {
+      "verdict": "instance",
+      "reason": "SQLite mirror of the console search text: rebuilt from it, read only through it by staff."
+    },
+    "system._admin_search_index": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "Search text of one organisation, removed with it."
+    },
+    "system.account_baselines": {
+      "verdict": "person",
+      "reason": "What a data reset gives back to one account."
+    },
+    "system.activity_logs": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "The history of one organisation, shown to its owner and exported with it."
+    },
+    "system.admin_digest_snapshots": {
+      "verdict": "instance",
+      "reason": "Counts of the whole instance, for staff."
+    },
+    "system.ai_activity_logs": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "What agents did, in one organisation."
+    },
+    "system.ai_agent_daily_usage": {
+      "verdict": "instance",
+      "reason": "The daily ceiling of an agent, shared by the whole instance."
+    },
+    "system.ai_chat_attachments": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A file handed to an agent in one organisation."
+    },
+    "system.ai_compute_status": {
+      "verdict": "record",
+      "reason": "The state of one computed value of one record."
+    },
+    "system.ai_conversations": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A conversation about the data of one organisation."
+    },
+    "system.ai_embeddings": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "Text taken from records: a similarity search must stay inside one organisation."
+    },
+    "system.ai_facts": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "What an agent learned in one organisation must not surface in another, for the same person too."
+    },
+    "system.ai_field_cache": {
+      "verdict": "record",
+      "reason": "The kept answer for one field of one record."
+    },
+    "system.ai_knowledge_sources": {
+      "verdict": "instance",
+      "reason": "Knowledge sources the config declares."
+    },
+    "system.ai_member_usage": {
+      "verdict": "person",
+      "reason": "The allowance of one person with one agent, whichever organisation she works in."
+    },
+    "system.ai_messages": {
+      "verdict": "through",
+      "parent": "system.ai_conversations",
+      "reason": "A message of a conversation."
+    },
+    "system.ai_tool_call_records": {
+      "verdict": "through",
+      "parent": "system.ai_tool_calls",
+      "reason": "The records one call touched."
+    },
+    "system.ai_tool_calls": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "The trail of calls made for one organisation, inputs and outputs included."
+    },
+    "system.analytics_events": {
+      "verdict": "instance",
+      "reason": "Visits of the whole app, for staff. Its org_id column is older than tenant mode and is never the boundary."
+    },
+    "system.audit_log": {
+      "verdict": "instance",
+      "reason": "What staff did; an entry about an organisation names it as its resource."
+    },
+    "system.automation_approval_requests": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "An approval of one organisation; an agent request has no run to read it from."
+    },
+    "system.automation_approval_tables": {
+      "verdict": "through",
+      "parent": "system.automation_approval_requests",
+      "reason": "The tables one request holds."
+    },
+    "system.automation_approval_votes": {
+      "verdict": "through",
+      "parent": "system.automation_approval_requests",
+      "reason": "The votes on one request."
+    },
+    "system.automation_cron_ticks": {
+      "verdict": "instance",
+      "reason": "Which scheduled minutes were claimed."
+    },
+    "system.automation_definitions": {
+      "verdict": "instance",
+      "reason": "The automations the config declares."
+    },
+    "system.automation_delayed_steps": {
+      "verdict": "through",
+      "parent": "system.automation_runs",
+      "reason": "A paused step of one run."
+    },
+    "system.automation_digest_buckets": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "Items gathered under one key: two organisations using the same key must not share a bucket."
+    },
+    "system.automation_digest_items": {
+      "verdict": "through",
+      "parent": "system.automation_digest_buckets",
+      "reason": "An item of one bucket."
+    },
+    "system.automation_folder_files": {
+      "verdict": "instance",
+      "reason": "Which files of a server folder an automation handled."
+    },
+    "system.automation_pauses": {
+      "verdict": "instance",
+      "reason": "An automation staff paused."
+    },
+    "system.automation_run_refs": {
+      "verdict": "through",
+      "parent": "system.automation_runs",
+      "reason": "The records one run touched."
+    },
+    "system.automation_run_steps": {
+      "verdict": "through",
+      "parent": "system.automation_runs",
+      "reason": "A step of one run."
+    },
+    "system.automation_run_writes": {
+      "verdict": "through",
+      "parent": "system.automation_runs",
+      "reason": "A write of one run."
+    },
+    "system.automation_runs": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A run belongs to the organisation of the act that started it; an instance job belongs to none."
+    },
+    "system.automation_scheduled_jobs": {
+      "verdict": "instance",
+      "reason": "The next time a declared automation runs."
+    },
+    "system.automation_state": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "Values an automation keeps by key: two organisations using the same key must not share a value."
+    },
+    "system.automation_unkept_runs": {
+      "verdict": "instance",
+      "reason": "Counts of runs that are not kept."
+    },
+    "system.booking_links": {
+      "verdict": "record",
+      "reason": "The private link to one booking record."
+    },
+    "system.boot_ledger": {
+      "verdict": "instance",
+      "reason": "The starts of the instance."
+    },
+    "system.browser_sessions": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "The cookies of a site an organisation's runs signed in to; those of the operator's runs (an automation serving every organisation, staff working in none, a schedule, a webhook checking a secret) name none, and any other run of no organisation keeps none."
+    },
+    "system.calendar_feed_tokens": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A feed address answers with no session, so it must name its organisation."
+    },
+    "system.comment_read_state": {
+      "verdict": "record",
+      "reason": "How far one person read the comments of one record."
+    },
+    "system.config_applies": {
+      "verdict": "instance",
+      "reason": "The configurations this database applied."
+    },
+    "system.config_apply_runs": {
+      "verdict": "instance",
+      "reason": "The runs an applied configuration started."
+    },
+    "system.connection_app_tokens": {
+      "verdict": "instance",
+      "reason": "Tokens of the connections the config declares."
+    },
+    "system.connection_credential_requests": {
+      "verdict": "instance",
+      "reason": "A link staff sent to have a declared connection authorised."
+    },
+    "system.connection_tokens": {
+      "verdict": "person",
+      "reason": "Her own authorisation of an outside service."
+    },
+    "system.connections": {
+      "verdict": "instance",
+      "reason": "The connections the config declares."
+    },
+    "system.design_system_shares": {
+      "verdict": "instance",
+      "reason": "Public links to the design system."
+    },
+    "system.email_messages": {
+      "verdict": "instance",
+      "reason": "Counts per message, with no address."
+    },
+    "system.email_suppressions": {
+      "verdict": "instance",
+      "reason": "An address that asked for no more mail, honoured for the whole instance."
+    },
+    "system.file_storage_bytea": {
+      "verdict": "through",
+      "parent": "system.file_storage_metadata",
+      "reason": "The bytes of one file."
+    },
+    "system.file_storage_metadata": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A file of one organisation: its key alone must not open it."
+    },
+    "system.form_clocks": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "The time one person has left on a form: two organisations, two clocks."
+    },
+    "system.form_openings": {
+      "verdict": "instance",
+      "reason": "When a form opened."
+    },
+    "system.form_submissions": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "An answer given for one organisation."
+    },
+    "system.identity_stamp": {
+      "verdict": "instance",
+      "reason": "The one counter that says who may read may have changed."
+    },
+    "system.inbound_emails": {
+      "verdict": "instance",
+      "reason": "The ledger of messages an instance job received."
+    },
+    "system.links": {
+      "verdict": "instance",
+      "reason": "Short links staff made."
+    },
+    "system.migration_history": {
+      "verdict": "instance",
+      "reason": "The schema changes of the instance."
+    },
+    "system.migration_log": {
+      "verdict": "instance",
+      "reason": "The schema changes of the instance."
+    },
+    "system.notification_preferences": {
+      "verdict": "person",
+      "reason": "How one person wants to be told, whichever organisation it is about."
+    },
+    "system.notification_signing_key": {
+      "verdict": "instance",
+      "reason": "The key that signs notices between servers."
+    },
+    "system.notifications": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A notice about one organisation, shown while it is the active one."
+    },
+    "system.organization_closures": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "When one organisation was closed: read with the member row, and removed with the organisation."
+    },
+    "system.owed_object_deletes": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "Stored bytes still to be removed, and whose file they were: an organisation is not said erased while a row names it. The erasure never deletes the row: it goes once the store has deleted the bytes, or once the operator forgets what that store owes. It names nobody for a file of nobody; owed again for nobody, it keeps the name. No customer reads it."
+    },
+    "system.postgres_objects": {
+      "verdict": "instance",
+      "reason": "The database objects the config declares."
+    },
+    "system.read_state": {
+      "verdict": "record",
+      "reason": "How far one person read one record."
+    },
+    "system.record_comment_attachments": {
+      "verdict": "through",
+      "parent": "system.record_comments",
+      "reason": "A file on one comment."
+    },
+    "system.record_comments": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A comment in one organisation, listed and exported with it."
+    },
+    "system.record_shares": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A share stays inside the organisation of its record."
+    },
+    "system.record_translations": {
+      "verdict": "record",
+      "reason": "The kept translation of one field of one record."
+    },
+    "system.replace_holds": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A replacement of a stored file in flight, and whose file it is from the moment it is taken: released with bytes sent that no file describes, it leaves their delete owed under the name of that organisation. It names nobody for a file of nobody, nor for the hold taken to clean up another store's bytes. No customer reads it."
+    },
+    "system.sample_records": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "What `sovrium seed` created for one organisation, a record or a sign-in account: `seed --remove --organization` takes that organisation's alone. Written and read by the command line only."
+    },
+    "system.schema_checksum": {
+      "verdict": "instance",
+      "reason": "The shape of the database last applied."
+    },
+    "system.search_index": {
+      "verdict": "record",
+      "reason": "Search text of one record; nothing reads it any more."
+    },
+    "system.search_indexes": {
+      "verdict": "instance",
+      "reason": "Nothing reads it any more."
+    },
+    "system.signature_challenges": {
+      "verdict": "through",
+      "parent": "system.signature_signers",
+      "reason": "A code sent to one signer."
+    },
+    "system.signature_evidence": {
+      "verdict": "through",
+      "parent": "system.signature_requests",
+      "reason": "The proof of one request."
+    },
+    "system.signature_requests": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A request to sign, of one organisation; it outlives the record under a legal keep."
+    },
+    "system.signature_signers": {
+      "verdict": "through",
+      "parent": "system.signature_requests",
+      "reason": "A signer of one request."
+    },
+    "system.signature_subjects": {
+      "verdict": "through",
+      "parent": "system.signature_requests",
+      "reason": "Who one signer is."
+    },
+    "system.sovrium_bootstrap_tokens": {
+      "verdict": "instance",
+      "reason": "The first sign-in of the instance."
+    },
+    "system.template_runs": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "One run per slot of a repeating template: each organisation has its own slots."
+    },
+    "system.user_access": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A grant on records of one organisation: the role it gives must not follow the person into another."
+    },
+    "system.user_favorites": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "Kept entries of one organisation, listed while it is the active one."
+    },
+    "system.user_presence": {
+      "verdict": "person",
+      "reason": "When one person was last seen; shown only to people of an organisation she is in."
+    },
+    "system.user_recent_items": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "Records opened in one organisation, listed while it is the active one."
+    },
+    "system.user_view_state": {
+      "verdict": "person",
+      "reason": "How one person arranged a grid; holds no record value."
+    },
+    "system.webhook_configs": {
+      "verdict": "instance",
+      "reason": "The outgoing calls the config declares."
+    },
+    "system.webhook_deliveries": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A payload built from records of one organisation."
+    },
+    "system.webhook_outbox": {
+      "verdict": "own",
+      "column": "organization_id",
+      "reason": "A payload built from records of one organisation."
+    },
+    "system.webhook_outbox_subjects": {
+      "verdict": "through",
+      "parent": "system.webhook_outbox",
+      "reason": "The people one payload names."
+    }
+  },
+  "runTimeNames": {
+    "src/infrastructure/database/lookup/admin-search-fts-ddl.ts": "system._admin_search_fts, named by a constant; it has its row.",
+    "src/infrastructure/database/notification-signature.ts": "system.notification_signing_key, named by a constant; it has its row.",
+    "src/infrastructure/database/schema/postgres-objects-record.ts": "system.postgres_objects, named by a constant; it has its row.",
+    "src/infrastructure/database/schema/command-search-fts-ddl.ts": "The search mirror of one app table: read only joined to that table, so it follows the table.",
+    "src/infrastructure/database/schema-migration/link-table-splits.ts": "Rewrites the link table of a many-to-many field; follows the two app tables.",
+    "src/infrastructure/database/sql/sql-junction-tables.ts": "The link table of a many-to-many field; follows the two app tables.",
+    "src/infrastructure/database/table-operations/scratch-table-ddl.ts": "The copy an app table is rebuilt into: the same statement as the table, column included.",
+    "src/infrastructure/database/table-operations/create-table-sql.ts": "The app tables themselves: the statement builder carries their column."
+  }
+}

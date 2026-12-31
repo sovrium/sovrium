@@ -1,0 +1,1 @@
+CREATE INDEX "automation_runs_actedAs_idx" ON "system"."automation_runs" ("acted_as") WHERE acted_as IS NOT NULL;

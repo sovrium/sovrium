@@ -1,0 +1,2093 @@
+# Frozen 0.39 snapshot of templates/people/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: meridian-people
+version: 2.0.0
+description: "A small company's HR workspace: a directory of the team with each salary withheld from everyone but an admin, a calendar of who is away by name, time off requested for oneself, and a queue where an admin decides."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.16 315)
+    primary-hover: oklch(0.46 0.15 315)
+    primary-active: oklch(0.42 0.14 315)
+    primary-foreground: oklch(0.985 0.003 315)
+    primary-subtle: oklch(0.95 0.03 315)
+    primary-subtle-foreground: oklch(0.38 0.12 315)
+    ring: oklch(0.6 0.16 315)
+    background: oklch(0.985 0.003 315)
+    background-subtle: oklch(0.967 0.005 315)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 315)
+    foreground: oklch(0.21 0.008 315)
+    foreground-muted: oklch(0.45 0.012 315)
+    foreground-subtle: oklch(0.51 0.012 315)
+    foreground-disabled: oklch(0.71 0.012 315)
+    foreground-inverse: oklch(0.985 0.003 315)
+    border: oklch(0.925 0.008 315)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 315)
+  darkColors:
+    primary: oklch(0.78 0.12 315)
+    primary-hover: oklch(0.83 0.09 315)
+    primary-active: oklch(0.87 0.07 315)
+    primary-foreground: oklch(0.16 0.006 315)
+    primary-subtle: oklch(0.28 0.06 315)
+    primary-subtle-foreground: oklch(0.9 0.06 315)
+    ring: oklch(0.72 0.13 315)
+    background: oklch(0.16 0.006 315)
+    background-subtle: oklch(0.19 0.007 315)
+    background-raised: oklch(0.21 0.008 315)
+    background-overlay: oklch(0.23 0.008 315)
+    background-inset: oklch(0.13 0.005 315)
+    foreground: oklch(0.95 0.005 315)
+    foreground-muted: oklch(0.75 0.01 315)
+    foreground-subtle: oklch(0.68 0.012 315)
+    foreground-disabled: oklch(0.45 0.01 315)
+    foreground-inverse: oklch(0.16 0.006 315)
+    border: oklch(0.3 0.01 315)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 315)
+  colorRoles:
+    primary:
+      usage: "The one accent. Primary action fill, the current nav entry, the focus ring, today on the calendar. Never a status and never a department."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: "Selected and current states on quiet surfaces — the current page, the person selected in the directory."
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "A request marked Approved, and nothing else."
+      pairsWith: foreground
+    warning:
+      usage: "A request Pending — waiting on an admin's decision."
+      pairsWith: foreground
+    error:
+      usage: "A request Rejected, a failed save, a destructive action."
+      pairsWith: foreground
+  typeScale:
+    steps:
+      display:
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1:
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2:
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3:
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 0.9375rem
+        lineHeight: 1.5
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+  radius:
+    sm: 0.5rem
+    md: 0.75rem
+    lg: 1rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px rgb(20 20 30 / 0.06)
+    md: 0 4px 12px rgb(20 20 30 / 0.08)
+    lg: 0 12px 32px rgb(20 20 30 / 0.14)
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice:
+    personality:
+      - warm
+      - discreet
+      - clear
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Request time off, Approve, Add person."
+      - Name the person and the dates; say who decides and when.
+      - Every empty state names the one next action.
+    avoid:
+      - "No exclamation marks, no \"Yay, time off!\" — an absence is not a celebration or a favour."
+      - Never show a reason for sick leave beyond its type.
+      - "No HR jargon (no \"FTE\", no \"human capital\", no \"resources\" for people)."
+    tone:
+      empty: "Say what this list will hold, then the one action that fills it."
+      loading: "Name what is loading — the team, the calendar — never a bare spinner."
+      error: State what did not save and the one thing that fixes it; keep what the person typed.
+      success: Confirm in past tense with the person and the dates.
+      destructive: Name the person or the request and whether it comes back.
+  principles:
+    - Every absence shows whose it is and its dates.
+    - "A field a person may not read is shown as withheld, never as empty."
+    - "Colour means a decision — approved, pending, rejected — or it is not used."
+    - The employee always knows who decides and when.
+env:
+  - key: GOOGLE_CLIENT_ID
+    description: "Client id of your Google Cloud OAuth app, for the Google connection."
+    required: false
+    secret: false
+  - key: GOOGLE_CLIENT_SECRET
+    description: "Client secret of your Google Cloud OAuth app, for the Google connection."
+    required: false
+  - key: ONBOARDING_DOC_TEMPLATE_ID
+    description: "Id of the Google Docs document copied as each new hire's welcome document."
+    required: false
+    secret: false
+tables:
+  - id: 1
+    name: employees
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        type: email
+        required: true
+      - id: 3
+        name: title
+        type: single-line-text
+      - id: 4
+        name: team
+        type: single-select
+        options:
+          - value: Engineering
+            color: "#8A46A7"
+          - value: Sales
+            color: "#8A46A7"
+          - value: Marketing
+            color: "#8A46A7"
+          - value: Operations
+            color: "#8A46A7"
+          - value: Finance
+            color: "#8A46A7"
+          - value: People
+            color: "#8A46A7"
+      - id: 5
+        name: start_date
+        type: date
+      - id: 6
+        name: manager
+        type: relationship
+        relatedTable: employees
+        relationType: many-to-one
+        displayField: name
+      - id: 7
+        name: photo
+        type: single-attachment
+      - id: 8
+        name: salary
+        type: currency
+        currency: EUR
+        precision: 0
+      - id: 9
+        name: created_at
+        type: created-at
+      - id: 10
+        name: account
+        type: user
+      - id: 11
+        name: allowance_days
+        type: integer
+        min: 0
+      - id: 12
+        name: days_taken
+        type: integer
+        min: 0
+      - id: 14
+        name: time_off_this_year
+        type: formula
+        formula: "days_taken || ' of ' || allowance_days || ' days taken'"
+        resultType: string
+      - id: 15
+        name: salary_label
+        type: formula
+        formula: "'€' || salary"
+        resultType: string
+    views:
+      - id: people_directory
+        name: Directory
+        sorts:
+          - field: name
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: salary
+          read:
+            - admin
+          write:
+            - admin
+        - field: salary_label
+          read:
+            - admin
+  - id: 2
+    name: time_off_requests
+    fields:
+      - id: 1
+        name: employee
+        type: relationship
+        relatedTable: employees
+        relationType: many-to-one
+        displayField: name
+      - id: 2
+        name: type
+        type: single-select
+        options:
+          - value: Vacation
+            color: "#767178"
+          - value: Remote work
+            color: "#767178"
+          - value: Sick leave
+            color: "#767178"
+          - value: Parental leave
+            color: "#767178"
+          - value: Other
+            color: "#767178"
+        default: Vacation
+      - id: 3
+        name: start_date
+        type: date
+        required: true
+      - id: 4
+        name: end_date
+        type: date
+        required: true
+      - id: 5
+        name: status
+        type: status
+        options:
+          - value: Pending
+            color: "#8A5700"
+          - value: Approved
+            color: "#187C49"
+          - value: Rejected
+            color: "#BA3535"
+        default: Pending
+      - id: 6
+        name: note
+        type: long-text
+      - id: 7
+        name: created_at
+        type: created-at
+      - id: 8
+        name: requester
+        type: created-by
+      - id: 9
+        name: decision_note
+        type: long-text
+      - id: 10
+        name: employee_name
+        type: lookup
+        relationshipField: employee
+        relatedField: name
+      - id: 11
+        name: days
+        type: integer
+        min: 0
+      - id: 12
+        name: queue_rank
+        type: formula
+        formula: "CASE WHEN status = 'Pending' THEN 0 ELSE 1 END"
+        resultType: number
+    views:
+      - id: request_queue
+        name: Requests
+        sorts:
+          - field: queue_rank
+            direction: asc
+          - field: start_date
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: note
+          read:
+            - admin
+          write:
+            - admin
+            - member
+        - field: decision_note
+          write:
+            - admin
+automations:
+  - name: approve-time-off
+    label: Time off — ask an admin to decide
+    description: "Match a new time-off request to its person, then ask an admin to decide and mark it Approved or Rejected."
+    enabled: true
+    trigger:
+      type: record
+      table: time_off_requests
+      events:
+        - create
+    actions:
+      - name: findEmployee
+        type: record
+        operator: list
+        props:
+          table: employees
+          filter:
+            conditions:
+              - field: account
+                operator: equals
+                value: "{{trigger.data.record.requester}}"
+          limit: 1
+      - name: fillRequest
+        type: record
+        operator: update
+        props:
+          table: time_off_requests
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            employee: "{{findEmployee.result.record.id}}"
+            days: "{{add (dateDiff trigger.data.record.end_date trigger.data.record.start_date) 1}}"
+      - name: askAdmins
+        type: approval
+        operator: request
+        props:
+          approvers: all-admins
+          message: "{{findEmployee.result.record.name}} asks for {{trigger.data.record.type}} from {{trigger.data.record.start_date}} to {{trigger.data.record.end_date}}. Approve?"
+          timeout: 7d
+          onTimeout: reject
+          onReject: continue
+      - name: recordDecision
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: approved
+              condition:
+                conditions:
+                  - field: "{{askAdmins.decision}}"
+                    operator: equals
+                    value: approved
+              actions:
+                - name: markApproved
+                  type: record
+                  operator: update
+                  props:
+                    table: time_off_requests
+                    filter:
+                      logic: and
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                        - field: status
+                          operator: equals
+                          value: Pending
+                    data:
+                      status: Approved
+            - name: rejected
+              actions:
+                - name: markRejected
+                  type: record
+                  operator: update
+                  props:
+                    table: time_off_requests
+                    filter:
+                      logic: and
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                        - field: status
+                          operator: equals
+                          value: Pending
+                    data:
+                      status: Rejected
+  - name: join-new-account-to-directory
+    label: New account — join it to its directory row
+    description: "When an account is created, write it on the directory row with its email, and make People-team members admins."
+    enabled: true
+    trigger:
+      type: auth
+      events:
+        - signUp
+    actions:
+      - name: findRow
+        type: record
+        operator: list
+        props:
+          table: employees
+          filter:
+            logic: and
+            conditions:
+              - field: email
+                operator: equals
+                value: "{{trigger.data.user.email}}"
+              - field: account
+                operator: isEmpty
+          limit: 1
+      - name: onlyWhenInDirectory
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{findRow.records}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: joinAccount
+        type: record
+        operator: update
+        props:
+          table: employees
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{findRow.result.record.id}}"
+          data:
+            account: "{{trigger.data.user.id}}"
+      - name: hrIsAdmin
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{findRow.result.record.team}}"
+                operator: equals
+                value: People
+          onFalse: stop
+      - name: grantAdmin
+        type: auth
+        operator: assignRole
+        props:
+          userId: "{{trigger.data.user.id}}"
+          role: admin
+  - name: record-to-google-doc
+    trigger:
+      type: record
+      table: employees
+      events:
+        - create
+    actions:
+      - name: copy
+        type: connection
+        operator: call
+        props:
+          connection: google
+          operation: copy-file
+          params:
+            fileId: $env.ONBOARDING_DOC_TEMPLATE_ID
+            name: "{{trigger.data.record.name}}"
+      - name: share
+        type: connection
+        operator: call
+        props:
+          connection: google
+          operation: share-file
+          params:
+            fileId: "{{steps.copy.data.id}}"
+            role: commenter
+            type: user
+            emailAddress: "{{trigger.data.record.email}}"
+forms:
+  - id: 1
+    name: add-person
+    title: Add person
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    submitTo:
+      table: employees
+    display:
+      submitLabel: Add person
+    onSuccess:
+      type: redirect
+      url: /
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: name
+        label: Name
+      - kind: table-field
+        column: email
+        label: Email
+      - kind: table-field
+        column: title
+        label: Role
+      - kind: table-field
+        column: team
+        label: Team
+      - kind: table-field
+        column: start_date
+        label: Since
+      - kind: table-field
+        column: salary
+        label: Salary
+      - kind: table-field
+        column: allowance_days
+        label: Time off per year (days)
+  - id: 2
+    name: request-time-off
+    title: Request time off
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: time_off_requests
+    display:
+      submitLabel: Send request
+    onSuccess:
+      type: redirect
+      url: /time-off
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: type
+        label: Type
+      - kind: table-field
+        column: start_date
+        label: From
+      - kind: table-field
+        column: end_date
+        label: To
+      - kind: table-field
+        column: note
+        label: Note for the approver
+pages:
+  - name: directory
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Directory · Meridian People
+      description: "Everyone at the company, by name, role and team."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: users
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian People
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Directory
+                        href: /
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/employees/records?limit=1
+                          valuePath: pagination.total
+                      - label: Time off
+                        href: /time-off
+                        icon: calendar
+                  - label: HR
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Requests
+                        href: /requests
+                        icon: inbox
+                        badge:
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                      - label: Overview
+                        href: /overview
+                        icon: chart-column
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Directory
+                        href: /
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/employees/records?limit=1
+                          valuePath: pagination.total
+                      - label: Time off
+                        href: /time-off
+                        icon: calendar
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Directory
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    visibility:
+                      roles:
+                        - admin
+                    content: Add person
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: add-person-dialog
+              - type: dialog
+                visibility:
+                  roles:
+                    - admin
+                props:
+                  id: add-person-dialog
+                  title: Add person
+                  description: They appear in the directory at once. Give them an account with sovrium admin create to let them sign in.
+                formRef: add-person
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: people-filter
+                    fields:
+                      - name: name
+                        label: Name
+                        kind: text
+                      - name: team
+                        label: Team
+                        kind: select
+                        options:
+                          - value: Engineering
+                            label: Engineering
+                          - value: Sales
+                            label: Sales
+                          - value: Marketing
+                            label: Marketing
+                          - value: Operations
+                            label: Operations
+                          - value: Finance
+                            label: Finance
+                          - value: People
+                            label: People
+                  - type: gallery
+                    dataSource:
+                      table: employees
+                      bindTo: people-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: name
+                          direction: asc
+                    gridColumns:
+                      mobile: 1
+                      sm: 2
+                      md: 3
+                      lg: 4
+                    galleryCard:
+                      onClick:
+                        action: openSheet
+                        component: person-detail
+                      children:
+                        - type: text
+                          element: h2
+                          props:
+                            className: "text-[14px] font-semibold text-foreground"
+                          content: $record.name
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-muted-foreground
+                          content: $record.title
+                        - type: text
+                          element: p
+                          props:
+                            className: "font-mono text-[11px] text-foreground-subtle"
+                          content: $record.team
+              - type: sheet
+                id: person-detail
+                drawerSide: right
+                drawerSize: md
+                canEdit: false
+                dataSource:
+                  table: employees
+                props:
+                  title: $record.name
+                recordFields:
+                  - name: name
+                    type: single-line-text
+                    label: Name
+                  - name: title
+                    type: single-line-text
+                    label: Role
+                  - name: team
+                    type: single-select
+                    label: Team
+                  - name: email
+                    type: email
+                    label: Email
+                  - name: manager
+                    type: relationship
+                    label: Reports to
+                  - name: start_date
+                    type: date
+                    label: Since
+                  - name: salary_label
+                    type: single-line-text
+                    label: Salary · visible to admins
+                  - name: time_off_this_year
+                    type: single-line-text
+                    label: Time off this year
+                related:
+                  - label: Requests
+                    table: time_off_requests
+                    field: employee
+                    columns:
+                      - field: type
+                        label: Type
+                      - field: start_date
+                        label: From
+                      - field: end_date
+                        label: To
+                      - field: status
+                        label: Decision
+                    sort:
+                      - field: start_date
+                        direction: desc
+                    emptyMessage: No time off requested yet.
+  - name: time-off
+    path: /time-off
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Time off · Meridian People
+      description: "Who is away this month, and the requests waiting on a decision."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: users
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian People
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Directory
+                        href: /
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/employees/records?limit=1
+                          valuePath: pagination.total
+                      - label: Time off
+                        href: /time-off
+                        icon: calendar
+                  - label: HR
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Requests
+                        href: /requests
+                        icon: inbox
+                        badge:
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                      - label: Overview
+                        href: /overview
+                        icon: chart-column
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Directory
+                        href: /
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/employees/records?limit=1
+                          valuePath: pagination.total
+                      - label: Time off
+                        href: /time-off
+                        icon: calendar
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Time off
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Request time off
+                    props:
+                      data-testid: request-time-off
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: request-time-off-dialog
+              - type: dialog
+                props:
+                  id: request-time-off-dialog
+                  title: Request time off
+                  description: "An admin decides, and the request shows on the calendar in amber until then. Days are counted in calendar days."
+                formRef: request-time-off
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Waiting on a decision
+                        dataSource:
+                          table: time_off_requests
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Pending
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Approved
+                        dataSource:
+                          table: time_off_requests
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Approved
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Calendar days approved
+                        dataSource:
+                          table: time_off_requests
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Approved
+                        kpiAggregate:
+                          function: sum
+                          field: days
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Rejected
+                        dataSource:
+                          table: time_off_requests
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Rejected
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: "Approved absences in green, requests waiting on a decision in amber. A rejected request is not an absence and is not drawn."
+                  - type: container
+                    props:
+                      className: flex items-start gap-4 max-lg:flex-col
+                    children:
+                      - type: container
+                        props:
+                          className: min-w-0 flex-1 max-lg:w-full
+                        children:
+                          - type: event-calendar
+                            dataSource:
+                              table: time_off_requests
+                              filter:
+                                - field: status
+                                  operator: in
+                                  value:
+                                    - Pending
+                                    - Approved
+                            dateField: start_date
+                            endDateField: end_date
+                            labelField: employee_name
+                            colorField: status
+                            defaultView: month
+                            calendarEvent:
+                              onEventClick:
+                                action: openSheet
+                                component: request-detail
+                      - type: container
+                        element: section
+                        props:
+                          className: "flex w-[290px] flex-none flex-col gap-2 max-lg:w-full"
+                          aria-label: Waiting on a decision
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                            content: Waiting on a decision
+                          - type: list
+                            dataSource:
+                              table: time_off_requests
+                              filter:
+                                - field: status
+                                  operator: eq
+                                  value: Pending
+                              sort:
+                                - field: start_date
+                                  direction: asc
+                            listDisplay:
+                              itemLayout: stacked
+                              emptyMessage: No request waits on a decision. New ones appear here until an admin decides.
+                              itemTemplate:
+                                title: $record.employee_name
+                                badge: Pending
+                                metadata:
+                                  - field: type
+                                    format: text
+                                  - field: start_date
+                                    format: short-date
+                                  - field: end_date
+                                    format: short-date
+                            classes:
+                              parts:
+                                item: gap-y-1
+              - type: sheet
+                id: request-detail
+                drawerSide: right
+                drawerSize: md
+                canEdit: false
+                dataSource:
+                  table: time_off_requests
+                props:
+                  title: $record.employee_name · $record.type
+                recordFields:
+                  - name: employee_name
+                    type: single-line-text
+                    label: Person
+                  - name: status
+                    type: status
+                    label: Decision
+                  - name: type
+                    type: single-select
+                    label: Type
+                  - name: start_date
+                    type: date
+                    label: From
+                  - name: end_date
+                    type: date
+                    label: To
+                  - name: days
+                    type: integer
+                    label: Calendar days
+                  - name: note
+                    type: long-text
+                    label: Note for the approver · visible to admins
+                  - name: decision_note
+                    type: long-text
+                    label: Reason for the decision
+  - name: requests
+    path: /requests
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Requests · Meridian People
+      description: "Every time-off request, the ones waiting on a decision first."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: users
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian People
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Directory
+                        href: /
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/employees/records?limit=1
+                          valuePath: pagination.total
+                      - label: Time off
+                        href: /time-off
+                        icon: calendar
+                  - label: HR
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Requests
+                        href: /requests
+                        icon: inbox
+                        badge:
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                      - label: Overview
+                        href: /overview
+                        icon: chart-column
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Directory
+                        href: /
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/employees/records?limit=1
+                          valuePath: pagination.total
+                      - label: Time off
+                        href: /time-off
+                        icon: calendar
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Requests
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: requests-filter
+                    fields:
+                      - name: employee_name
+                        label: Person
+                        kind: text
+                      - name: status
+                        label: Decision
+                        kind: select
+                        options:
+                          - value: Pending
+                            label: Pending
+                          - value: Approved
+                            label: Approved
+                          - value: Rejected
+                            label: Rejected
+                      - name: type
+                        label: Type
+                        kind: select
+                        options:
+                          - value: Vacation
+                            label: Vacation
+                          - value: Remote work
+                            label: Remote work
+                          - value: Sick leave
+                            label: Sick leave
+                          - value: Parental leave
+                            label: Parental leave
+                          - value: Other
+                            label: Other
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: request-queue
+                    dataSource:
+                      table: time_off_requests
+                      view: request_queue
+                      bindTo: requests-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: employee_name
+                        label: Person
+                      - field: type
+                        label: Type
+                      - field: start_date
+                        label: From
+                        format: short-date
+                      - field: end_date
+                        label: To
+                        format: short-date
+                      - field: days
+                        label: Days
+                      - field: status
+                        label: Decision
+                      - type: actions
+                        actions:
+                          - label: Approve
+                            icon: check
+                            visibleWhen:
+                              field: status
+                              eq: Pending
+                            action:
+                              type: fetch
+                              url: /api/tables/time_off_requests/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  status: Approved
+                              onSuccess:
+                                type: toast
+                                message: Request approved
+                                variant: success
+                                refetch: request-queue
+                          - label: Reject
+                            icon: x
+                            variant: ghost
+                            visibleWhen:
+                              field: status
+                              eq: Pending
+                            confirm: Reject this request? Open it afterwards to write the reason.
+                            action:
+                              type: fetch
+                              url: /api/tables/time_off_requests/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  status: Rejected
+                              onSuccess:
+                                type: toast
+                                message: Request rejected
+                                variant: success
+                                refetch: request-queue
+                    onRowClick:
+                      action: openSheet
+                      component: request-decision
+                    pagination:
+                      pageSize: 25
+                    emptyMessage: Nothing waits on you. Time-off requests from the team appear here until an admin decides.
+                  - type: text
+                    element: h2
+                    props:
+                      className: "pt-3 font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                    content: Approval runs waiting on you
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: approval-runs
+                    dataSource:
+                      system:
+                        endpoint: /api/automations/approvals
+                        rowsKey: approvals
+                        idKey: approvalId
+                        query:
+                          status: pending
+                    columns:
+                      - field: message
+                        label: Request
+                      - field: requestedAt
+                        label: Asked
+                        format: relative-date
+                      - field: expiresAt
+                        label: Rejected automatically
+                        format: short-date
+                      - type: actions
+                        actions:
+                          - label: Approve
+                            icon: check
+                            action:
+                              type: fetch
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/approve
+                              method: POST
+                              onSuccess:
+                                type: toast
+                                message: Approved — the request is marked Approved
+                                variant: success
+                                refetch:
+                                  - approval-runs
+                                  - request-queue
+                          - label: Reject
+                            icon: x
+                            variant: ghost
+                            confirm: Reject this request? Open it afterwards to write the reason.
+                            action:
+                              type: fetch
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/reject
+                              method: POST
+                              onSuccess:
+                                type: toast
+                                message: Request rejected
+                                variant: success
+                                refetch:
+                                  - approval-runs
+                                  - request-queue
+                    emptyMessage: No approval run waits on you. A request filed in the app appears here until an admin decides.
+              - type: sheet
+                id: request-decision
+                drawerSide: right
+                drawerSize: md
+                canEdit: true
+                dataSource:
+                  table: time_off_requests
+                props:
+                  title: $record.employee_name · $record.type
+                recordFields:
+                  - name: employee_name
+                    type: single-line-text
+                    label: Person
+                  - name: type
+                    type: single-select
+                    label: Type
+                  - name: start_date
+                    type: date
+                    label: From
+                  - name: end_date
+                    type: date
+                    label: To
+                  - name: note
+                    type: long-text
+                    label: Note for the approver
+                  - name: status
+                    type: status
+                    label: Decision
+                  - name: decision_note
+                    type: long-text
+                    label: Reason for the decision
+  - name: overview
+    path: /overview
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: HR overview · Meridian People
+      description: "Headcount by team, and where time off stands."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: users
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian People
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Directory
+                        href: /
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/employees/records?limit=1
+                          valuePath: pagination.total
+                      - label: Time off
+                        href: /time-off
+                        icon: calendar
+                  - label: HR
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Requests
+                        href: /requests
+                        icon: inbox
+                        badge:
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                      - label: Overview
+                        href: /overview
+                        icon: chart-column
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Directory
+                        href: /
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/employees/records?limit=1
+                          valuePath: pagination.total
+                      - label: Time off
+                        href: /time-off
+                        icon: calendar
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: HR overview
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Headcount
+                        dataSource:
+                          table: employees
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Waiting on a decision
+                        dataSource:
+                          table: time_off_requests
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Pending
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Approved requests
+                        dataSource:
+                          table: time_off_requests
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Approved
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Calendar days approved
+                        dataSource:
+                          table: time_off_requests
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Approved
+                        kpiAggregate:
+                          function: sum
+                          field: days
+                        kpiFormat:
+                          type: number
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 items-start gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          className: flex min-w-0 flex-col gap-2
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: "text-[15px] font-semibold text-foreground"
+                            content: Headcount by team
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: employees
+                            chartAggregate:
+                              function: count
+                              groupBy: team
+                              order: option
+                      - type: container
+                        element: section
+                        props:
+                          className: flex min-w-0 flex-col gap-2
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: "text-[15px] font-semibold text-foreground"
+                            content: Approved days by type
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: time_off_requests
+                              filter:
+                                - field: status
+                                  operator: eq
+                                  value: Approved
+                            chartAggregate:
+                              function: sum
+                              field: days
+                              groupBy: type
+                              order: option
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Meridian People
+      description: Sign in to Meridian People.
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: users
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian People
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+badge:
+  placement: footer
+connections:
+  - name: google
+    type: oauth2
+    label: Google
+    description: "Google APIs, connected with OAuth"
+    props:
+      provider: google
+      clientId: $env.GOOGLE_CLIENT_ID
+      clientSecret: $env.GOOGLE_CLIENT_SECRET
+      scopes:
+        - https://www.googleapis.com/auth/calendar.events
+        - https://www.googleapis.com/auth/drive.file
+        - https://www.googleapis.com/auth/gmail.send
+        - https://www.googleapis.com/auth/gmail.readonly
+        - https://www.googleapis.com/auth/spreadsheets
+      pkce: S256
+      extraAuthParams:
+        access_type: offline
+        prompt: consent
+    baseUrl: https://www.googleapis.com
+    operations:
+      - name: list-events
+        method: GET
+        path: "/calendar/v3/calendars/{calendarId}/events"
+        summary: List the events of a calendar
+        params:
+          calendarId:
+            in: path
+            type: string
+            required: true
+            description: primary for yours
+          timeMin:
+            in: query
+            type: string
+            format: date-time
+          timeMax:
+            in: query
+            type: string
+            format: date-time
+          singleEvents:
+            in: query
+            type: boolean
+          orderBy:
+            in: query
+            type: string
+            enum:
+              - startTime
+              - updated
+          pageToken:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: items
+      - name: create-event
+        method: POST
+        path: "/calendar/v3/calendars/{calendarId}/events"
+        summary: Create an event in a calendar
+        params:
+          calendarId:
+            in: path
+            type: string
+            required: true
+          summary:
+            in: body
+            type: string
+          description:
+            in: body
+            type: string
+          start:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          end:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          attendees:
+            in: body
+            type: array
+            description: "Items { email }"
+      - name: list-files
+        method: GET
+        path: /drive/v3/files
+        summary: List or search the Drive files the app can see
+        params:
+          q:
+            in: query
+            type: string
+            description: Drive search query
+          pageSize:
+            in: query
+            type: integer
+          pageToken:
+            in: query
+            type: string
+          fields:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: files
+      - name: create-file
+        method: POST
+        path: /drive/v3/files
+        summary: "Create a Drive file from its metadata, such as an empty Google Docs document"
+        params:
+          name:
+            in: body
+            type: string
+            required: true
+          mimeType:
+            in: body
+            type: string
+            description: application/vnd.google-apps.document for a Google Docs document
+          parents:
+            in: body
+            type: array
+            items:
+              type: string
+            description: Folder ids
+          description:
+            in: body
+            type: string
+      - name: copy-file
+        method: POST
+        path: "/drive/v3/files/{fileId}/copy"
+        summary: "Copy a Drive file, for example a template document, under a new name"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          name:
+            in: body
+            type: string
+          parents:
+            in: body
+            type: array
+            items:
+              type: string
+            description: Folder ids
+      - name: share-file
+        method: POST
+        path: "/drive/v3/files/{fileId}/permissions"
+        summary: "Share a Drive file with a person, a group, a domain or anyone with the link"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          role:
+            in: body
+            type: string
+            required: true
+            enum:
+              - reader
+              - commenter
+              - writer
+              - fileOrganizer
+              - organizer
+              - owner
+          type:
+            in: body
+            type: string
+            required: true
+            enum:
+              - user
+              - group
+              - domain
+              - anyone
+          emailAddress:
+            in: body
+            type: string
+            format: email
+          domain:
+            in: body
+            type: string
+          sendNotificationEmail:
+            in: query
+            type: boolean
+      - name: upload-file
+        method: POST
+        path: /upload/drive/v3/files?uploadType=multipart
+        summary: "Upload a file's bytes to Drive with its name, type and folder, in one request"
+        params:
+          name:
+            in: body
+            type: string
+            required: true
+          mimeType:
+            in: body
+            type: string
+            required: true
+            description: "Media type of the file, such as application/pdf"
+          parents:
+            in: body
+            type: array
+            required: true
+            items:
+              type: string
+            description: "Folder ids; pass [\"root\"] for the top of My Drive"
+          file:
+            in: body
+            type: string
+            required: true
+            description: "The file to upload: a storage key, a data: URI or an https:// URL"
+        body:
+          kind: multipart-related
+          parts:
+            - contentType: application/json; charset=UTF-8
+              content: "{\"name\": {{params.name}}, \"mimeType\": {{params.mimeType}}, \"parents\": {{params.parents}}}"
+            - contentType: "{{params.mimeType}}"
+              file: "{{params.file}}"
+      - name: export-file
+        method: GET
+        path: "/drive/v3/files/{fileId}/export"
+        summary: "Read a Google Docs, Sheets or Slides file converted to another format"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          mimeType:
+            in: query
+            type: string
+            required: true
+            description: "text/plain or text/html for a document, text/csv for a sheet"
+      - name: list-messages
+        method: GET
+        path: "/gmail/v1/users/{userId}/messages"
+        summary: "List the messages of the connected Gmail account, optionally matching a search"
+        params:
+          userId:
+            in: path
+            type: string
+            required: true
+            description: me for the account
+          q:
+            in: query
+            type: string
+            description: "Gmail search, as typed in the search box"
+          maxResults:
+            in: query
+            type: integer
+          pageToken:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: messages
+      - name: send-email
+        method: POST
+        path: "/gmail/v1/users/{userId}/messages/send"
+        summary: Send an email from the connected Gmail account
+        params:
+          userId:
+            in: path
+            type: string
+            required: true
+            description: me for the account
+          raw:
+            in: body
+            type: string
+            required: true
+            description: "The whole RFC 2822 message, base64url-encoded"

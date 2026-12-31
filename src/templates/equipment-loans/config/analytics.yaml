@@ -1,0 +1,4 @@
+# Counts the visits of each page, on this server, with no cookie and no
+# outside service: an admin reads them in the console's Analytics page.
+excludedPaths:
+  - /api/*

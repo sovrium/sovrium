@@ -1,0 +1,9 @@
+{
+  "tokenSetOrder": [
+    "base/options",
+    "base/sizing",
+    "core/shadows",
+    "themes/light",
+    "themes/dark"
+  ]
+}

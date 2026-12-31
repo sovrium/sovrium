@@ -1,0 +1,1677 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "faultMatrix": {
+    "viewports": ["desktop"],
+    "schemes": ["light"]
+  },
+  "scenarios": [
+    {
+      "id": "exercise-console-cells",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "setup": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/admin/automations/minute-tick/pause",
+            "body": {},
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/tables/specimens/records",
+            "body": {
+              "fields": {
+                "title": "Created by the capture run"
+              }
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/contact/submissions",
+            "body": {
+              "name": "Visitor",
+              "email": "visitor@example.com",
+              "message": "Hello from the capture run."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/auth/admin/create-user",
+            "body": {
+              "email": "fresh@ks.local",
+              "password": "capture-fresh-pw-1",
+              "name": "Fresh One",
+              "role": "member"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/automations/inbound-hook/webhook",
+            "body": {
+              "ping": true
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "testId": "welcome-pulse-tokensExpired"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "six-cells-lit",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "public-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "landing",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/notes"
+          }
+        },
+        {
+          "shot": {
+            "state": "notes-index",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/notes/data"
+          }
+        },
+        {
+          "shot": {
+            "state": "notes-article",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/members"
+          }
+        },
+        {
+          "waitForUrl": {
+            "match": "**/sign-in**"
+          }
+        },
+        {
+          "shot": {
+            "state": "members-redirects-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/old-landing"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirect-301-lands-home",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/accept-invitation?token=not-a-real-token"
+          }
+        },
+        {
+          "shot": {
+            "state": "invitation-invalid-token",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "public-pages-french",
+      "as": "anonymous",
+      "context": {
+        "locale": "fr-FR"
+      },
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/fr/"
+          }
+        },
+        {
+          "shot": {
+            "state": "landing-fr",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-form",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "form[data-form-name=contact] button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-field-error], [aria-invalid=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "empty-submit",
+            "mode": "full"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[name=name]"
+            },
+            "value": "Visitor One"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[name=email]"
+            },
+            "value": "not-an-email"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "textarea[name=message]"
+            },
+            "value": "Hello from the capture run."
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "form[data-form-name=contact] button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "bad-email",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-form-submit",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[name=name]"
+            },
+            "value": "Visitor Two"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[name=email]"
+            },
+            "value": "visitor.two@example.com"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "textarea[name=message]"
+            },
+            "value": "A message with a file."
+          }
+        },
+        {
+          "upload": {
+            "target": {
+              "css": "input[type=file][name=attachment]"
+            },
+            "file": {
+              "name": "note.png",
+              "synth": "png"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "form[data-form-name=contact] button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitForAny": {
+            "targets": [
+              {
+                "css": "[data-sonner-toaster] [data-toast]"
+              },
+              {
+                "css": "[data-form-success-message]"
+              }
+            ],
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "submitted",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-validation",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/signup"
+          }
+        },
+        {
+          "shot": {
+            "state": "form",
+            "mode": "full"
+          }
+        },
+        {
+          "check": {
+            "target": {
+              "css": "input[name=for_work]:visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "form button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-field-error], [aria-invalid=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "required-when-and-consent",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-area",
+      "as": "member",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/members"
+          }
+        },
+        {
+          "shot": {
+            "state": "members",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[data-component-type=button]:has-text('Request a change'):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "request-dialog",
+            "mode": "viewport"
+          }
+        },
+        {
+          "use": "closeOverlays"
+        },
+        {
+          "goto": {
+            "path": "/operators",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "operators-404-for-member",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/_admin",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "console-404-for-member",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-request-submit",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/members"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[data-component-type=button]:has-text('Request a change'):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=dialog] button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "request-empty-submit",
+            "mode": "viewport"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[role=dialog] input[name=title]"
+            },
+            "value": "A change asked from the member area"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=dialog] button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            },
+            "state": "hidden"
+          }
+        },
+        {
+          "shot": {
+            "state": "request-submitted",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "operators-admin",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/operators"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-interactive",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/interactive"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[data-theme-toggle]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "theme-toggled",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-form-controls",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/form-controls/1"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-component-type=combobox] input, [data-component-type=combobox] button"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "combobox-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "use": "closeOverlays"
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-component-type=date-picker] button:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "date-picker-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "use": "closeOverlays"
+        }
+      ]
+    },
+    {
+      "id": "kit-data",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/data"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-layout",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/layout"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-content",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/content"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-display",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/display/1"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "text": "Show advanced settings"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "collapsible-open",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-navigation",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/navigation"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-component-type=dropdown-menu] button:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "dropdown-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "use": "closeOverlays"
+        }
+      ]
+    },
+    {
+      "id": "kit-overlays",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/overlays"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "Delete specimen"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "alert-dialog-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=alertdialog] button:has-text('Cancel')"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog]"
+            },
+            "state": "hidden"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "About"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-slot=dialog-content]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "dialog-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "use": "closeOverlays"
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "Open sheet"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-slot=sheet-content]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "sheet-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "use": "closeOverlays"
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "Open drawer"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-slot=drawer-popup]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "drawer-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "use": "closeOverlays"
+        },
+        {
+          "hover": {
+            "target": {
+              "css": "[data-component-type=tooltip] button:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "tooltip-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "Quick add"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "popover-open",
+            "mode": "viewport"
+          }
+        },
+        {
+          "use": "closeOverlays"
+        }
+      ]
+    },
+    {
+      "id": "kit-feedback",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/feedback"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-structural",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/structural"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-specialty",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/specialty/1"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-ai",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/ai"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-data-member",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/data"
+          }
+        },
+        {
+          "shot": {
+            "state": "member-view",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/kit/form-controls/1"
+          }
+        },
+        {
+          "shot": {
+            "state": "member-form-controls",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-data-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/kit/data"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty-tables",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-upload",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/files/system"
+          }
+        },
+        {
+          "upload": {
+            "target": {
+              "css": "#admin-bucket-upload-input"
+            },
+            "file": {
+              "name": "capture.png",
+              "synth": "png"
+            }
+          }
+        },
+        {
+          "waitForAny": {
+            "targets": [
+              {
+                "css": "[data-sonner-toaster] [data-toast]"
+              },
+              {
+                "css": "[data-form-success-message]"
+              }
+            ],
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "uploaded",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-automations-run-detail",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/runs"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[aria-label='Actions for specimen-created-fails']:visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "menuitem",
+              "name": "View run"
+            }
+          }
+        },
+        {
+          "waitForUrl": {
+            "match": "**/runs/*"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "testId": "run-step"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "failed-run",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/_admin/runs/00000000-0000-0000-0000-000000000000",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "unknown-run",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      }
+    },
+    {
+      "id": "console-automations-run-detail-mobile",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["mobile"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/runs"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "#admin-surface-content tbody tr[data-slot=table-row]:has-text('specimen-created-fails') td:first-child:visible"
+            }
+          }
+        },
+        {
+          "waitForUrl": {
+            "match": "**/runs/*"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "testId": "run-step"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "failed-run",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/_admin/runs/00000000-0000-0000-0000-000000000000",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "unknown-run",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-specimens-grid",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/records/specimens"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "page-1",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[aria-label='Next page']:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "page-2",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/_admin/records/specimens?record=1&drawer=record-detail-drawer"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-slot=sheet-content]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "drawer-every-field-type",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-private-bucket",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/files/private"
+          }
+        },
+        {
+          "shot": {
+            "state": "usage-and-files",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[aria-label='Actions for brief.pdf']:visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "menuitem",
+              "name": "Delete"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "delete-confirm",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=alertdialog] button:has-text('Cancel'):visible"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-links-and-connections",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/links/launch"
+          }
+        },
+        {
+          "shot": {
+            "state": "link-detail",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/_admin/connections"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[aria-label='Actions for expired-mock']:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "expired-row-menu",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "menuitem",
+              "name": "Disconnect"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "disconnect-confirm",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=alertdialog] button:has-text('Cancel'):visible"
+            }
+          }
+        },
+        {
+          "goto": {
+            "path": "/_admin/conversations/specimen-helper"
+          }
+        },
+        {
+          "shot": {
+            "state": "agent-conversations",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/_admin/templates/templates/invoice.html"
+          }
+        },
+        {
+          "shot": {
+            "state": "template-preview",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-action-retry-run",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/runs"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[aria-label='Actions for specimen-created-fails']:visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "menuitem",
+              "name": "View run"
+            }
+          }
+        },
+        {
+          "waitForUrl": {
+            "match": "**/runs/*"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "Retry"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=alertdialog] button:has-text('Retry'):visible"
+            }
+          }
+        },
+        {
+          "waitForAny": {
+            "targets": [
+              {
+                "css": "[data-sonner-toaster] [data-toast]"
+              },
+              {
+                "css": "[data-form-success-message]"
+              }
+            ],
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "after-retry",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-action-ban-destructive",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/users"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[aria-label='Actions for banned@ks.local']:visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "menuitem",
+              "name": "Ban"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "ban-confirm",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "Confirm ban"
+            }
+          }
+        },
+        {
+          "waitForAny": {
+            "targets": [
+              {
+                "css": "[data-sonner-toaster] [data-toast]"
+              },
+              {
+                "css": "[data-form-success-message]"
+              }
+            ],
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "after-ban",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-action-disconnect-destructive",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/connections"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[aria-label='Actions for expired-mock']:visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "menuitem",
+              "name": "Disconnect"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "Disconnect"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog]"
+            },
+            "state": "hidden"
+          }
+        },
+        {
+          "shot": {
+            "state": "after-disconnect",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-fault-run-detail",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/runs"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[aria-label='Actions for specimen-created-fails']:visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "menuitem",
+              "name": "View run"
+            }
+          }
+        },
+        {
+          "waitForUrl": {
+            "match": "**/runs/*"
+          }
+        },
+        {
+          "intercept": {
+            "match": "**/api/admin/automations/runs/*/retry",
+            "method": "POST",
+            "status": 500,
+            "body": {
+              "error": "Internal error"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "button",
+              "name": "Retry"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=alertdialog] button:has-text('Retry'):visible"
+            }
+          }
+        },
+        {
+          "waitForAny": {
+            "targets": [
+              {
+                "css": "[data-sonner-toaster] [data-toast]"
+              },
+              {
+                "css": "[data-form-success-message]"
+              }
+            ],
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "retry-failed-toast",
+            "mode": "viewport",
+            "fault": "retry-500"
+          }
+        }
+      ]
+    }
+  ]
+}

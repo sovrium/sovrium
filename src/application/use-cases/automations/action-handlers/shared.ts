@@ -1,0 +1,382 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import type { RecordEventChannel } from '../run/record-event-channel'
+import type { RunWriteJournal } from '../run/run-write-journal'
+import type { ExecutedStep, NestedStepRuns, StepRequirements } from '../run/types'
+import type { WriteOnlyInheritance } from '../run/write-only-values'
+import type { LoopScope } from './loop-scope'
+import type { OrganizationsRead } from './organizations-read'
+import type { ParkedStepCell } from './parked-step-files'
+import type { RunCallerFacts } from './record/run-caller-facts'
+import type { ContainerResume, RunPark } from './run-park'
+import type { RunWrittenFiles } from './run-written-files'
+import type { OutcomeFlags, StepCallSite, UnconfiguredConnection } from './step-outcome-flags'
+import type { TemplateRenderer } from '@/application/ports/services/template-engine'
+import type { App } from '@/domain/models/app'
+import type { ActionFailureFacts } from '@/domain/models/app/agents/agent-action-failure-service'
+import type { MailOrigin } from '@/domain/models/app/automations/mail-origin-service'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
+import type { StepRead } from '@/domain/models/app/automations/step-read-service'
+import type { Trigger } from '@/domain/models/app/automations/trigger'
+import type { Effect } from 'effect'
+
+/** One log entry a step wrote — see {@link ActionOutcome.logs}. */
+export interface StepLogEntry {
+  readonly level: 'debug' | 'info' | 'warn' | 'error'
+  readonly message: string
+}
+
+/**
+ * Outcome of executing a single automation action. `error` is unredacted (the
+ * caller redacts before persisting); `output` is what later steps read as
+ * `{{<name>.*}}`. `responseOverride` shapes the synchronous trigger response
+ * without polluting `output` (`webhook/response`, `flow/stop`); never persisted.
+ * A failure's facts (`refusedWrite`, `requestFailure`) are all an agent may be told.
+ */
+export type { UnconfiguredConnection } from './step-outcome-flags'
+
+export interface ActionOutcome extends ActionFailureFacts, OutcomeFlags {
+  readonly status: 'success' | 'failure' | 'filtered'
+  readonly error?: string
+  /**
+   * Set, with `status: 'filtered'`, when the action needs a connection whose
+   * `$env.` credential is not set: the run halts and is recorded SKIPPED with
+   * `error` as its reason — never retried, never alerted, never a failure.
+   */
+  readonly unconfigured?: UnconfiguredConnection
+  readonly output?: Record<string, unknown>
+  /**
+   * Whether a FAILED outcome is worth another attempt under a `retry` policy,
+   * when the handler knows: `false` for a refusal that answers the same way on
+   * every try. Absent, the retry loop classifies by `output.response.status`.
+   */
+  readonly retryable?: boolean
+  /**
+   * `context.log` entries a code action wrote, in call order. Kept OFF
+   * `output` so a log never reaches step chaining or the trigger response;
+   * persisted on the step (redacted) and read back by the runs API.
+   */
+  readonly logs?: readonly StepLogEntry[]
+  readonly responseOverride?: Readonly<Record<string, unknown>>
+  /**
+   * Set by `automation:return` (and `flow/stop`): the payload handed back to an
+   * `automation:call` caller as `steps.{name}.result`. Present, the run skips
+   * its remaining actions (early exit). Kept off `output`, which merges into
+   * `lastOutput`, so the payload does not pollute the parent's `output`.
+   */
+  readonly returnData?: Readonly<Record<string, unknown>>
+  /**
+   * Set by `approval/request`: the run SUSPENDS as `waiting-approval` after this
+   * step, every later action withheld until the request is resolved. Unlike an
+   * early `return`, a paused run is resumable.
+   */
+  readonly pause?: boolean
+  /** Set by a wait longer than a minute: the run PARKS as `waiting-delay` (`run-park.ts`). */
+  readonly park?: RunPark
+  /** Set when a resumed container finds its configuration changed: the run is cancelled, why. */
+  readonly cancelRun?: string
+  /**
+   * What the action read as it ran, when its handler can tell more precisely
+   * than its declaration: the records an agent's tool calls named. Kept OFF
+   * `output`; persisted on the step and read by the erasure index.
+   */
+  readonly reads?: readonly StepRead[]
+  /** Set by `path` and `loop`: their nested actions' outputs by step name (`{{<step>.*}}`). */
+  readonly nestedOutputs?: Readonly<Record<string, Record<string, unknown>>>
+  /** Set by `path` and `loop`: the steps they ran, recorded like top-level ones. */
+  readonly nestedSteps?: NestedStepRuns
+  /** Set by `path` and `loop`: how many nested `continueOnError` failures they tolerated. */
+  readonly toleratedFailures?: number
+  /** An error `flow/stop`'s message, carried up through paths and loops: the run ends `failure`. */
+  readonly stopError?: string
+}
+
+/**
+ * Identity of the running automation, threaded into every handler call.
+ *
+ * `id` is the `system.automation_definitions.id` UUID — required by handlers
+ * whose writes target tables FK'd to that row (e.g. `state`, `digest`). The
+ * runtime resolves `id` lazily via `AutomationRepository` (`run-automation.ts`).
+ *
+ * `userId` is the `auth.users.id` of the user who triggered the automation
+ * (via webhook session, manual trigger, etc.). Required by handlers that
+ * resolve per-user state (e.g. OAuth2 token lookup in `http/request`).
+ * Undefined when no caller user exists (a webhook without a session, a schedule, a record
+ * event). An automation called from a hand-started run is attributed to its starter.
+ *
+ * `runId` is the in-flight run's id (the `approval/request` handler links its
+ * pending row to it); undefined when no run row was persisted. `confidential`: the run keeps
+ * none of its values once it ends. `runAs`: the account it acts as (`run/run-as-account.ts`).
+ */
+export interface AutomationContext {
+  readonly name: string
+  readonly id: string
+  readonly userId?: string
+  readonly runId?: string
+  /** A person started the run by hand: `userId`, or a visitor (`ExecuteAutomationRunInput`). */
+  readonly startedByHand?: true
+  readonly startedAsGuest?: true
+  readonly shownToPresser?: true // the system's run, its answer read by who pressed (`starter-answer.ts`)
+  readonly writeOnly?: WriteOnlyInheritance // inherited down `automation/call` (`run/write-only-values`)
+  readonly writtenFiles?: RunWrittenFiles // files this run stored (`run-written-files.ts`)
+  readonly readFiles?: RunWrittenFiles // and read from its starter's records
+  readonly readOrganizations?: OrganizationsRead // the customers whose records this run read
+  readonly parkedStep?: ParkedStepCell // a browser step's reading across its pause
+  readonly trigger?: Trigger // what a parked step's timer closes the run by
+  readonly confidential?: true
+  readonly runAs?: { readonly address: string; readonly userId: string }
+  readonly mailOrigin?: MailOrigin // received mail started this run's chain (`mail-origin-service.ts`)
+  readonly callerFacts?: RunCallerFacts // its caller as the run read them (`record/run-caller-facts.ts`)
+  readonly readsMasked?: true // a read model's run: a `mask` value is read as its reader reads it
+  readonly fedReads?: RunReads // what the run that fed it had read (`run/run-refs-hand-over.ts`)
+}
+
+/**
+ * Mid-run context surfaced to handlers that read prior step outputs or the raw
+ * trigger payload. Optional on the handler signature; the runtime always passes it.
+ */
+export interface ActionRunContext extends StepCallSite {
+  /** Mask a value as the run's step records are masked (`maskRunSecrets`), before it is stored. */
+  readonly maskForReaders?: <T>(value: T) => T
+  /** The values {@link maskForReaders} paints over: what a run this step starts in process is handed. */
+  readonly readerMaskValues?: () => readonly string[]
+  /** What the run has read so far, as refs: a run this step starts in process is indexed against it. */
+  readonly readsSoFar?: () => Promise<RunReads>
+  /**
+   * The step's props as its record keeps them, when they differ from the props
+   * it runs with: rendered from listed values already `***`. What a handler
+   * stores for readers (an approval's message) is taken from here.
+   */
+  readonly recordedProps?: Readonly<Record<string, unknown>>
+  /** The context a nested action's record is rendered from (`run/recorded-view.ts`). */
+  readonly recordedView?: RecordedView
+  readonly holdsUnkept?: boolean | undefined // `StepContext.holdsUnkept`
+  /** Outputs of all previously-executed steps, keyed by step name. */
+  readonly previousSteps: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  /**
+   * Raw trigger payload as built by the entry-point handler (webhook /
+   * manual / cron / record). Surfaced to the code action so its sandbox
+   * can expose a flattened `trigger.data` view (for webhook triggers,
+   * `context.trigger.data === triggerData.body`).
+   */
+  readonly triggerData: Readonly<Record<string, unknown>>
+  /**
+   * Raw, pre-template-substitution action object. The code handler uses
+   * this to re-resolve `inputData` against its custom context (where
+   * `{{steps.X.Y}}` and `{{trigger.data.X}}` see the flattened shape).
+   */
+  readonly rawAction: Readonly<Record<string, unknown>>
+  /**
+   * The action's props AS AUTHORED, ready for the template pass: `$env.X`
+   * (and a named template's `$name`) references are values the pass inserts
+   * without parsing (`{{$env.NAME}}`, `{{$vars.name}}`), and no `{{...}}` is
+   * filled in yet. A handler that renders its own props (loop, path, code's
+   * `inputData`, the raw-props readers) reads this through
+   * `authoredActionProps`, so it renders the configuration as written exactly
+   * once. When {@link propsFinal} is set it holds the final props as given.
+   */
+  readonly authoredProps?: Readonly<Record<string, unknown>>
+  /**
+   * Set when the props are values another step handed over — a code action's
+   * `context.actions.<type>.<operator>(props)` call, an item a loop filled in,
+   * a branch action its path resolved. Such props are FINAL: a handler uses
+   * them as given and never renders them as a template again, so template
+   * text a caller sent stays text — except, with {@link handlerFills}, the props
+   * a handler fills itself, which a `path` or a `loop` kept as written.
+   */
+  readonly propsFinal?: true
+  readonly handlerFills?: true // see `RenderedActionProps.handlerFills`
+  /**
+   * A named template's variables (its declared defaults under the caller's
+   * `vars`), read by the `{{$vars.name}}` references its authored body holds.
+   * Absent outside a template.
+   */
+  readonly templateVars?: Readonly<Record<string, unknown>>
+  /** Resolved env lookup for `$env.X` substitution + sandbox `context.env`. */
+  readonly envLookup: Readonly<Record<string, string>>
+  /** The process environment the run started with: the operator switches a handler reads. */
+  readonly env?: Readonly<Record<string, string | undefined>>
+  /** The `TemplateEngine` port's engine, for a handler rendering its own props (`resolveOwnProp`). */
+  readonly templates: TemplateRenderer
+  /**
+   * Invoke a reusable action template declared at `app.actions[]` by name —
+   * the code sandbox's `context.actions.ref('<name>', vars)`. `vars` are
+   * shallow-merged over the declared variable defaults, the action dispatched
+   * through the top-level handler pipeline, and its `output` returned; a
+   * template cycle rejects with a descriptive error.
+   */
+  readonly invokeTemplate?: (
+    name: string,
+    vars?: Readonly<Record<string, unknown>>
+  ) => Promise<unknown>
+
+  /**
+   * Invoke a native action directly — the code sandbox's
+   * `context.actions.<actionType>.<operator>(props)`. The `props` are final
+   * (see {@link propsFinal}); resolves with the handler's `output`. Threads
+   * `invokeTemplate`'s cycle-detection stack.
+   */
+  readonly invokeNativeAction?: (
+    type: string,
+    operator: string,
+    props?: Readonly<Record<string, unknown>>
+  ) => Promise<unknown>
+
+  /**
+   * Invoke another automation by name (the `automation:call` action's
+   * runtime). Resolves the target in `app.automations[]`, validates the
+   * caller's `inputData` against the target's `automation-call` trigger
+   * `inputSchema` (if declared), enforces the recursion-depth / cycle
+   * guard, runs the target through the shared engine loop with
+   * `{ trigger: { input, caller, depth } }` as trigger data, and resolves
+   * with the callee's `automation:return` payload wrapped as `{ result }`
+   * (an empty `result: {}` when the callee declared no `return` action).
+   *
+   * `mode: 'async'` fires the callee fire-and-forget and resolves
+   * immediately with `{ result: {} }`. Rejects (→ the `automation:call`
+   * step records a failure) when the target is missing, the inputSchema
+   * validation fails, or the depth/cycle guard trips. Built by
+   * `run-automation.ts`, threaded like `invokeTemplate`; optional.
+   */
+  readonly invokeAutomation?: (input: {
+    readonly name: string
+    readonly inputData: Readonly<Record<string, unknown>>
+    readonly mode: 'sync' | 'async'
+    readonly maxDepth: number
+    /** Told the id of the run the call started, once it has one. */
+    readonly onRun?: (runId: string) => void
+  }) => Promise<{ readonly result: Readonly<Record<string, unknown>> }>
+
+  /**
+   * 1-indexed retry attempt number for this action's dispatch. Threaded
+   * through by `dispatchWithRetry` (run-automation.ts): 1 on the initial
+   * call, 2 on the first retry, etc. Surfaced to the code-action sandbox
+   * as `context.run.attempt` so authors can short-circuit on retry. Optional so
+   * handlers that don't care about retries can ignore it; the runtime always
+   * provides a value (defaults to 1 when called outside the retry loop).
+   */
+  readonly attempt?: number
+
+  /** 0-indexed position of this action in the run's actions, recorded by `approval/request`. */
+  readonly stepIndex?: number
+  /** Set on a loop or a path the run resumes inside (`run-park.ts`). */
+  readonly resume?: ContainerResume
+  readonly loopScopes?: readonly LoopScope[] // the loops the action sits in (`./loop-scope`)
+
+  /**
+   * The record-event channel of this run: a record a step writes
+   * starts the record automations of its table, exactly as the same write
+   * through the records API does. Built by the run loop; optional so a handler
+   * run outside one (a unit test, a template invoked from the sandbox) writes
+   * without dispatching.
+   */
+  readonly recordEvents?: RecordEventChannel
+
+  /** The run's write journal, with `onFailure: rollback` only (`run/run-write-journal.ts`). */
+  readonly writeJournal?: RunWriteJournal
+
+  /** Run one action of a `path`/`loop` as a step reading `previousSteps`: whole outcome + step record. */
+  readonly runNestedStep?: NestedStepInvoker
+}
+
+/**
+ * A render context as a step's record reads it: every value the run masks for
+ * a reader already `***`, the outputs of the path or loop item so far
+ * (`previousSteps`) included. `undefined` when the run masks no value.
+ */
+export type RecordedView = (
+  context: Readonly<Record<string, unknown>>,
+  previousSteps: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+) => Readonly<Record<string, unknown>> | undefined
+
+/** See {@link ActionRunContext.runNestedStep}; the `props` are final unless `authored`. */
+export type NestedStepInvoker = (input: {
+  readonly action: Readonly<Record<string, unknown>>
+  readonly props: Readonly<Record<string, unknown>>
+  readonly previousSteps: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  readonly refusal?: string // why the props cannot be filled in safely: the step fails unrun
+  readonly recordedProps?: Readonly<Record<string, unknown>> // the props as the record keeps them
+  readonly templateVars?: Readonly<Record<string, unknown>> // a named template's `$vars`, filled in
+  readonly authored?: true // the props are as written, not final: the handler fills them in
+  readonly handlerFills?: true // the props are final but those the handler fills itself, kept as written
+  readonly resume?: ContainerResume // a container the run resumes inside
+  readonly loopScopes?: readonly LoopScope[] // the loops the action sits in, outermost first
+}) => Promise<{ readonly outcome: ActionOutcome; readonly step: ExecutedStep }>
+
+/**
+ * The span attribute every action handler carries: WHICH step ran.
+ *
+ * One helper rather than the same `String(action['type'] ?? …)` at fifty-seven
+ * call sites — and short enough that the span stays on one line, which is what
+ * keeps the biggest handler files inside the file-length limit.
+ */
+export const actionAttributes = (
+  action: Readonly<Record<string, unknown>>
+): Readonly<Record<string, string>> => ({
+  'automation.action': String(action['type'] ?? 'unknown'),
+})
+
+/**
+ * What the registry dispatches: the action with its props filled in, the app,
+ * the running automation and the mid-run context. A family whose settings are
+ * decoded at dispatch registers a typed handler behind `decodedHandler`
+ * (`decoded-handler.ts`); its services come from its ports, never its own layers.
+ */
+export type ActionHandler = (
+  action: Readonly<Record<string, unknown>>,
+  app: App,
+  automation: AutomationContext,
+  runContext?: ActionRunContext
+) => Effect.Effect<ActionOutcome, never, StepRequirements>
+
+/**
+ * Turn a finished item-loop tally into the step's `ActionOutcome`.
+ *
+ * The ONE implementation of the `continueOnItemError` rule, shared by every
+ * operator that walks a declared item array — `record/batchCreate`,
+ * `batchUpdate`, `batchDelete`, `batchUpsert` and `loop/each`. All five declare
+ * the flag with byte-identical wording ("Continue processing remaining items if
+ * one fails (default: false)"), so all five must agree that failures fail the
+ * STEP unless the author opted in, while the counts ride along either way so
+ * run-history records what did land.
+ *
+ * It is shared so that `record/batch.ts` and `loop.ts` cannot diverge. Being
+ * pure data in / pure data out, sharing it needs no generalisation.
+ *
+ * Deliberately NOT shared: the folds that PRODUCE the tally. `runBatchItems` is
+ * an Effect fold over `TableRepository`-requiring per-item Effects with a
+ * created/updated/failed vocabulary that discards each item's output;
+ * `runAllIterations` is a promise chain whose per-item output IS the payload
+ * (`results[]` is a documented template surface). Unifying those would mean
+ * generalising over both the effect requirement and the result vocabulary to
+ * save a handful of lines — see the note on `loop.ts`'s `foldIteration`.
+ */
+export const itemLoopOutcome = (input: {
+  readonly failed: number
+  readonly firstError: string | undefined
+  readonly output: Record<string, unknown>
+  readonly continueOnItemError: boolean
+  readonly fallbackError: string
+}): ActionOutcome => {
+  const { failed, firstError, output, continueOnItemError, fallbackError } = input
+  return failed > 0 && !continueOnItemError
+    ? { status: 'failure', error: firstError ?? fallbackError, output }
+    : { status: 'success', output }
+}
+
+export { BodySerializationError, serializeActionBody } from './action-body-serialization'
+export {
+  actionKey,
+  findOptionViolationMessage,
+  numberProp,
+  recordProp,
+  runEnvOf,
+  stringProp,
+  tableProp,
+  type ActionKey,
+} from './action-props'

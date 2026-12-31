@@ -1,0 +1,17 @@
+# “The client said no”: the quote stays in the list, with its day.
+name: quote-refused
+label: Note that a quote was refused
+description: Mark a quote as refused today.
+enabled: true
+trigger:
+  type: manual
+  label: Note that a quote was refused
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: quotes
+      id: '{{trigger.input.recordId}}'
+      data: { status: refused, answered_on: '{{today}}' }

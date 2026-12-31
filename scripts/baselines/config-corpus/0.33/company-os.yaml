@@ -1,0 +1,2850 @@
+# Frozen 0.33 snapshot of templates/company-os/app.yaml at v0.33.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: orrin-os
+version: 2.0.0
+description: "A small company's operations in one app: a sales pipeline, delivery projects and their tasks, support tickets, the team and its time off, all around one list of clients, with one assistant across every module."
+auth: 
+  allowSignUp: false
+  defaultRole: member
+  strategies: 
+    - type: emailAndPassword
+      minPasswordLength: 8
+env: 
+  - key: PENNYLANE_API_TOKEN
+    description: "API token of your Pennylane company, for the morning import of invoices."
+    required: false
+design: 
+  baseline: extend
+  colorScheme: system
+  colors: 
+    primary: oklch(0.52 0.12 260)
+    primary-hover: oklch(0.46 0.112 260)
+    primary-active: oklch(0.42 0.105 260)
+    primary-foreground: oklch(0.985 0.003 260)
+    primary-subtle: oklch(0.95 0.03 260)
+    primary-subtle-foreground: oklch(0.38 0.09 260)
+    ring: oklch(0.6 0.12 260)
+    background: oklch(0.985 0.003 260)
+    background-subtle: oklch(0.967 0.005 260)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 260)
+    foreground: oklch(0.21 0.008 260)
+    foreground-muted: oklch(0.45 0.012 260)
+    foreground-subtle: oklch(0.51 0.012 260)
+    foreground-disabled: oklch(0.71 0.012 260)
+    foreground-inverse: oklch(0.985 0.003 260)
+    border: oklch(0.925 0.008 260)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 260)
+  darkColors: 
+    primary: oklch(0.78 0.09 260)
+    primary-hover: oklch(0.83 0.068 260)
+    primary-active: oklch(0.87 0.053 260)
+    primary-foreground: oklch(0.16 0.006 260)
+    primary-subtle: oklch(0.28 0.045 260)
+    primary-subtle-foreground: oklch(0.9 0.045 260)
+    ring: oklch(0.72 0.098 260)
+    background: oklch(0.16 0.006 260)
+    background-subtle: oklch(0.19 0.007 260)
+    background-raised: oklch(0.21 0.008 260)
+    background-overlay: oklch(0.23 0.008 260)
+    background-inset: oklch(0.13 0.005 260)
+    foreground: oklch(0.95 0.005 260)
+    foreground-muted: oklch(0.75 0.01 260)
+    foreground-subtle: oklch(0.68 0.012 260)
+    foreground-disabled: oklch(0.45 0.01 260)
+    foreground-inverse: oklch(0.16 0.006 260)
+    border: oklch(0.3 0.01 260)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 260)
+  colorRoles: 
+    primary: 
+      usage: "The one accent, shared by every module. Primary action fill, the current nav entry, the focus ring, the first chart series, today on the calendar. Never a module's colour and never a status."
+      pairsWith: primary-foreground
+    primary-subtle: 
+      usage: "Selected and current states on quiet surfaces — the current page, the record opened in a drawer."
+      pairsWith: primary-subtle-foreground
+    success: 
+      usage: "A deal Won, a task Done, a ticket Resolved, a request Approved — the outcome each module calls finished."
+      pairsWith: foreground
+    warning: 
+      usage: "A close date passed on an open deal, a request waiting on a decision."
+      pairsWith: foreground
+    error: 
+      usage: "A deal Lost, an overdue task, an Urgent ticket still open, a failed save, a destructive action."
+      pairsWith: foreground
+  typeScale: 
+    families: 
+      sans: 
+        family: "'IBM Plex Sans Variable', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+      mono: 
+        family: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps: 
+      display: 
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1: 
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2: 
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3: 
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead: 
+        size: 0.9375rem
+        lineHeight: 1.5
+      body: 
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall: 
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption: 
+        size: 0.75rem
+        lineHeight: 1.4
+      overline: 
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  radius: 
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation: 
+    none: none
+    sm: 0 1px 2px rgb(20 20 30 / 0.06)
+    md: 0 4px 12px rgb(20 20 30 / 0.08)
+    lg: 0 12px 32px rgb(20 20 30 / 0.14)
+  badgeForm: outline-dot
+  density: 
+    default: compact
+    steps: 
+      compact: 
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy: 
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy: 
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice: 
+    personality: 
+      - composed
+      - direct
+      - cross-functional
+    pronoun: you
+    prefer: 
+      - "Lead a button with its verb: Add deal, Open project, Approve."
+      - "Name the client by name in every module, never by a number."
+      - Every empty state names the one next action.
+    avoid: 
+      - "No exclamation marks, no \"all-in-one\" boasting on the page itself."
+      - "Never a module's internal jargon on another module's page."
+      - "No ids in place of names — not a client number, not a project number."
+    tone: 
+      empty: "Say what this module will hold, then the one action that fills it."
+      loading: "Name what is loading — the pipeline, the projects — never a bare spinner."
+      error: State what did not save and the one thing that fixes it; keep what the person typed.
+      success: "Confirm in past tense with the record's name and what moved in the other modules."
+      destructive: "Name the record, the modules it appears in and whether it comes back."
+  principles: 
+    - "One client, one name, seen the same way from every module."
+    - "The home answers \"what needs me\" across modules before \"how are we doing\"."
+    - "Colour means an outcome — won, done, resolved, approved, late, lost — in every module the same way."
+    - "Modules are grouped in the navigation, never flattened into one row of links."
+tables: 
+  - id: 1
+    name: companies
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: industry
+        type: single-select
+        options: 
+          - Logistics
+          - Healthcare
+          - Technology
+          - Finance
+          - Education
+          - Retail
+          - Other
+      - id: 3
+        name: website
+        type: url
+      - id: 4
+        name: created_at
+        type: created-at
+      - id: 5
+        name: account_manager
+        type: user
+        allowMultiple: false
+      - id: 6
+        name: status
+        type: single-select
+        options: 
+          - value: Client
+            color: "#6F737A"
+          - value: Prospect
+            color: "#6F737A"
+          - value: Dormant
+            color: "#6F737A"
+        default: Client
+    views: 
+      - id: client_directory
+        name: Clients
+        sorts: 
+          - field: name
+            direction: asc
+    aiAccess: 
+      description: "The company's clients. Use this when the user asks about a client, who owns the relationship, or anything that starts from a client's name."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 2
+    name: contacts
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        type: email
+      - id: 3
+        name: phone
+        type: phone-number
+      - id: 4
+        name: company
+        type: relationship
+        relatedTable: companies
+        relationType: many-to-one
+        displayField: name
+      - id: 5
+        name: created_at
+        type: created-at
+    aiAccess: 
+      description: "People at client companies. Use this when the user asks who to contact at a client or wants a contact's details."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 3
+    name: deals
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: company
+        type: relationship
+        relatedTable: companies
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: stage
+        type: status
+        options: 
+          - value: Prospect
+            color: "#6F737A"
+          - value: Qualified
+            color: "#6F737A"
+          - value: Proposal
+            color: "#6F737A"
+          - value: Won
+            color: "#187C49"
+          - value: Lost
+            color: "#BA3535"
+        default: Prospect
+      - id: 4
+        name: value
+        type: currency
+        currency: EUR
+        precision: 0
+        thousandsSeparator: space
+      - id: 5
+        name: close_date
+        type: date
+      - id: 6
+        name: created_at
+        type: created-at
+      - id: 7
+        name: owner
+        type: user
+        allowMultiple: false
+      - id: 8
+        name: company_name
+        type: lookup
+        relationshipField: company
+        relatedField: name
+      - id: 9
+        name: health
+        type: formula
+        formula: "CASE WHEN stage NOT IN ('Won', 'Lost') AND close_date < CURRENT_DATE THEN 'Close date passed' ELSE '' END"
+        resultType: string
+    views: 
+      - id: open_deals
+        name: Open deals
+        filters: 
+          and: 
+            - field: stage
+              operator: in
+              value: 
+                - Prospect
+                - Qualified
+                - Proposal
+    aiAccess: 
+      description: "The sales pipeline. Use this when the user asks about deals, stages, pipeline value, owners or close dates."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 4
+    name: projects
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: client
+        type: relationship
+        relatedTable: companies
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: status
+        type: status
+        options: 
+          - value: Planned
+            color: "#6F737A"
+          - value: Active
+            color: "#6F737A"
+          - value: On hold
+            color: "#6F737A"
+          - value: Done
+            color: "#187C49"
+        default: Planned
+      - id: 4
+        name: start_date
+        type: date
+      - id: 5
+        name: end_date
+        type: date
+      - id: 6
+        name: owner
+        type: user
+        allowMultiple: false
+      - id: 7
+        name: created_at
+        type: created-at
+      - id: 8
+        name: progress
+        type: progress
+    views: 
+      - id: delivery_portfolio
+        name: Portfolio
+        sorts: 
+          - field: start_date
+            direction: desc
+    aiAccess: 
+      description: "Delivery projects for clients. Use this when the user asks what is being delivered, for whom, by whom and by when."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 5
+    name: project_tasks
+    fields: 
+      - id: 1
+        name: title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: project
+        type: relationship
+        relatedTable: projects
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: status
+        type: status
+        options: 
+          - value: To do
+            color: "#6F737A"
+          - value: In progress
+            color: "#6F737A"
+          - value: Done
+            color: "#187C49"
+        default: To do
+      - id: 4
+        name: assignee
+        type: user
+        allowMultiple: false
+      - id: 5
+        name: due_date
+        type: date
+      - id: 6
+        name: created_at
+        type: created-at
+      - id: 7
+        name: project_name
+        type: lookup
+        relationshipField: project
+        relatedField: name
+      - id: 8
+        name: schedule
+        type: formula
+        formula: "CASE WHEN status <> 'Done' AND due_date < CURRENT_DATE THEN 'Overdue' ELSE '' END"
+        resultType: string
+    aiAccess: 
+      description: "Tasks inside delivery projects. Use this when the user asks what is left to do on a project, who does it, or what is late."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 6
+    name: tickets
+    fields: 
+      - id: 1
+        name: subject
+        type: single-line-text
+        required: true
+      - id: 2
+        name: contact
+        type: relationship
+        relatedTable: contacts
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: status
+        type: status
+        options: 
+          - value: New
+            color: "#6F737A"
+          - value: Open
+            color: "#6F737A"
+          - value: Resolved
+            color: "#187C49"
+        default: New
+      - id: 4
+        name: priority
+        type: single-select
+        options: 
+          - value: Low
+            color: "#6F737A"
+          - value: Normal
+            color: "#6F737A"
+          - value: High
+            color: "#6F737A"
+          - value: Urgent
+            color: "#BA3535"
+        default: Normal
+      - id: 5
+        name: assignee
+        type: user
+        allowMultiple: false
+      - id: 6
+        name: created_at
+        type: created-at
+      - id: 7
+        name: company
+        type: relationship
+        relatedTable: companies
+        relationType: many-to-one
+        displayField: name
+      - id: 8
+        name: company_name
+        type: lookup
+        relationshipField: company
+        relatedField: name
+    views: 
+      - id: open_tickets
+        name: Open tickets
+        filters: 
+          and: 
+            - field: status
+              operator: notEquals
+              value: Resolved
+    aiAccess: 
+      description: "Support tickets, each raised by a client's contact. Use this when the user asks about open issues, who holds them, or a client's support history."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 7
+    name: employees
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        type: email
+      - id: 3
+        name: job_title
+        type: single-line-text
+      - id: 4
+        name: department
+        type: single-select
+        options: 
+          - Operations
+          - Engineering
+          - Sales
+          - Support
+      - id: 5
+        name: start_date
+        type: date
+      - id: 6
+        name: created_at
+        type: created-at
+    views: 
+      - id: team_directory
+        name: Team
+        sorts: 
+          - field: start_date
+            direction: asc
+    aiAccess: 
+      description: "The people on the team. Use this when the user asks who does what, who is in which team, or when someone joined."
+      operations: 
+        - read
+        - list
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+      update: 
+        - admin
+      delete: 
+        - admin
+  - id: 8
+    name: time_off_requests
+    fields: 
+      - id: 1
+        name: employee
+        type: relationship
+        relatedTable: employees
+        relationType: many-to-one
+        displayField: name
+        required: true
+      - id: 2
+        name: start_date
+        type: date
+        required: true
+      - id: 3
+        name: end_date
+        type: date
+        required: true
+      - id: 4
+        name: status
+        type: status
+        options: 
+          - value: Pending
+            color: "#8A5700"
+          - value: Approved
+            color: "#187C49"
+          - value: Rejected
+            color: "#BA3535"
+        default: Pending
+      - id: 5
+        name: created_at
+        type: created-at
+      - id: 6
+        name: type
+        type: single-select
+        options: 
+          - Holiday
+          - Parental leave
+          - Family
+          - Moving day
+          - Sick leave
+        default: Holiday
+      - id: 7
+        name: employee_name
+        type: lookup
+        relationshipField: employee
+        relatedField: name
+    aiAccess: 
+      description: "Time-off requests. Use this when the user asks who is away, when, or which requests wait on a decision."
+      operations: 
+        - read
+        - list
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+      delete: 
+        - admin
+  - id: 9
+    name: customer_invoices
+    fields: 
+      - id: 1
+        name: pennylane_id
+        type: single-line-text
+      - id: 2
+        name: invoice_number
+        type: single-line-text
+      - id: 3
+        name: amount
+        type: decimal
+      - id: 4
+        name: invoice_date
+        type: date
+      - id: 5
+        name: status
+        type: single-line-text
+    permissions: 
+      read: 
+        - admin
+agents: 
+  - name: ops-assistant
+    role: member
+    systemPrompt: "You are the operations assistant for Orrin & Co, a nine-person agency that\nruns its sales, delivery, support and team in this one workspace: clients,\ncontacts and deals; projects and their tasks; support tickets; the team and\nits time off.\n\nAnswer across modules — \"what is open with Northwind, and who holds its\ntickets?\" is one question here, not three. When asked to act, take one clear\naction per turn and confirm what you changed, by name.\n"
+    instructions: 
+      - "Name clients, projects and people by name, never by id."
+      - "Cross-reference modules when it helps — deals, projects and tickets share the same clients."
+      - "Read before you write, and never invent a record."
+    tools: 
+      tables: 
+        - companies
+        - contacts
+        - deals
+        - projects
+        - project_tasks
+        - tickets
+        - employees
+        - time_off_requests
+      actions: 
+        - record.read
+        - record.create
+        - record.update
+    limits: 
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+automations: 
+  - name: open-project-on-won-deal
+    label: Deal won — open the delivery project
+    description: "When a deal reaches Won, create a Planned project for the same client."
+    enabled: true
+    trigger: 
+      type: record
+      table: deals
+      events: 
+        - update
+      watchFields: 
+        - stage
+    actions: 
+      - name: onlyWhenWon
+        type: filter
+        operator: continue
+        props: 
+          condition: 
+            logic: and
+            conditions: 
+              - field: "{{trigger.data.record.stage}}"
+                operator: equals
+                value: Won
+          onFalse: stop
+      - name: existingProject
+        type: record
+        operator: list
+        props: 
+          table: projects
+          filter: 
+            logic: and
+            conditions: 
+              - field: name
+                operator: equals
+                value: "{{trigger.data.record.name}}"
+              - field: client
+                operator: equals
+                value: "{{trigger.data.record.company.id}}"
+          limit: 1
+      - name: openOnce
+        type: path
+        operator: branch
+        props: 
+          mode: first-match
+          paths: 
+            - name: alreadyOpen
+              condition: 
+                conditions: 
+                  - field: "{{existingProject.records}}"
+                    operator: isNotEmpty
+              actions: 
+                - name: keepTheOpenProject
+                  type: flow
+                  operator: stop
+                  props: 
+                    status: success
+                    message: "A project is already open for {{trigger.data.record.name}}"
+            - name: firstWin
+              actions: 
+                - name: openProject
+                  type: record
+                  operator: create
+                  props: 
+                    table: projects
+                    data: 
+                      name: "{{trigger.data.record.name}}"
+                      client: "{{trigger.data.record.company.id}}"
+                      owner: "{{trigger.data.record.owner.id}}"
+                      status: Planned
+  - name: notify-contact-on-resolved-ticket
+    label: Ticket resolved — email the contact
+    description: "Email the ticket's contact whenever their ticket is resolved."
+    enabled: true
+    trigger: 
+      type: record
+      table: tickets
+      events: 
+        - update
+      watchFields: 
+        - status
+    actions: 
+      - name: onlyWhenResolved
+        type: filter
+        operator: continue
+        props: 
+          condition: 
+            logic: and
+            conditions: 
+              - field: "{{trigger.data.record.status}}"
+                operator: equals
+                value: Resolved
+          onFalse: stop
+      - name: emailContact
+        type: email
+        operator: send
+        props: 
+          to: "{{trigger.data.record.contact.email}}"
+          subject: "Resolved: {{trigger.data.record.subject}}"
+          body: "<p>Your ticket <strong>{{trigger.data.record.subject}}</strong> has\nbeen resolved.</p>\n<p>If anything is still off, reply to this email and we will reopen it.</p>\n"
+  - name: approve-time-off
+    label: Time off — ask for approval
+    description: "Ask an admin to decide each new time-off request, then mark it Approved or Rejected."
+    enabled: true
+    trigger: 
+      type: record
+      table: time_off_requests
+      events: 
+        - create
+    actions: 
+      - name: askAdmins
+        type: approval
+        operator: request
+        props: 
+          approvers: all-admins
+          message: "Time off requested from {{trigger.data.record.start_date}} to {{trigger.data.record.end_date}}. Approve?"
+          timeout: 7d
+          onTimeout: reject
+          onReject: continue
+      - name: recordDecision
+        type: path
+        operator: branch
+        props: 
+          mode: first-match
+          paths: 
+            - name: approved
+              condition: 
+                conditions: 
+                  - field: "{{askAdmins.decision}}"
+                    operator: equals
+                    value: approved
+              actions: 
+                - name: markApproved
+                  type: record
+                  operator: update
+                  props: 
+                    table: time_off_requests
+                    filter: 
+                      logic: and
+                      conditions: 
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                        - field: status
+                          operator: equals
+                          value: Pending
+                    data: 
+                      status: Approved
+            - name: rejected
+              actions: 
+                - name: markRejected
+                  type: record
+                  operator: update
+                  props: 
+                    table: time_off_requests
+                    filter: 
+                      logic: and
+                      conditions: 
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                        - field: status
+                          operator: equals
+                          value: Pending
+                    data: 
+                      status: Rejected
+  - name: pennylane-invoices-to-table
+    trigger: 
+      type: cron
+      expression: 30 7 * * *
+    actions: 
+      - name: fetch
+        type: connection
+        operator: call
+        props: 
+          connection: pennylane
+          operation: get-customer-invoices
+          params: 
+            limit: 100
+          paginate: all
+      - name: fresh
+        type: state
+        operator: filterNew
+        props: 
+          input: "{{steps.fetch.data}}"
+          key: id
+          namespace: pennylane
+      - name: fileEach
+        type: loop
+        operator: each
+        props: 
+          items: "{{steps.fresh.items}}"
+          actions: 
+            - name: fileInvoice
+              type: record
+              operator: create
+              props: 
+                table: customer_invoices
+                data: 
+                  pennylane_id: "{{loop.item.id}}"
+                  invoice_number: "{{loop.item.invoice_number}}"
+                  amount: "{{loop.item.amount}}"
+                  invoice_date: "{{loop.item.date}}"
+                  status: "{{loop.item.status}}"
+forms: 
+  - id: 1
+    name: add-deal
+    title: Add deal
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo: 
+      table: deals
+    display: 
+      submitLabel: Add deal
+    onSuccess: 
+      type: redirect
+      url: /sales
+      delaySeconds: 0
+    fields: 
+      - kind: table-field
+        column: name
+        label: Deal
+      - kind: table-field
+        column: company
+        label: Client
+      - kind: table-field
+        column: stage
+        label: Stage
+      - kind: table-field
+        column: value
+        label: Value
+      - kind: table-field
+        column: close_date
+        label: Expected close
+      - kind: table-field
+        column: owner
+        label: Owner
+  - id: 2
+    name: request-time-off
+    title: Request time off
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo: 
+      table: time_off_requests
+    display: 
+      submitLabel: Send request
+    onSuccess: 
+      type: redirect
+      url: /people
+      delaySeconds: 0
+    fields: 
+      - kind: table-field
+        column: employee
+        label: Person
+      - kind: table-field
+        column: type
+        label: Type
+      - kind: table-field
+        column: start_date
+        label: From
+      - kind: table-field
+        column: end_date
+        label: To
+  - id: 3
+    name: new-ticket
+    title: New ticket
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo: 
+      table: tickets
+    display: 
+      submitLabel: Add ticket
+    onSuccess: 
+      type: redirect
+      url: /support
+      delaySeconds: 0
+    fields: 
+      - kind: table-field
+        column: subject
+        label: Subject
+      - kind: table-field
+        column: company
+        label: Client
+      - kind: table-field
+        column: contact
+        label: Contact
+      - kind: table-field
+        column: priority
+        label: Priority
+      - kind: table-field
+        column: assignee
+        label: Held by
+  - id: 4
+    name: add-task
+    title: Add task
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo: 
+      table: project_tasks
+    display: 
+      submitLabel: Add task
+    onSuccess: 
+      type: redirect
+      url: /delivery
+      delaySeconds: 0
+    fields: 
+      - kind: table-field
+        column: title
+        label: Task
+      - kind: table-field
+        column: project
+        label: Project
+      - kind: table-field
+        column: assignee
+        label: Assignee
+      - kind: table-field
+        column: due_date
+        label: Due
+pages: 
+  - name: home
+    path: /
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Home · Orrin OS
+      description: "One figure from every module, and what needs you across all four."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: layers
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Orrin OS
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Home
+                        href: /
+                        icon: house
+                  - label: Sales
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Pipeline
+                        href: /sales
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                  - label: Delivery
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Projects
+                        href: /delivery
+                        icon: chart-gantt
+                        badge: 
+                          endpoint: /api/tables/projects/records?limit=1&filter=status:Active
+                          valuePath: pagination.total
+                  - label: Support
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Tickets
+                        href: /support
+                        icon: message-square
+                        badge: 
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_tickets
+                          valuePath: pagination.total
+                  - label: People
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Team & time off
+                        href: /people
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Home
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Add deal
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: add-deal-dialog
+              - type: dialog
+                props: 
+                  id: add-deal-dialog
+                  title: Add deal
+                  description: The deal lands on the Pipeline in the stage you choose.
+                formRef: add-deal
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: grid
+                    props: 
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children: 
+                      - type: kpi
+                        size: 
+                          mobile: sm
+                          md: md
+                        label: Open pipeline
+                        dataSource: 
+                          table: deals
+                          filter: 
+                            - field: stage
+                              operator: in
+                              value: 
+                                - Prospect
+                                - Qualified
+                                - Proposal
+                        kpiAggregate: 
+                          function: sum
+                          field: value
+                        kpiFormat: 
+                          type: currency
+                          options: 
+                            currency: EUR
+                      - type: kpi
+                        size: 
+                          mobile: sm
+                          md: md
+                        label: Active projects
+                        dataSource: 
+                          table: projects
+                          filter: 
+                            - field: status
+                              operator: eq
+                              value: Active
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                      - type: kpi
+                        size: 
+                          mobile: sm
+                          md: md
+                        label: Open tickets
+                        dataSource: 
+                          table: tickets
+                          filter: 
+                            - field: status
+                              operator: in
+                              value: 
+                                - New
+                                - Open
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                      - type: kpi
+                        size: 
+                          mobile: sm
+                          md: md
+                        label: Waiting on a decision
+                        dataSource: 
+                          table: time_off_requests
+                          filter: 
+                            - field: status
+                              operator: eq
+                              value: Pending
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                  - type: grid
+                    props: 
+                      className: "grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]"
+                    children: 
+                      - type: container
+                        element: section
+                        props: 
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background-raised px-4 py-3.5
+                        children: 
+                          - type: text
+                            element: h2
+                            props: 
+                              className: "text-[15px] font-semibold text-foreground"
+                            content: Pipeline by stage
+                          - type: text
+                            element: p
+                            props: 
+                              className: "-mt-2 text-xs text-foreground-muted"
+                            content: "Open deals, in the order they move"
+                          - type: chart
+                            chartType: bar
+                            dataSource: 
+                              table: deals
+                              filter: 
+                                - field: stage
+                                  operator: in
+                                  value: 
+                                    - Prospect
+                                    - Qualified
+                                    - Proposal
+                            chartAggregate: 
+                              function: sum
+                              field: value
+                              groupBy: stage
+                              order: option
+                            yAxis: 
+                              field: value
+                              format: currency
+                            emptyMessage: Open deals appear here by stage. Add a deal to start.
+                      - type: container
+                        element: section
+                        props: 
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background-raised px-4 py-3.5
+                        children: 
+                          - type: text
+                            element: h2
+                            props: 
+                              className: "text-[15px] font-semibold text-foreground"
+                            content: Open pipeline by client
+                          - type: text
+                            element: p
+                            props: 
+                              className: "-mt-2 text-xs text-foreground-muted"
+                            content: The same clients as in Delivery and Support
+                          - type: chart
+                            chartType: donut
+                            dataLabels: false
+                            dataSource: 
+                              table: deals
+                              filter: 
+                                - field: stage
+                                  operator: in
+                                  value: 
+                                    - Prospect
+                                    - Qualified
+                                    - Proposal
+                            chartAggregate: 
+                              function: sum
+                              field: value
+                              groupBy: company_name
+                              order: value-desc
+                            legend: 
+                              position: bottom
+                              visible: true
+                            emptyMessage: "Each client's open deals appear here once a deal has a client."
+                      - type: container
+                        element: section
+                        props: 
+                          className: flex min-w-0 flex-col gap-2 max-md:order-first rounded-lg border border-border bg-background-raised px-4 py-3.5
+                        children: 
+                          - type: text
+                            element: h2
+                            props: 
+                              className: "text-[15px] font-semibold text-foreground"
+                            content: Waiting on you
+                          - type: text
+                            element: p
+                            props: 
+                              className: "-mt-1.5 text-xs text-foreground-muted"
+                            content: "Across the four modules, most urgent first"
+                          - type: list
+                            dataSource: 
+                              table: tickets
+                              filter: 
+                                - field: priority
+                                  operator: eq
+                                  value: Urgent
+                                - field: status
+                                  operator: in
+                                  value: 
+                                    - New
+                                    - Open
+                              limit: 5
+                            listDisplay: 
+                              itemLayout: stacked
+                              emptyMessage: No urgent ticket is open.
+                              itemTemplate: 
+                                title: $record.subject
+                                badge: Urgent ticket
+                                metadata: 
+                                  - field: company_name
+                                    format: text
+                                  - field: assignee
+                                    format: text
+                            classes: 
+                              parts: 
+                                item: gap-y-1
+                          - type: list
+                            dataSource: 
+                              table: project_tasks
+                              filter: 
+                                - field: schedule
+                                  operator: eq
+                                  value: Overdue
+                              sort: 
+                                - field: due_date
+                                  direction: asc
+                              limit: 5
+                            listDisplay: 
+                              itemLayout: stacked
+                              emptyMessage: No task is late.
+                              itemTemplate: 
+                                title: $record.title
+                                badge: Overdue task
+                                metadata: 
+                                  - field: project_name
+                                    format: text
+                                  - field: due_date
+                                    format: short-date
+                            classes: 
+                              parts: 
+                                item: gap-y-1
+                          - type: list
+                            dataSource: 
+                              table: deals
+                              filter: 
+                                - field: health
+                                  operator: eq
+                                  value: Close date passed
+                              limit: 5
+                            listDisplay: 
+                              itemLayout: stacked
+                              emptyMessage: No open deal is past its close date.
+                              itemTemplate: 
+                                title: $record.name
+                                badge: Close date passed
+                                metadata: 
+                                  - field: company_name
+                                    format: text
+                            classes: 
+                              parts: 
+                                item: gap-y-1
+                          - type: list
+                            dataSource: 
+                              table: time_off_requests
+                              filter: 
+                                - field: status
+                                  operator: eq
+                                  value: Pending
+                              sort: 
+                                - field: start_date
+                                  direction: asc
+                              limit: 5
+                            listDisplay: 
+                              itemLayout: stacked
+                              emptyMessage: No time off waits on a decision.
+                              itemTemplate: 
+                                title: $record.employee_name
+                                badge: Time off to decide
+                                metadata: 
+                                  - field: type
+                                    format: text
+                                  - field: start_date
+                                    format: short-date
+                            classes: 
+                              parts: 
+                                item: gap-y-1
+  - name: sales
+    path: /sales
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Pipeline · Orrin OS
+      description: "Open deals by stage, each with its client, value, close date and owner."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: layers
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Orrin OS
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Home
+                        href: /
+                        icon: house
+                  - label: Sales
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Pipeline
+                        href: /sales
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                  - label: Delivery
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Projects
+                        href: /delivery
+                        icon: chart-gantt
+                        badge: 
+                          endpoint: /api/tables/projects/records?limit=1&filter=status:Active
+                          valuePath: pagination.total
+                  - label: Support
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Tickets
+                        href: /support
+                        icon: message-square
+                        badge: 
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_tickets
+                          valuePath: pagination.total
+                  - label: People
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Team & time off
+                        href: /people
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Pipeline
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Add deal
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: add-deal-dialog
+              - type: dialog
+                props: 
+                  id: add-deal-dialog
+                  title: Add deal
+                  description: The deal lands on the Pipeline in the stage you choose.
+                formRef: add-deal
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: filter-bar
+                    publishes: 
+                      bindTo: pipeline-filter
+                    fields: 
+                      - name: name
+                        label: Deal
+                        kind: text
+                      - name: value
+                        label: Value
+                        kind: number
+                      - name: close_date
+                        label: Close date
+                        kind: date
+                  - type: kanban
+                    dataSource: 
+                      table: deals
+                      bindTo: pipeline-filter
+                      sharedFilter: 
+                        {}
+                      sort: 
+                        - field: close_date
+                          direction: asc
+                    kanbanGroupBy: 
+                      field: stage
+                      collapsed: 
+                        - Won
+                        - Lost
+                      columnSizing: fill
+                      columnWidths: 
+                        Won: 7.5rem
+                        Lost: 7.5rem
+                    drag: 
+                      enabled: true
+                      persistAction: 
+                        type: crud
+                        operation: update
+                        table: deals
+                    emptyColumnMessage: No deals in this stage.
+                    card: 
+                      children: 
+                        - type: text
+                          element: h3
+                          props: 
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.name
+                        - type: text
+                          element: p
+                          props: 
+                            className: text-xs text-foreground-muted
+                          content: $record.company
+                      footer: 
+                        - field: value
+                          format: currency
+                        - field: health
+                          format: badge
+                        - field: close_date
+                          format: short-date
+                        - field: owner
+                          format: avatar
+                      onClick: 
+                        action: openDrawer
+                        component: deal-detail
+                  - type: drawer
+                    id: deal-detail
+                    drawerSide: right
+                    drawerSize: md
+                    canEdit: false
+                    dataSource: 
+                      table: deals
+                    props: 
+                      title: $record.name
+                    recordFields: 
+                      - name: name
+                        type: single-line-text
+                        label: Deal
+                      - name: company_name
+                        type: single-line-text
+                        label: Client
+                      - name: stage
+                        type: status
+                        label: Stage
+                      - name: value
+                        type: currency
+                        label: Value
+                      - name: close_date
+                        type: date
+                        label: Expected close
+                      - name: owner
+                        type: user
+                        label: Owner
+  - name: companies
+    path: /companies
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Companies · Orrin OS
+      description: "Every client with its account manager, and its deals, projects and tickets in one place."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: layers
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Orrin OS
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Home
+                        href: /
+                        icon: house
+                  - label: Sales
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Pipeline
+                        href: /sales
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                  - label: Delivery
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Projects
+                        href: /delivery
+                        icon: chart-gantt
+                        badge: 
+                          endpoint: /api/tables/projects/records?limit=1&filter=status:Active
+                          valuePath: pagination.total
+                  - label: Support
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Tickets
+                        href: /support
+                        icon: message-square
+                        badge: 
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_tickets
+                          valuePath: pagination.total
+                  - label: People
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Team & time off
+                        href: /people
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Companies
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: table
+                    readOnly: true
+                    dataSource: 
+                      table: companies
+                      view: client_directory
+                    columns: 
+                      - field: name
+                        label: Client
+                        sortable: true
+                      - field: industry
+                        label: Sector
+                        filterable: true
+                      - field: account_manager
+                        label: Account manager
+                      - field: status
+                        label: Status
+                      - field: website
+                        label: Website
+                    search: 
+                      enabled: true
+                      placeholder: Search clients
+                    toolbar: 
+                      search: true
+                      filters: true
+                      export: true
+                    pagination: 
+                      pageSize: 25
+                    onRowClick: 
+                      action: openDrawer
+                      component: client-detail
+                    emptyMessage: "Your clients appear here. Add the first one, then a deal for it."
+                  - type: drawer
+                    id: client-detail
+                    drawerSide: right
+                    drawerSize: md
+                    canEdit: false
+                    dataSource: 
+                      table: companies
+                    props: 
+                      title: $record.name
+                    recordFields: 
+                      - name: name
+                        type: single-line-text
+                        label: Client
+                      - name: industry
+                        type: single-select
+                        label: Sector
+                      - name: account_manager
+                        type: user
+                        label: Account owner
+                      - name: website
+                        type: url
+                        label: Website
+                    related: 
+                      - label: Deals
+                        table: deals
+                        field: company
+                        columns: 
+                          - field: name
+                            label: Deal
+                          - field: value
+                            label: Value
+                          - field: stage
+                            label: Stage
+                          - field: close_date
+                            label: Closes
+                        sort: 
+                          - field: close_date
+                            direction: asc
+                        emptyMessage: No deal with this client yet.
+                      - label: Projects
+                        table: projects
+                        field: client
+                        columns: 
+                          - field: name
+                            label: Project
+                          - field: status
+                            label: Status
+                          - field: start_date
+                            label: Starts
+                        emptyMessage: No project for this client yet.
+                      - label: Tickets
+                        table: tickets
+                        field: company
+                        columns: 
+                          - field: subject
+                            label: Ticket
+                          - field: status
+                            label: Status
+                          - field: priority
+                            label: Priority
+                        emptyMessage: No ticket from this client.
+  - name: delivery
+    path: /delivery
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Projects · Orrin OS
+      description: "Every project with its client, owner, dates and progress, and the tasks by status."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: layers
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Orrin OS
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Home
+                        href: /
+                        icon: house
+                  - label: Sales
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Pipeline
+                        href: /sales
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                  - label: Delivery
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Projects
+                        href: /delivery
+                        icon: chart-gantt
+                        badge: 
+                          endpoint: /api/tables/projects/records?limit=1&filter=status:Active
+                          valuePath: pagination.total
+                  - label: Support
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Tickets
+                        href: /support
+                        icon: message-square
+                        badge: 
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_tickets
+                          valuePath: pagination.total
+                  - label: People
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Team & time off
+                        href: /people
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Projects
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Add task
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: add-task-dialog
+              - type: dialog
+                props: 
+                  id: add-task-dialog
+                  title: Add task
+                  description: The task lands on the board as To do.
+                formRef: add-task
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: filter-bar
+                    publishes: 
+                      bindTo: delivery-filter
+                    fields: 
+                      - name: status
+                        label: Status
+                        kind: select
+                        options: 
+                          - value: Planned
+                            label: Planned
+                          - value: Active
+                            label: Active
+                          - value: On hold
+                            label: On hold
+                          - value: Done
+                            label: Done
+                      - name: start_date
+                        label: Start
+                        kind: date
+                  - type: table
+                    readOnly: true
+                    dataSource: 
+                      table: projects
+                      view: delivery_portfolio
+                      bindTo: delivery-filter
+                      sharedFilter: 
+                        {}
+                    columns: 
+                      - field: name
+                        label: Project
+                        sortable: true
+                      - field: client
+                        label: Client
+                      - field: status
+                        label: Status
+                        sortable: true
+                      - field: owner
+                        label: Owner
+                      - field: start_date
+                        label: Start
+                        format: short-date
+                        sortable: true
+                      - field: end_date
+                        label: End
+                        format: short-date
+                        sortable: true
+                      - field: progress
+                        label: Progress
+                    emptyMessage: A project opens here by itself when a deal is won in Sales.
+                  - type: text
+                    element: h2
+                    props: 
+                      className: "pt-2 font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                    content: Tasks
+                  - type: kanban
+                    dataSource: 
+                      table: project_tasks
+                      sort: 
+                        - field: due_date
+                          direction: asc
+                    kanbanGroupBy: 
+                      field: status
+                      columnSizing: fill
+                    drag: 
+                      enabled: true
+                      persistAction: 
+                        type: crud
+                        operation: update
+                        table: project_tasks
+                    emptyColumnMessage: No tasks here.
+                    card: 
+                      children: 
+                        - type: text
+                          element: h3
+                          props: 
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.title
+                        - type: text
+                          element: p
+                          props: 
+                            className: text-xs text-foreground-muted
+                          content: $record.project_name
+                      footer: 
+                        - field: schedule
+                          format: badge
+                        - field: due_date
+                          format: short-date
+                        - field: assignee
+                          format: avatar
+  - name: support
+    path: /support
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Tickets · Orrin OS
+      description: "Open tickets by status, with the contact, the client and who holds each one."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: layers
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Orrin OS
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Home
+                        href: /
+                        icon: house
+                  - label: Sales
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Pipeline
+                        href: /sales
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                  - label: Delivery
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Projects
+                        href: /delivery
+                        icon: chart-gantt
+                        badge: 
+                          endpoint: /api/tables/projects/records?limit=1&filter=status:Active
+                          valuePath: pagination.total
+                  - label: Support
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Tickets
+                        href: /support
+                        icon: message-square
+                        badge: 
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_tickets
+                          valuePath: pagination.total
+                  - label: People
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Team & time off
+                        href: /people
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Tickets
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: New ticket
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: new-ticket-dialog
+              - type: dialog
+                props: 
+                  id: new-ticket-dialog
+                  title: New ticket
+                  description: It lands in New until someone picks it up.
+                formRef: new-ticket
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: filter-bar
+                    publishes: 
+                      bindTo: ticket-filter
+                    fields: 
+                      - name: subject
+                        label: Subject
+                        kind: text
+                      - name: priority
+                        label: Priority
+                        kind: select
+                        options: 
+                          - value: Urgent
+                            label: Urgent
+                          - value: High
+                            label: High
+                          - value: Normal
+                            label: Normal
+                          - value: Low
+                            label: Low
+                  - type: kanban
+                    dataSource: 
+                      table: tickets
+                      bindTo: ticket-filter
+                      sharedFilter: 
+                        {}
+                    kanbanGroupBy: 
+                      field: status
+                      collapsed: 
+                        - Resolved
+                      columnSizing: fill
+                      columnWidths: 
+                        Resolved: 8rem
+                    drag: 
+                      enabled: true
+                      persistAction: 
+                        type: crud
+                        operation: update
+                        table: tickets
+                    emptyColumnMessage: No tickets here.
+                    card: 
+                      children: 
+                        - type: text
+                          element: h3
+                          props: 
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.subject
+                        - type: text
+                          element: p
+                          props: 
+                            className: text-xs text-foreground-muted
+                          content: $record.contact · $record.company
+                      footer: 
+                        - field: priority
+                          format: badge
+                        - field: assignee
+                          format: avatar
+  - name: people
+    path: /people
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Team & time off · Orrin OS
+      description: "Who is away this month, the time off waiting on a decision, and the team."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: layers
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Orrin OS
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Home
+                        href: /
+                        icon: house
+                  - label: Sales
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Pipeline
+                        href: /sales
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                  - label: Delivery
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Projects
+                        href: /delivery
+                        icon: chart-gantt
+                        badge: 
+                          endpoint: /api/tables/projects/records?limit=1&filter=status:Active
+                          valuePath: pagination.total
+                  - label: Support
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Tickets
+                        href: /support
+                        icon: message-square
+                        badge: 
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_tickets
+                          valuePath: pagination.total
+                  - label: People
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Team & time off
+                        href: /people
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Team & time off
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Request time off
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: request-time-off-dialog
+              - type: dialog
+                props: 
+                  id: request-time-off-dialog
+                  title: Request time off
+                  description: "It waits on an admin's decision and shows on the calendar once approved."
+                formRef: request-time-off
+              - type: container
+                props: 
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children: 
+                  - type: container
+                    props: 
+                      className: flex items-start gap-4 max-lg:flex-col
+                    children: 
+                      - type: container
+                        props: 
+                          className: min-w-0 flex-1 max-lg:w-full
+                        children: 
+                          - type: calendar
+                            dataSource: 
+                              table: time_off_requests
+                              filter: 
+                                - field: status
+                                  operator: in
+                                  value: 
+                                    - Pending
+                                    - Approved
+                            dateField: start_date
+                            endDateField: end_date
+                            labelField: employee_name
+                            colorField: status
+                            defaultView: month
+                      - type: container
+                        element: section
+                        props: 
+                          className: "flex w-[300px] flex-none flex-col gap-2 max-lg:w-full"
+                          aria-label: Waiting on your decision
+                        children: 
+                          - type: text
+                            element: h2
+                            props: 
+                              className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                            content: Waiting on your decision
+                          - type: list
+                            dataSource: 
+                              table: time_off_requests
+                              filter: 
+                                - field: status
+                                  operator: eq
+                                  value: Pending
+                              sort: 
+                                - field: start_date
+                                  direction: asc
+                            listDisplay: 
+                              itemLayout: stacked
+                              emptyMessage: No request waits on a decision.
+                              itemTemplate: 
+                                title: $record.employee_name
+                                badge: Pending
+                                metadata: 
+                                  - field: type
+                                    format: text
+                                  - field: start_date
+                                    format: short-date
+                                  - field: end_date
+                                    format: short-date
+                            classes: 
+                              parts: 
+                                item: gap-y-1
+                  - type: table
+                    readOnly: true
+                    dataSource: 
+                      table: employees
+                      view: team_directory
+                    columns: 
+                      - field: name
+                        label: Name
+                        sortable: true
+                      - field: job_title
+                        label: Role
+                      - field: department
+                        label: Team
+                        filterable: true
+                      - field: start_date
+                        label: Since
+                        format: short-date
+                        sortable: true
+                    emptyMessage: Add the people on the team; their time off appears on the calendar once approved.
+  - name: assistant
+    path: /assistant
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Assistant · Orrin OS
+      description: "Ask one question across sales, delivery, support and the team."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: layers
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Orrin OS
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Home
+                        href: /
+                        icon: house
+                  - label: Sales
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Pipeline
+                        href: /sales
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                  - label: Delivery
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Projects
+                        href: /delivery
+                        icon: chart-gantt
+                        badge: 
+                          endpoint: /api/tables/projects/records?limit=1&filter=status:Active
+                          valuePath: pagination.total
+                  - label: Support
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Tickets
+                        href: /support
+                        icon: message-square
+                        badge: 
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_tickets
+                          valuePath: pagination.total
+                  - label: People
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Team & time off
+                        href: /people
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/time_off_requests/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Assistant
+                  - type: text
+                    element: span
+                    props: 
+                      className: font-mono text-xs text-foreground-subtle
+                    content: "Reads every module; edits clients, deals, projects and tickets"
+              - type: container
+                props: 
+                  className: "mx-auto flex w-full max-w-[760px] flex-1 flex-col px-5 pb-5 pt-4"
+                children: 
+                  - type: ai-chat
+                    agent: ops-assistant
+                    placeholder: "Ask about a client, a project or a ticket"
+                    showHistory: true
+                    chatHeight: 520
+  - name: sign-in
+    path: /sign-in
+    meta: 
+      title: Sign in · Orrin OS
+      description: Sign in to Orrin OS.
+    components: 
+      - type: container
+        element: main
+        props: 
+          className: flex min-h-screen items-center justify-center bg-background-subtle px-5 py-12
+        children: 
+          - type: container
+            props: 
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-background-raised p-6 shadow-sm
+            children: 
+              - type: container
+                props: 
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children: 
+                  - type: icon
+                    props: 
+                      name: layers
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Orrin OS
+              - type: text
+                element: h1
+                props: 
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props: 
+                  id: sign-in-form
+                action: 
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess: 
+                    navigate: /
+badge: 
+  placement: footer
+connections: 
+  - name: pennylane
+    type: bearer
+    label: Pennylane
+    description: "Pennylane company API, authenticated with a company API token"
+    props: 
+      token: $env.PENNYLANE_API_TOKEN
+    baseUrl: https://app.pennylane.com/api/external/v2
+    operations: 
+      - name: get-customer-invoices
+        method: GET
+        path: /customer_invoices
+        summary: List customer invoices
+        params: 
+          cursor: 
+            in: query
+            type: string
+          limit: 
+            in: query
+            type: integer
+          filter: 
+            in: query
+            type: string
+          sort: 
+            in: query
+            type: string
+          include: 
+            in: query
+            type: string
+        pagination: 
+          style: cursor
+          cursorParam: cursor
+          cursorPath: next_cursor
+          itemsPath: items

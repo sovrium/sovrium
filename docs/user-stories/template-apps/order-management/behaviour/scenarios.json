@@ -1,0 +1,777 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/magic-link"
+          }
+        },
+        {
+          "shot": {
+            "state": "magic-link",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/sso"
+          }
+        },
+        {
+          "shot": {
+            "state": "sso",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirected-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-customers",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/customers"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-customers-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/customers"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-orders",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/orders"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-orders-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/orders"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-refunds",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/refunds"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-refunds-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/refunds"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-approvals",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/approvals"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-approvals-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/approvals"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-settings",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/settings"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-settings-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/settings"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-workflows",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/workflows"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-workflows-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workflows"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-runs",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/runs"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-runs-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/runs"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-customer",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/customers/1"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-period-7d",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/?period=7d"
+          }
+        },
+        {
+          "shot": {
+            "state": "period-7d",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      }
+    },
+    {
+      "id": "page-root-period-90d",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/?period=90d"
+          }
+        },
+        {
+          "shot": {
+            "state": "period-90d",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      }
+    },
+    {
+      "id": "page-customers-select",
+      "as": "ops",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/customers"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible a:text-is(\"Alder & Pine Studio\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main aside h2#customer-name"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "selected",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-orders-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/orders"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=reference]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-orders-record-new-refund",
+      "as": "ops",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/orders"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=reference]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=dialog] [role=region][aria-label=\"Refund requests\"] button:text-is(\"New record\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog] input[aria-label=Amount], [role=dialog] label:text-is(\"Amount\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "new-refund",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ops-pages",
+      "as": "ops",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/orders"
+          }
+        },
+        {
+          "shot": {
+            "state": "orders",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/approvals"
+          }
+        },
+        {
+          "shot": {
+            "state": "approvals",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/settings",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "settings-not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "viewer-pages",
+      "as": "viewer",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/orders"
+          }
+        },
+        {
+          "shot": {
+            "state": "orders",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/approvals",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "approvals-not-found",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/settings",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "settings-not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-in-wrong-password",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[type=email]"
+            },
+            "value": "theo.marchand@alderpine.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[type=password]"
+            },
+            "value": "not-the-password"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "wrong-password",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-out",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "repeatSideEffects": true,
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button:visible:text-is(\"Sign out\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "form[data-action-method]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "signed-out",
+            "mode": "viewport"
+          }
+        }
+      ]
+    }
+  ]
+}

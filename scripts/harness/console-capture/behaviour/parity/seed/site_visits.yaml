@@ -1,0 +1,790 @@
+# 96 site visits. The first eighteen are the October calendar of Équipe A,
+# two of them linked to quote DV-2026-0142.
+records:
+  - key: v01
+    fields:
+      title: 'Lefèvre — métré cuisine'
+      starts_at: '{{today-14d 08:00}}'
+      client: '@clients.lefevre'
+      quote: '@quotes.dv0142'
+      crew: 'Équipe A'
+      status: 'Done'
+      kind: 'On site'
+  - key: v02
+    fields:
+      title: 'Mairie de Valombre'
+      starts_at: '{{today-13d 09:30}}'
+      client: '@clients.valombre'
+      quote: '@quotes.dv0140'
+      crew: 'Équipe A'
+      status: 'Done'
+      kind: 'On site'
+  - key: v03
+    fields:
+      title: 'Dubois & Fils'
+      starts_at: '{{today-13d 14:00}}'
+      client: '@clients.dubois'
+      quote: '@quotes.dv0139'
+      crew: 'Équipe A'
+      status: 'Done'
+      kind: 'On site'
+  - key: v04
+    fields:
+      title: 'SCI Les Tilleuls'
+      starts_at: '{{today-9d 08:00}}'
+      client: '@clients.tilleuls'
+      quote: '@quotes.dv0141'
+      crew: 'Équipe A'
+      status: 'Done'
+      kind: 'On site'
+  - key: v05
+    fields:
+      title: 'Hôtel du Loir Dormeur'
+      starts_at: '{{today-7d 10:00}}'
+      client: '@clients.loir'
+      quote: '@quotes.dv0138'
+      crew: 'Équipe A'
+      status: 'Cancelled'
+      kind: 'On site'
+  - key: v06
+    fields:
+      title: 'Garnier — pose'
+      starts_at: '{{today-7d 15:00}}'
+      client: '@clients.garnier'
+      quote: '@quotes.dv0137'
+      crew: 'Équipe A'
+      status: 'Done'
+      kind: 'On site'
+  - key: v07
+    fields:
+      title: 'École des Trois Moulins'
+      starts_at: '{{today-6d 08:30}}'
+      client: '@clients.moulins'
+      quote: '@quotes.dv0131'
+      crew: 'Équipe A'
+      status: 'Done'
+      kind: 'On site'
+  - key: v08
+    fields:
+      title: 'Brasserie de la Licorne'
+      starts_at: '{{today-2d 09:00}}'
+      client: '@clients.brasserie'
+      quote: '@quotes.dv0129'
+      crew: 'Équipe A'
+      status: 'Cancelled'
+      kind: 'On site'
+  - key: v09
+    fields:
+      title: 'Vasseur — fenêtres'
+      starts_at: '{{today-1d 08:00}}'
+      client: '@clients.vasseur'
+      quote: '@quotes.dv0134'
+      crew: 'Équipe A'
+      status: 'Done'
+      kind: 'On site'
+  - key: v10
+    fields:
+      title: 'Cabinet Arnaud'
+      starts_at: '{{today-1d 13:30}}'
+      client: '@clients.arnaud'
+      quote: '@quotes.dv0135'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v11
+    fields:
+      title: 'Lambert — dressing'
+      starts_at: '{{today+1d 10:00}}'
+      client: '@clients.lambert'
+      quote: '@quotes.dv0132'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v12
+    fields:
+      title: 'Résidence Port-Est'
+      starts_at: '{{today+5d 08:00}}'
+      client: '@clients.portest'
+      quote: '@quotes.dv0133'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v13
+    fields:
+      title: 'Lefèvre — pose cuisine'
+      starts_at: '{{today+6d 09:00}}'
+      client: '@clients.lefevre'
+      quote: '@quotes.dv0142'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v14
+    fields:
+      title: 'Roussel'
+      starts_at: '{{today+6d 14:00}}'
+      client: '@clients.roussel'
+      quote: '@quotes.dv0128'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v15
+    fields:
+      title: 'Fontaine — volets'
+      starts_at: '{{today+8d 10:30}}'
+      client: '@clients.fontaine'
+      quote: '@quotes.dv0127'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v16
+    fields:
+      title: 'Collège du Vent Debout'
+      starts_at: '{{today+12d 08:00}}'
+      client: '@clients.ventdebout'
+      quote: '@quotes.dv0125'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v17
+    fields:
+      title: 'Petit — escalier'
+      starts_at: '{{today+13d 09:00}}'
+      client: '@clients.petit'
+      quote: '@quotes.dv0124'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v18
+    fields:
+      title: 'Moreau — parquet'
+      starts_at: '{{today+15d 14:00}}'
+      client: '@clients.moreau'
+      quote: '@quotes.dv0126'
+      crew: 'Équipe A'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v19
+    fields:
+      title: 'Moreau — métré'
+      starts_at: '{{today-1d 16:00}}'
+      client: '@clients.moreau'
+      quote: '@quotes.dv0126'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v20
+    fields:
+      title: 'Basile — pose'
+      starts_at: '{{today-71d 08:00}}'
+      client: '@clients.c016'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v21
+    fields:
+      title: 'Cabinet du Bout-du-Monde — livraison'
+      starts_at: '{{today-47d 08:00}}'
+      client: '@clients.c232'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v23
+    fields:
+      title: 'Pharmacie de la Comète — livraison'
+      starts_at: '{{today-42d 09:00}}'
+      client: '@clients.c191'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v27
+    fields:
+      title: 'Pharmacie de la Comète — pose'
+      starts_at: '{{today-64d 15:30}}'
+      client: '@clients.c191'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v29
+    fields:
+      title: 'École Moulinvert — réglages'
+      starts_at: '{{today-58d 14:00}}'
+      client: '@clients.c291'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v31
+    fields:
+      title: 'Garcia — métré'
+      starts_at: '{{today+35d 10:30}}'
+      client: '@clients.c001'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v32
+    fields:
+      title: 'Garage Tournesol — pose'
+      starts_at: '{{today-46d 08:00}}'
+      client: '@clients.c124'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v33
+    fields:
+      title: 'Mercier — métré'
+      starts_at: '{{today-32d 10:30}}'
+      client: '@clients.c084'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v34
+    fields:
+      title: 'Boulangerie Farfadet — réglages'
+      starts_at: '{{today-23d 10:30}}'
+      client: '@clients.c223'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v35
+    fields:
+      title: 'Basile — pose'
+      starts_at: '{{today+41d 15:30}}'
+      client: '@clients.c114'
+      crew: 'Équipe B'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v36
+    fields:
+      title: 'Studio Pamplemousse — livraison'
+      starts_at: '{{today-36d 10:30}}'
+      client: '@clients.c151'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v38
+    fields:
+      title: 'Atelier Pamplemousse — livraison'
+      starts_at: '{{today+37d 08:00}}'
+      client: '@clients.c257'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v39
+    fields:
+      title: 'Agence Tournesol — réglages'
+      starts_at: '{{today+35d 10:30}}'
+      client: '@clients.c193'
+      crew: 'Équipe B'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v41
+    fields:
+      title: 'Nicolas — pose'
+      starts_at: '{{today-27d 09:00}}'
+      client: '@clients.c090'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v42
+    fields:
+      title: 'Atelier Clair-de-Lune — pose'
+      starts_at: '{{today+29d 08:00}}'
+      client: '@clients.c238'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v44
+    fields:
+      title: 'Atelier Clair-de-Lune — métré'
+      starts_at: '{{today-55d 14:00}}'
+      client: '@clients.c238'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v45
+    fields:
+      title: 'Médiathèque de Grisonval — réglages'
+      starts_at: '{{today-66d 15:30}}'
+      client: '@clients.c262'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v46
+    fields:
+      title: 'École Brumeval — métré'
+      starts_at: '{{today-36d 14:00}}'
+      client: '@clients.c286'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v47
+    fields:
+      title: 'Librairie Turlupin — métré'
+      starts_at: '{{today-69d 15:30}}'
+      client: '@clients.c186'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v48
+    fields:
+      title: 'Café du Bout-du-Monde — métré'
+      starts_at: '{{today-60d 08:00}}'
+      client: '@clients.c131'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v50
+    fields:
+      title: 'Studio du Vieux-Dragon — livraison'
+      starts_at: '{{today+33d 10:30}}'
+      client: '@clients.c235'
+      crew: 'Équipe B'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v51
+    fields:
+      title: 'Épicerie du Hérisson — pose'
+      starts_at: '{{today+30d 08:00}}'
+      client: '@clients.c121'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v52
+    fields:
+      title: 'Pharmacie des Nuages — réglages'
+      starts_at: '{{today+33d 10:30}}'
+      client: '@clients.c183'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v53
+    fields:
+      title: 'Morin — métré'
+      starts_at: '{{today+36d 08:00}}'
+      client: '@clients.c011'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v55
+    fields:
+      title: 'Dubois — réglages'
+      starts_at: '{{today-33d 09:00}}'
+      client: '@clients.c083'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v56
+    fields:
+      title: 'Médiathèque de Grisonval — métré'
+      starts_at: '{{today+31d 09:00}}'
+      client: '@clients.c262'
+      crew: 'Équipe B'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v58
+    fields:
+      title: 'Épicerie des Lutins — métré'
+      starts_at: '{{today-31d 14:00}}'
+      client: '@clients.c177'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v59
+    fields:
+      title: 'Simon — pose'
+      starts_at: '{{today-40d 14:00}}'
+      client: '@clients.c065'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v60
+    fields:
+      title: 'Moreau — pose'
+      starts_at: '{{today-27d 08:00}}'
+      client: '@clients.c096'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v63
+    fields:
+      title: 'Restaurant Tournesol — réglages'
+      starts_at: '{{today-49d 14:00}}'
+      client: '@clients.c215'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v64
+    fields:
+      title: 'Mathieu — pose'
+      starts_at: '{{today-42d 09:00}}'
+      client: '@clients.c018'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v66
+    fields:
+      title: 'Garage de la Comète — réglages'
+      starts_at: '{{today+45d 14:00}}'
+      client: '@clients.c136'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v67
+    fields:
+      title: 'Fromagerie du Bout-du-Monde — métré'
+      starts_at: '{{today-45d 08:00}}'
+      client: '@clients.c164'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v68
+    fields:
+      title: 'Boulangerie Clair-de-Lune — réglages'
+      starts_at: '{{today-42d 15:30}}'
+      client: '@clients.c178'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v70
+    fields:
+      title: 'Collège Pierrefeuille — livraison'
+      starts_at: '{{today-34d 08:00}}'
+      client: '@clients.c277'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v71
+    fields:
+      title: 'Boutique Tournesol — métré'
+      starts_at: '{{today-23d 14:00}}'
+      client: '@clients.c173'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v72
+    fields:
+      title: 'Boulangerie des Nuages — métré'
+      starts_at: '{{today-58d 08:00}}'
+      client: '@clients.c226'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v73
+    fields:
+      title: 'Agence Tournesol — pose'
+      starts_at: '{{today-67d 10:30}}'
+      client: '@clients.c193'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v75
+    fields:
+      title: 'Mathieu — métré'
+      starts_at: '{{today-31d 08:00}}'
+      client: '@clients.c018'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v78
+    fields:
+      title: 'Centre social de Sablerond — réglages'
+      starts_at: '{{today+39d 09:00}}'
+      client: '@clients.c282'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v80
+    fields:
+      title: 'Dubois — livraison'
+      starts_at: '{{today+29d 10:30}}'
+      client: '@clients.c083'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v82
+    fields:
+      title: 'Laurent — livraison'
+      starts_at: '{{today-38d 10:30}}'
+      client: '@clients.c097'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v85
+    fields:
+      title: 'Lefebvre — métré'
+      starts_at: '{{today-73d 09:00}}'
+      client: '@clients.c009'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v86
+    fields:
+      title: 'Mairie de Orgebelle — métré'
+      starts_at: '{{today-31d 09:00}}'
+      client: '@clients.c283'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v87
+    fields:
+      title: 'Bertrand — livraison'
+      starts_at: '{{today-54d 10:30}}'
+      client: '@clients.c103'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v89
+    fields:
+      title: 'Centre social de Moulinvert — livraison'
+      starts_at: '{{today-70d 08:00}}'
+      client: '@clients.c259'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v90
+    fields:
+      title: 'Centre social de Brumeval — métré'
+      starts_at: '{{today-56d 15:30}}'
+      client: '@clients.c285'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v91
+    fields:
+      title: 'Lefebvre — pose'
+      starts_at: '{{today-44d 14:00}}'
+      client: '@clients.c085'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v92
+    fields:
+      title: 'Centre social de Ventjoli — réglages'
+      starts_at: '{{today-47d 09:00}}'
+      client: '@clients.c271'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v93
+    fields:
+      title: 'Atelier Boréale — livraison'
+      starts_at: '{{today-37d 09:00}}'
+      client: '@clients.c175'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v94
+    fields:
+      title: 'Fromagerie Farfadet — métré'
+      starts_at: '{{today-75d 14:00}}'
+      client: '@clients.c163'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v97
+    fields:
+      title: 'Blanc — métré'
+      starts_at: '{{today-35d 09:00}}'
+      client: '@clients.c017'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v99
+    fields:
+      title: 'Mairie de Orgebelle — réglages'
+      starts_at: '{{today+42d 15:30}}'
+      client: '@clients.c283'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v100
+    fields:
+      title: 'Vincent — métré'
+      starts_at: '{{today-26d 08:00}}'
+      client: '@clients.c110'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v101
+    fields:
+      title: 'Salon du Bout-du-Monde — livraison'
+      starts_at: '{{today-21d 10:30}}'
+      client: '@clients.c135'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v103
+    fields:
+      title: 'Café Turlupin — pose'
+      starts_at: '{{today-72d 15:30}}'
+      client: '@clients.c162'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v104
+    fields:
+      title: 'Librairie du Hérisson — pose'
+      starts_at: '{{today-32d 14:00}}'
+      client: '@clients.c258'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v105
+    fields:
+      title: 'Hôtel des Nuages — pose'
+      starts_at: '{{today+36d 08:00}}'
+      client: '@clients.c242'
+      crew: 'Équipe B'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v107
+    fields:
+      title: 'Masson — livraison'
+      starts_at: '{{today-52d 09:00}}'
+      client: '@clients.c071'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v108
+    fields:
+      title: 'Fromagerie Farfadet — métré'
+      starts_at: '{{today+27d 10:30}}'
+      client: '@clients.c163'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'Workshop'
+  - key: v112
+    fields:
+      title: 'Blanc — métré'
+      starts_at: '{{today-32d 15:30}}'
+      client: '@clients.c045'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v113
+    fields:
+      title: 'Martin — réglages'
+      starts_at: '{{today-71d 10:30}}'
+      client: '@clients.c006'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v114
+    fields:
+      title: 'Dupont — pose'
+      starts_at: '{{today-33d 09:00}}'
+      client: '@clients.c098'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v115
+    fields:
+      title: 'Librairie des Lutins — réglages'
+      starts_at: '{{today-62d 15:30}}'
+      client: '@clients.c125'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v116
+    fields:
+      title: 'Agence Pamplemousse — réglages'
+      starts_at: '{{today-35d 10:30}}'
+      client: '@clients.c129'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v118
+    fields:
+      title: 'Blanc — livraison'
+      starts_at: '{{today-64d 08:00}}'
+      client: '@clients.c048'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v121
+    fields:
+      title: 'Pharmacie Cinq-Lunes — réglages'
+      starts_at: '{{today+28d 14:00}}'
+      client: '@clients.c149'
+      crew: 'Atelier'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v124
+    fields:
+      title: 'Cabinet des Lutins — pose'
+      starts_at: '{{today-71d 14:00}}'
+      client: '@clients.c224'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v125
+    fields:
+      title: 'Legrand — métré'
+      starts_at: '{{today-34d 15:30}}'
+      client: '@clients.c013'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'On site'
+  - key: v126
+    fields:
+      title: 'Garage Boréale — métré'
+      starts_at: '{{today-25d 08:00}}'
+      client: '@clients.c207'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v127
+    fields:
+      title: 'Centre social de Valombre — métré'
+      starts_at: '{{today-51d 14:00}}'
+      client: '@clients.c278'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v128
+    fields:
+      title: 'Café Cinq-Lunes — métré'
+      starts_at: '{{today-30d 15:30}}'
+      client: '@clients.c185'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v130
+    fields:
+      title: 'Librairie Saint-Glinglin — livraison'
+      starts_at: '{{today+29d 09:00}}'
+      client: '@clients.c130'
+      crew: 'Équipe B'
+      status: 'Planned'
+      kind: 'On site'
+  - key: v131
+    fields:
+      title: 'Épicerie Clair-de-Lune — livraison'
+      starts_at: '{{today-48d 10:30}}'
+      client: '@clients.c203'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v132
+    fields:
+      title: 'Nicolas — réglages'
+      starts_at: '{{today-23d 10:30}}'
+      client: '@clients.c076'
+      crew: 'Équipe B'
+      status: 'Done'
+      kind: 'Workshop'
+  - key: v135
+    fields:
+      title: 'Garage de la Comète — pose'
+      starts_at: '{{today-60d 14:00}}'
+      client: '@clients.c136'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'On site'
+  - key: v136
+    fields:
+      title: 'Girard — réglages'
+      starts_at: '{{today-64d 10:30}}'
+      client: '@clients.c069'
+      crew: 'Atelier'
+      status: 'Done'
+      kind: 'Workshop'

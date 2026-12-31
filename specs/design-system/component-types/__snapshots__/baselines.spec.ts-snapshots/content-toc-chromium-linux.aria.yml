@@ -1,0 +1,20 @@
+- group:
+  - heading "toc" [level=2]
+  - group:
+    - heading "Introduction" [level=2]
+    - heading "Background" [level=3]
+    - heading "Implementation" [level=2]
+    - navigation "Table of contents":
+      - list:
+        - listitem:
+          - link "toc":
+            - /url: "#toc"
+        - listitem:
+          - link "Introduction":
+            - /url: "#introduction"
+        - listitem:
+          - link "Background":
+            - /url: "#background"
+        - listitem:
+          - link "Implementation":
+            - /url: "#implementation"

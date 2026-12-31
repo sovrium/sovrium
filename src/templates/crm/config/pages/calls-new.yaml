@@ -1,0 +1,16 @@
+# Log a call from the menu, before knowing whose page to open.
+name: calls-new
+path: /calls/new
+access: { require: [admin, member, assistant], redirectTo: /sign-in }
+meta:
+  title: '$t:log.tab'
+  description: '$t:log.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:log.title' }
+    children:
+      - type: container
+        props: { className: w-full max-w-xl }
+        children:
+          - { type: form, formRef: log-call, classes: { parts: { title: hidden } } }

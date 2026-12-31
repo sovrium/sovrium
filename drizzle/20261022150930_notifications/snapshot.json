@@ -1,0 +1,614 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d82af6b6-1754-422e-a1db-3fcf3b7b82ca",
+  "prevIds": [
+    "cc31ca4f-9c7f-4a03-b12f-50af7400d234"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "notification_preferences"
+      ],
+      "writes": [
+        "s|tbl|system.notification_preferences",
+        "n|tbl|system.notification_preferences",
+        "e|tbl|system.notification_preferences",
+        "n|rel|system.notification_preferences",
+        "n|type|system.notification_preferences",
+        "n|rel|system.notification_preferences_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "notifications"
+      ],
+      "writes": [
+        "s|tbl|system.notifications",
+        "n|tbl|system.notifications",
+        "e|tbl|system.notifications",
+        "n|rel|system.notifications",
+        "n|type|system.notifications",
+        "n|rel|system.notifications_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "notification_preferences",
+        "notification_preferences_user_kind_unique"
+      ],
+      "writes": [
+        "s|idx|system.notification_preferences_user_kind_unique",
+        "n|idx|system.notification_preferences_user_kind_unique",
+        "e|idx|system.notification_preferences_user_kind_unique",
+        "n|rel|system.notification_preferences_user_kind_unique"
+      ],
+      "reads": [
+        "n|tbl|system.notification_preferences",
+        "n|sch|system",
+        "n|col|system.notification_preferences.user_id",
+        "n|col|system.notification_preferences.kind"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "notifications",
+        "notifications_recipient_created_idx"
+      ],
+      "writes": [
+        "s|idx|system.notifications_recipient_created_idx",
+        "n|idx|system.notifications_recipient_created_idx",
+        "e|idx|system.notifications_recipient_created_idx",
+        "n|rel|system.notifications_recipient_created_idx"
+      ],
+      "reads": [
+        "n|tbl|system.notifications",
+        "n|sch|system",
+        "n|col|system.notifications.recipient_id",
+        "n|col|system.notifications.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "notifications",
+        "notifications_read_at_idx"
+      ],
+      "writes": [
+        "s|idx|system.notifications_read_at_idx",
+        "n|idx|system.notifications_read_at_idx",
+        "e|idx|system.notifications_read_at_idx",
+        "n|rel|system.notifications_read_at_idx"
+      ],
+      "reads": [
+        "n|tbl|system.notifications",
+        "n|sch|system",
+        "n|col|system.notifications.read_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "notification_preferences"
+      ],
+      "writes": [
+        "s|fk|system.notification_preferences.notification_preferences_user_id_user_id_fkey",
+        "n|fk|system.notification_preferences.notification_preferences_user_id_user_id_fkey",
+        "e|fk|system.notification_preferences.notification_preferences_user_id_user_id_fkey",
+        "n|con|system.notification_preferences.notification_preferences_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.notification_preferences",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.notification_preferences.user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "notifications"
+      ],
+      "writes": [
+        "s|fk|system.notifications.notifications_recipient_id_user_id_fkey",
+        "n|fk|system.notifications.notifications_recipient_id_user_id_fkey",
+        "e|fk|system.notifications.notifications_recipient_id_user_id_fkey",
+        "n|con|system.notifications.notifications_recipient_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.notifications",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.notifications.recipient_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "notification_preferences",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "notifications",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "in_app",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "email",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "digest",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "recipient_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "source_table",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "source_record_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "in_app",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "digest",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "read_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "notification_preferences_user_kind_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "notifications_recipient_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "recipient_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "notifications_read_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "read_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "notification_preferences_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "notifications_recipient_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "recipient_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notification_preferences",
+        "name": "notification_preferences_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "notifications_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

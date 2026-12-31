@@ -1,0 +1,30 @@
+- link "Skip to main content":
+  - /url: "#main-content"
+- main:
+  - group:
+    - group:
+      - group: /Running on http:\/\/\d+\.\d+\.0\.1:\d+/
+      - heading "Your app is running." [level=1]
+      - article:
+        - paragraph:
+          - text: This page is
+          - code: app.yaml
+          - text: . Change the heading there and save — the page reloads on its own.
+      - group:
+        - figure "app.yaml":
+          - text: ""
+          - region "app.yaml":
+            - code: "pages: - name: home path: / components: - type: text element: h1 content: Your app is running. # edit me"
+      - navigation "Next steps":
+        - link "Read the documentation":
+          - /url: https://sovrium.com/en/docs
+        - link "Start from a template — a CRM, a blog, a helpdesk and fifteen more":
+          - /url: https://sovrium.com/apps
+      - article:
+        - paragraph:
+          - text: This page goes away as soon as you write your own page at
+          - code: /
+          - text: .
+- link "Built with Sovrium (opens in a new tab)":
+  - /url: https://sovrium.com?ref=badge
+  - text: ""

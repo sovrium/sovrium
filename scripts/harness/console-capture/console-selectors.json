@@ -1,0 +1,55 @@
+{
+  "note": "G3 selector config for CONSOLE parity (console-pairs.ts). The console boards stamp nothing, so each kind names its board selector (the canvas classes) and its live selector (the console's data-slot and stamp attributes); both pages are stamped data-parity-kind=<kind> before G3 reads them. Order is precedence: an element two kinds match keeps the first. Names avoid the layout wrappers G3 descends (grid, container, flex) and the stamp vocabulary (table, timeline). A kind marked overlay (drawer, dialog) is read as a top-level component wherever it is mounted: the CSV import dialog is mounted inside the grid toolbar (console-pairs.ts hoistOverlays). A dialog is read off its panel (data-slot=dialog-content, which also finds a native <dialog>), never off a full-viewport role=dialog positioner around one. A filter chip's value pill carries data-slot=badge but is a part of the chip, not a badge, so badge skips anything inside [data-filter-chip]; the filter bar is the toolbar of a page with no grid. While a backdrop (an open modal's scrim) is visible, only what sits inside an overlay kind is stamped, on both sides: the page behind a modal is not compared, since a board paints it as a blurred picture and the live page renders it for real (console-state.ts stampKinds); an inert subtree is never stamped.",
+  "section": {
+    "board": "[data-parity-kind]",
+    "live": "[data-parity-kind]"
+  },
+  "name": {
+    "board": "data-parity-kind",
+    "live": "data-parity-kind"
+  },
+  "backdrop": {
+    "board": ".overlay",
+    "live": "[data-slot=sheet-overlay], [data-slot=dialog-overlay], [data-slot=alert-dialog-overlay], [data-slot=drawer-overlay]"
+  },
+  "kinds": {
+    "nav": {
+      "board": "aside.sb",
+      "live": "[data-slot=sidebar]"
+    },
+    "header": {
+      "board": "header.top",
+      "live": "#admin-surface-content > header"
+    },
+    "toolbar": {
+      "board": ".tool",
+      "live": "[role=toolbar], [data-component-type=filter-bar]"
+    },
+    "drawer": {
+      "board": "aside.col",
+      "live": "[data-slot=sheet-content], [data-slot=drawer-content]",
+      "overlay": true
+    },
+    "dialog": {
+      "board": ".dialog",
+      "live": "[data-slot=dialog-content], [data-slot=alert-dialog-content], [role=dialog]:not([data-slot=sheet-content]):not(:has([data-slot=dialog-content])), [role=alertdialog]",
+      "overlay": true
+    },
+    "records-grid": {
+      "board": ".card:has(table.tbl), .card:has(.pbar)",
+      "live": "[data-component-type=data-table]"
+    },
+    "pager": {
+      "board": ".pbar",
+      "live": "[data-slot=data-table-pagination]"
+    },
+    "kpi": {
+      "board": ".card.kpi",
+      "live": "[data-component-type=card]:has([data-component-type=kpi])"
+    },
+    "badge": {
+      "board": ".badge, .cnt-loud",
+      "live": "[data-slot=badge]:not([data-filter-chip] *), [data-component-type=badge]"
+    }
+  }
+}

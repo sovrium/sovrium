@@ -1,0 +1,73 @@
+# Category "form-controls": 23 types. The page is bound to one specimen
+# (`/kit/form-controls/:id`), because `rating` and `signature-pad` edit a
+# field of a record and need one in context.
+name: kit-form-controls
+path: /kit/form-controls/:id
+meta:
+  title: Form controls · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+dataSource:
+  table: specimens
+  mode: single
+  param: id
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Form controls }
+      - { type: calendar }
+      - { type: checkbox, props: { label: Send me updates } }
+      - { type: code-editor, label: Webhook payload, name: payload, language: json, value: '{}' }
+      - {
+          type: combobox,
+          props: { label: Country },
+          options: [{ label: France, value: fr }, { label: Spain, value: es }],
+        }
+      - { type: date-picker, props: { label: Due date } }
+      - { type: date-range-picker }
+      - {
+          type: field,
+          fieldLabel: Full name,
+          fieldDescription: As on the invoice,
+          children: [{ type: input }],
+        }
+      - { type: input, inputType: email, props: { id: work-email, placeholder: ada@example.com } }
+      - { type: input-group }
+      - { type: input-otp, props: { label: Verification code } }
+      - { type: label, text: Work email, for: work-email, required: true }
+      - {
+          type: native-select,
+          props: { label: Status },
+          options: [{ label: Open, value: open }, { label: Closed, value: closed }],
+        }
+      - {
+          type: radio-group,
+          options: [{ value: weekly, label: Weekly }, { value: monthly, label: Monthly }],
+        }
+      - { type: record-picker, dataSource: { table: parents }, placeholder: Choose an office }
+      - { type: rich-text-editor, label: Release notes, name: notes, value: '<p>Draft</p>' }
+      - { type: select, options: [{ value: draft, label: Draft }, { value: sent, label: Sent }] }
+      - { type: slider, props: {} }
+      - { type: switch, props: { label: Notifications } }
+      - { type: textarea, props: { placeholder: Describe the issue } }
+      - { type: toggle, props: { label: Bold } }
+      - {
+          type: toggle-group,
+          options: [{ value: left, label: Left }, { value: right, label: Right }],
+        }
+      - type: form
+        dataSource:
+          table: specimens
+          mode: single
+          param: id
+        action:
+          type: crud
+          operation: update
+          table: specimens
+          submitLabel: Save rating
+        children:
+          - { type: rating, field: stars }
+      - { type: signature-pad, field: approval, statement: 'I approve $record.title.' }

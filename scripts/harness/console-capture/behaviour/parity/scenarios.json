@@ -1,0 +1,3697 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "faultMatrix": {
+    "viewports": ["desktop"],
+    "schemes": ["light"]
+  },
+  "scenarios": [
+    {
+      "id": "establish-parity-state",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "setup": [
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/stock/records/1",
+            "body": {
+              "fields": {
+                "quantity": 3
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/admin/automations/stock-low-alert/pause",
+            "body": {},
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/auth/admin/create-user",
+            "body": {
+              "email": "paul@atelier-nord.example",
+              "password": "parity-paul-pw-2026",
+              "name": "Paul Vasseur",
+              "role": "member"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Hôtel du Loir Dormeur",
+              "phone": "03 53 01 77 41",
+              "email": "direction@loir-dormeur.example",
+              "postcode": "59000",
+              "project_type": "Agencement",
+              "budget": "> 20 k€",
+              "description": "Banque d’accueil et mobilier du hall."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Lambert, Élodie",
+              "phone": "06 39 98 40 26",
+              "email": "elodie.lambert@example.com",
+              "postcode": "59650",
+              "project_type": "Dressing",
+              "budget": "< 5 k€",
+              "description": "Dressing sous pente, chambre enfant."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Moreau, Inès",
+              "phone": "06 39 98 83 47",
+              "email": "ines.moreau@example.com",
+              "postcode": "59000",
+              "project_type": "Sol",
+              "budget": "5–10 k€",
+              "description": "Parquet point de Hongrie, 42 m²."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Fontaine, Luc",
+              "phone": "06 39 98 10 98",
+              "email": "luc.fontaine@example.com",
+              "postcode": "59290",
+              "project_type": "Menuiseries",
+              "budget": "5–10 k€",
+              "description": "Volets battants pour 8 fenêtres, peints."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Petit, Basile",
+              "phone": "06 39 98 42 90",
+              "email": "basile.petit@example.com",
+              "postcode": "59160",
+              "project_type": "Escalier",
+              "budget": "< 5 k€",
+              "description": "Escalier escamotable pour accès aux combles."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Vasseur, Marc",
+              "phone": "06 39 98 02 14",
+              "email": "marc.vasseur@example.com",
+              "postcode": "59100",
+              "project_type": "Menuiseries",
+              "budget": "10–20 k€",
+              "description": "Remplacement de 12 fenêtres bois, double vitrage."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Brasserie de la Licorne",
+              "phone": "03 53 01 62 09",
+              "email": "gerance@brasserie-licorne.example",
+              "postcode": "59000",
+              "project_type": "Agencement",
+              "budget": "> 20 k€",
+              "description": "Rénovation complète du bar, travaux de nuit possibles."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Roussel, Anne",
+              "phone": "06 39 98 37 55",
+              "email": "anne.roussel@example.com",
+              "postcode": "59000",
+              "project_type": "Escalier",
+              "budget": "5–10 k€",
+              "description": "Escalier quart tournant en frêne, trémie existante."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Collège du Vent Debout",
+              "phone": "03 53 01 91 18",
+              "email": "intendance@vent-debout.example",
+              "postcode": "59200",
+              "project_type": "Agencement",
+              "budget": "> 20 k€",
+              "description": "Casiers vestiaires pour 4 classes, livraison avant la rentrée."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Benali, Yasmine",
+              "phone": "06 39 98 21 87",
+              "email": "y.benali@example.com",
+              "postcode": "59000",
+              "project_type": "Cuisine",
+              "budget": "10–20 k€",
+              "description": "Cuisine en chêne avec îlot central, plans joints."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "pause": {
+            "ms": 61000,
+            "reason": "A form takes ten answers a minute from one submitter: the eleventh quote request waits out the window rather than being refused."
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/quote-request/submissions",
+            "body": {
+              "name": "Garnier, Sophie",
+              "phone": "06 39 98 55 08",
+              "email": "s.garnier@example.com",
+              "postcode": "59130",
+              "project_type": "Dressing",
+              "budget": "5–10 k€",
+              "description": "Dressing sous pente dans la chambre parentale, environ 3 m de long, avec penderie et tiroirs. Disponible pour une visite en semaine après 17 h."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/forms/contact/submissions",
+            "body": {
+              "name": "Dupont, Claire",
+              "email": "claire.dupont@example.com",
+              "message": "Faites-vous la pose de parquet à Croix ?"
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/admin/links",
+            "body": {
+              "slug": "salon-habitat",
+              "title": "Salon Habitat Lille, stand B12",
+              "destination": "/devis?source=salon",
+              "utmSource": "salon",
+              "utmCampaign": "salon-2026",
+              "validFrom": "2026-09-10T00:00:00Z",
+              "validUntil": "2026-11-30T23:59:59Z",
+              "expiredTo": "/devis",
+              "tags": ["salon", "print"],
+              "notes": "QR code on the stand banner and the flyers."
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/admin/links",
+            "body": {
+              "slug": "instagram",
+              "title": "Bio Instagram",
+              "destination": "/realisations"
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/admin/links",
+            "body": {
+              "slug": "flyer-octobre",
+              "title": "Flyer boîtes aux lettres",
+              "destination": "/devis?source=flyer",
+              "utmCampaign": "flyer-octobre"
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/admin/links",
+            "body": {
+              "slug": "noel",
+              "title": "Offre de Noël",
+              "destination": "/noel",
+              "utmCampaign": "noel",
+              "validFrom": "2026-12-01T00:00:00Z"
+            },
+            "expectStatus": 201
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "r": "https://www.google.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "r": "https://www.google.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "r": "https://www.google.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "r": "https://www.google.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "r": "https://www.instagram.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "r": "https://www.instagram.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/",
+              "us": "salon",
+              "uc": "salon-2026",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations",
+              "r": "https://www.google.com/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations",
+              "r": "https://www.google.com/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations",
+              "r": "https://www.google.com/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations",
+              "r": "https://www.pagesjaunes.fr/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/devis",
+              "r": "https://www.google.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/devis",
+              "r": "https://www.google.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/devis",
+              "us": "salon",
+              "uc": "salon-2026",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/devis",
+              "uc": "flyer-octobre",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/devis",
+              "sw": 1024
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations/cuisines",
+              "r": "https://www.google.com/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations/cuisines",
+              "r": "https://www.google.com/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/realisations/cuisines",
+              "r": "https://www.instagram.com/",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/contact",
+              "r": "https://www.pagesjaunes.fr/",
+              "sw": 1440
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/analytics/collect",
+            "body": {
+              "p": "/contact",
+              "sw": 390
+            },
+            "expectStatus": 204
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/projects/records/175",
+            "body": {
+              "fields": {
+                "status": "Delivered"
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/projects/records/175",
+            "body": {
+              "fields": {
+                "status": "Delivered"
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/tables/projects/records/175",
+            "body": {
+              "fields": {
+                "status": "Delivered"
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/salon-habitat"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/catalogue"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/instagram"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/l/flyer-octobre"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Pourquoi le devis 0128 n’a pas été relancé ?",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-0128"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Relance-le aujourd’hui, alors.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-0128"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Et ajoute une note sur la fiche du client.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-0128"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "signIn": {
+            "email": "ines@atelier-nord.example"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Visites prévues semaine 43",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-visites"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Ajoute celles de l’équipe B.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-visites"
+            },
+            "expectStatus": 200
+          }
+        }
+      ],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/"
+          }
+        },
+        {
+          "shot": {
+            "state": "overview",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-pipeline",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "setup": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Rédiger un devis pour la Brasserie de la Licorne",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-brasserie"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Le bar fait 6 mètres, en chêne massif.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-brasserie"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Ajoute la dépose de l’ancien comptoir.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-brasserie"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Les travaux se font de nuit, prévois une majoration.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-brasserie"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Combien de jours de pose ?",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-brasserie"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Mets la validité à 30 jours.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-brasserie"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Résume le devis en trois lignes.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-brasserie"
+            },
+            "expectStatus": 200
+          }
+        }
+      ],
+      "steps": [
+        {
+          "goto": {
+            "path": "app:/pipeline"
+          }
+        },
+        {
+          "shot": {
+            "state": "pipeline",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "public-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "home",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/realisations"
+          }
+        },
+        {
+          "shot": {
+            "state": "references",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/devis"
+          }
+        },
+        {
+          "shot": {
+            "state": "quote-request",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "app-pipeline",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "app:/pipeline"
+          }
+        },
+        {
+          "shot": {
+            "state": "pipeline",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "app-visits",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "app:/visits"
+          }
+        },
+        {
+          "shot": {
+            "state": "visits",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-quotes-grid",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/records/quotes"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "page-1",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-files",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/files/quote-documents"
+          }
+        },
+        {
+          "shot": {
+            "state": "quote-documents",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-clients-grid",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/records/clients"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "page-1",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-suppliers-grid",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/records/suppliers"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "page-1",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-runs",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/runs"
+          }
+        },
+        {
+          "shot": {
+            "state": "history",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-submissions",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/submissions/quote-request"
+          }
+        },
+        {
+          "shot": {
+            "state": "inbox",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-conversations",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "setup": [
+        {
+          "signIn": {
+            "email": "lea@atelier-nord.example"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Clients sans devis depuis 6 mois",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-sans-devis"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Seulement les professionnels.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-sans-devis"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Trie-les par dernier devis.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-sans-devis"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Lesquels ont un projet en cours ?",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-sans-devis"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Prépare une liste pour la relance.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-sans-devis"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "signIn": {
+            "email": "camille@atelier-nord.example"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Prix moyen d’un escalier quart tournant",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-escalier"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Et en frêne ?",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-escalier"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Sur les devis signés seulement.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-escalier"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Compare avec l’an dernier.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-escalier"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "signIn": {
+            "email": "basile@atelier-nord.example"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Stock de chêne 27 mm",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-chene"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Combien de plateaux faut-il pour le bar ?",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-chene"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "signIn": {
+            "email": "lea@atelier-nord.example"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Relance des devis envoyés en septembre",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-relance"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Seulement ceux au-dessus de 5 000 €.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-relance"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Ajoute la date d’envoi.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-relance"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Rédige un message type.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-relance"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Plus court.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-relance"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Merci, envoie-moi la liste.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-relance"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "signIn": {
+            "email": "camille@atelier-nord.example"
+          }
+        },
+        {
+          "aiMock": {
+            "pattern": "Which quotes expire this week?",
+            "toolCalls": [
+              {
+                "name": "record.list",
+                "arguments": {
+                  "table": "quotes",
+                  "limit": 4
+                }
+              }
+            ],
+            "once": true
+          }
+        },
+        {
+          "aiMock": {
+            "pattern": "Which quotes expire this week?",
+            "response": "Four quotes expire this week, worth € 38 610 in total. Only the last one has had a reminder.",
+            "once": true
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Which quotes expire this week?",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-expiring"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "aiMock": {
+            "pattern": "Draft a short reminder for Dubois & Fils.",
+            "toolCalls": [
+              {
+                "name": "record.read",
+                "arguments": {
+                  "table": "clients",
+                  "id": 4
+                }
+              }
+            ],
+            "once": true
+          }
+        },
+        {
+          "aiMock": {
+            "pattern": "Draft a short reminder for Dubois & Fils.",
+            "response": "Bonjour Monsieur Dubois, notre devis DV-2026-0128 arrive à échéance le 15 octobre. Souhaitez-vous que nous le prolongions ? Bien cordialement, Camille — Atelier Nord",
+            "once": true
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Draft a short reminder for Dubois & Fils.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-expiring"
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "aiMock": {
+            "pattern": "Now one for Garnier, Sophie.",
+            "response": "Bonjour Madame Garnier, notre devis DV-2026-0126 arrive à échéance le 16 octobre. Souhaitez-vous que nous le prolongions ? Bien cordialement, Camille — Atelier Nord",
+            "once": true
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "body": {
+              "message": "Now one for Garnier, Sophie.",
+              "agent": "quote-assistant",
+              "sessionId": "parity-thread-expiring"
+            },
+            "expectStatus": 200
+          }
+        }
+      ],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/conversations/quote-assistant"
+          }
+        },
+        {
+          "shot": {
+            "state": "agent",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-users",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/users"
+          }
+        },
+        {
+          "shot": {
+            "state": "members",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-organisation",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/organisation"
+          }
+        },
+        {
+          "shot": {
+            "state": "findings",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-links",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/links"
+          }
+        },
+        {
+          "shot": {
+            "state": "catalog",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-link-detail",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/links/salon-habitat"
+          }
+        },
+        {
+          "shot": {
+            "state": "salon-habitat",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      }
+    },
+    {
+      "id": "console-analytics",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/analytics"
+          }
+        },
+        {
+          "shot": {
+            "state": "pages",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-templates",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/templates"
+          }
+        },
+        {
+          "shot": {
+            "state": "gallery",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-connections",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/connections"
+          }
+        },
+        {
+          "shot": {
+            "state": "token-states",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-environment",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/env"
+          }
+        },
+        {
+          "shot": {
+            "state": "declared",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-changelog",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/changelog"
+          }
+        },
+        {
+          "shot": {
+            "state": "ledger",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-decisions",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/decisions"
+          }
+        },
+        {
+          "shot": {
+            "state": "register",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-decision-detail",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/decisions/ADR-007"
+          }
+        },
+        {
+          "shot": {
+            "state": "superseding",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      }
+    },
+    {
+      "id": "console-design-system",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/design-system"
+          }
+        },
+        {
+          "shot": {
+            "state": "overview",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "console-design-voice",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/design-system/voice"
+          }
+        },
+        {
+          "shot": {
+            "state": "voice",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      }
+    },
+    {
+      "id": "console-components",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/design-system/components"
+          }
+        },
+        {
+          "shot": {
+            "state": "gallery",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      }
+    },
+    {
+      "id": "console-component-detail",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/design-system/components/stat-card"
+          }
+        },
+        {
+          "shot": {
+            "state": "stat-card",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      }
+    },
+    {
+      "id": "console-profile",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/profile"
+          }
+        },
+        {
+          "shot": {
+            "state": "profile",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      }
+    },
+    {
+      "id": "console-my-data",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/gdpr"
+          }
+        },
+        {
+          "shot": {
+            "state": "my-data",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      }
+    },
+    {
+      "id": "console-overview-viewer",
+      "as": "viewer",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/_admin/"
+          }
+        },
+        {
+          "shot": {
+            "state": "read-only",
+            "mode": "full"
+          }
+        }
+      ],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      }
+    }
+  ]
+}

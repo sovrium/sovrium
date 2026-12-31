@@ -1,0 +1,25 @@
+# The monthly room safety check, asked of each practitioner and answered on
+# /room-check. Its answer stamps the practitioner's row in the assignments
+# table (config/automations/stamp-room-check.yaml), so the admin sees on
+# /follow-ups who has answered and who has not. Only practitioners (and the
+# admin, who places the form on its page) may answer.
+id: 9
+name: room-safety-check
+title: Monthly room safety check
+description: Walk the treatment rooms and the gym, then note anything that needs fixing.
+access:
+  require: [admin, member]
+submitTo:
+  table: room_checks
+fields:
+  - kind: table-field
+    column: findings
+    label: What did you find?
+    helpText: Equipment, cables, the first-aid kit, the fire exits. Write "Nothing to fix" if all is well.
+    required: true
+onSuccess:
+  type: successPage
+  title: Thank you, the check is in
+  message: The practice manager sees that you answered, and reads what you found.
+  actions:
+    - { label: Back to the Summary, action: navigate, url: / }

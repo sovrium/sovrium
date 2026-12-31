@@ -1,0 +1,101 @@
+# The signed-in person's own loans, through the loans table's "My loans"
+# view: the server writes in the reader's account on every request, so each
+# borrower sees their requests and what they hold, and nobody else's.
+name: my-loans
+path: /my-loans
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: My loans · Fieldnote Studios
+  description: Your requests and the kit you have out.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: My loans
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: flex flex-wrap items-center gap-2
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: What you asked for and what you have out, soonest due first.
+                  - type: link
+                    props:
+                      href: /loans/request
+                      className: ml-auto inline-flex h-7 items-center rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90
+                    content: Request gear
+              # Who the reader is on the crew list: the crew record linked to her
+              # account, with her team. What the studio keeps about a person
+              # lives in that record, not on the sign-in account.
+              - type: container
+                element: section
+                props:
+                  aria-labelledby: my-crew-record
+                  className: flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                children:
+                  # The signed-in person's own name, filled in by the browser.
+                  - type: text
+                    element: h2
+                    props:
+                      id: my-crew-record
+                      className: text-sm font-semibold text-foreground
+                    content: $session.name
+                  - type: list
+                    dataSource:
+                      table: crew
+                      filter:
+                        - { field: account, operator: eq, value: $currentUser.id }
+                      limit: 1
+                    listDisplay:
+                      emptyMessage: Your account is not on the crew list yet. An admin links it from All crew.
+                      itemTemplate:
+                        title: $record.team
+                        metadata:
+                          - { field: email }
+              # A list rather than a grid: a borrower reads their own loans, so the
+              # page offers no Views switcher onto everyone else's.
+              - type: container
+                element: section
+                props:
+                  aria-label: Your loans
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: list
+                    dataSource:
+                      table: loans
+                      view: mine
+                    onRowClick:
+                      action: openSheet
+                      component: loans-record
+                    listDisplay:
+                      emptyMessage: No loans yet. Browse the catalogue, then send a request with Request gear.
+                      itemTemplate:
+                        title: $record.equipment
+                        metadata:
+                          - { field: status }
+                          - { field: due_back, format: short-date }
+              - $ref: ./_loans-record.yaml

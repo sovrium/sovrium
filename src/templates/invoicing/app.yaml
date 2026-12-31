@@ -1,0 +1,122 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Quotes, invoices and credit notes, payments, reminders, supplier bills and the
+# month to give the accountant: tables linked to one another, a page for each,
+# and a first page that says who owes what.
+name: fernoise
+displayName: Fernoise
+version: 1.0.0
+description: >-
+  The quotes, invoices, payments and supplier bills of a small business: what to
+  send, who still owes what, and one folder a month for the accountant.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Two languages, every word of both in one file.
+languages:
+  $ref: ./config/languages.yaml
+
+tables:
+  - $ref: ./config/tables/my_business.yaml
+  - $ref: ./config/tables/companies.yaml
+  - $ref: ./config/tables/products.yaml
+  - $ref: ./config/tables/quotes.yaml
+  - $ref: ./config/tables/quote_lines.yaml
+  - $ref: ./config/tables/invoices.yaml
+  - $ref: ./config/tables/invoice_lines.yaml
+  - $ref: ./config/tables/payments.yaml
+  - $ref: ./config/tables/reminders.yaml
+  - $ref: ./config/tables/bills.yaml
+  - $ref: ./config/tables/months.yaml
+  - $ref: ./config/tables/past_invoices.yaml
+
+# Where the files go. Both are private: a file opens only for someone who may
+# read the record it is kept on.
+buckets:
+  - $ref: ./config/buckets/papers.yaml
+  - $ref: ./config/buckets/months.yaml
+
+assets:
+  $ref: ./config/assets.yaml
+
+# Automations run on the server, with their history kept in your own database.
+# Nothing is sent and nothing is deleted unless a person presses a button.
+automations:
+  - $ref: ./config/automations/fill-quote-line.yaml
+  - $ref: ./config/automations/rate-quote-line.yaml
+  - $ref: ./config/automations/fill-invoice-line.yaml
+  - $ref: ./config/automations/rate-invoice-line.yaml
+  - $ref: ./config/automations/quote-sent.yaml
+  - $ref: ./config/automations/quote-accepted.yaml
+  - $ref: ./config/automations/quote-refused.yaml
+  - $ref: ./config/automations/invoice-quote.yaml
+  - $ref: ./config/automations/invoice-deposit.yaml
+  - $ref: ./config/automations/invoice-balance.yaml
+  - $ref: ./config/automations/make-final.yaml
+  - $ref: ./config/automations/number-invoice.yaml
+  - $ref: ./config/automations/invoice-sent.yaml
+  - $ref: ./config/automations/send-invoice.yaml
+  - $ref: ./config/automations/correct-invoice.yaml
+  - $ref: ./config/automations/prepare-reminder.yaml
+  - $ref: ./config/automations/reminder-sent.yaml
+  - $ref: ./config/automations/send-reminder.yaml
+  - $ref: ./config/automations/bill-paid.yaml
+  - $ref: ./config/automations/open-month.yaml
+  - $ref: ./config/automations/prepare-month.yaml
+  - $ref: ./config/automations/bring-past-invoice.yaml
+  - $ref: ./config/automations/past-invoice-paid.yaml
+  - $ref: ./config/automations/nightly-reset.yaml
+
+forms:
+  - $ref: ./config/forms/new-quote.yaml
+  - $ref: ./config/forms/new-invoice.yaml
+  - $ref: ./config/forms/new-payment.yaml
+  - $ref: ./config/forms/new-bill.yaml
+  - $ref: ./config/forms/new-client.yaml
+  - $ref: ./config/forms/new-product.yaml
+  - $ref: ./config/forms/my-business.yaml
+
+pages:
+  - $ref: ./config/pages/start.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/who-owes-me.yaml
+  - $ref: ./config/pages/quotes.yaml
+  - $ref: ./config/pages/quote.yaml
+  - $ref: ./config/pages/quote-paper.yaml
+  - $ref: ./config/pages/invoices.yaml
+  - $ref: ./config/pages/invoice.yaml
+  - $ref: ./config/pages/invoice-paper.yaml
+  - $ref: ./config/pages/bills.yaml
+  - $ref: ./config/pages/month.yaml
+  - $ref: ./config/pages/clients.yaml
+  - $ref: ./config/pages/client.yaml
+  - $ref: ./config/pages/products.yaml
+  - $ref: ./config/pages/my-business.yaml
+
+# No "Made with" mark in the corner.
+badge: false
+
+# The parts several pages share, each written once.
+components:
+  - $ref: ./config/components/shell.yaml
+  - $ref: ./config/components/first-steps.yaml
+  - $ref: ./config/components/quotes-grid.yaml
+  - $ref: ./config/components/quote-row.yaml
+  - $ref: ./config/components/quote-standing.yaml
+  - $ref: ./config/components/quote-lines.yaml
+  - $ref: ./config/components/invoices-grid.yaml
+  - $ref: ./config/components/invoice-row.yaml
+  - $ref: ./config/components/invoice-standing.yaml
+  - $ref: ./config/components/invoice-missing.yaml
+  - $ref: ./config/components/invoice-lines.yaml
+  - $ref: ./config/components/lines-to-read.yaml
+  - $ref: ./config/components/sums.yaml
+  - $ref: ./config/components/bills-grid.yaml
+  - $ref: ./config/components/reminder-to-send.yaml
+  - $ref: ./config/components/seller-today.yaml
+  - $ref: ./config/components/left-out.yaml

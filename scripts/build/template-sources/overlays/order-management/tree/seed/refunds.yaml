@@ -1,0 +1,35 @@
+# Three refund requests already decided: two approved and one rejected, by
+# the person the amount called for. A request waits for a decision only once
+# someone files it in the app, which is what starts the approval workflow:
+# loading the demo writes records and runs no workflow.
+records:
+  - key: r1
+    fields:
+      category: Damaged
+      requested_at: '{{today-62d 09:00}}'
+      for_order: '@orders.ap1024'
+      amount: 1180.00
+      reason: 'The whole order arrived with water damage; the customer sent photos.'
+      decision: Approved
+      decided_by: '@user:rosa.lindqvist@alderpine.example'
+      decided_at: '{{today-61d 10:30}}'
+  - key: r4
+    fields:
+      category: Other
+      requested_at: '{{today-26d 09:00}}'
+      for_order: '@orders.ap1032'
+      amount: 120.00
+      reason: 'Two chair glides were the wrong size.'
+      decision: Approved
+      decided_by: '@user:theo.marchand@alderpine.example'
+      decided_at: '{{today-25d 10:30}}'
+  - key: r6
+    fields:
+      category: Other
+      requested_at: '{{today-3d 09:00}}'
+      for_order: '@orders.ap1044'
+      amount: 260.00
+      reason: 'Asked for a refund on delivery costs, which were agreed upfront.'
+      decision: Rejected
+      decided_by: '@user:rosa.lindqvist@alderpine.example'
+      decided_at: '{{today-2d 10:30}}'

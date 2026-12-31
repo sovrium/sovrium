@@ -1,0 +1,37 @@
+# Dependabot: ALERTS ONLY.
+#
+# `open-pull-requests-limit: 0` turns version-update pull requests off for each
+# ecosystem. The file exists so GitHub's dependency graph covers every manifest
+# the repository ships and raises an alert when an advisory lands on a pinned
+# version, without waiting for the next push to run the Dependency Audit gate.
+#
+# Not decided here, by design: the alerts themselves and Dependabot SECURITY
+# update pull requests are repository settings (Settings → Code security), and
+# security-update pull requests are not subject to this limit. Upgrades are
+# grouped and tested by hand, because several pins move together (see
+# docs/infrastructure/dependency-sustainability.md).
+#
+# GitHub reads this file from the default branch only.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: cargo
+    directory: /desktop/src-tauri
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  # The Dockerfile's base image: an advisory on it reaches every `docker pull`.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

@@ -1,0 +1,25 @@
+# What a draft still needs before it can be final, in one sentence. The parts
+# come from `missing` in config/tables/invoices.yaml.
+name: invoice-missing
+type: alert
+render: transparent
+alertVariant: warning
+visibility: { record: { field: missing, isNotEmpty: true } }
+children:
+  - type: container
+    props: { className: flex flex-wrap gap-x-1.5 text-sm }
+    children:
+      - { type: text, element: span, content: '$t:missing.lead' }
+      - type: text
+        element: span
+        visibility: { record: { field: address_now, isEmpty: true } }
+        content: '$t:missing.address'
+      - type: text
+        element: span
+        visibility: { record: { field: line_count, eq: 0 } }
+        content: '$t:missing.line'
+      - type: text
+        element: span
+        visibility: { record: { field: unrated_lines, gt: 0 } }
+        content: '$t:missing.rate'
+      - { type: text, element: span, content: '$t:missing.end' }

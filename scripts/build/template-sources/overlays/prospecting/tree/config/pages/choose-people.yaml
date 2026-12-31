@@ -1,0 +1,62 @@
+# Tick people, press once, and each gets her first message to read. Those who
+# asked not to be written to, and those already in a sequence, are not listed.
+name: choose-people
+path: /sequences/:id/people
+access: { require: [member], redirectTo: /sign-in }
+dataSource: { table: sequences, mode: single, param: id }
+meta:
+  title: '$t:choose.tab'
+  description: '$t:choose.why'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:choose.title' }
+    slots:
+      before:
+        - type: link
+          content: $record.name
+          props:
+            {
+              href: /sequences/$record.id,
+              className: text-xs text-muted-foreground hover:text-foreground,
+            }
+    children:
+      - type: alert
+        alertVariant: warning
+        title: '$t:choose.not-on'
+        visibility: { record: { field: state, neq: 'On' } }
+        children:
+          - { type: text, element: p, content: '$t:choose.not-on-body' }
+      - type: text
+        element: p
+        props: { className: max-w-prose text-sm text-muted-foreground }
+        content: '$t:choose.why'
+      - type: search-input
+        placeholder: '$t:people.search'
+        props:
+          aria-label: '$t:people.search'
+          className: 'h-8 w-full sm:w-[250px]'
+        publishes: { bindTo: choose-filter, param: q }
+      - type: table
+        dataSource:
+          { table: contacts, view: can_be_chosen, bindTo: choose-filter, sharedFilter: {} }
+        viewSwitcher: false
+        phoneLayout: rows
+        selection: { mode: multiple }
+        columns:
+          - { field: name, frozen: true, editable: false }
+          - { field: company, editable: false }
+          - { field: email, editable: false }
+          - { field: found_in, editable: false }
+          - { field: last_written_on, format: short-date, editable: false }
+          - { field: not_started, editable: false }
+        pagination: { pageSize: 50 }
+        bulkActions:
+          - label: '$t:choose.put-in'
+            confirm:
+              message: '$t:choose.ask'
+              confirmLabel: '$t:choose.yes'
+              cancelLabel: '$t:choose.no'
+            action: { type: crud, operation: update, table: contacts, data: { put_in: $param.id } }
+        emptyMessage: '$t:choose.empty'
+        noMatchMessage: '$t:people.none'

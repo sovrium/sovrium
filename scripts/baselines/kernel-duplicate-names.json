@@ -1,0 +1,4 @@
+{
+  "$comment": "Kernel Duplicate Names (scripts/drift/check-kernel-duplicate-names.ts): the names two kernel topics may both declare and export (ADR-072). Empty: none does. Drain-only: --update-baseline removes a row once its name is no longer duplicated, and adds none.",
+  "rows": []
+}

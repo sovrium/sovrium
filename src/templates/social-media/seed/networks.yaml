@@ -1,0 +1,20 @@
+# The places where the nursery posts, by the names it gives them. The longest texts
+# are made up for the demo: read yours where you post.
+# `sample: false`: removing the sample data leaves this list, a setting of the app.
+# Give each line your own name and address, or delete it.
+sample: false
+records:
+  - key: photo
+    fields:
+      name: 'Photo network'
+      address: 'https://photos.example/marrowfern'
+      longest_text: 300
+  - key: work
+    fields:
+      name: 'Work network'
+      address: 'https://work.example/marrowfern'
+      longest_text: 3000
+  - key: village
+    fields:
+      name: 'Village group'
+      address: 'https://village.example/groups/lower-marrow'

@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1093310b-92bb-4b40-9830-580d7e840203",
+  "prevIds": [
+    "b3b5d5a0-7e2e-4881-b965-01a7bbd72e6e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "owed_object_deletes",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.owed_object_deletes.organization_id",
+        "n|col|system.owed_object_deletes.organization_id",
+        "e|col|system.owed_object_deletes.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.owed_object_deletes",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "replace_holds",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.replace_holds.organization_id",
+        "n|col|system.replace_holds.organization_id",
+        "e|col|system.replace_holds.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.replace_holds",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "owed_object_deletes",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "replace_holds",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

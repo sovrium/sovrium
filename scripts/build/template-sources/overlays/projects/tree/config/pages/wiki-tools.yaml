@@ -1,0 +1,160 @@
+# A sub-page of Onboarding, listed under it in the sidebar. Two columns of
+# short entries: a `grid` holding one container per column, the shape an
+# imported page with columns takes.
+name: wiki-tools
+path: /wiki/onboarding/tools
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Tools we use · Larkspur Labs
+  description: What each tool is for, and who sets you up.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: breadcrumb
+                breadcrumbItems:
+                  - { label: Wiki }
+                  - { label: Onboarding, href: /wiki/onboarding }
+                  - { label: Tools we use }
+          # The page itself: the article at a reading measure, and from a wide
+          # screen up its outline beside it, built from the headings.
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-[1040px] gap-12 px-6 pb-16 pt-10 max-md:px-4 max-md:pt-6
+            children:
+              - type: container
+                element: article
+                props:
+                  className: flex min-w-0 max-w-[680px] flex-1 flex-col gap-4 text-[15px] leading-[1.7] text-foreground
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-[30px] font-semibold leading-tight tracking-tight text-foreground
+                    content: Tools we use
+                  - type: text
+                    element: p
+                    props:
+                      className: text-base text-muted-foreground
+                    content: What each tool is for. Your buddy sets you up on the first day.
+                  - type: image
+                    props:
+                      src: /wiki-tools.avif
+                      alt: The tools the team uses, a laptop and a phone with this workspace open
+                      width: 1200
+                      height: 600
+                      className: w-full rounded-lg border border-border
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Every day
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-6 sm:grid-cols-2
+                    children:
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1
+                        children:
+                          - type: text
+                            element: h3
+                            props:
+                              className: text-base font-semibold text-foreground
+                            content: This workspace
+                          - type: text
+                            element: p
+                            content: The wiki, the projects, the tasks and the meeting notes. If it is about how we work, it is here.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1
+                        children:
+                          - type: text
+                            element: h3
+                            props:
+                              className: text-base font-semibold text-foreground
+                            content: Chat
+                          - type: text
+                            element: p
+                            content: For quick questions. A decision made in chat is written in the decision log the same day.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: For design and code
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-6 sm:grid-cols-2
+                    children:
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1
+                        children:
+                          - type: text
+                            element: h3
+                            props:
+                              className: text-base font-semibold text-foreground
+                            content: Design files
+                          - type: text
+                            element: p
+                            content: One file per project, linked from the project's brief.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1
+                        children:
+                          - type: text
+                            element: h3
+                            props:
+                              className: text-base font-semibold text-foreground
+                            content: Code
+                          - type: text
+                            element: p
+                            content: One repository per product. A task's notes link the change that closes it.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Our brand
+                  - type: text
+                    element: p
+                    content: The name, the colour and how we write, on one page. Read it before you design anything that leaves the team.
+                  - type: link
+                    props:
+                      href: /brand-guidelines.pdf
+                      className: font-medium text-primary underline-offset-2 hover:underline
+                    content: Brand guidelines (PDF)
+                  - component: who-to-ask
+                  - type: alert
+                    visibility: { roles: [admin, member] }
+                    title: Connect your AI assistant
+                    content: The assistant you already use can read this workspace with your own key. See Connect your AI in the sidebar.
+                  # The pages that link to this one, read from the config.
+                  - type: backlinks
+              - type: container
+                element: aside
+                props:
+                  aria-label: On this page
+                  className: hidden w-[200px] flex-none xl:block
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: mb-2 text-xs font-medium text-muted-foreground
+                    content: On this page
+                  - type: toc
+                    props:
+                      sticky: true

@@ -1,0 +1,263 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * PER-ROW component visibility — `visibility.record`.
+ *
+ * The session-scoped gates (`when` / `roles` / `condition`) are applied by
+ * `visibility-filter.ts` in `applyVisibilityToComponents`, which runs over the
+ * page's TOP-LEVEL components before any data source has been resolved. Inside a
+ * row template that is the wrong moment and the wrong subject twice over: there
+ * is no record yet, and `condition.field` resolves `$user.*` against the SESSION,
+ * so it returns the same answer on every row of the list.
+ *
+ * This module is the other half. It runs where the record exists — as each row
+ * of a list / gallery / kanban / collection page is expanded from its template —
+ * and OMITS a component whose predicate the row fails.
+ *
+ * OMITTED, NOT HIDDEN. `when`/`roles` inject `display: none` so the DOM survives
+ * for client-side rehydration; there is nothing to rehydrate here, and a link
+ * that must not exist for this record must not be findable in the page source
+ * either.
+ *
+ * The predicate itself is `FieldConditionSchema` from
+ * `@/domain/models/app/tables/condition-operators`, matched by the shared
+ * `satisfiesFieldCondition` — the same pair a `table` action item's
+ * `visibleWhen` and a `button` field's `visibleWhen` already spend, so the three
+ * ways of saying "show this on some records and not others" cannot drift apart.
+ */
+
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { labelsFollowingChildren } from '@/domain/models/app/pages/component-prune-service'
+import { satisfiesFieldCondition } from '@/domain/models/app/tables/condition-match-service'
+import { readRecordPath } from '@/domain/models/app/tables/record-path-service'
+import { closedOn, isClosedPart, withOpenLines } from './closed-record-fields'
+import { componentField, entryAsComponent, keyOf, rewriteComponent } from './component-rewrite'
+import { walkComponentSlots, type ComponentListEntry } from './component-slot-walk'
+import type { Component } from '@/domain/models/app/pages/components'
+import type { FieldCondition } from '@/domain/models/app/tables/condition-operators'
+
+/**
+ * The `visibility.record` predicate declared on a node, from either of the two
+ * conventions the codebase carries: the component ROOT (where the schema spreads
+ * `visibilityFields`) or `props.visibility` (the runtime convention
+ * `visibility-filter.ts` reads). `isComponentHiddenForSession` tolerates both for
+ * the same reason.
+ */
+export function readRecordCondition(
+  node: unknown,
+  gate: 'record' | 'item' = 'record'
+): FieldCondition | undefined {
+  if (typeof node !== 'object' || node === null) return undefined
+  const obj = node as {
+    readonly visibility?: unknown
+    readonly props?: Record<string, unknown>
+  }
+  const fromRoot = obj.visibility
+  const fromProps = obj.props?.['visibility']
+  const visibility = (typeof fromRoot === 'object' && fromRoot !== null ? fromRoot : fromProps) as
+    Readonly<Record<string, unknown>> | undefined
+  const condition = visibility?.[gate]
+  return typeof condition === 'object' && condition !== null
+    ? (condition as FieldCondition)
+    : undefined
+}
+
+/** The field a node's `visibility.record` reads, when it declares one. */
+export const recordGateFieldOf = (node: unknown): string | undefined =>
+  readRecordCondition(node)?.field
+
+/**
+ * True when a node may render for this record.
+ *
+ * A node declaring no `visibility.record` is always visible — the
+ * backward-compatible default every already-shipped row template relies on.
+ * A string child (raw text in a template) declares nothing and is never gated.
+ * A gate on a presence flag (`_writeOnly.<field>`) reads the record's
+ * `_writeOnly` block in the shared matcher, and draws under no operator when
+ * the reader was given no flag for that field. A dotted field
+ * (`record.id`) reads the path a `$record.record.id` token walks. A gate on a
+ * field closed to the record's reader keeps the node out under every operator
+ * (`closed-record-fields.ts`).
+ */
+export function isVisibleForRecord(
+  node: object | string,
+  record: Readonly<Record<string, unknown>>
+): boolean {
+  if (typeof node === 'string') return true
+  const condition = readRecordCondition(node)
+  const field = condition?.field
+  if (isClosedPart(node, field, closedOn(record))) return false
+  return satisfiesFieldCondition(
+    condition,
+    field?.includes('.') === true ? { ...record, [field]: readRecordPath(record, field) } : record
+  )
+}
+
+/**
+ * Drop the children this record must not see, before the survivors are
+ * substituted, and from a surviving `description-list` its lines about a field
+ * closed to the record's reader.
+ *
+ * Applied at every site that expands or substitutes a template against a record,
+ * so the gate reaches ANY depth of a row template rather than only its immediate
+ * children.
+ */
+export function filterChildrenForRecord<T extends object | string>(
+  children: readonly T[],
+  record: Readonly<Record<string, unknown>>
+): readonly T[] {
+  const isClosed = closedOn(record)
+  return children
+    .filter((child) => isVisibleForRecord(child, record))
+    .map((child) => withOpenLines(child, isClosed))
+}
+
+/** {@link labelsFollowingChildren} for the children `record` keeps. */
+export const labelsFollowingRecord = (
+  node: object,
+  children: readonly (object | string)[],
+  record: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> =>
+  labelsFollowingChildren(node, children, (child) => isVisibleForRecord(child, record))
+
+/**
+ * Drop every node holding a `visibility.record` gate, for a page that hands its
+ * components no record to read: no match without a record, whatever the
+ * operator, and `isEmpty` or `neq` would otherwise pass against nothing.
+ *
+ * A named template can carry a gate onto such a page, where decoding could not
+ * refuse it. The walk reads children, slots and breakpoint children, and stops
+ * at a node holding its own `dataSource`, whose descendants read that binding's
+ * rows; the node's OWN gate is still matched here, since a binding never gates
+ * itself.
+ */
+export function omitRecordGatedEntries(
+  entries: readonly ComponentListEntry[]
+): readonly ComponentListEntry[] {
+  return entries
+    .filter(hasNoRecordGate)
+    .map((entry) =>
+      typeof entry === 'string' ? entry : omitRecordGatesBelow(entryAsComponent(entry))
+    )
+}
+
+const omitRecordGatesBelow = (component: Component): Component => {
+  if (componentField(component, 'dataSource') !== undefined) return component
+  const { children } = component
+  return rewriteComponent(component, {
+    ...walkComponentSlots(component, omitRecordGatedEntries),
+    ...(children === undefined
+      ? {}
+      : {
+          children: omitRecordGatedEntries(children),
+          ...labelsFollowingChildren(component, children, hasNoRecordGate),
+        }),
+  })
+}
+
+const hasNoRecordGate = (entry: object | string): boolean =>
+  typeof entry === 'string' || readRecordCondition(entry) === undefined
+
+/**
+ * Drop the children of one repeat copy that `visibility.item` keeps out: the
+ * PER-ELEMENT gate, matched against the element the copy is drawn from, with
+ * the same matcher `visibility.record` spends. A node declaring no item gate is
+ * always kept. Only the binding pass of a page bound to one record expands a
+ * repeat with it; the decode rule refuses the gate everywhere else.
+ */
+export function filterChildrenForElement<T extends object | string>(
+  children: readonly T[],
+  element: unknown
+): readonly T[] {
+  return children.filter((child) => isVisibleForElement(child, element))
+}
+
+/** {@link labelsFollowingChildren} for the children the copy drawn from `element` keeps. */
+export const labelsFollowingElement = (
+  node: object,
+  children: readonly (object | string)[],
+  element: unknown
+): Readonly<Record<string, unknown>> =>
+  labelsFollowingChildren(node, children, (child) => isVisibleForElement(child, element))
+
+/** True when a node may render in the copy drawn from `element`. */
+function isVisibleForElement(node: object | string, element: unknown): boolean {
+  const fields = isRecord(element) ? element : {}
+  return (
+    typeof node === 'string' || satisfiesFieldCondition(readRecordCondition(node, 'item'), fields)
+  )
+}
+
+/**
+ * The attribute stamped on a node whose children the page record gates.
+ *
+ * A gated child is OMITTED, so once a write moves the record the branch it now
+ * calls for is not in the document at all, and the page keeps offering the
+ * branch the record has left (a Disable beside a link already disabled). The
+ * parent is the smallest node that holds both branches, so it is the region a
+ * write has to redraw: it carries an `id`, so a write naming no table draws it
+ * again from a fresh render (`islands/runtime/apply-write-answer-drawn.ts`),
+ * where the server decides the gates again rather than the browser
+ * re-deciding them.
+ *
+ * The region keeps the author's `id`, or takes one derived from its position in
+ * the AUTHORED tree, which names the same node in every render whatever the
+ * record decides.
+ */
+export const RECORD_GATED_REGION_ATTRIBUTE = 'data-record-region'
+
+/**
+ * Stamp {@link RECORD_GATED_REGION_ATTRIBUTE} (and an `id` when the author gave
+ * none) on every node of a page bound to one record that has a child gated on
+ * that record. Run
+ * on the tree as authored, before the gates drop anything. Stops at a node
+ * holding its own `dataSource`, whose rows its gates read instead, and at an
+ * unexpanded reference. A page with no gated child is returned as it was.
+ */
+export function markRecordGatedRegions(
+  entries: readonly ComponentListEntry[]
+): readonly ComponentListEntry[] {
+  const stamped = stampRegions(entries, 'record-region')
+  return regionIdsOf(stamped).length === 0 ? entries : stamped
+}
+
+function stampRegions(
+  entries: readonly ComponentListEntry[],
+  path: string
+): readonly ComponentListEntry[] {
+  return entries.map((entry, index) =>
+    typeof entry === 'string' || 'component' in entry || '$ref' in entry
+      ? entry
+      : stampRegion(entryAsComponent(entry), `${path}-${index}`)
+  )
+}
+
+const stampRegion = (component: Component, path: string): Component => {
+  const { children } = component
+  if (children === undefined || componentField(component, 'dataSource') !== undefined)
+    return component
+  const props = componentField(component, 'props') ?? {}
+  return rewriteComponent(component, {
+    children: stampRegions(children, path),
+    ...(children.every(hasNoRecordGate)
+      ? {}
+      : { props: { id: path, ...props, [RECORD_GATED_REGION_ATTRIBUTE]: '' } }),
+  })
+}
+
+/** The ids of the stamped regions, in document order. */
+const regionIdsOf = (value: unknown): readonly string[] => {
+  if (Array.isArray(value)) return value.flatMap(regionIdsOf)
+  if (typeof value !== 'object' || value === null) return []
+  const { props, children } = value as { readonly props?: unknown; readonly children?: unknown }
+  const own =
+    typeof props === 'object' && props !== null && RECORD_GATED_REGION_ATTRIBUTE in props
+      ? [String(keyOf(props, 'id'))]
+      : []
+  return [...own, ...regionIdsOf(children)]
+}

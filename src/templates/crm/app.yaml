@@ -1,0 +1,105 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Contacts, companies, deals, tasks, calls and meetings, and enquiries: tables
+# linked to one another, a page for each, and a Today page that says what is
+# late, what is due and which deals have nothing planned.
+name: quillmoor
+displayName: Quillmoor Solar
+version: 1.0.0
+description: >-
+  The contacts, companies and deals of a small sales team: who to call today,
+  what was said, what comes next, and why a deal was won or lost.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Two languages, every word of both in one file.
+languages:
+  $ref: ./config/languages.yaml
+
+tables:
+  - $ref: ./config/tables/companies.yaml
+  - $ref: ./config/tables/contacts.yaml
+  - $ref: ./config/tables/deals.yaml
+  - $ref: ./config/tables/tasks.yaml
+  - $ref: ./config/tables/activities.yaml
+  - $ref: ./config/tables/enquiries.yaml
+  - $ref: ./config/tables/tags.yaml
+
+# Automations run on the server, with their history kept in your own database.
+# None deletes on its own what you wrote: a contact goes only when someone presses
+# “Erase this person”. None runs on a row you bring in from a file.
+automations:
+  - $ref: ./config/automations/after-a-call.yaml
+  - $ref: ./config/automations/next-step.yaml
+  - $ref: ./config/automations/deal-closed.yaml
+  - $ref: ./config/automations/deal-reopened.yaml
+  - $ref: ./config/automations/deal-lost-reason.yaml
+  - $ref: ./config/automations/deal-won.yaml
+  - $ref: ./config/automations/point-out-duplicate.yaml
+  - $ref: ./config/automations/new-enquiry.yaml
+  - $ref: ./config/automations/follow-enquiry.yaml
+  - $ref: ./config/automations/enquiry-deleted.yaml
+  - $ref: ./config/automations/erase-person.yaml
+  - $ref: ./config/automations/task-given.yaml
+  - $ref: ./config/automations/nightly-reset.yaml
+
+notifications:
+  $ref: ./config/notifications.yaml
+
+# A form answers at /forms/<name>.
+forms:
+  - $ref: ./config/forms/enquiry.yaml
+  - $ref: ./config/forms/log-call.yaml
+  - $ref: ./config/forms/plan-task.yaml
+  - $ref: ./config/forms/new-deal.yaml
+
+pages:
+  - $ref: ./config/pages/start.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/today.yaml
+  - $ref: ./config/pages/tasks.yaml
+  - $ref: ./config/pages/calls.yaml
+  - $ref: ./config/pages/calls-new.yaml
+  - $ref: ./config/pages/contacts.yaml
+  - $ref: ./config/pages/contact.yaml
+  - $ref: ./config/pages/companies.yaml
+  - $ref: ./config/pages/company.yaml
+  - $ref: ./config/pages/deals.yaml
+  - $ref: ./config/pages/deals-list.yaml
+  - $ref: ./config/pages/deals-calendar.yaml
+  - $ref: ./config/pages/deal.yaml
+  - $ref: ./config/pages/enquiries.yaml
+  - $ref: ./config/pages/figures.yaml
+  - $ref: ./config/pages/bring-in.yaml
+  - $ref: ./config/pages/bin.yaml
+  - $ref: ./config/pages/thanks.yaml
+
+# No "Made with" mark in the corner.
+badge: false
+
+# The parts several pages share, each written once. The toolbars under
+# library/ are installed blocks: `sovrium library add` writes them.
+components:
+  - $ref: ./config/components/shell.yaml
+  - $ref: ./config/components/task-list.yaml
+  - $ref: ./config/components/tasks-grid.yaml
+  - $ref: ./config/components/deal-list.yaml
+  - $ref: ./config/components/today-work.yaml
+  - $ref: ./config/components/next-steps.yaml
+  - $ref: ./config/components/history.yaml
+  - $ref: ./config/components/deals-short.yaml
+  - $ref: ./config/components/contacts-list.yaml
+  - $ref: ./config/components/enquiries-grid.yaml
+  - $ref: ./config/components/bring-step.yaml
+  - $ref: ./config/components/bin-list.yaml
+  - $ref: ./library/block/contacts-toolbar.yaml
+  - $ref: ./library/block/companies-toolbar.yaml
+  - $ref: ./library/block/deals-toolbar.yaml
+  - $ref: ./library/block/tasks-toolbar.yaml
+  - $ref: ./library/block/activities-toolbar.yaml
+  - $ref: ./library/block/enquiries-toolbar.yaml

@@ -1,0 +1,14 @@
+name: bookshop
+tables:
+  - id: 1
+    name: books
+    fields:
+      - { id: 1, name: title, type: single-line-text, required: true }
+      - { id: 2, name: author, type: single-line-text }
+      - { id: 3, name: price, type: currency, currency: EUR }
+      - { id: 4, name: stock, type: integer }
+pages:
+  - name: home
+    path: /
+    components:
+      - { type: text, element: h1, content: Bookshop }

@@ -1,0 +1,73 @@
+# The seven AI field types, each reading the same `text` column. Without an AI
+# provider they keep their baseline value; with one (AI_PROVIDER and friends)
+# they fill in when a row is created.
+id: 5
+name: ai_lab
+fields:
+  - id: 1
+    name: text
+    type: long-text
+    required: true
+  - id: 2
+    name: category
+    type: ai-categorize
+    sourceFields:
+      - text
+    categories:
+      - Question
+      - Complaint
+      - Praise
+    computeOn: create
+  - id: 3
+    name: extracted
+    type: ai-extract
+    sourceFields:
+      - text
+    schema:
+      type: object
+      properties:
+        product:
+          type: string
+    computeOn: create
+  - id: 4
+    name: reply
+    type: ai-generate
+    sourceFields:
+      - text
+    prompt: Draft a two-sentence reply.
+  - id: 5
+    name: mood
+    type: ai-sentiment
+    sourceFields:
+      - text
+  - id: 6
+    name: gist
+    type: ai-summary
+    sourceFields:
+      - text
+  - id: 7
+    name: labels
+    type: ai-tag
+    sourceFields:
+      - text
+    tags:
+      - billing
+      - shipping
+      - product
+    computeOn: create
+  - id: 8
+    name: in_french
+    type: ai-translate
+    sourceFields:
+      - text
+    targetLanguage: fr
+    computeOn: create
+
+permissions:
+  read: authenticated
+  create:
+    - admin
+  update:
+    - admin
+  delete:
+    - admin

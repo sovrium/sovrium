@@ -1,0 +1,6 @@
+# What reaches a person in the bell at the top of the sidebar; each person may
+# also have it emailed.
+kinds:
+  - name: task
+    label: '$t:tasks.many'
+    channels: { inApp: true }

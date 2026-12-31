@@ -1,0 +1,49 @@
+# Email and password, closed to strangers, with self-service API keys. The
+# three built-in roles are the ones the boards draw (Admin, Member, Viewer);
+# the console's read-only tier is the built-in admin-viewer role. Five groups
+# carry the teams the Users page lists, each with the label the boards print,
+# and quotes are a scope table, so a person can be granted one quote, which
+# the record's Access tab shows.
+allowSignUp: false
+defaultRole: member
+apiKeys: true
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 12
+groups:
+  - name: bureau
+    label: Bureau
+    description: Bureau
+  - name: atelier
+    label: Atelier
+    description: Atelier
+  - name: equipe-a
+    label: Équipe A
+    description: Équipe A
+  - name: equipe-b
+    label: Équipe B
+    description: Équipe B
+  - name: comptabilite
+    label: Comptabilité
+    description: Comptabilité
+scopeTables:
+  - quotes
+# Two roles held only through a grant on a quote: they name why a person
+# reaches one record, which is what the record's Access tab prints.
+roles:
+  # The built-in viewer, listed only to name it the way the boards do. The
+  # console's read-only tier (admin-viewer) is a runtime tier, not a declared
+  # role, so its words are the console's own ("Admin (read-only)").
+  # Each label is a translation key, so the French console (board FR1) reads
+  # the role in French: a declared label wins over the console's own words,
+  # and a plain-text one would stay English there.
+  - name: viewer
+    label: $t:role.viewer.label
+  - name: quote-collaborators
+    label: $t:role.quote_collaborators.label
+    description: Works on the quotes they are granted.
+    level: 30
+  - name: accounting-read
+    label: $t:role.accounting_read.label
+    description: Reads the quotes they are granted, for invoicing.
+    level: 15

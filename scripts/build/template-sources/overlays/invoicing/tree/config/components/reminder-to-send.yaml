@@ -1,0 +1,71 @@
+# A reminder written and not sent yet: the words, the address, and three ways on.
+# Copy it into your own email, say that it is sent, or, once a mailbox is
+# connected, let the app send it.
+name: reminder-to-send
+render: transparent
+type: container
+props: { className: flex flex-col gap-3 py-4 }
+children:
+  - type: container
+    props: { className: flex flex-wrap items-center gap-x-3 gap-y-1 text-sm }
+    children:
+      - type: link
+        content: $record.client
+        props:
+          href: /clients/$record.client.raw
+          className: font-medium text-foreground underline-offset-4 hover:underline
+      - { type: record-field, props: { field: subject, className: text-muted-foreground } }
+      - type: text
+        element: span
+        visibility: { record: { field: sent_to, isNotEmpty: true } }
+        props: { className: break-all text-muted-foreground }
+        content: $record.sent_to
+      - type: text
+        element: span
+        visibility: { record: { field: sent_to, isEmpty: true } }
+        props: { className: text-muted-foreground }
+        content: '$t:reminders.no-address'
+  - type: text
+    element: p
+    props:
+      className: max-w-prose whitespace-pre-line rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-foreground
+    content: $record.message
+  - type: container
+    visibility: { roles: [admin, member] }
+    props: { className: flex flex-wrap items-center gap-2 }
+    children:
+      - type: button
+        content: '$t:action.copy'
+        size: sm
+        action: { type: clipboard, value: $record.message }
+      - type: button
+        content: '$t:action.reminder-send'
+        size: sm
+        variant: outline
+        visibility: { runtime: email, record: { field: sent_to, isNotEmpty: true } }
+        action:
+          type: automation
+          name: send-reminder
+          inputData: { recordId: $record.id }
+          await: true
+          pendingLabel: '$t:ui.wait'
+          onSuccess: { toast: { variant: success, message: '$t:toast.emailed' } }
+          onError: { toast: { variant: error, message: '$t:toast.failed' } }
+      - type: button
+        content: '$t:action.reminder-sent'
+        size: sm
+        variant: outline
+        action:
+          type: automation
+          name: reminder-sent
+          inputData: { recordId: $record.id }
+          await: true
+          pendingLabel: '$t:ui.wait'
+          onSuccess: { toast: { variant: success, message: '$t:toast.noted' } }
+          onError: { toast: { variant: error, message: '$t:toast.failed' } }
+      - type: button
+        content: '$t:ui.delete'
+        size: sm
+        variant: ghost
+        confirm: { title: '$t:reminders.delete-title', message: '$t:reminders.delete-ask' }
+        action: { type: crud, operation: delete, table: reminders }

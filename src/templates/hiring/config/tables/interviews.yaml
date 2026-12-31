@@ -1,0 +1,50 @@
+# The interviews booked through /forms/book-an-interview. Each row is one
+# booking: the appointment question writes its start, end, seat and status,
+# and the unique pair below is what lets exactly one applicant take the last
+# free time. Rows hold personal data, so each is deleted a year after the interview.
+id: 9
+name: interviews
+label: Interview
+labelPlural: Interviews
+fields:
+  - id: 1
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 3
+    name: starts_at
+    label: Starts
+    type: datetime
+  - id: 4
+    name: ends_at
+    label: Ends
+    type: datetime
+  - id: 5
+    name: seat
+    label: Seat
+    type: integer
+  - id: 6
+    name: status
+    label: Status
+    type: single-select
+    options: [confirmed, cancelled]
+  - id: 7
+    name: visitor_timezone
+    label: Applicant time zone
+    type: single-line-text
+unique:
+  - fields: [starts_at, seat]
+retention:
+  field: starts_at
+  days: 365
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

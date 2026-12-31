@@ -1,0 +1,47 @@
+# When a task moves to Done, or is created Done (a form, an import, the API),
+# the moment it did is stamped on it; when it is reopened, the stamp is
+# cleared. The app writes it; only an admin may correct it by hand (the
+# field's write rule), whichever way the task moved: the board, the grid,
+# Mark done, or a project closed with its tasks.
+name: stamp-completion
+label: Task done — stamp when it was finished
+description: Stamp a task's completion time when it moves to Done, and clear it when it is reopened.
+enabled: true
+trigger:
+  type: record
+  table: tasks
+  events: [create, update]
+  watchFields: [status]
+actions:
+  - name: whichWay
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Done
+          condition:
+            conditions:
+              - { field: '{{trigger.data.record.status}}', operator: equals, value: Done }
+          actions:
+            - name: stamp
+              type: record
+              operator: update
+              props:
+                table: tasks
+                id: '{{trigger.data.record.id}}'
+                data:
+                  completed_at: '{{now}}'
+        - name: Reopened
+          condition:
+            conditions:
+              - { field: '{{trigger.data.previousRecord.status}}', operator: equals, value: Done }
+          actions:
+            - name: clear
+              type: record
+              operator: update
+              props:
+                table: tasks
+                id: '{{trigger.data.record.id}}'
+                data:
+                  completed_at: null

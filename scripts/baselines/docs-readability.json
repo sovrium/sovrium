@@ -1,0 +1,2534 @@
+{
+  "src/admin/config/pages/admin-console-pages.docs.md": {
+    "bytes": 18601,
+    "largestSection": 17029,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/admin/config/pages/admin-dashboard.docs.md": {
+    "bytes": 8393,
+    "largestSection": 1612,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/admin/config/pages/admin-read-api.docs.md": {
+    "bytes": 16725,
+    "largestSection": 4629,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/admin/config/pages/design-system/design-system-bundle.docs.md": {
+    "bytes": 8589,
+    "largestSection": 1958,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/admin/config/pages/design-system/design-system-console.docs.md": {
+    "bytes": 8116,
+    "largestSection": 2613,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/advise.docs.md": {
+    "bytes": 12396,
+    "largestSection": 9773,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/automations.docs.md": {
+    "bytes": 3530,
+    "largestSection": 1330,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/backup.docs.md": {
+    "bytes": 10971,
+    "largestSection": 6677,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/bundle.docs.md": {
+    "bytes": 6928,
+    "largestSection": 6540,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/changelog.docs.md": {
+    "bytes": 2770,
+    "largestSection": 1224,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-admin.docs.md": {
+    "bytes": 7871,
+    "largestSection": 3382,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-design-system.docs.md": {
+    "bytes": 3394,
+    "largestSection": 1737,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-flags.docs.md": {
+    "bytes": 40154,
+    "largestSection": 37572,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-import-airtable-notion.docs.md": {
+    "bytes": 5640,
+    "largestSection": 2984,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-import-automations.docs.md": {
+    "bytes": 14805,
+    "largestSection": 4217,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-import-databases.docs.md": {
+    "bytes": 8441,
+    "largestSection": 3239,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-import-forms-more.docs.md": {
+    "bytes": 7960,
+    "largestSection": 3750,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-import-forms.docs.md": {
+    "bytes": 6893,
+    "largestSection": 3057,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-import-pages.docs.md": {
+    "bytes": 10723,
+    "largestSection": 3547,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-import-tables.docs.md": {
+    "bytes": 10926,
+    "largestSection": 5694,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-import.docs.md": {
+    "bytes": 13502,
+    "largestSection": 4278,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-lifecycle.docs.md": {
+    "bytes": 10162,
+    "largestSection": 4918,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-migrate.docs.md": {
+    "bytes": 8525,
+    "largestSection": 2183,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-project.docs.md": {
+    "bytes": 9096,
+    "largestSection": 5555,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-seed.docs.md": {
+    "bytes": 10477,
+    "largestSection": 1984,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-validate-notices.docs.md": {
+    "bytes": 6287,
+    "largestSection": 3367,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli-validate.docs.md": {
+    "bytes": 8643,
+    "largestSection": 5865,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/cli.docs.md": {
+    "bytes": 4520,
+    "largestSection": 1626,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/client.docs.md": {
+    "bytes": 5585,
+    "largestSection": 2722,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/config-snapshot-history.docs.md": {
+    "bytes": 5695,
+    "largestSection": 1782,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/config-validation.docs.md": {
+    "bytes": 4678,
+    "largestSection": 1842,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/configuration-typescript.docs.md": {
+    "bytes": 4950,
+    "largestSection": 1754,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/deploy-ci.docs.md": {
+    "bytes": 4774,
+    "largestSection": 2644,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/deploy.docs.md": {
+    "bytes": 10304,
+    "largestSection": 8274,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/dev.docs.md": {
+    "bytes": 9030,
+    "largestSection": 2978,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/docs.docs.md": {
+    "bytes": 5731,
+    "largestSection": 1970,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-access.docs.md": {
+    "bytes": 9115,
+    "largestSection": 5592,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-ai.docs.md": {
+    "bytes": 14638,
+    "largestSection": 7710,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-automations.docs.md": {
+    "bytes": 7502,
+    "largestSection": 7502,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-browser.docs.md": {
+    "bytes": 6336,
+    "largestSection": 2207,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-database.docs.md": {
+    "bytes": 16890,
+    "largestSection": 10106,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-documents.docs.md": {
+    "bytes": 7207,
+    "largestSection": 2685,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-hosting.docs.md": {
+    "bytes": 22774,
+    "largestSection": 7202,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-observability.docs.md": {
+    "bytes": 7260,
+    "largestSection": 4620,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-project.docs.md": {
+    "bytes": 11692,
+    "largestSection": 3440,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-secrets.docs.md": {
+    "bytes": 4406,
+    "largestSection": 1871,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars-services.docs.md": {
+    "bytes": 25136,
+    "largestSection": 5252,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env-vars.docs.md": {
+    "bytes": 29117,
+    "largestSection": 27792,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/env.docs.md": {
+    "bytes": 3048,
+    "largestSection": 1861,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/heap-snapshot.docs.md": {
+    "bytes": 1346,
+    "largestSection": 902,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/init/from-bundle.docs.md": {
+    "bytes": 6476,
+    "largestSection": 2184,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/init/from-url.docs.md": {
+    "bytes": 3978,
+    "largestSection": 1553,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/json-schema-editors.docs.md": {
+    "bytes": 2759,
+    "largestSection": 1630,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/library.docs.md": {
+    "bytes": 6695,
+    "largestSection": 3184,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/licenses.docs.md": {
+    "bytes": 2111,
+    "largestSection": 973,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/login.docs.md": {
+    "bytes": 4141,
+    "largestSection": 3748,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/mcp-write.docs.md": {
+    "bytes": 5442,
+    "largestSection": 4348,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/mcp.docs.md": {
+    "bytes": 6521,
+    "largestSection": 1983,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/preview.docs.md": {
+    "bytes": 4030,
+    "largestSection": 1844,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/refresh.docs.md": {
+    "bytes": 1499,
+    "largestSection": 1499,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/reindex.docs.md": {
+    "bytes": 2233,
+    "largestSection": 1347,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/render.docs.md": {
+    "bytes": 3069,
+    "largestSection": 1703,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/report.docs.md": {
+    "bytes": 7955,
+    "largestSection": 1804,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/signature.docs.md": {
+    "bytes": 4216,
+    "largestSection": 2561,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/skills.docs.md": {
+    "bytes": 5458,
+    "largestSection": 1958,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/storage.docs.md": {
+    "bytes": 5793,
+    "largestSection": 2240,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/templates.docs.md": {
+    "bytes": 3501,
+    "largestSection": 2742,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/translations.docs.md": {
+    "bytes": 3764,
+    "largestSection": 1478,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/cli/commands/usage.docs.md": {
+    "bytes": 3233,
+    "largestSection": 2485,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/get-started/concepts.md": {
+    "bytes": 5990,
+    "largestSection": 4040,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/get-started/desktop-app.md": {
+    "bytes": 6667,
+    "largestSection": 1667,
+    "noExample": 1,
+    "noIntent": 1
+  },
+  "src/docs/get-started/installation.md": {
+    "bytes": 8793,
+    "largestSection": 5404,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/get-started/introduction.md": {
+    "bytes": 2461,
+    "largestSection": 632,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/get-started/quick-start.md": {
+    "bytes": 4293,
+    "largestSection": 1014,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/get-started/troubleshooting-desktop.md": {
+    "bytes": 4682,
+    "largestSection": 2569,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/get-started/troubleshooting-runtime.md": {
+    "bytes": 6813,
+    "largestSection": 1710,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/get-started/troubleshooting.md": {
+    "bytes": 6409,
+    "largestSection": 1278,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/accessibility.md": {
+    "bytes": 4143,
+    "largestSection": 1241,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/analytics-and-consent.md": {
+    "bytes": 13261,
+    "largestSection": 5753,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/backup-restore-sqlite.md": {
+    "bytes": 2632,
+    "largestSection": 1039,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/build-a-crm.md": {
+    "bytes": 2788,
+    "largestSection": 1088,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/collect-signatures.md": {
+    "bytes": 6199,
+    "largestSection": 2306,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/connect-claude-mcp.md": {
+    "bytes": 4504,
+    "largestSection": 1002,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/connect-desktop-ai.md": {
+    "bytes": 5752,
+    "largestSection": 1684,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/deploy-docker-compose-postgres.md": {
+    "bytes": 2973,
+    "largestSection": 927,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/deploy-docker.md": {
+    "bytes": 2956,
+    "largestSection": 2242,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/deploy-scalingo.md": {
+    "bytes": 3162,
+    "largestSection": 1428,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/deploy-vps-systemd-caddy.md": {
+    "bytes": 3812,
+    "largestSection": 1117,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/guides.md": {
+    "bytes": 2480,
+    "largestSection": 778,
+    "noExample": 1,
+    "noIntent": 1
+  },
+  "src/docs/guides/integrate-email.md": {
+    "bytes": 3263,
+    "largestSection": 1381,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/integrate-ollama.md": {
+    "bytes": 1001,
+    "largestSection": 609,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/integrate-postgres.md": {
+    "bytes": 1145,
+    "largestSection": 551,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/integrate-s3-storage.md": {
+    "bytes": 1585,
+    "largestSection": 719,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/migrate-from-airtable.md": {
+    "bytes": 4144,
+    "largestSection": 1295,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/migrate-from-make.md": {
+    "bytes": 4022,
+    "largestSection": 1491,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/migrate-from-n8n.md": {
+    "bytes": 4262,
+    "largestSection": 1859,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/migrate-from-notion.md": {
+    "bytes": 3829,
+    "largestSection": 1442,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/migrate-from-supabase.md": {
+    "bytes": 10244,
+    "largestSection": 4547,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/migrate-from-typeform.md": {
+    "bytes": 4186,
+    "largestSection": 2170,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/migrate-from-zapier.md": {
+    "bytes": 5645,
+    "largestSection": 2759,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/templates-examples.md": {
+    "bytes": 9138,
+    "largestSection": 2423,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/upgrade-notes-earlier.md": {
+    "bytes": 28915,
+    "largestSection": 10346,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/guides/upgrade-rollback.md": {
+    "bytes": 55832,
+    "largestSection": 45303,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/database-infrastructure.md": {
+    "bytes": 10783,
+    "largestSection": 3213,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/ecoconception.md": {
+    "bytes": 6040,
+    "largestSection": 2949,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/gdpr-privacy.md": {
+    "bytes": 18538,
+    "largestSection": 8312,
+    "noExample": 1,
+    "noIntent": 1
+  },
+  "src/docs/operations/heap-snapshots.md": {
+    "bytes": 1923,
+    "largestSection": 831,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/logs-and-personal-data.md": {
+    "bytes": 4432,
+    "largestSection": 1307,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/metrics-scraping.md": {
+    "bytes": 13233,
+    "largestSection": 9153,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/migrations.md": {
+    "bytes": 3485,
+    "largestSection": 1030,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/notifications.md": {
+    "bytes": 5742,
+    "largestSection": 1551,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/outbound-requests.md": {
+    "bytes": 6599,
+    "largestSection": 1195,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/rate-limits.md": {
+    "bytes": 15260,
+    "largestSection": 8113,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/security-hardening.md": {
+    "bytes": 18199,
+    "largestSection": 4435,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/security-model.md": {
+    "bytes": 9593,
+    "largestSection": 2485,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/docs/operations/signing-keys.md": {
+    "bytes": 4968,
+    "largestSection": 1727,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/kernel/config-parsing/configuration-files.docs.md": {
+    "bytes": 3082,
+    "largestSection": 1126,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/actions/actions.docs.md": {
+    "bytes": 4514,
+    "largestSection": 1886,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/admin/admin-customization.docs.md": {
+    "bytes": 6402,
+    "largestSection": 3077,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/agent-approvals.docs.md": {
+    "bytes": 6902,
+    "largestSection": 1830,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/agent-schedule-limits.docs.md": {
+    "bytes": 4493,
+    "largestSection": 1359,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/agent-tools.docs.md": {
+    "bytes": 6579,
+    "largestSection": 3819,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-agents.docs.md": {
+    "bytes": 8910,
+    "largestSection": 2041,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-chat-files.docs.md": {
+    "bytes": 3533,
+    "largestSection": 1098,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-chat-streaming.docs.md": {
+    "bytes": 7028,
+    "largestSection": 2872,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-chat.docs.md": {
+    "bytes": 7165,
+    "largestSection": 2443,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-eco-routing.docs.md": {
+    "bytes": 3608,
+    "largestSection": 1075,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-memory.docs.md": {
+    "bytes": 4625,
+    "largestSection": 2591,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-overview.docs.md": {
+    "bytes": 3757,
+    "largestSection": 1042,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-providers.docs.md": {
+    "bytes": 7492,
+    "largestSection": 2188,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/agents/ai-rag.docs.md": {
+    "bytes": 6012,
+    "largestSection": 1225,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/analytics/analytics.docs.md": {
+    "bytes": 9747,
+    "largestSection": 3042,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/app-metadata.docs.md": {
+    "bytes": 2392,
+    "largestSection": 645,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/assets/assets.docs.md": {
+    "bytes": 2467,
+    "largestSection": 1108,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/account-avatar.docs.md": {
+    "bytes": 3165,
+    "largestSection": 1200,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/api-keys.docs.md": {
+    "bytes": 5240,
+    "largestSection": 2398,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-access-requests.docs.md": {
+    "bytes": 7300,
+    "largestSection": 3594,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-assignments.docs.md": {
+    "bytes": 5743,
+    "largestSection": 2583,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-email-domains.docs.md": {
+    "bytes": 3799,
+    "largestSection": 2103,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-email-password.docs.md": {
+    "bytes": 5345,
+    "largestSection": 1620,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-email-templates.docs.md": {
+    "bytes": 5046,
+    "largestSection": 1894,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-groups.docs.md": {
+    "bytes": 3660,
+    "largestSection": 1221,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-invitations.docs.md": {
+    "bytes": 6350,
+    "largestSection": 3918,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-oauth-server.docs.md": {
+    "bytes": 20570,
+    "largestSection": 6132,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-overview.docs.md": {
+    "bytes": 3758,
+    "largestSection": 1181,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-passkeys.docs.md": {
+    "bytes": 3350,
+    "largestSection": 1255,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-passwordless.docs.md": {
+    "bytes": 5010,
+    "largestSection": 2486,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-phone-wallet.docs.md": {
+    "bytes": 4755,
+    "largestSection": 2713,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-post-login.docs.md": {
+    "bytes": 4132,
+    "largestSection": 1235,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-presence.docs.md": {
+    "bytes": 1258,
+    "largestSection": 1196,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-registration.docs.md": {
+    "bytes": 5276,
+    "largestSection": 1971,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-roles-rbac.docs.md": {
+    "bytes": 7950,
+    "largestSection": 2129,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-scim.docs.md": {
+    "bytes": 4095,
+    "largestSection": 1423,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-sessions.docs.md": {
+    "bytes": 6111,
+    "largestSection": 1719,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-social-oauth.docs.md": {
+    "bytes": 4028,
+    "largestSection": 1970,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-sso.docs.md": {
+    "bytes": 7425,
+    "largestSection": 2302,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-strategies.docs.md": {
+    "bytes": 4917,
+    "largestSection": 2612,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-two-factor-pages.docs.md": {
+    "bytes": 4321,
+    "largestSection": 1345,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/auth-two-factor.docs.md": {
+    "bytes": 4913,
+    "largestSection": 1633,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/device-authorization.docs.md": {
+    "bytes": 6750,
+    "largestSection": 3002,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/auth/user-management.docs.md": {
+    "bytes": 7005,
+    "largestSection": 2992,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/actions-overview.docs.md": {
+    "bytes": 13606,
+    "largestSection": 11793,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/ai-actions.docs.md": {
+    "bytes": 6107,
+    "largestSection": 1670,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/ai-translate-actions.docs.md": {
+    "bytes": 4066,
+    "largestSection": 1724,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/app-actions.docs.md": {
+    "bytes": 4168,
+    "largestSection": 2208,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/approval-delay-actions.docs.md": {
+    "bytes": 6330,
+    "largestSection": 4324,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/approval-locks.docs.md": {
+    "bytes": 3439,
+    "largestSection": 1309,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/auth-actions.docs.md": {
+    "bytes": 9203,
+    "largestSection": 3009,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/browser-actions.docs.md": {
+    "bytes": 9100,
+    "largestSection": 2241,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/browser-agent.docs.md": {
+    "bytes": 3612,
+    "largestSection": 2347,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/calendar-actions.docs.md": {
+    "bytes": 5302,
+    "largestSection": 2314,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/code-actions.docs.md": {
+    "bytes": 6917,
+    "largestSection": 3212,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/comment-actions.docs.md": {
+    "bytes": 3726,
+    "largestSection": 2279,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/crypto-digest-actions.docs.md": {
+    "bytes": 3223,
+    "largestSection": 2054,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/data-state-actions.docs.md": {
+    "bytes": 7472,
+    "largestSection": 3769,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/data-transform-actions.docs.md": {
+    "bytes": 3925,
+    "largestSection": 1258,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/date-actions.docs.md": {
+    "bytes": 6047,
+    "largestSection": 1596,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/document-actions.docs.md": {
+    "bytes": 6392,
+    "largestSection": 2734,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/document-office-actions.docs.md": {
+    "bytes": 3661,
+    "largestSection": 1456,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/email-analytics-actions.docs.md": {
+    "bytes": 8072,
+    "largestSection": 7395,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/file-actions.docs.md": {
+    "bytes": 10099,
+    "largestSection": 3469,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/flow-control-actions.docs.md": {
+    "bytes": 7585,
+    "largestSection": 1929,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/http-webhook-actions.docs.md": {
+    "bytes": 8319,
+    "largestSection": 6946,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/instance-actions.docs.md": {
+    "bytes": 10142,
+    "largestSection": 3535,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/instance-host-resources.docs.md": {
+    "bytes": 5073,
+    "largestSection": 2167,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/instance-releases.docs.md": {
+    "bytes": 3189,
+    "largestSection": 1593,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/link-actions.docs.md": {
+    "bytes": 3319,
+    "largestSection": 3127,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/notification-actions.docs.md": {
+    "bytes": 3166,
+    "largestSection": 1857,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/pdf-actions.docs.md": {
+    "bytes": 7739,
+    "largestSection": 3116,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/record-actions.docs.md": {
+    "bytes": 8385,
+    "largestSection": 2689,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/sprint-rollover-recipe.docs.md": {
+    "bytes": 3452,
+    "largestSection": 3452,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/ssh-actions.docs.md": {
+    "bytes": 4518,
+    "largestSection": 1842,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/subworkflow-actions.docs.md": {
+    "bytes": 2716,
+    "largestSection": 1183,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/transfer-actions.docs.md": {
+    "bytes": 3926,
+    "largestSection": 2208,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/actions/web-reading-actions.docs.md": {
+    "bytes": 3075,
+    "largestSection": 800,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/automation-retry-failure.docs.md": {
+    "bytes": 9315,
+    "largestSection": 2501,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/automation-run-history.docs.md": {
+    "bytes": 4299,
+    "largestSection": 1173,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/automation-runs.docs.md": {
+    "bytes": 12643,
+    "largestSection": 4266,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/automation-triggers.docs.md": {
+    "bytes": 7489,
+    "largestSection": 1995,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/automations-overview.docs.md": {
+    "bytes": 7583,
+    "largestSection": 2400,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/document-template-helpers.docs.md": {
+    "bytes": 5151,
+    "largestSection": 3063,
+    "noExample": 1,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/template-escaping.docs.md": {
+    "bytes": 3559,
+    "largestSection": 3443,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/template-helpers.docs.md": {
+    "bytes": 24342,
+    "largestSection": 4948,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/trigger/auth-form-triggers.docs.md": {
+    "bytes": 5338,
+    "largestSection": 3575,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/trigger/email-triggers.docs.md": {
+    "bytes": 13146,
+    "largestSection": 2955,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/trigger/manual-chained-triggers.docs.md": {
+    "bytes": 5892,
+    "largestSection": 4665,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/trigger/record-comment-triggers.docs.md": {
+    "bytes": 9855,
+    "largestSection": 5165,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/trigger/webhook-authentication.docs.md": {
+    "bytes": 6825,
+    "largestSection": 3527,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/trigger/webhook-cron-triggers.docs.md": {
+    "bytes": 7323,
+    "largestSection": 5472,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/trigger/webhook-function-endpoints.docs.md": {
+    "bytes": 5086,
+    "largestSection": 1738,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/automations/trigger/webhook-telemetry-triggers.docs.md": {
+    "bytes": 8983,
+    "largestSection": 4014,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/badge/badge.docs.md": {
+    "bytes": 2256,
+    "largestSection": 953,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/attachment-storage.docs.md": {
+    "bytes": 3756,
+    "largestSection": 2404,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/buckets-backends.docs.md": {
+    "bytes": 3216,
+    "largestSection": 1968,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/buckets-overview.docs.md": {
+    "bytes": 1819,
+    "largestSection": 733,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/buckets-permissions.docs.md": {
+    "bytes": 5097,
+    "largestSection": 1731,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/file-lifecycle.docs.md": {
+    "bytes": 4424,
+    "largestSection": 2697,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/file-operations.docs.md": {
+    "bytes": 4076,
+    "largestSection": 1099,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/file-security.docs.md": {
+    "bytes": 3824,
+    "largestSection": 1444,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/image-formats.docs.md": {
+    "bytes": 1228,
+    "largestSection": 690,
+    "noExample": 1,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/image-presets-caching.docs.md": {
+    "bytes": 2288,
+    "largestSection": 1336,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/image-transforms.docs.md": {
+    "bytes": 1410,
+    "largestSection": 1410,
+    "noExample": 1,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/signed-urls-download.docs.md": {
+    "bytes": 1543,
+    "largestSection": 1440,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/signed-urls-upload.docs.md": {
+    "bytes": 2486,
+    "largestSection": 1465,
+    "noExample": 1,
+    "noIntent": 1
+  },
+  "src/domain/models/app/buckets/signed-urls.docs.md": {
+    "bytes": 2358,
+    "largestSection": 733,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/components/template-inputs.docs.md": {
+    "bytes": 3234,
+    "largestSection": 1233,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/connections/connection-operations.docs.md": {
+    "bytes": 7569,
+    "largestSection": 2100,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/connections/connections.docs.md": {
+    "bytes": 7068,
+    "largestSection": 1205,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/connections/oauth2-connections.docs.md": {
+    "bytes": 6826,
+    "largestSection": 2000,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/consent/consent.docs.md": {
+    "bytes": 4950,
+    "largestSection": 1508,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/decisions/decisions.docs.md": {
+    "bytes": 4200,
+    "largestSection": 1580,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/animations.docs.md": {
+    "bytes": 1736,
+    "largestSection": 935,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/design-components.docs.md": {
+    "bytes": 14608,
+    "largestSection": 7526,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/design-density.docs.md": {
+    "bytes": 5106,
+    "largestSection": 2038,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/design-md.docs.md": {
+    "bytes": 4307,
+    "largestSection": 1761,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/design-pages-export.docs.md": {
+    "bytes": 10636,
+    "largestSection": 2935,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/design-pages-import.docs.md": {
+    "bytes": 9896,
+    "largestSection": 3525,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/design-tokens-import.docs.md": {
+    "bytes": 5638,
+    "largestSection": 2659,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/design-type-scale.docs.md": {
+    "bytes": 3660,
+    "largestSection": 1156,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/design.docs.md": {
+    "bytes": 7330,
+    "largestSection": 1977,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/responsive-design.docs.md": {
+    "bytes": 1443,
+    "largestSection": 610,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/theme-dark-mode.docs.md": {
+    "bytes": 2578,
+    "largestSection": 855,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/theme-spacing.docs.md": {
+    "bytes": 4166,
+    "largestSection": 1848,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/theme-typography.docs.md": {
+    "bytes": 2470,
+    "largestSection": 1113,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/design/theme.docs.md": {
+    "bytes": 3604,
+    "largestSection": 1008,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/env/env.docs.md": {
+    "bytes": 9147,
+    "largestSection": 4758,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-access.docs.md": {
+    "bytes": 8722,
+    "largestSection": 2567,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-anti-spam.docs.md": {
+    "bytes": 4851,
+    "largestSection": 2194,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-appointments.docs.md": {
+    "bytes": 5622,
+    "largestSection": 3112,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-availability.docs.md": {
+    "bytes": 4901,
+    "largestSection": 1195,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-conditional-logic.docs.md": {
+    "bytes": 7218,
+    "largestSection": 1236,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-drafts-and-edits.docs.md": {
+    "bytes": 2799,
+    "largestSection": 1203,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-embed.docs.md": {
+    "bytes": 4587,
+    "largestSection": 2146,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-field-groups.docs.md": {
+    "bytes": 2211,
+    "largestSection": 882,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-fields.docs.md": {
+    "bytes": 9974,
+    "largestSection": 1863,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-file-uploads.docs.md": {
+    "bytes": 5885,
+    "largestSection": 2501,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-multi-step.docs.md": {
+    "bytes": 6474,
+    "largestSection": 1773,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-on-success-error.docs.md": {
+    "bytes": 10634,
+    "largestSection": 4577,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-prefill.docs.md": {
+    "bytes": 10387,
+    "largestSection": 2130,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-question-types.docs.md": {
+    "bytes": 8146,
+    "largestSection": 2017,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-quizzes.docs.md": {
+    "bytes": 7936,
+    "largestSection": 2775,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-styling.docs.md": {
+    "bytes": 2208,
+    "largestSection": 760,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/form-submissions.docs.md": {
+    "bytes": 10219,
+    "largestSection": 2590,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/forms/forms-overview.docs.md": {
+    "bytes": 7936,
+    "largestSection": 1691,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/install/install.docs.md": {
+    "bytes": 2015,
+    "largestSection": 1234,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/json-schema.docs.md": {
+    "bytes": 2096,
+    "largestSection": 1240,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/languages/languages-engine-text.docs.md": {
+    "bytes": 14466,
+    "largestSection": 12555,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/languages/languages.docs.md": {
+    "bytes": 6021,
+    "largestSection": 1289,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/links/links.docs.md": {
+    "bytes": 5433,
+    "largestSection": 1748,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/llms/llms.docs.md": {
+    "bytes": 3449,
+    "largestSection": 1329,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/notifications/notifications.docs.md": {
+    "bytes": 6479,
+    "largestSection": 3735,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/action-allow-origins.docs.md": {
+    "bytes": 1640,
+    "largestSection": 1640,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/ai/ai.docs.md": {
+    "bytes": 4847,
+    "largestSection": 1202,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/component-types.docs.md": {
+    "bytes": 8689,
+    "largestSection": 4973,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/content/attachment.docs.md": {
+    "bytes": 1241,
+    "largestSection": 1241,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/content/content-components.docs.md": {
+    "bytes": 5596,
+    "largestSection": 2602,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/content/media-components.docs.md": {
+    "bytes": 9438,
+    "largestSection": 2699,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/content/qr-code-and-file-preview.docs.md": {
+    "bytes": 2621,
+    "largestSection": 1242,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/custom/custom.docs.md": {
+    "bytes": 7361,
+    "largestSection": 2473,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/calendar/calendar.docs.md": {
+    "bytes": 4005,
+    "largestSection": 2356,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/chart/chart.docs.md": {
+    "bytes": 4922,
+    "largestSection": 1290,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/form/form-endpoint.docs.md": {
+    "bytes": 6041,
+    "largestSection": 1268,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/form/form-layout.docs.md": {
+    "bytes": 3675,
+    "largestSection": 998,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/form/form.docs.md": {
+    "bytes": 6419,
+    "largestSection": 1786,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/gallery/gallery.docs.md": {
+    "bytes": 4498,
+    "largestSection": 1974,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/graph/graph.docs.md": {
+    "bytes": 3721,
+    "largestSection": 933,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/kanban/kanban.docs.md": {
+    "bytes": 7579,
+    "largestSection": 2090,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/kpi/kpi.docs.md": {
+    "bytes": 4555,
+    "largestSection": 1082,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/list/list-mine.docs.md": {
+    "bytes": 4054,
+    "largestSection": 2115,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/list/list.docs.md": {
+    "bytes": 6105,
+    "largestSection": 1300,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/map/map.docs.md": {
+    "bytes": 1496,
+    "largestSection": 803,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/matrix/matrix.docs.md": {
+    "bytes": 3814,
+    "largestSection": 1554,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/questionnaire.docs.md": {
+    "bytes": 1914,
+    "largestSection": 1914,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/spreadsheet/spreadsheet.docs.md": {
+    "bytes": 5698,
+    "largestSection": 1286,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/table/grid-editing.docs.md": {
+    "bytes": 3417,
+    "largestSection": 1134,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/table/table-actions.docs.md": {
+    "bytes": 5258,
+    "largestSection": 1548,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/table/table-form-answers.docs.md": {
+    "bytes": 1822,
+    "largestSection": 1822,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/table/table-row-expand.docs.md": {
+    "bytes": 1131,
+    "largestSection": 1131,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/table/table.docs.md": {
+    "bytes": 11559,
+    "largestSection": 1714,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/data/tree/tree.docs.md": {
+    "bytes": 1453,
+    "largestSection": 742,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/display/bubble.docs.md": {
+    "bytes": 1462,
+    "largestSection": 973,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/display/collapsible.docs.md": {
+    "bytes": 1003,
+    "largestSection": 1003,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/display/display.docs.md": {
+    "bytes": 8120,
+    "largestSection": 1780,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/display/marker.docs.md": {
+    "bytes": 909,
+    "largestSection": 909,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/display/message.docs.md": {
+    "bytes": 1598,
+    "largestSection": 1108,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/display/stepper.docs.md": {
+    "bytes": 1440,
+    "largestSection": 1440,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/display/timeline.docs.md": {
+    "bytes": 3420,
+    "largestSection": 1967,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/feedback/feedback.docs.md": {
+    "bytes": 3151,
+    "largestSection": 1853,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/form-controls/day-calendar.docs.md": {
+    "bytes": 1439,
+    "largestSection": 1439,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/form-controls/form-controls-advanced.docs.md": {
+    "bytes": 6646,
+    "largestSection": 1981,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/form-controls/form-controls.docs.md": {
+    "bytes": 8654,
+    "largestSection": 2136,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/form-controls/label.docs.md": {
+    "bytes": 839,
+    "largestSection": 839,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/interactive/button-outcomes.docs.md": {
+    "bytes": 4820,
+    "largestSection": 1898,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/interactive/interactive.docs.md": {
+    "bytes": 6572,
+    "largestSection": 1585,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/layout/aspect-ratio.docs.md": {
+    "bytes": 1014,
+    "largestSection": 1014,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/layout/layout-components.docs.md": {
+    "bytes": 5654,
+    "largestSection": 1865,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/layout/message-scroller.docs.md": {
+    "bytes": 2850,
+    "largestSection": 1239,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/layout/sidebar-client-navigation.docs.md": {
+    "bytes": 3659,
+    "largestSection": 2524,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/layout/sidebar-fetched-entries.docs.md": {
+    "bytes": 3735,
+    "largestSection": 917,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/layout/sidebar-navigation.docs.md": {
+    "bytes": 7698,
+    "largestSection": 1760,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/modules/modules.docs.md": {
+    "bytes": 8778,
+    "largestSection": 2848,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/navigation/backlinks.docs.md": {
+    "bytes": 1681,
+    "largestSection": 1681,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/navigation/breadcrumb.docs.md": {
+    "bytes": 3261,
+    "largestSection": 1828,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/navigation/navigation.docs.md": {
+    "bytes": 7561,
+    "largestSection": 3001,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/overlays/bottom-drawer.docs.md": {
+    "bytes": 1351,
+    "largestSection": 1351,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/overlays/overlays.docs.md": {
+    "bytes": 6247,
+    "largestSection": 1391,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/overlays/record-sheet.docs.md": {
+    "bytes": 10114,
+    "largestSection": 1846,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/specialty/design-console-components.docs.md": {
+    "bytes": 3947,
+    "largestSection": 1255,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/specialty/social-components.docs.md": {
+    "bytes": 6759,
+    "largestSection": 2529,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/specialty/specialty-components.docs.md": {
+    "bytes": 4769,
+    "largestSection": 2384,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/components/component-types/structural/structural.docs.md": {
+    "bytes": 2506,
+    "largestSection": 1018,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/interactions.docs.md": {
+    "bytes": 3831,
+    "largestSection": 1366,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/interactivity-scripts.docs.md": {
+    "bytes": 2571,
+    "largestSection": 1165,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/page-actions.docs.md": {
+    "bytes": 9468,
+    "largestSection": 1456,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-collections.docs.md": {
+    "bytes": 4277,
+    "largestSection": 1764,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-data-binding.docs.md": {
+    "bytes": 10700,
+    "largestSection": 2624,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-layouts-access.docs.md": {
+    "bytes": 6780,
+    "largestSection": 1325,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-markdown.docs.md": {
+    "bytes": 6687,
+    "largestSection": 3477,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-overview.docs.md": {
+    "bytes": 6013,
+    "largestSection": 1577,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-references.docs.md": {
+    "bytes": 12654,
+    "largestSection": 5497,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-relative-dates.docs.md": {
+    "bytes": 3225,
+    "largestSection": 1257,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-routing.docs.md": {
+    "bytes": 8553,
+    "largestSection": 1844,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/pages-single-record.docs.md": {
+    "bytes": 5098,
+    "largestSection": 1715,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/search-components.docs.md": {
+    "bytes": 5276,
+    "largestSection": 1752,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/search-overview.docs.md": {
+    "bytes": 5433,
+    "largestSection": 1332,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/seo-crawlers.docs.md": {
+    "bytes": 7286,
+    "largestSection": 1757,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/seo-meta.docs.md": {
+    "bytes": 4124,
+    "largestSection": 1591,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/pages/seo-structured-data.docs.md": {
+    "bytes": 6172,
+    "largestSection": 1524,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/palette/palette.docs.md": {
+    "bytes": 3372,
+    "largestSection": 1825,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/postgres/postgres-functions.docs.md": {
+    "bytes": 7937,
+    "largestSection": 2745,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/postgres/postgres.docs.md": {
+    "bytes": 5574,
+    "largestSection": 1991,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/read-models/read-models.docs.md": {
+    "bytes": 13620,
+    "largestSection": 3850,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/redirects/redirects.docs.md": {
+    "bytes": 5919,
+    "largestSection": 3187,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/schema-overview.docs.md": {
+    "bytes": 2102,
+    "largestSection": 797,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/shared-folders/shared-folders.docs.md": {
+    "bytes": 2412,
+    "largestSection": 1610,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/signatures/signatures.docs.md": {
+    "bytes": 9839,
+    "largestSection": 2544,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/signatures/signing-evidence.docs.md": {
+    "bytes": 4288,
+    "largestSection": 1622,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/system-sources/system-sources.docs.md": {
+    "bytes": 5641,
+    "largestSection": 1585,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/date-dependencies.docs.md": {
+    "bytes": 3442,
+    "largestSection": 1739,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/field-permissions.docs.md": {
+    "bytes": 4280,
+    "largestSection": 1767,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/advanced/button-fields.docs.md": {
+    "bytes": 5932,
+    "largestSection": 3614,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/advanced/computed-fields.docs.md": {
+    "bytes": 2591,
+    "largestSection": 1126,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/advanced/formula-fields.docs.md": {
+    "bytes": 3857,
+    "largestSection": 1845,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/advanced/formula-functions.docs.md": {
+    "bytes": 4062,
+    "largestSection": 1549,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/advanced/structured-fields.docs.md": {
+    "bytes": 3868,
+    "largestSection": 1206,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/ai/ai-review.docs.md": {
+    "bytes": 2761,
+    "largestSection": 2262,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/ai/ai.docs.md": {
+    "bytes": 5757,
+    "largestSection": 2339,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/date-time/date-time.docs.md": {
+    "bytes": 8328,
+    "largestSection": 2874,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/field-types.docs.md": {
+    "bytes": 3040,
+    "largestSection": 1851,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/full-text-search.docs.md": {
+    "bytes": 3867,
+    "largestSection": 1770,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/media/media.docs.md": {
+    "bytes": 4429,
+    "largestSection": 2826,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/numeric/numeric.docs.md": {
+    "bytes": 3361,
+    "largestSection": 858,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/relational/link-rules.docs.md": {
+    "bytes": 3389,
+    "largestSection": 2124,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/relational/read-state.docs.md": {
+    "bytes": 2239,
+    "largestSection": 1149,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/relational/relational.docs.md": {
+    "bytes": 7416,
+    "largestSection": 2879,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/selection/selection.docs.md": {
+    "bytes": 3377,
+    "largestSection": 1644,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/text/text.docs.md": {
+    "bytes": 3492,
+    "largestSection": 1219,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/text/translatable-text.docs.md": {
+    "bytes": 4920,
+    "largestSection": 1560,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/text/write-only-text.docs.md": {
+    "bytes": 5275,
+    "largestSection": 1930,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/fields/field-types/user/user.docs.md": {
+    "bytes": 6403,
+    "largestSection": 3994,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/foreign-keys/foreign-keys.docs.md": {
+    "bytes": 5337,
+    "largestSection": 1248,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/outside-tables.docs.md": {
+    "bytes": 7058,
+    "largestSection": 1711,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/record-sharing.docs.md": {
+    "bytes": 7848,
+    "largestSection": 2623,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/record-templates.docs.md": {
+    "bytes": 4161,
+    "largestSection": 1426,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/row-level-permissions.docs.md": {
+    "bytes": 6489,
+    "largestSection": 1953,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/table-calendar-feed.docs.md": {
+    "bytes": 4827,
+    "largestSection": 1180,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/table-data-protection.docs.md": {
+    "bytes": 7660,
+    "largestSection": 2546,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/table-indexes-constraints.docs.md": {
+    "bytes": 5026,
+    "largestSection": 2050,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/table-permissions.docs.md": {
+    "bytes": 6084,
+    "largestSection": 1329,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/table-retention.docs.md": {
+    "bytes": 2744,
+    "largestSection": 1250,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/table-rules.docs.md": {
+    "bytes": 7075,
+    "largestSection": 1770,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/table-validation.docs.md": {
+    "bytes": 5927,
+    "largestSection": 2589,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/tables-overview.docs.md": {
+    "bytes": 3280,
+    "largestSection": 864,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/views/materialized-views.docs.md": {
+    "bytes": 2732,
+    "largestSection": 827,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/views/view-access.docs.md": {
+    "bytes": 4886,
+    "largestSection": 2089,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/views/view-colors.docs.md": {
+    "bytes": 4644,
+    "largestSection": 2025,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/views/views.docs.md": {
+    "bytes": 8449,
+    "largestSection": 2266,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/domain/models/app/tables/webhooks/webhooks.docs.md": {
+    "bytes": 6226,
+    "largestSection": 1182,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/infrastructure/config/configuration-refs.docs.md": {
+    "bytes": 4498,
+    "largestSection": 1138,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/mcp/mcp-client-mode.docs.md": {
+    "bytes": 8022,
+    "largestSection": 2318,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/mcp/mcp-clients.docs.md": {
+    "bytes": 8219,
+    "largestSection": 4748,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/mcp/mcp-integration.docs.md": {
+    "bytes": 4191,
+    "largestSection": 2657,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/mcp/mcp-security.docs.md": {
+    "bytes": 13688,
+    "largestSection": 3597,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/mcp/mcp-server.docs.md": {
+    "bytes": 24609,
+    "largestSection": 17945,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/openapi/api-endpoints.docs.md": {
+    "bytes": 14087,
+    "largestSection": 4705,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/openapi/api-reference.docs.md": {
+    "bytes": 8820,
+    "largestSection": 3392,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/openapi/openapi.docs.md": {
+    "bytes": 2871,
+    "largestSection": 2020,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/activity-monitoring.docs.md": {
+    "bytes": 8286,
+    "largestSection": 2026,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/record-history.docs.md": {
+    "bytes": 7899,
+    "largestSection": 2535,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-ai-actions.docs.md": {
+    "bytes": 3620,
+    "largestSection": 2245,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-batch.docs.md": {
+    "bytes": 3381,
+    "largestSection": 1353,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-crud.docs.md": {
+    "bytes": 9002,
+    "largestSection": 2681,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-filtering-sorting.docs.md": {
+    "bytes": 8422,
+    "largestSection": 2290,
+    "noExample": 1,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-grouping-views.docs.md": {
+    "bytes": 7899,
+    "largestSection": 3313,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-import-export.docs.md": {
+    "bytes": 8133,
+    "largestSection": 3084,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-overview.docs.md": {
+    "bytes": 7963,
+    "largestSection": 2652,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-printing.docs.md": {
+    "bytes": 3924,
+    "largestSection": 2705,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-realtime.docs.md": {
+    "bytes": 12104,
+    "largestSection": 3071,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-sheet-operations.docs.md": {
+    "bytes": 10622,
+    "largestSection": 3230,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-soft-delete.docs.md": {
+    "bytes": 5595,
+    "largestSection": 1530,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/records-upsert-delete.docs.md": {
+    "bytes": 5368,
+    "largestSection": 2053,
+    "noExample": 0,
+    "noIntent": 1
+  },
+  "src/presentation/api/tables/runtime-customization.docs.md": {
+    "bytes": 1766,
+    "largestSection": 790,
+    "noExample": 1,
+    "noIntent": 1
+  }
+}

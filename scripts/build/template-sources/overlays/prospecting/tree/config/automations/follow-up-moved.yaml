@@ -1,0 +1,51 @@
+# What is under way for a person stops, pauses, carries on or ends: the message
+# that was waiting follows.
+#
+# When it ends without an answer, she can be chosen again for another sequence:
+# her page says when she was last written to, and that is yours to judge.
+name: follow-up-moved
+label: Keep the waiting message in step
+description: Cancel, hold or bring back the waiting message when a person's sequence changes state.
+enabled: true
+confidential: true
+trigger:
+  type: record
+  table: follow_ups
+  events: [update]
+  watchFields: [state]
+actions:
+  - name: follow
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        followUp: '{{trigger.data.record.id}}'
+        contact: '{{trigger.data.record.contact}}'
+        state: '{{trigger.data.record.state}}'
+        today: '{{today}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const { followUp, contact, state, today } = context.inputData as any
+          const record = context.actions.record as any
+          const move = (table: string, conditions: any[], data: any) =>
+            record.update({ table, filter: { logic: 'and', conditions }, data })
+          const mine = { field: 'follow_up', operator: 'equals', value: followUp }
+          const waiting = (states: string[]) => [mine, { field: 'state', operator: 'in', value: states }]
+
+          if (state === 'Paused') await move('messages', waiting(['To do']), { state: 'On hold' })
+          if (state === 'In progress') {
+            // A day that has passed meanwhile becomes today.
+            const late = { field: 'due_on', operator: 'lessThan', value: today }
+            await move('messages', [...waiting(['On hold']), late], { due_on: today })
+            await move('messages', waiting(['On hold']), { state: 'To do' })
+          }
+          if (state === 'Stopped' || state === 'Finished') {
+            await move('messages', waiting(['To do', 'On hold']), { state: 'Cancelled' })
+            const her = [
+              { field: 'id', operator: 'equals', value: contact },
+              { field: 'state', operator: 'equals', value: 'In progress' },
+            ]
+            await move('contacts', her, { state: 'To contact' })
+          }
+          return { state }
+        }

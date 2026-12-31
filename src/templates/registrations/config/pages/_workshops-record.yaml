@@ -1,0 +1,37 @@
+# One workshop opened in place: its date, its seats and how many are taken,
+# with the registrations that link to it. `?record=new` (or the toolbar's New
+# button) opens it empty to plan another date.
+#
+# Send reminders, at the foot, presses the workshop's `send_reminders` button
+# field: after a confirmation it emails every confirmed registrant of this
+# session (config/automations/send-reminders.yaml). Offer the free seat, beside
+# it, gives a cancelled seat to the first person on the waitlist
+# (config/automations/offer-free-seat.yaml).
+type: sheet
+title: $record.session_name
+id: workshops-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: workshops
+actions:
+  - label: Send reminders
+    confirm: Email a reminder to every confirmed registrant of $record.session_name?
+    action:
+      type: fetch
+      method: POST
+      url: /api/tables/workshops/records/$record.id/buttons/send_reminders
+      onSuccess:
+        type: toast
+        variant: success
+        message: Reminders sent to the confirmed registrants.
+  - label: Offer the free seat
+    confirm: Give the free seat of $record.session_name to the first person on its waitlist, and email them?
+    action:
+      type: fetch
+      method: POST
+      url: /api/tables/workshops/records/$record.id/buttons/offer_free_seat
+      onSuccess:
+        type: toast
+        variant: success
+        message: The first person on the waitlist now has the seat, if one was free.

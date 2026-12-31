@@ -1,0 +1,13 @@
+# Lucca — the Lucca API reference published by Lucca, dated version.
+# Its URL serves whatever Lucca publishes today; no public address serves the bytes
+# the manifest pins (`no-pinned-address`).
+provider: lucca
+title: Lucca
+docsUrl: https://developers.luccasoftware.com/api-reference/latest/introduction
+sources:
+  - url: https://developers.luccasoftware.com/openapi-specs/lucca-api@2024-11-01.json
+    file: lucca-api-2024-11-01.json
+# Each Lucca customer has its own host, so the base URL is the operator's.
+baseUrl: $env.LUCCA_BASE_URL
+auth:
+  type: oauth2

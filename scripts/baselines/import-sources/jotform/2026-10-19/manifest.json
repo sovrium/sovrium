@@ -1,0 +1,232 @@
+{
+  "tool": "jotform",
+  "kinds": [
+    "forms"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The Jotform REST API v1 read surface for a forms import: form, questions, properties with conditions, paginated submissions, uploaded files, the daily quota and its 429.",
+  "pageContract": null,
+  "account": "A Jotform account (free Starter plan is enough) holding one form with a page break, a show/hide condition, a skip-to-page condition, an Update/Calculate Field condition, a matrix, a checkbox, a file upload, a signature and a widget, with three submissions; its API key (read-only access) to capture /form/{id}, /questions, /properties, /submissions and /files. The samples/*.real.json come from a free EU account, on 2026-10-20; they hold no submission, no file, no 429 body and no widget calculation.",
+  "sources": [
+    {
+      "url": "https://api.jotform.com/docs/",
+      "what": "API reference: hosts, auth, endpoint models (request-models.js) and response-sample templates"
+    },
+    {
+      "url": "https://cdn.jotfor.ms/s/static/c62da115124/js/apidocs/v1/request-models.js",
+      "what": "the endpoint parameter models behind the docs page (offset, limit max 1000, filter, orderby)"
+    },
+    {
+      "url": "https://api.jotform.com/docs/properties/?field=conditions",
+      "what": "properties reference: the conditions field group (action, index, link, terms, type, disabled)"
+    },
+    {
+      "url": "https://api.jotform.com/docs/properties/",
+      "what": "properties reference: the control_* question type list and per-type properties"
+    },
+    {
+      "url": "https://www.jotform.com/help/406-daily-api-call-limits/",
+      "what": "daily API call limits per plan, reset at midnight EST, API-Limit exceeded"
+    },
+    {
+      "url": "https://www.jotform.com/answers/30262001-status-429-por-quantidade-de-requisicoes",
+      "what": "Jotform Support 2025-08-21: 429 when the daily API limit is reached"
+    },
+    {
+      "url": "https://www.jotform.com/answers/8949941-429-too-many-request-error",
+      "what": "Jotform Support 2023-11-08: 60 submissions per minute per IP"
+    },
+    {
+      "url": "https://jotform.com/answers/19217551-add-or-edit-conditions-to-form-via-api",
+      "what": "Jotform Support 2024-09-20: conditions cannot be added via API"
+    },
+    {
+      "url": "https://www.jotform.com/help/268-how-to-insert-text-or-calculation-into-a-field-using-conditional-logic/",
+      "what": "calculations are Update/Calculate Field conditions"
+    },
+    {
+      "url": "https://www.jotform.com/help/673-how-to-unrequire-log-in-to-view-uploaded-files/",
+      "what": "Require log-in to view uploaded files; HIPAA cannot disable it"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, the fetch surface and auth",
+      "bytes": 1661,
+      "sha256": "5a27c901efba552a0746532675ee6c728f837c48e60d3c4780893d6f41a73f1a"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "endpoint, condition, pagination, quota, upload and type-vocabulary facts with verdicts, and the plan verdict",
+      "bytes": 14572,
+      "sha256": "e90f8328753b91b9f0e1b1890a3fd04a79de3d23237d0cd8f3d79421ce4e31ec"
+    },
+    {
+      "path": "samples/form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://api.jotform.com/docs/#form-id",
+      "what": "GET /form/{id}, written here to the documented envelope: one form in a `content` LIST, every counter and flag a string.",
+      "bytes": 555,
+      "sha256": "6032dc07c40738e43b7af0586f9e672c493cd84cc372cac032fa013b19841204"
+    },
+    {
+      "path": "samples/form-questions.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://api.jotform.com/docs/properties/",
+      "what": "GET /form/{id}/questions: content keyed by qid as in the docs' sample, with head, fullname, email, dropdown, textbox, checkbox, pagebreak, number, matrix, fileupload, signature, widget and button questions built from the per-type properties reference",
+      "bytes": 3854,
+      "sha256": "082b2cd8e743ca90d3642819969a265bdab6e7fec77cd717e7bc468bae6fc07b"
+    },
+    {
+      "path": "samples/form-properties.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://api.jotform.com/docs/properties/?field=conditions",
+      "what": "GET /form/{id}/properties: the docs' properties envelope plus a conditions array (field, page and an undocumented calculation type) whose terms/action JSON strings are a guess (facts c4, c6, c7)",
+      "bytes": 1993,
+      "sha256": "0a9f20ffb3fc20cf2b2ce59c45afd2c7fa91f6a4f4f3d443b37dcb13fdc4e206"
+    },
+    {
+      "path": "samples/form-submissions.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://api.jotform.com/docs/",
+      "what": "GET /form/{id}/submissions: three submissions in the documented content/answers shape with the resultSet of /user/submissions, including checkbox, matrix, fileupload and signature answers on www.jotform.com/uploads URLs",
+      "bytes": 5432,
+      "sha256": "f634adb07199877647748313d301114d072c91ee46a97c9d528651bb0d95a770"
+    },
+    {
+      "path": "samples/form-files.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://api.jotform.com/docs/#form-id-files",
+      "what": "GET /form/{id}/files, written here to the documented envelope: one uploaded file with its public address.",
+      "bytes": 443,
+      "sha256": "92feb8a2991d4c86c8125107ee67eca6566857aac1876cf512c21e4e2f351013"
+    },
+    {
+      "path": "samples/form.real.json",
+      "origin": "captured",
+      "source": "Jotform free EU account, sandbox form sovrium-fixture-intake (questions created through the API, three conditions built in the form builder), read-only API key, captured 2026-10-20: GET https://eu-api.jotform.com/form/{id}",
+      "what": "content is an OBJECT, plus duration, info and limit-left. Scrubbed: username (fixture_owner). Also replaced, by an invented value of the same length: the form id.",
+      "bytes": 433,
+      "sha256": "5a12fe002822676296d06ccb619ddadc52d8ac207db5b80fb8b33f7c2f9bc636"
+    },
+    {
+      "path": "samples/form-questions.real.json",
+      "origin": "captured",
+      "source": "Jotform free EU account, sandbox form sovrium-fixture-intake (questions created through the API, three conditions built in the form builder), read-only API key, captured 2026-10-20: GET /form/{id}/questions",
+      "what": "Thirteen questions keyed by qid: head, textbox, email, radio, checkbox, two numbers, page break, matrix, file upload, signature, textarea, button. Nothing scrubbed.",
+      "bytes": 1686,
+      "sha256": "913d8415c9573ed699041b784f6882e7e76c8ecbe1613fd0cc57ffdf71249d76"
+    },
+    {
+      "path": "samples/form-properties.real.json",
+      "origin": "captured",
+      "source": "Jotform free EU account, sandbox form sovrium-fixture-intake (questions created through the API, three conditions built in the form builder), read-only API key, captured 2026-10-20: GET /form/{id}/properties",
+      "what": "Form properties with a conditions array of three: a field show (type field), a calculation (type calculation, equation [{6}*10] into field 7) and a skip-to-page (type page); each condition's action and terms are JSON-encoded STRINGS. Scrubbed: owner and formOwnerName. Also replaced, by an invented value of the same length: the form id.",
+      "bytes": 2200,
+      "sha256": "87a8bfe8339156ad791b55959c49715e7a7f595c79bbae0eca1b29b70446922d"
+    },
+    {
+      "path": "samples/form-submissions-empty.real.json",
+      "origin": "captured",
+      "source": "Jotform free EU account, sandbox form sovrium-fixture-intake (questions created through the API, three conditions built in the form builder), read-only API key, captured 2026-10-20: GET /form/{id}/submissions?limit=5",
+      "what": "Verbatim: no submissions, content [] with resultSet { offset, limit, count }.",
+      "bytes": 148,
+      "sha256": "e6f3439ac550fb2b367214b4a56d5264300281492d60786e646cc60d79fc3958"
+    },
+    {
+      "path": "samples/form-files-empty.real.json",
+      "origin": "captured",
+      "source": "Jotform free EU account, sandbox form sovrium-fixture-intake (questions created through the API, three conditions built in the form builder), read-only API key, captured 2026-10-20: GET /form/{id}/files",
+      "what": "Verbatim: no files, content [] with resultSet { count }.",
+      "bytes": 127,
+      "sha256": "d9c52adbc63785d70085ea67c82e0bef02816fcbdd2ac3b4defc67564023e2ec"
+    },
+    {
+      "path": "samples/eu-account-on-us-host.real.json",
+      "origin": "captured",
+      "source": "Jotform free EU account, sandbox form sovrium-fixture-intake (questions created through the API, three conditions built in the form builder), read-only API key, captured 2026-10-20: GET https://api.jotform.com/user with the EU account's key",
+      "what": "Verbatim: HTTP 200 whose body is responseCode 301 with location https://eu-api.jotform.com/user and an EU Safe mode message.",
+      "bytes": 177,
+      "sha256": "b08153f69c9441dec57fc07d276d34a65297c30f0f0e4443412aa87a7b730b91"
+    }
+  ],
+  "verified": [
+    "hosts api, eu-api, hipaa-api; APIKEY header or apiKey query",
+    "envelope responseCode, message, content, limit-left",
+    "questions content keyed by qid, options pipe-delimited",
+    "conditions are a documented form property: action, index, link, terms, type (page, field, email, url, message), disabled; terms and action are JSON strings",
+    "conditions cannot be written via the API",
+    "submissions offset/limit (max 1000)/filter/orderby; resultSet on list endpoints",
+    "daily quota per plan (1,000 free to unlimited enterprise), reset midnight EST, 429 when exceeded",
+    "upload URL path pattern; log-in setting blocks anonymous downloads",
+    "control_* type list of the properties reference",
+    "Live /form/{id} content is an object",
+    "Conditions returned with JSON-string terms and actions (field, page, calculation)",
+    "EU account on the US host: 200 with responseCode 301",
+    "A Read Access key can still edit form properties"
+  ],
+  "unverified": [
+    "form calculation widget formula exposure (c9)",
+    "answer shapes of checkbox, matrix, fileupload, signature (d7)",
+    "429 body and Retry-After (e4)",
+    "API key cannot download protected uploads (f3); EU/HIPAA upload hosts (f4)",
+    "control_widget and newer element type names (g3, g4)"
+  ],
+  "disproved": [],
+  "repull": "With the account's API key: curl -H \"APIKEY: $KEY\" https://api.jotform.com/form/{id} (then /questions, /properties, /submissions?limit=3, /files) and save each body under samples/ without the .synthetic. infix; re-read https://api.jotform.com/docs/ and compare it with facts.md; update this manifest's rows in the same commit.",
+  "fake": {
+    "realBaseUrl": "https://api.jotform.com",
+    "auth": {
+      "header": "APIKEY",
+      "prefix": ""
+    },
+    "attachmentUrlPattern": "^https://(www|eu)\\.jotform\\.com/uploads/",
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": false,
+      "body": {}
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/form/{formId}",
+        "sample": "samples/form.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/form/{formId}/questions",
+        "sample": "samples/form-questions.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/form/{formId}/properties",
+        "sample": "samples/form-properties.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/form/{formId}/submissions",
+        "sample": "samples/form-submissions.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "content",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "offsetKey": "resultSet.offset",
+          "limitKey": "resultSet.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/form/{formId}/files",
+        "sample": "samples/form-files.synthetic.json"
+      }
+    ]
+  }
+}

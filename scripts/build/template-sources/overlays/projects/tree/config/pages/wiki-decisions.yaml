@@ -1,0 +1,95 @@
+# The decision log: one section per decision, the newest first, each with
+# what was decided and why. A decision changes by adding a new one that
+# replaces it, never by editing the old one.
+name: wiki-decisions
+path: /wiki/decisions
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Decision log · Larkspur Labs
+  description: What we decided, when, and why.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: breadcrumb
+                breadcrumbItems:
+                  - { label: Wiki }
+                  - { label: Decision log }
+          # The page itself: the article at a reading measure, and from a wide
+          # screen up its outline beside it, built from the headings.
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-[1040px] gap-12 px-6 pb-16 pt-10 max-md:px-4 max-md:pt-6
+            children:
+              - type: container
+                element: article
+                props:
+                  className: flex min-w-0 max-w-[680px] flex-1 flex-col gap-4 text-[15px] leading-[1.7] text-foreground
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-[30px] font-semibold leading-tight tracking-tight text-foreground
+                    content: Decision log
+                  - type: text
+                    element: p
+                    props:
+                      className: text-base text-muted-foreground
+                    content: What we decided, when, and why. Read it before you reopen a question.
+                  - type: alert
+                    title: Adding a decision
+                    content: Write a new section at the top. To change a past decision, add one that names it and says what replaces it.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: One workspace for how we work
+                  - type: text
+                    element: p
+                    content: Decided at the planning of week 40. The wiki, the projects, the tasks and the meeting notes live in one app we host ourselves, so they link to each other and the data stays ours.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Every project has a brief
+                  - type: text
+                    element: p
+                    content: 'Decided at the planning of week 36. A project without a brief does not get a slot on the timeline. Two paragraphs are enough: the goal, and what done looks like.'
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Notes the same day
+                  - type: text
+                    element: p
+                    content: Decided at the weekly sync of week 33. Whoever runs a meeting writes its notes before the end of the day.
+                  # The pages that link to this one, read from the config.
+                  - type: backlinks
+              - type: container
+                element: aside
+                props:
+                  aria-label: On this page
+                  className: hidden w-[200px] flex-none xl:block
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: mb-2 text-xs font-medium text-muted-foreground
+                    content: On this page
+                  - type: toc
+                    props:
+                      sticky: true

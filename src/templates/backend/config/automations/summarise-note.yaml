@@ -1,0 +1,34 @@
+# A one-line summary written on each new note by the AI provider the server
+# is configured with (`AI_PROVIDER`; `AI_MODEL` names the model when the
+# provider has no default one). Unset, the run stops before asking anything,
+# as a success, and the note keeps no summary: a fresh copy does not fail a
+# run, and mail its admins, for every note.
+name: summarise-note
+trigger:
+  type: record
+  table: notes
+  events: [create]
+actions:
+  - name: onlyWhenSet
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '$env.AI_PROVIDER', operator: isNotEmpty }
+      onFalse: stop
+  - name: summarise
+    type: ai
+    operator: generate
+    props:
+      systemPrompt: You summarise field notes in one plain sentence of at most 20 words.
+      prompt: '{{trigger.data.record.title}}. {{trigger.data.record.body}}'
+      responseFormat: text
+  - name: store
+    type: record
+    operator: update
+    props:
+      table: notes
+      id: '{{trigger.data.record.id}}'
+      data:
+        summary: '{{steps.summarise.text}}'

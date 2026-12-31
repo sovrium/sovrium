@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1e6849a6-6c1e-4a90-98bf-cd2a6c3c3164",
+  "prevIds": [
+    "e7134676-8559-4ccc-b65a-7f845a425827"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_messages",
+        "parts"
+      ],
+      "writes": [
+        "s|col|system.ai_messages.parts",
+        "n|col|system.ai_messages.parts",
+        "e|col|system.ai_messages.parts"
+      ],
+      "reads": [
+        "n|tbl|system.ai_messages",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_messages",
+        "name": "parts",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

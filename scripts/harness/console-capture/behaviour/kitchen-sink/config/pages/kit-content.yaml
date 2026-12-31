@@ -1,0 +1,34 @@
+# Category "content": 13 types, plus `customHTML`, the one component type
+# outside the catalogue.
+name: kit-content
+path: /kit/content
+meta:
+  title: Content · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Content }
+      - { type: attachment, name: brief.pdf, description: 'PDF, 1 page', href: /files/brief.pdf }
+      # No sound or video file ships with the capture host: the players are
+      # drawn empty, which is a state they have too.
+      - { type: audio, props: { controls: true } }
+      - type: code
+        content: '{"row": 1}'
+      - { type: file-preview, file: { bucket: private, key: brief.pdf } }
+      - { type: icon, props: { name: sparkles, size: 20 } }
+      # The app's own pages refuse to be framed (frame-ancestors 'none'), so the
+      # frame shows a static file instead.
+      - { type: iframe, props: { src: /mark.svg, title: The kitchen-sink mark, height: 120 } }
+      - { type: image, props: { src: /mark.svg, alt: The kitchen-sink mark } }
+      - { type: kbd, keys: [Ctrl, K] }
+      - { type: qr-code, value: https://example.com/launch }
+      - { type: search-input, scope: page }
+      - { type: text, element: p, content: A paragraph of plain text. }
+      - { type: toc }
+      - { type: video, props: { controls: true } }
+      - { type: customHTML, content: '<p>Raw HTML, sanitised before it is shown.</p>' }

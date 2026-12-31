@@ -1,0 +1,19 @@
+records:
+  - key: bols-cafe-du-renard-bleu
+    fields:
+      piece: Bol à café, émail lune
+      client: Café du Renard Bleu
+      quantity: 40
+      due: 2027-01-15
+  - key: assiettes-maison-coquelicot
+    fields:
+      piece: Assiette plate, grès clair
+      client: Maison Coquelicot
+      quantity: 24
+      due: 2027-02-02
+  - key: vases-hotel-lune-rousse
+    fields:
+      piece: Vase haut, émail nuit
+      client: Hôtel de la Lune Rousse
+      quantity: 12
+      due: 2027-01-28

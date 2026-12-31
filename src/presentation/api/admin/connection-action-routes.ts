@@ -1,0 +1,415 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * Admin-tier action endpoints for the **App Connections** family — the mutating
+ * sibling of the read-only `connections.ts` viewer. The operator-driven,
+ * Zapier-style authorize → consent → callback → token-exchange round-trip, plus
+ * disconnect:
+ *
+ *   - POST /api/admin/connections/:id/authorize    → 200 JSON { authorizationUrl }
+ *     (id-keyed: the dashboard already knows the runtime uuid). Builds the
+ *     provider authorize URL + CSRF state + PKCE S256; persists the state +
+ *     verifier server-side keyed to the operator. The dashboard island opens the
+ *     URL itself, so the API returns it as DATA (not a 302).
+ *   - GET  /api/admin/connections/:name/callback    → 302 to its safe returnTo, else /_admin/connections
+ *     (NAME-keyed: the provider's registered redirect_uri must be config-stable
+ *     across restarts). Validates the state, exchanges the code (+ PKCE verifier)
+ *     for tokens at the provider tokenUrl, ENCRYPTS + persists them, then 302s.
+ *   - POST /api/admin/connections/:id/disconnect    → 200 JSON { success: true }
+ *     (id-keyed). Deletes every stored token row for the connection so it returns
+ *     to the unconnected state (`tokenCount === 0`).
+ *
+ * The connection ROW lives in the RUNTIME DB (`system.connections`, seeded from
+ * `app.connections` at boot) and is resolved by id (authorize/disconnect) or
+ * name (callback); the OAuth PROPS (clientId/clientSecret/urls) live ONLY in the
+ * `app.connections` config and are resolved by the row's NAME. The boot `app` is
+ * threaded in by the route-setup composition root.
+ *
+ * Auth gating is wired upstream by `authMiddleware` + `requireAdminTier()` on the
+ * `/api/admin/connections/*` wildcard (`middleware/admin-route-guards.ts`) — the tier-aware guard
+ * admits a custom top role (e.g. `engineer`) and 404s `member`/anon (S1
+ * anti-enumeration). NO literal `role === 'admin'` check lives here.
+ *
+ * ⛔ SECURITY (S4 — absolute): the authorize response body + the callback
+ * redirect NEVER echo secret material. Tokens are encrypted at rest by
+ * `upsertForUser`; the clientSecret is never serialized.
+ */
+
+import { randomBytes } from 'node:crypto'
+import { Data, Effect } from 'effect'
+import {
+  OAuthStateStore,
+  type OAuthStateEntry,
+} from '@/application/ports/services/oauth-state-store'
+import {
+  disconnectConnectionById,
+  findConnectionRow,
+  storeExchangedToken,
+  type ConnectionRow,
+} from '@/application/use-cases/connections/connection-row-actions'
+import { generateCodeVerifier, generateOAuthState } from '@/domain/kernel/identity/pkce'
+import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
+import { connectionAuthorizeResponseSchema } from '@/domain/models/api/admin/connections/connections'
+import { successResponseSchema } from '@/domain/models/api/common'
+import { logError } from '@/infrastructure/logging/logger'
+import {
+  buildAuthorizeUrl,
+  exchangeCodeForToken,
+  isPkceActive,
+  resolveOAuth2PropsEnv,
+} from '@/presentation/api/connections/oauth-flow'
+import {
+  requireAuthCodeFields,
+  type OAuth2AuthCodeProps,
+  type OAuth2Props,
+} from '@/presentation/api/connections/oauth2-props'
+import { requireSession, notFound } from '@/presentation/api/runtime/auth-helpers'
+import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
+import { actionError } from './connection-action-errors'
+import { consumeCallbackState } from './connection-callback-state'
+import type { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
+import type { App } from '@/domain/models/app'
+import type { Context, Hono } from 'hono'
+
+/** Tagged failure type for the admin connection-action Effect programs. */
+class AdminConnectionActionError extends Data.TaggedError('AdminConnectionActionError')<{
+  readonly operation: string
+  readonly cause: unknown
+}> {}
+
+interface ConnectionConfigDef {
+  readonly name: string
+  readonly type: string
+  readonly props: Record<string, unknown>
+}
+
+/** Resolve a connection config block from `app.connections` by name. */
+const findConfig = (app: App, name: string): ConnectionConfigDef | undefined => {
+  const list = (app as { connections?: readonly ConnectionConfigDef[] }).connections ?? []
+  return list.find((conn) => conn.name === name)
+}
+
+/**
+ * Resolve a runtime `system.connections` row by id or name. The tagged result
+ * cleanly distinguishes a hit, a per-resource miss, and a lookup failure (the
+ * raw row is a `Record<string, unknown>`, so a plain `{ response }` union would
+ * be ambiguous).
+ */
+type LookupResult =
+  | { readonly _tag: 'Found'; readonly row: ConnectionRow }
+  | { readonly _tag: 'Missing' }
+  | { readonly _tag: 'Failed'; readonly response: Response }
+
+const lookupConnection = (
+  c: Context,
+  key: { readonly by: 'id' | 'name'; readonly value: string }
+): Effect.Effect<LookupResult, never, ConnectionRepository> =>
+  findConnectionRow(key).pipe(
+    Effect.match({
+      onFailure: (failure): LookupResult => {
+        logError('[admin] connection lookup failed', failure, requestLogAttributes(c))
+        return { _tag: 'Failed', response: actionError(c, 500, 'connection_lookup_failed') }
+      },
+      onSuccess: (row): LookupResult =>
+        row === undefined ? { _tag: 'Missing' } : { _tag: 'Found', row },
+    })
+  )
+
+// ─── authorize (id-keyed) ───────────────────────────────────────────────────
+
+/**
+ * Resolve + validate the authorize target: the runtime row must exist and be
+ * oauth2, AND a matching oauth2 config block with the auth-code fields must be
+ * present. Returns the validated props or a Response to return verbatim.
+ */
+const resolveAuthorizeProps = (
+  c: Context,
+  app: App,
+  row: ConnectionRow
+): { readonly props: OAuth2AuthCodeProps } | { readonly response: Response } => {
+  // Only oauth2 connections have an authorize action — an apiKey/bearer/basic
+  // connection holds a static secret and has no consent flow → 400.
+  if (String(row['type']) !== 'oauth2') {
+    return { response: actionError(c, 400, 'connection_not_oauth2') }
+  }
+  // Resolve the OAuth props from the live config by the row's NAME (the DB row
+  // does not hold clientId/clientSecret/urls).
+  const conn = findConfig(app, String(row['name']))
+  if (conn === undefined || conn.type !== 'oauth2') {
+    return { response: actionError(c, 400, 'connection_not_oauth2') }
+  }
+  // Resolve `$env.VAR` placeholders (clientId/clientSecret/urls/redirectUri/
+  // audience support env refs per the prop schema) BEFORE field validation so
+  // every downstream consumer (buildAuthorizeUrl, the /token exchange) sees the
+  // real values, not the literal `$env.…` string.
+  const resolvedProps = resolveOAuth2PropsEnv(
+    conn.props as unknown as OAuth2Props,
+    app,
+    requestEnv(c)
+  )
+  // The schema marks authorizationUrl/tokenUrl/redirectUri optional
+  // (clientCredentials only needs tokenUrl). Enforce them so we never call
+  // new URL(undefined).
+  const fieldsCheck = requireAuthCodeFields(
+    c,
+    resolvedProps,
+    `/api/admin/connections/${String(row['name'])}/callback`
+  )
+  if ('response' in fieldsCheck) return { response: fieldsCheck.response }
+  return { props: fieldsCheck.props }
+}
+
+/** Persist the CSRF state + PKCE verifier keyed to the operator. */
+const saveAuthorizeState = ({
+  state,
+  ...entry
+}: { readonly state: string } & Omit<OAuthStateEntry, 'expiresAt'>) =>
+  Effect.gen(function* () {
+    const store = yield* OAuthStateStore
+    yield* store
+      .save(state, entry)
+      .pipe(
+        Effect.mapError(
+          (cause) => new AdminConnectionActionError({ operation: 'state.save', cause })
+        )
+      )
+  })
+
+function handleAuthorize(c: Context, app: App): Promise<Response> | Response {
+  const auth = requireSession(c)
+  if (!auth.ok) return auth.response
+  const { session } = auth
+  const id = c.req.param('id')
+  if (id === undefined || id === '') return notFound(c, 'No such connection')
+
+  return runHandlerEffect(
+    c,
+    Effect.gen(function* () {
+      const lookup = yield* lookupConnection(c, { by: 'id', value: id })
+      if (lookup._tag === 'Failed') return lookup.response
+      // Unknown connection id → anti-enum 404 (the tier guard already 404s non-admins).
+      if (lookup._tag === 'Missing') return notFound(c, 'No such connection')
+      const { row } = lookup
+
+      const resolved = resolveAuthorizeProps(c, app, row)
+      if ('response' in resolved) return resolved.response
+      const { props } = resolved
+
+      const state = generateOAuthState(randomBytes)
+      const codeVerifier = isPkceActive(props.pkce) ? generateCodeVerifier(randomBytes) : undefined
+
+      const saveResult = yield* Effect.result(
+        saveAuthorizeState({
+          state,
+          connectionName: String(row['name']),
+          userId: session.userId,
+          codeVerifier,
+          redirectUri: props.redirectUri,
+          returnTo: c.req.query('returnTo'),
+        })
+      )
+      if (saveResult._tag === 'Failure') {
+        logError(
+          '[admin] connection authorize state save failed',
+          saveResult.failure,
+          requestLogAttributes(c)
+        )
+        return actionError(c, 500, 'state_save_failed')
+      }
+
+      return shapedJson(
+        c,
+        { authorizationUrl: buildAuthorizeUrl(props, state, codeVerifier) },
+        connectionAuthorizeResponseSchema
+      )
+    })
+  )
+}
+
+// ─── callback (name-keyed) ──────────────────────────────────────────────────
+
+interface ResolvedCallback {
+  readonly props: OAuth2AuthCodeProps
+  readonly connectionId: string
+  readonly userId: string
+  /**
+   * Which credential store the exchanged token belongs in. Defaults to `app`,
+   * matching `effectiveScope` on the runtime connection routes — the two must
+   * agree, or an operator authorizes into one store while every automation
+   * reads the other.
+   */
+  readonly scope: 'app' | 'user'
+  readonly code: string
+  readonly codeVerifier: string | undefined
+  /** The authorize request's `returnTo`, followed only when it is a safe path. */
+  readonly returnTo: string | undefined
+}
+
+interface CallbackInputs {
+  readonly name: string
+  readonly code: string
+  readonly state: string
+}
+
+/** Parse + require the callback query params; a 400 Response on any miss. */
+const parseCallbackInputs = (c: Context): CallbackInputs | { readonly response: Response } => {
+  const name = c.req.param('name')
+  const code = c.req.query('code')
+  const state = c.req.query('state')
+  if (name === undefined || name === '') {
+    return { response: actionError(c, 400, 'connection_name_required') }
+  }
+  if (code === undefined || code === '' || state === undefined || state === '') {
+    return { response: actionError(c, 400, 'missing_code_or_state') }
+  }
+  return { name, code, state }
+}
+
+/**
+ * Validate the callback's state then resolve the config props + the runtime
+ * connection row id. Returns a ready-to-exchange context or a Response verbatim.
+ */
+const resolveCallback = (c: Context, app: App, userId: string) =>
+  Effect.gen(function* () {
+    const inputs = parseCallbackInputs(c)
+    if ('response' in inputs) return inputs
+
+    const entry = yield* consumeCallbackState(c, inputs, userId)
+    if ('response' in entry) return entry
+
+    const conn = findConfig(app, inputs.name)
+    if (conn === undefined || conn.type !== 'oauth2') {
+      return { response: notFound(c, 'No such connection') }
+    }
+    // Resolve `$env.VAR` placeholders before the /token exchange so the
+    // clientId/clientSecret/tokenUrl/redirectUri sent to the provider are the
+    // real values, not literal `$env.…` strings.
+    const resolvedProps = resolveOAuth2PropsEnv(
+      conn.props as unknown as OAuth2Props,
+      app,
+      requestEnv(c)
+    )
+    const fieldsCheck = requireAuthCodeFields(
+      c,
+      resolvedProps,
+      `/api/admin/connections/${inputs.name}/callback`
+    )
+    if ('response' in fieldsCheck) return { response: fieldsCheck.response }
+
+    const lookup = yield* lookupConnection(c, { by: 'name', value: inputs.name })
+    if (lookup._tag === 'Failed') return { response: lookup.response }
+    if (lookup._tag === 'Missing') return { response: notFound(c, 'No such connection') }
+
+    return {
+      props: fieldsCheck.props,
+      connectionId: String(lookup.row['id']),
+      userId,
+      scope: resolvedProps.scope === 'user' ? 'user' : 'app',
+      code: inputs.code,
+      codeVerifier: entry.codeVerifier,
+      returnTo: entry.returnTo,
+    } satisfies ResolvedCallback
+  })
+
+function handleCallback(c: Context, app: App): Promise<Response> | Response {
+  const auth = requireSession(c)
+  if (!auth.ok) return auth.response
+  const { session } = auth
+
+  return runHandlerEffect(
+    c,
+    answerFailures(
+      c,
+      Effect.gen(function* () {
+        const ctx = yield* resolveCallback(c, app, session.userId)
+        if ('response' in ctx) return ctx.response
+
+        const exchange = yield* Effect.tryPromise({
+          try: () => exchangeCodeForToken(ctx.props, ctx.code, ctx.codeVerifier),
+          catch: (cause) => new AdminConnectionActionError({ operation: 'token.exchange', cause }),
+        })
+        if (!exchange.ok) return actionError(c, 502, 'token_exchange_failed')
+        const accessToken = exchange.tokens.access_token
+        if (accessToken === undefined || accessToken === '') {
+          return actionError(c, 502, 'token_response_missing_access_token')
+        }
+
+        const persistResult = yield* Effect.result(
+          storeExchangedToken({
+            connectionId: ctx.connectionId,
+            userId: ctx.userId,
+            scope: ctx.scope,
+            accessToken,
+            refreshToken: exchange.tokens.refresh_token,
+            expiresInSeconds:
+              typeof exchange.tokens.expires_in === 'number'
+                ? exchange.tokens.expires_in
+                : undefined,
+            tokenFields: exchange.fields,
+          })
+        )
+        if (persistResult._tag === 'Failure') {
+          logError(
+            '[admin] connection callback token persistence failed',
+            persistResult.failure,
+            requestLogAttributes(c)
+          )
+          return actionError(c, 500, 'token_persistence_failed')
+        }
+
+        // Land back where the gesture started when that is a same-origin path, else
+        // on the connections page. The redirect carries no token/secret material (S4).
+        return c.redirect(toSafeRedirectPath(ctx.returnTo) ?? '/_admin/connections', 302)
+      })
+    )
+  )
+}
+
+// ─── disconnect (id-keyed) ──────────────────────────────────────────────────
+
+function handleDisconnect(c: Context): Promise<Response> | Response {
+  const auth = requireSession(c)
+  if (!auth.ok) return auth.response
+  const id = c.req.param('id')
+  if (id === undefined || id === '') return notFound(c, 'No such connection')
+
+  const disconnect = disconnectConnectionById(id)
+  return runHandlerEffect(
+    c,
+    Effect.match(disconnect, {
+      onFailure: (failure) => {
+        logError('[admin] connection disconnect failed', failure, requestLogAttributes(c))
+        return actionError(c, 500, 'disconnect_failed')
+      },
+      // Unknown connection id → anti-enum 404.
+      onSuccess: ({ found }) =>
+        found
+          ? shapedJson(c, { success: true }, successResponseSchema)
+          : notFound(c, 'No such connection'),
+    })
+  )
+}
+
+/**
+ * Chain the admin connection ACTION routes onto a Hono app. Auth gating is wired
+ * upstream (`requireAdminTier` on `/api/admin/connections/*`). The boot `app` is
+ * threaded in for the by-name OAuth-props resolution.
+ *
+ * Registration order: the two-segment `:id/authorize`, `:name/callback`,
+ * `:id/disconnect` action paths are distinct from the single-segment `:id`
+ * detail route registered by `chainAdminConnectionsRoutes`, so they never
+ * shadow it.
+ */
+export function chainAdminConnectionActionRoutes<T extends Hono>(honoApp: T, app: App): T {
+  return honoApp
+    .post('/api/admin/connections/:id/authorize', (c) => handleAuthorize(c, app))
+    .get('/api/admin/connections/:name/callback', (c) => handleCallback(c, app))
+    .post('/api/admin/connections/:id/disconnect', (c) => handleDisconnect(c)) as T
+}

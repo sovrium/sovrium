@@ -1,0 +1,91 @@
+name: Setup Sovrium
+description: Install Sovrium CLI binary for use in GitHub Actions workflows
+branding:
+  icon: terminal
+  color: purple
+
+inputs:
+  version:
+    description: Sovrium version to install (e.g., "0.3.0"). Defaults to latest.
+    required: false
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    - name: Detect platform
+      id: platform
+      shell: bash
+      run: |
+        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+        ARCH=$(uname -m)
+        case "$ARCH" in
+          x86_64|amd64) ARCH=x64 ;;
+          aarch64|arm64) ARCH=arm64 ;;
+        esac
+        echo "target=${OS}-${ARCH}" >> "$GITHUB_OUTPUT"
+
+    - name: Resolve version
+      id: version
+      shell: bash
+      # The caller's input travels through `env:`, never as an expression inside
+      # the script, and must be `latest` or a release version.
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        if [ "${INPUT_VERSION}" = "latest" ]; then
+          VERSION=$(curl --proto '=https' --tlsv1.2 -fsSL https://api.github.com/repos/sovrium/sovrium/releases/latest | grep '"tag_name"' | sed -E 's/.*"v([^"]+)".*/\1/')
+        else
+          VERSION="${INPUT_VERSION}"
+        fi
+        if ! printf '%s' "${VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+          echo "::error::'${VERSION}' is not a Sovrium release version"
+          exit 1
+        fi
+        echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+        echo "Resolved Sovrium version: ${VERSION}"
+
+    - name: Cache Sovrium binary
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /usr/local/bin/sovrium
+        key: sovrium-${{ steps.version.outputs.version }}-${{ steps.platform.outputs.target }}
+
+    - name: Download and install Sovrium
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        VERSION="${{ steps.version.outputs.version }}"
+        TARGET="${{ steps.platform.outputs.target }}"
+        ARCHIVE="sovrium-${VERSION}-${TARGET}.tar.gz"
+        URL="https://github.com/sovrium/sovrium/releases/download/v${VERSION}/${ARCHIVE}"
+
+        echo "Downloading sovrium v${VERSION} for ${TARGET}..."
+        curl --proto '=https' --tlsv1.2 -fsSL "${URL}" -o "/tmp/${ARCHIVE}"
+        # Fail closed: every release ships a per-archive `.sha256`, so a missing
+        # or mismatching one means the download cannot be trusted.
+        curl --proto '=https' --tlsv1.2 -fsSL "${URL%.tar.gz}.sha256" -o "/tmp/${ARCHIVE}.sha256"
+        EXPECTED=$(awk '{print $1; exit}' "/tmp/${ARCHIVE}.sha256")
+        if command -v sha256sum >/dev/null 2>&1; then
+          ACTUAL=$(sha256sum "/tmp/${ARCHIVE}" | awk '{print $1}')
+        else
+          ACTUAL=$(shasum -a 256 "/tmp/${ARCHIVE}" | awk '{print $1}')
+        fi
+        if [ -z "${EXPECTED}" ] || [ "${EXPECTED}" != "${ACTUAL}" ]; then
+          echo "::error::checksum mismatch for ${ARCHIVE} (expected '${EXPECTED}', got '${ACTUAL}')"
+          exit 1
+        fi
+        tar xzf "/tmp/${ARCHIVE}" -C /tmp/
+
+        # Handle both possible binary names
+        if [ -f /tmp/sovrium ]; then
+          sudo mv /tmp/sovrium /usr/local/bin/sovrium
+        elif [ -f "/tmp/sovrium-${TARGET}" ]; then
+          sudo mv "/tmp/sovrium-${TARGET}" /usr/local/bin/sovrium
+        fi
+        sudo chmod 755 /usr/local/bin/sovrium
+
+    - name: Verify installation
+      shell: bash
+      run: sovrium --version

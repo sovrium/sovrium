@@ -1,0 +1,62 @@
+# The count sheets uploaded from the warehouse: a CSV file with a sku and a
+# quantity column, one line per product counted. Each line becomes an
+# Adjustment on the ledger (config/automations/read-count-upload.yaml), and
+# the upload keeps what was recorded, what was set aside and why, and a
+# one-line result, so the person who sent it reads the outcome on the page.
+id: 8
+name: count_uploads
+label: Count upload
+labelPlural: Count uploads
+fields:
+  - id: 1
+    name: title
+    label: Title
+    type: single-line-text
+    required: true
+  - id: 2
+    name: warehouse
+    label: Warehouse
+    type: relationship
+    relatedTable: warehouses
+    relationType: many-to-one
+    displayField: name
+  - id: 3
+    name: file
+    label: Count sheet
+    type: single-attachment
+    bucket: count-sheets
+    allowedFileTypes:
+      - text/csv
+  - id: 4
+    name: lines_read
+    label: Lines recorded
+    type: integer
+  - id: 5
+    name: units_counted
+    label: Units recorded
+    type: integer
+  - id: 7
+    name: set_aside
+    label: Set aside
+    type: long-text
+  - id: 8
+    name: result
+    label: Result
+    type: single-line-text
+  - id: 6
+    name: uploaded_at
+    label: Uploaded
+    type: created-at
+
+views:
+  - id: all_uploads
+    name: Latest first
+    isDefault: true
+    sorts:
+      - { field: uploaded_at, direction: desc }
+
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin]
+  delete: [admin]

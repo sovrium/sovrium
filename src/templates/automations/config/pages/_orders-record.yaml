@@ -1,0 +1,58 @@
+# One order opened in place: its reference, buyer, total, channel and
+# status. `?record=new` (or the toolbar's New button) opens it empty, for an
+# order taken by phone.
+type: sheet
+id: orders-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: orders
+# Three actions ask outside: the warehouse where the order is, the courier to
+# collect it, and your own calendar to hold a call with its buyer. A toast
+# cannot quote the run, so each says what the person did and where the outcome
+# lands on the order, whether the service answered, failed or is not set up yet.
+# Each shows on the orders it makes sense for, by their Delivery, which a
+# viewer does not read, so she is offered none.
+actions:
+  - label: Ask the warehouse
+    visibleWhen: { field: delivery, in: [Courier, Letter post] }
+    action:
+      type: fetch
+      method: POST
+      url: /api/automations/ask-warehouse/trigger
+      body: { recordId: $record.id }
+      onSuccess:
+        type: toast
+        message: 'Asked. Reopen the order: Warehouse last asked shows when, and Warehouse answer what it said, or why it was not asked or not answered.'
+      onError:
+        type: toast
+        variant: error
+        message: The warehouse was not asked. Try again in a moment.
+  - label: Book a courier collection
+    visibleWhen: { field: delivery, eq: Courier }
+    action:
+      type: fetch
+      method: POST
+      url: /api/automations/book-courier/trigger
+      body: { recordId: $record.id }
+      onSuccess:
+        type: toast
+        message: 'Asked. Reopen the order: Courier collection shows when the courier comes, or why it was not booked.'
+      onError:
+        type: toast
+        variant: error
+        message: The courier was not asked. Try again in a moment.
+  - label: Book a follow-up call
+    visibleWhen: { field: delivery, eq: Courier }
+    action:
+      type: fetch
+      method: POST
+      url: /api/automations/book-follow-up-call/trigger
+      body: { recordId: $record.id }
+      onSuccess:
+        type: toast
+        message: Asked. Reopen the order. A time in Follow-up call means the call is in your calendar; empty means nothing was booked, as the calendar is not set up yet (an admin sets GOOGLE_CALENDAR_CLIENT_ID).
+      onError:
+        type: toast
+        variant: error
+        message: The call could not be booked. Connect your calendar (Connect my calendar, on the Orders page) and try again.

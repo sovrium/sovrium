@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=orders-filter&exportLabel=%24t%3Aui.export-csv&facetField=status&facetLabel=Status&hideExportWhenEmpty=&importLabel=%24t%3Aui.import-csv&moreLabel=&newLabel=%24t%3Aui.new-order&newSheet=orders-record&searchLabel=&searchPlaceholder=%24t%3Aui.search-orders&table=orders&toolbarLabel=%24t%3Aui.order-controls
+name: orders-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: $t:ui.order-controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: $t:ui.search-orders
+    props:
+      aria-label: $t:ui.search-orders
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: orders-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: orders
+      field: status
+    publishes:
+      bindTo: orders-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: orders-filter
+    fieldsFrom:
+      table: orders
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: $t:ui.export-csv
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: orders-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/orders/export?format=csv
+          filename: orders.csv
+      - type: button
+        label: $t:ui.import-csv
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: orders-filter
+          state: failed
+        action:
+          action: openImport
+          table: orders
+      - type: button
+        label: $t:ui.new-order
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: orders-filter
+          state: failed
+        action:
+          action: openSheet
+          component: orders-record

@@ -1,0 +1,37 @@
+# The moment a loan is marked Returned, it is stamped with the time it came
+# back, and the item reads as available again on its next visit. A return is
+# usually marked by dragging the card to Returned on the loan board.
+name: stamp-return
+label: Loan returned — stamp when it came back
+description: When a loan's status moves to Returned, write the time into Returned on.
+enabled: true
+trigger:
+  type: record
+  table: loans
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Returned
+      - field: '{{trigger.data.previousRecord.status}}'
+        operator: notEquals
+        value: Returned
+actions:
+  - name: now
+    type: date
+    operator: now
+    props: {}
+  - name: stamp
+    type: record
+    operator: update
+    props:
+      table: loans
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.id}}'
+      data:
+        returned_on: '{{now.instant}}'

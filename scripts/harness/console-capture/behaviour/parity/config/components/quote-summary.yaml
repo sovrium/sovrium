@@ -1,0 +1,19 @@
+# A quote in one card: number, client and amount.
+name: quote-summary
+type: card
+props:
+  className: flex flex-col gap-1 p-4
+children:
+  - type: text
+    element: span
+    props:
+      className: font-mono text-sm
+    content: $quote
+  - type: text
+    element: span
+    content: $client
+  - type: text
+    element: span
+    props:
+      className: font-semibold
+    content: $amount

@@ -1,0 +1,36 @@
+# A quote moved to Signed opens its project and tells the workshop.
+name: signed-quote-to-project
+label: Signed quote → project
+description: Opens the project of every quote that is signed.
+trigger:
+  type: record
+  table: quotes
+  events:
+    - update
+actions:
+  - name: onlySigned
+    label: Only signed
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: and
+        conditions:
+          - field: '{{trigger.data.record.status}}'
+            operator: equals
+            value: Signed
+      onFalse: stop
+  - name: createProject
+    label: Create project
+    type: state
+    operator: set
+    props:
+      key: last-signed-quote
+      value: '{{trigger.data.record.quote}}'
+  - name: notifyWorkshop
+    label: Notify workshop
+    type: state
+    operator: set
+    props:
+      key: workshop-notified
+      value: '{{now}}'

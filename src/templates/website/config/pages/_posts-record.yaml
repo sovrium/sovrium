@@ -1,0 +1,8 @@
+# One post opened in place: every field of the table, the body in a rich
+# text editor. `?record=new` (or the toolbar's New post button) opens it empty.
+type: sheet
+id: posts-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: posts

@@ -1,0 +1,5316 @@
+# Frozen 0.51 snapshot of src/templates/baserow-alternative/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: copperleaf
+displayName: Copperleaf Tea Co.
+version: 1.0.0
+description: "The stock of a small loose-leaf tea wholesaler: products, suppliers, warehouses and a ledger of stock movements, with grids, a board, a calendar and a gallery, a dashboard of what to reorder, and a form for recording deliveries."
+env:
+  - key: SSO_SAML_CERT
+    description: "Your identity provider's SAML signing certificate (PEM), for the company account button."
+    required: false
+  - key: COPPERLEAF_CARRIER_URL
+    description: "The carrier's address each dispatch is posted to, so it can book the collection."
+    required: false
+  - key: STOCK_SCANNER_TOKEN
+    description: "The token the warehouse scanner sends as a Bearer token to the stock-count webhook. Unset, the webhook refuses every call."
+    required: false
+  - key: STOCK_INBOX
+    description: "The team's inbox, sent each reorder list by email."
+    required: false
+  - key: COPPERLEAF_WEBHOOK_URL
+    description: "The address every new movement is posted to, such as your bookkeeping tool's webhook."
+    required: false
+  - key: AI_PROVIDER
+    description: "The AI provider (ollama for a model on your own machine, or openai, anthropic…)."
+    required: false
+  - key: AI_MODEL
+    description: "The model to ask, when the provider has no default one."
+    required: false
+auth:
+  allowSignUp: false
+  defaultRole: member
+  loginPage: /sign-in
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+      requireEmailVerification: false
+    - type: oauth
+      providers:
+        - google
+  sso:
+    - id: company
+      type: saml
+      label: Sign in with your company account
+      allowSignUp: false
+      saml:
+        entityId: https://idp.copperleaf.example/metadata
+        entryPoint: https://idp.copperleaf.example/sso/saml
+        cert: $env.SSO_SAML_CERT
+  twoFactor:
+    issuer: Copperleaf Tea Co.
+    backupCodes: true
+  groups:
+    - name: loading-bay
+      label: Loading bay
+      description: The people who receive and count the stock at the warehouse door.
+  emailTemplates:
+    invitation:
+      subject: $inviterName invites you to Copperleaf Tea Co.
+      text: "Hello $name,\n\n$inviterName has added you to Copperleaf Tea Co., where the team keeps\nthe stock: the products, the suppliers and every delivery and dispatch.\n\nChoose your password to sign in: $url\n"
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.47 0.09 160)
+    primary-foreground: oklch(0.985 0.004 160)
+    ring: oklch(0.6 0.09 160)
+  darkColors:
+    primary: oklch(0.78 0.1 160)
+    primary-foreground: oklch(0.17 0.01 160)
+    ring: oklch(0.7 0.09 160)
+  badgeForm: outline-dot
+  density:
+    default: compact
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or view vocabulary on a page a visitor reads once."
+    - pattern: /catalogue
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or view vocabulary on a page a customer reads."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - exact
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Record delivery, Open, Export CSV."
+      - "Say record, never row: one word for one thing across the app."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this view will hold, then the one action that fills it."
+      error: State what did not save and the one thing that fixes it.
+      destructive: Name the record and say that it does not come back.
+tables:
+  - id: 1
+    name: suppliers
+    label: Supplier
+    labelPlural: Suppliers
+    fields:
+      - id: 1
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: contact_email
+        label: Contact email
+        type: email
+      - id: 3
+        name: phone
+        label: Phone
+        type: phone-number
+      - id: 9
+        name: origin
+        label: Origin
+        type: single-select
+        options:
+          - India
+          - China
+          - Japan
+          - United Kingdom
+      - id: 4
+        name: lead_time_days
+        label: Lead time (days)
+        type: integer
+        min: 0
+      - id: 5
+        name: rating
+        label: Rating
+        type: rating
+        max: 5
+      - id: 6
+        name: products
+        label: Products
+        type: relationship
+        relatedTable: products
+        relationType: one-to-many
+      - id: 7
+        name: product_count
+        label: Products supplied
+        type: count
+        relationshipField: products
+      - id: 8
+        name: notes
+        label: Notes
+        type: long-text
+      - id: 10
+        name: website
+        label: Website
+        type: url
+      - id: 11
+        name: open_website
+        label: Open website
+        type: button
+        action: url
+        url: $record.website
+      - id: 12
+        name: portal_code
+        label: Portal access code
+        type: single-line-text
+        writeOnly: true
+      - id: 13
+        name: reviewed_on
+        label: Terms reviewed on
+        type: date
+      - id: 14
+        name: previous_lead_time_days
+        label: Previous lead time (days)
+        type: integer
+    views:
+      - id: all_suppliers
+        name: All suppliers
+        isDefault: true
+        sorts:
+          - field: name
+            direction: asc
+      - id: slowest_first
+        name: Slowest to deliver first
+        sorts:
+          - field: lead_time_days
+            direction: desc
+    dataProtection:
+      - detect: iban
+        action: mask
+        fields:
+          - notes
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 2
+    name: warehouses
+    label: Warehouse
+    labelPlural: Warehouses
+    fields:
+      - id: 1
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: address
+        label: Address
+        type: long-text
+      - id: 5
+        name: region
+        label: Region
+        type: single-select
+        options:
+          - North
+          - Midlands
+          - South West
+          - Scotland
+      - id: 3
+        name: movements
+        label: Movements
+        type: relationship
+        relatedTable: movements
+        relationType: one-to-many
+      - id: 6
+        name: manager
+        label: Manager
+        type: user
+        allowMultiple: false
+      - id: 4
+        name: movement_count
+        label: Movements recorded
+        type: count
+        relationshipField: movements
+    views:
+      - id: all_warehouses
+        name: All warehouses
+        isDefault: true
+        sorts:
+          - field: name
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 3
+    name: products
+    label: Product
+    labelPlural: Products
+    fields:
+      - id: 1
+        name: sku
+        label: SKU
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 2
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 3
+        name: category
+        label: Category
+        type: single-select
+        required: true
+        options:
+          - Black tea
+          - Green tea
+          - Herbal
+          - Accessories
+      - id: 4
+        name: unit_price
+        label: Unit price
+        type: currency
+        currency: GBP
+        precision: 2
+        required: true
+      - id: 5
+        name: reorder_level
+        label: Reorder level
+        type: integer
+        min: 0
+        default: 0
+      - id: 6
+        name: supplier
+        label: Supplier
+        type: relationship
+        relatedTable: suppliers
+        relationType: many-to-one
+        displayField: name
+      - id: 7
+        name: movements
+        label: Movements
+        type: relationship
+        relatedTable: movements
+        relationType: one-to-many
+        displayField: summary
+      - id: 8
+        name: on_hand
+        label: On hand
+        type: rollup
+        relationshipField: movements
+        relatedField: quantity
+        aggregation: SUM
+      - id: 9
+        name: stock_state
+        label: Stock state
+        type: formula
+        formula: "CASE WHEN on_hand < reorder_level THEN 'Reorder' ELSE 'In stock' END"
+        resultType: string
+      - id: 10
+        name: stock_value
+        label: Stock value
+        type: formula
+        formula: unit_price * on_hand
+        resultType: number
+        format: currency
+        currency: GBP
+        precision: 2
+      - id: 11
+        name: photo
+        label: Photo
+        type: multiple-attachments
+        bucket: product-photos
+        maxFiles: 4
+        allowedFileTypes:
+          - image/avif
+          - image/webp
+          - image/png
+          - image/jpeg
+      - id: 12
+        name: notes
+        label: Notes
+        type: long-text
+      - id: 13
+        name: updated_at
+        label: Last modified
+        type: updated-at
+      - id: 14
+        name: organic
+        label: Organic
+        type: checkbox
+        default: false
+      - id: 15
+        name: last_moved_on
+        label: Last moved on
+        type: date
+      - id: 17
+        name: recount_requested
+        label: Recount requested
+        type: checkbox
+        default: false
+      - id: 18
+        name: request_recount
+        label: Request a recount
+        type: button
+        action: automation
+        automation: request-recount
+      - id: 19
+        name: tasting_note
+        label: Tasting note
+        type: ai-generate
+        sourceFields:
+          - name
+          - category
+        prompt: "Write one short tasting note, under twenty words, for {{name}}, a {{category}} sold by a tea wholesaler."
+        temperature: 0.4
+      - id: 20
+        name: reorder_draft
+        label: Reorder draft
+        type: long-text
+      - id: 21
+        name: brew_time
+        label: Brew time
+        type: duration
+        displayFormat: h:mm:ss
+      - id: 22
+        name: occasions
+        label: Best for
+        type: multi-select
+        options:
+          - value: Breakfast
+            color: "#b45309"
+          - value: Afternoon
+            color: "#2f6f4e"
+          - value: Evening
+            color: "#4c1d95"
+          - value: Iced
+            color: "#0369a1"
+      - id: 23
+        name: added_on
+        label: Added on
+        type: created-at
+      - id: 24
+        name: added_by
+        label: Added by
+        type: created-by
+      - id: 25
+        name: modified_by
+        label: Last modified by
+        type: updated-by
+    views:
+      - id: all_products
+        name: All products
+        isDefault: true
+        sorts:
+          - field: sku
+            direction: asc
+      - id: below_reorder
+        name: Below reorder level
+        filters:
+          and:
+            - field: stock_state
+              operator: equals
+              value: Reorder
+        sorts:
+          - field: on_hand
+            direction: asc
+      - id: by_category
+        name: Grouped by category
+        sorts:
+          - field: sku
+            direction: asc
+        groupBy:
+          field: category
+      - id: catalogue
+        name: Catalogue
+        fields:
+          - sku
+          - name
+          - category
+        sorts:
+          - field: name
+            direction: asc
+        permissions:
+          public: true
+    comments:
+      threading: true
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: unit_price
+          read:
+            - admin
+          write:
+            - admin
+        - field: stock_value
+          read:
+            - admin
+  - id: 4
+    name: movements
+    label: Stock movement
+    labelPlural: Stock movements
+    fields:
+      - id: 1
+        name: ref
+        label: Ref
+        type: autonumber
+      - id: 2
+        name: product
+        label: Product
+        type: relationship
+        relatedTable: products
+        relationType: many-to-one
+        displayField: name
+        required: true
+      - id: 3
+        name: kind
+        label: Kind
+        type: single-select
+        required: true
+        options:
+          - value: Received
+            color: "#2f6f4e"
+          - value: Dispatched
+            color: "#9a6b00"
+          - value: Adjustment
+            color: "#6f6668"
+        default: Received
+      - id: 4
+        name: quantity
+        label: Quantity
+        type: integer
+        required: true
+      - id: 5
+        name: warehouse
+        label: Warehouse
+        type: relationship
+        relatedTable: warehouses
+        relationType: many-to-one
+        displayField: name
+        required: true
+      - id: 6
+        name: moved_at
+        label: Date
+        type: date
+        required: true
+      - id: 7
+        name: recorded_by
+        label: Recorded by
+        type: user
+        allowMultiple: false
+      - id: 8
+        name: note
+        label: Note
+        type: single-line-text
+      - id: 9
+        name: ordered_at
+        label: Ordered on
+        type: date
+      - id: 10
+        name: delivery_note_number
+        label: Delivery note number
+        type: single-line-text
+      - id: 11
+        name: checked_by
+        label: Checked by
+        type: user
+        allowMultiple: false
+      - id: 12
+        name: batch_code
+        label: Batch code
+        type: single-line-text
+      - id: 14
+        name: product_name
+        label: Product name
+        type: lookup
+        relationshipField: product
+        relatedField: name
+      - id: 15
+        name: summary
+        label: Summary
+        type: formula
+        formula: "'#' || CAST(ref AS TEXT) || ' · ' || kind || ' ' || CAST(quantity AS TEXT)"
+        resultType: string
+      - id: 13
+        name: arrived_at
+        label: Arrived at
+        type: datetime
+        timeZone: Europe/London
+    views:
+      - id: all_movements
+        name: Latest first
+        isDefault: true
+        sorts:
+          - field: moved_at
+            direction: desc
+        colors:
+          - when:
+              field: kind
+              operator: equals
+              value: Received
+            color: "#dcfce7"
+          - when:
+              field: kind
+              operator: equals
+              value: Adjustment
+            color: "#e2e8f0"
+      - id: by_warehouse
+        name: Grouped by warehouse
+        sorts:
+          - field: moved_at
+            direction: desc
+        groupBy:
+          field: warehouse
+        colors:
+          - when:
+              field: kind
+              operator: equals
+              value: Received
+            color: "#dcfce7"
+          - when:
+              field: kind
+              operator: equals
+              value: Adjustment
+            color: "#e2e8f0"
+      - id: deliveries
+        name: Deliveries only
+        filters:
+          and:
+            - field: kind
+              operator: equals
+              value: Received
+        sorts:
+          - field: moved_at
+            direction: desc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+      delete:
+        - admin
+        - group:loading-bay
+  - id: 5
+    name: stock_counts
+    label: Stock count
+    labelPlural: Stock counts
+    fields:
+      - id: 1
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: warehouse
+        label: Warehouse
+        type: relationship
+        relatedTable: warehouses
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: starts_on
+        label: First day
+        type: date
+      - id: 4
+        name: ends_on
+        label: Last day
+        type: date
+      - id: 5
+        name: after
+        label: After
+        type: relationship
+        relatedTable: stock_counts
+        relationType: many-to-many
+        displayField: name
+    dateDependencies:
+      start: starts_on
+      end: ends_on
+      predecessors: after
+    views:
+      - id: all_counts
+        name: All counts
+        isDefault: true
+        sorts:
+          - field: starts_on
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 6
+    name: corrections
+    label: Correction
+    labelPlural: Corrections
+    fields:
+      - id: 1
+        name: summary
+        label: Summary
+        type: single-line-text
+        required: true
+      - id: 2
+        name: movement_ref
+        label: Movement ref
+        type: integer
+      - id: 3
+        name: quantity
+        label: Quantity
+        type: integer
+      - id: 4
+        name: note
+        label: Note
+        type: single-line-text
+      - id: 5
+        name: logged_at
+        label: Logged
+        type: created-at
+    views:
+      - id: all_corrections
+        name: Latest first
+        isDefault: true
+        sorts:
+          - field: logged_at
+            direction: desc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 7
+    name: reorder_lists
+    label: Reorder list
+    labelPlural: Reorder lists
+    fields:
+      - id: 1
+        name: title
+        label: Title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: products
+        label: Products to reorder
+        type: long-text
+      - id: 3
+        name: product_count
+        label: Products
+        type: integer
+      - id: 4
+        name: units_short
+        label: Units short
+        type: integer
+      - id: 5
+        name: written_at
+        label: Written
+        type: created-at
+    views:
+      - id: all_lists
+        name: Latest first
+        isDefault: true
+        sorts:
+          - field: written_at
+            direction: desc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 8
+    name: count_uploads
+    label: Count upload
+    labelPlural: Count uploads
+    fields:
+      - id: 1
+        name: title
+        label: Title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: warehouse
+        label: Warehouse
+        type: relationship
+        relatedTable: warehouses
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: file
+        label: Count sheet
+        type: single-attachment
+        bucket: count-sheets
+        allowedFileTypes:
+          - text/csv
+      - id: 4
+        name: lines_read
+        label: Lines recorded
+        type: integer
+      - id: 5
+        name: units_counted
+        label: Units recorded
+        type: integer
+      - id: 7
+        name: set_aside
+        label: Set aside
+        type: long-text
+      - id: 8
+        name: result
+        label: Result
+        type: single-line-text
+      - id: 6
+        name: uploaded_at
+        label: Uploaded
+        type: created-at
+    views:
+      - id: all_uploads
+        name: Latest first
+        isDefault: true
+        sorts:
+          - field: uploaded_at
+            direction: desc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+      delete:
+        - admin
+buckets:
+  - name: product-photos
+    allowedMimeTypes:
+      - image/avif
+      - image/webp
+      - image/png
+      - image/jpeg
+    permissions:
+      upload:
+        - admin
+        - member
+      download: authenticated
+      delete:
+        - admin
+      sign:
+        - admin
+  - name: count-sheets
+    allowedMimeTypes:
+      - text/csv
+    permissions:
+      upload:
+        - admin
+        - member
+      download: authenticated
+      delete:
+        - admin
+automations:
+  - name: nightly-reset
+    label: Reset the demo to its seed every night
+    description: "At 04:07 every night, bring the app back to its seed data — only when the host sets SOVRIUM_SELF_SEED=reset."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 7 4 * * *
+      history: minimal
+    actions:
+      - name: reset
+        type: app
+        operator: seed
+        props:
+          mode: reset
+  - name: stamp-last-movement
+    label: "New movement — stamp the product's last movement"
+    description: "Write the day of each new movement on its product, as \"Last moved on\"."
+    enabled: true
+    trigger:
+      type: record
+      table: movements
+      events:
+        - create
+    actions:
+      - name: stampProduct
+        type: record
+        operator: update
+        props:
+          table: products
+          id: "{{trigger.data.record.product}}"
+          data:
+            last_moved_on: "{{trigger.data.record.moved_at}}"
+  - name: stamp-supplier-review
+    label: Supplier edited — stamp the review date
+    description: "Write today's date as \"Terms reviewed on\" whenever a supplier's terms change."
+    enabled: true
+    trigger:
+      type: record
+      table: suppliers
+      events:
+        - update
+      watchFields:
+        - lead_time_days
+        - rating
+        - contact_email
+        - phone
+        - origin
+        - website
+    actions:
+      - name: stampReview
+        type: record
+        operator: update
+        props:
+          table: suppliers
+          id: "{{trigger.data.record.id}}"
+          data:
+            reviewed_on: "{{today}}"
+  - name: keep-previous-lead-time
+    label: Lead time changed — keep the previous one
+    description: "When a supplier's lead time changes, keep the one it had before as \"Previous lead time\"."
+    enabled: true
+    trigger:
+      type: record
+      table: suppliers
+      events:
+        - update
+      watchFields:
+        - lead_time_days
+    actions:
+      - name: keepLeadTime
+        type: record
+        operator: update
+        props:
+          table: suppliers
+          id: "{{trigger.data.record.id}}"
+          data:
+            previous_lead_time_days: "{{trigger.data.previousRecord.lead_time_days}}"
+  - name: log-deleted-movement
+    label: Movement deleted — log the correction
+    description: Keep a line in the corrections log for every movement deleted from the ledger.
+    enabled: true
+    trigger:
+      type: record
+      table: movements
+      events:
+        - delete
+    actions:
+      - name: logCorrection
+        type: record
+        operator: create
+        props:
+          table: corrections
+          data:
+            summary: "Movement {{trigger.data.record.ref}} deleted ({{trigger.data.record.kind}})"
+            movement_ref: "{{trigger.data.record.ref}}"
+            quantity: "{{trigger.data.record.quantity}}"
+            note: "{{trigger.data.record.note}}"
+  - name: stock-count
+    label: Scanner count — record the adjustment
+    description: Turn a count posted by the warehouse scanner into an Adjustment on the ledger.
+    enabled: true
+    trigger:
+      type: webhook
+      method:
+        - POST
+      auth:
+        type: bearer
+        token: $env.STOCK_SCANNER_TOKEN
+      rateLimit:
+        maxRequests: 60
+        windowSeconds: 60
+    actions:
+      - name: product
+        type: record
+        operator: list
+        props:
+          table: products
+          filter:
+            logic: and
+            conditions:
+              - field: sku
+                operator: equals
+                value: "{{trigger.data.body.sku}}"
+          limit: 1
+      - name: warehouse
+        type: record
+        operator: list
+        props:
+          table: warehouses
+          filter:
+            logic: and
+            conditions:
+              - field: name
+                operator: equals
+                value: "{{trigger.data.body.warehouse}}"
+          limit: 1
+      - name: known
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Missing part
+              condition:
+                logic: or
+                conditions:
+                  - field: "{{trigger.data.body.sku}}"
+                    operator: isEmpty
+                  - field: "{{trigger.data.body.warehouse}}"
+                    operator: isEmpty
+                  - field: "{{trigger.data.body.quantity}}"
+                    operator: isEmpty
+              actions:
+                - name: refuseIncomplete
+                  type: webhook
+                  operator: response
+                  props:
+                    status: 422
+                    body:
+                      error: incomplete_count
+                      message: "The body must be JSON with sku, warehouse and quantity. Nothing was recorded."
+            - name: Quantity not a whole number
+              condition:
+                conditions:
+                  - field: "{{trigger.data.body.quantity}}"
+                    operator: matches
+                    value: "[^0-9-]|.-|^-?$"
+              actions:
+                - name: refuseQuantity
+                  type: webhook
+                  operator: response
+                  props:
+                    status: 422
+                    body:
+                      error: invalid_quantity
+                      message: "The quantity must be a whole number, such as -1 or 12; {{trigger.data.body.quantity}} is not. Nothing was recorded."
+            - name: Unknown SKU
+              condition:
+                conditions:
+                  - field: "{{steps.product.records}}"
+                    operator: isEmpty
+              actions:
+                - name: refuseSku
+                  type: webhook
+                  operator: response
+                  props:
+                    status: 422
+                    body:
+                      error: unknown_sku
+                      message: "No product has the SKU {{trigger.data.body.sku}}. Nothing was recorded."
+            - name: Unknown warehouse
+              condition:
+                conditions:
+                  - field: "{{steps.warehouse.records}}"
+                    operator: isEmpty
+              actions:
+                - name: refuseWarehouse
+                  type: webhook
+                  operator: response
+                  props:
+                    status: 422
+                    body:
+                      error: unknown_warehouse
+                      message: "No warehouse is called {{trigger.data.body.warehouse}}. Nothing was recorded."
+            - name: Known product and warehouse
+              actions:
+                - name: recordAdjustment
+                  type: record
+                  operator: create
+                  props:
+                    table: movements
+                    data:
+                      product: "{{steps.product.record.id}}"
+                      warehouse: "{{steps.warehouse.record.id}}"
+                      kind: Adjustment
+                      quantity: "{{trigger.data.body.quantity}}"
+                      moved_at: "{{today}}"
+                      note: "{{trigger.data.body.note}}"
+  - name: request-recount
+    label: Request a recount
+    description: "From a product's button, flag the product for the next shelf count."
+    enabled: true
+    trigger:
+      type: manual
+      label: Request a recount
+      requiredRole: member
+    actions:
+      - name: flagProduct
+        type: record
+        operator: update
+        props:
+          table: products
+          id: "{{trigger.input.recordId}}"
+          data:
+            recount_requested: true
+  - name: reorder-list
+    label: Write a reorder list
+    description: "Write a reorder list of the products under their reorder level, with the units they are short."
+    enabled: true
+    trigger:
+      type: manual
+      label: Write a reorder list
+      requiredRole: admin
+    actions:
+      - name: belowLevel
+        type: record
+        operator: list
+        props:
+          table: products
+          filter:
+            logic: and
+            conditions:
+              - field: stock_state
+                operator: equals
+                value: Reorder
+          sort:
+            - field: name
+          fields:
+            - sku
+            - name
+            - on_hand
+            - reorder_level
+          limit: 500
+      - name: shortfall
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            rows: "{{steps.belowLevel.records}}"
+          code: "async function execute(context) {\n  const rows = context.inputData.rows\n  const lines = rows.map((r) => `${r.name} (${r.sku}): ${r.on_hand} on hand, reorder at ${r.reorder_level}`)\n  const short = rows.reduce((total, r) => total + Math.max(0, Number(r.reorder_level) - Number(r.on_hand)), 0)\n  return { lines: lines.join('\\n'), count: rows.length, short }\n}\n"
+      - name: writeList
+        type: record
+        operator: create
+        props:
+          table: reorder_lists
+          data:
+            title: "Reorder list of {{today}}"
+            products: "{{shortfall.result.lines}}"
+            product_count: "{{shortfall.result.count}}"
+            units_short: "{{shortfall.result.short}}"
+      - name: onlyWithAnInbox
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.STOCK_INBOX
+                operator: isNotEmpty
+          onFalse: stop
+      - name: emailList
+        type: email
+        operator: send
+        props:
+          to: $env.STOCK_INBOX
+          subject: "Reorder list of {{today}}: {{shortfall.result.count}} products"
+          body: "<p>{{shortfall.result.count}} products are under their reorder level, {{shortfall.result.short}} units short in all:</p>\n<pre>{{shortfall.result.lines}}</pre>\n<p>The list is kept in the app under Reorder lists.</p>\n"
+  - name: route-dispatch-check
+    label: New dispatch — route it to whoever checks it
+    description: "Name who checks each new dispatch, the warehouse's manager or else the person who recorded it."
+    enabled: true
+    trigger:
+      type: record
+      table: movements
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.kind}}"
+            operator: equals
+            value: Dispatched
+    actions:
+      - name: warehouse
+        type: record
+        operator: read
+        props:
+          table: warehouses
+          id: "{{trigger.data.record.warehouse}}"
+      - name: route
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Warehouse manager
+              condition:
+                conditions:
+                  - field: "{{steps.warehouse.record.manager}}"
+                    operator: isNotEmpty
+              actions:
+                - name: managerChecks
+                  type: record
+                  operator: update
+                  props:
+                    table: movements
+                    id: "{{trigger.data.record.id}}"
+                    data:
+                      checked_by: "{{steps.warehouse.record.manager}}"
+            - name: Whoever recorded it
+              actions:
+                - name: recorderChecks
+                  type: record
+                  operator: update
+                  props:
+                    table: movements
+                    id: "{{trigger.data.record.id}}"
+                    data:
+                      checked_by: "{{trigger.user.id}}"
+  - name: batch-code
+    label: New delivery — give it a batch code
+    description: "Give each received movement a batch code from its SKU and its day, worked out by a code step."
+    enabled: true
+    trigger:
+      type: record
+      table: movements
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.kind}}"
+            operator: equals
+            value: Received
+    actions:
+      - name: makeCode
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            sku: "{{trigger.data.record.product.sku}}"
+            day: "{{trigger.data.record.moved_at}}"
+          code: "async function execute(context) {\n  const day = String(context.inputData.day).slice(0, 10).split('-').join('')\n  return { code: `${context.inputData.sku}-${day}` }\n}\n"
+      - name: saveCode
+        type: record
+        operator: update
+        props:
+          table: movements
+          id: "{{trigger.data.record.id}}"
+          data:
+            batch_code: "{{makeCode.result.code}}"
+  - name: notify-carrier
+    label: New dispatch — tell the carrier
+    description: "POST each new dispatch to COPPERLEAF_CARRIER_URL, once it is set."
+    enabled: true
+    trigger:
+      type: record
+      table: movements
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.kind}}"
+            operator: equals
+            value: Dispatched
+    actions:
+      - name: onlyWithAnAddress
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.COPPERLEAF_CARRIER_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: sendDispatch
+        type: http
+        operator: request
+        retry:
+          maxAttempts: 3
+        props:
+          method: POST
+          url: $env.COPPERLEAF_CARRIER_URL
+          body:
+            ref: "{{trigger.data.record.ref}}"
+            product: "{{trigger.data.record.product.name}}"
+            sku: "{{trigger.data.record.product.sku}}"
+            quantity: "{{trigger.data.record.quantity}}"
+            warehouse: "{{trigger.data.record.warehouse.name}}"
+            note: "{{trigger.data.record.note}}"
+  - name: send-movement
+    label: New movement — send it to the bookkeeping tool
+    description: "POST each new movement to COPPERLEAF_WEBHOOK_URL, once it is set."
+    enabled: true
+    trigger:
+      type: record
+      table: movements
+      events:
+        - create
+    actions:
+      - name: onlyWithAnAddress
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.COPPERLEAF_WEBHOOK_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: sendMovement
+        type: http
+        operator: request
+        retry:
+          maxAttempts: 3
+        props:
+          method: POST
+          url: $env.COPPERLEAF_WEBHOOK_URL
+          body:
+            id: "{{trigger.data.record.id}}"
+            ref: "{{trigger.data.record.ref}}"
+            kind: "{{trigger.data.record.kind}}"
+            product: "{{trigger.data.record.product.name}}"
+            quantity: "{{trigger.data.record.quantity}}"
+            warehouse: "{{trigger.data.record.warehouse.name}}"
+            moved_at: "{{trigger.data.record.moved_at}}"
+            note: "{{trigger.data.record.note}}"
+  - name: draft-reorder
+    label: Below reorder level — draft the reorder email with AI
+    description: "Draft a reorder email to the supplier when a product falls under its reorder level, once an AI provider is set."
+    enabled: true
+    trigger:
+      type: record
+      table: products
+      events:
+        - update
+      watchFields:
+        - reorder_level
+    actions:
+      - name: onlyWithAProvider
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.AI_PROVIDER
+                operator: isNotEmpty
+          onFalse: stop
+      - name: product
+        type: record
+        operator: read
+        props:
+          table: products
+          id: "{{trigger.data.record.id}}"
+      - name: onlyBelowLevel
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{steps.product.record.stock_state}}"
+                operator: equals
+                value: Reorder
+          onFalse: stop
+      - name: draft
+        type: ai
+        operator: generate
+        props:
+          systemPrompt: "You write short, plain order emails for Copperleaf Tea Co., a loose-leaf tea wholesaler."
+          prompt: "Write a three-sentence email to our supplier asking to reorder\n{{steps.product.record.name}}. We hold {{steps.product.record.on_hand}} units and\nreorder at {{steps.product.record.reorder_level}}.\n"
+          maxTokens: 300
+      - name: saveDraft
+        type: record
+        operator: update
+        props:
+          table: products
+          id: "{{trigger.data.record.id}}"
+          data:
+            reorder_draft: "{{draft.text}}"
+  - name: notify-mention
+    label: Mention in a comment — notify the person mentioned
+    description: Notify each person a product comment mentions.
+    enabled: true
+    trigger:
+      type: comment
+      table: products
+      when: created
+      filter:
+        mentionsOnly: true
+    actions:
+      - name: notify
+        type: notification
+        operator: create
+        props:
+          kind: mention
+          recipients: "{{trigger.mentions}}"
+          source:
+            table: products
+            recordId: "{{trigger.record.id}}"
+          title: "{{trigger.comment.author.name}} mentioned you on {{trigger.record.name}}"
+  - name: read-count-upload
+    label: Count sheet uploaded — record its lines
+    description: "Record each line of an uploaded count sheet as an adjustment, and say on the upload what was recorded and what was not."
+    enabled: true
+    trigger:
+      type: record
+      table: count_uploads
+      events:
+        - create
+    actions:
+      - name: stored
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            url: "{{trigger.data.record.file.url}}"
+          code: "async function execute(context) {\n  const url = String(context.inputData.url)\n  return { key: decodeURIComponent(url.split('/files/')[1] ?? '') }\n}\n"
+      - name: lines
+        type: file
+        operator: parseCsv
+        continueOnError: true
+        props:
+          key: "{{stored.result.key}}"
+      - name: catalogue
+        type: record
+        operator: list
+        props:
+          table: products
+          fields:
+            - sku
+          limit: 1000
+      - name: check
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            rows: "{{lines.data}}"
+            products: "{{steps.catalogue.records}}"
+          code: "async function execute(context) {\n  const rows = Array.isArray(context.inputData.rows) ? context.inputData.rows : []\n  const products = Array.isArray(context.inputData.products) ? context.inputData.products : []\n  const ids = new Map(products.map((p) => [String(p.sku), String(p.id)]))\n  const kept = []\n  const reasons = []\n  for (const row of rows) {\n    const sku = String(row.sku ?? '').trim()\n    const quantity = Number(String(row.quantity ?? '').trim())\n    if (sku === '') reasons.push('a line with no sku')\n    else if (!ids.has(sku)) reasons.push(`${sku}: no product has this SKU`)\n    else if (!Number.isFinite(quantity) || String(row.quantity ?? '').trim() === '') reasons.push(`${sku}: the quantity is not a number`)\n    else kept.push({ product: ids.get(sku), quantity })\n  }\n  const units = kept.reduce((sum, line) => sum + line.quantity, 0)\n  // The one-line outcome is returned as `outcome`: a key named `result`\n  // would hide the step's whole output behind `{{check.result}}`\n  const outcome =\n    rows.length === 0\n      ? 'Nothing recorded: the file could not be read. It needs a header line sku,quantity, then one line per product.'\n      : reasons.length === 0\n        ? (kept.length === 1 ? 'Recorded the one line.' : `Recorded all ${kept.length} lines.`)\n        : `Recorded ${kept.length} of ${rows.length} ${rows.length === 1 ? 'line' : 'lines'}; ${reasons.length} set aside.`\n  return { kept, recorded: kept.length, units, setAside: reasons.join('\\n'), outcome }\n}\n"
+      - name: eachLine
+        type: loop
+        operator: each
+        props:
+          items: "{{check.result.kept}}"
+          maxIterations: 500
+          continueOnItemError: true
+          actions:
+            - name: recordAdjustment
+              type: record
+              operator: create
+              props:
+                table: movements
+                data:
+                  product: "{{loop.item.product}}"
+                  warehouse: "{{trigger.data.record.warehouse}}"
+                  kind: Adjustment
+                  quantity: "{{loop.item.quantity}}"
+                  moved_at: "{{today}}"
+                  note: "Count sheet: {{trigger.data.record.title}}"
+      - name: stamp
+        type: record
+        operator: update
+        props:
+          table: count_uploads
+          id: "{{trigger.data.record.id}}"
+          data:
+            lines_read: "{{check.result.recorded}}"
+            units_counted: "{{check.result.units}}"
+            set_aside: "{{check.result.setAside}}"
+            result: "{{check.result.outcome}}"
+notifications:
+  kinds:
+    - name: mention
+      label: Mentions
+      channels:
+        inApp: true
+        email: true
+forms:
+  - id: 1
+    name: record-delivery
+    title: Record a delivery
+    description: "Log what arrived. The product's stock on hand updates as soon as you send it."
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: movements
+    prefill:
+      kind: Received
+      moved_at: $now
+    display:
+      submitLabel: Record delivery
+    onSuccess:
+      type: redirect
+      url: /movements
+    fields:
+      - kind: table-field
+        column: product
+        label: Product
+        required: true
+      - kind: table-field
+        column: kind
+        label: Kind
+        helpText: Received for a delivery. Pick Adjustment for a correction found on arrival.
+      - kind: table-field
+        column: quantity
+        label: Quantity
+        required: true
+        helpText: Units received.
+      - kind: table-field
+        column: warehouse
+        label: Warehouse
+        required: true
+      - kind: table-field
+        column: moved_at
+        label: Date
+        required: true
+      - kind: table-field
+        column: delivery_note_number
+        label: Delivery note number
+        visibleWhen:
+          field: kind
+          operator: eq
+          value: Received
+      - kind: table-field
+        column: note
+        label: Note
+        helpText: "The carrier, or anything worth knowing about this delivery."
+  - id: 2
+    name: stock-count
+    title: Count the stock
+    description: "One question at a time. Write the difference you found, negative when the shelf holds less than the app says."
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: movements
+    layout: multi-step
+    display:
+      submitLabel: Record the count
+    prefill:
+      kind: Adjustment
+    onSuccess:
+      type: redirect
+      url: /movements
+    fields:
+      - kind: table-field
+        column: warehouse
+        label: Warehouse
+        required: true
+        defaultValue:
+          lookup:
+            table: warehouses
+            where:
+              field: name
+              operator: eq
+              value: Leeds
+      - kind: table-field
+        column: product
+        label: Product
+        required: true
+      - kind: table-field
+        column: quantity
+        label: Difference found
+        required: true
+        helpText: The units counted less the units the app shows; negative when some are missing.
+      - kind: table-field
+        column: moved_at
+        label: Date
+        required: true
+      - kind: table-field
+        column: kind
+        hidden: true
+      - kind: table-field
+        column: note
+        label: Note
+    steps:
+      - id: where
+        fields:
+          - warehouse
+      - id: what
+        fields:
+          - product
+      - id: how-many
+        fields:
+          - quantity
+      - id: when
+        fields:
+          - moved_at
+          - note
+          - kind
+  - id: 3
+    name: count-upload
+    title: Send a count sheet
+    description: "A CSV file with a sku and a quantity column, one line per product counted, the quantity being the difference found. Each line becomes an adjustment on the ledger. Save a spreadsheet as CSV first."
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: count_uploads
+    display:
+      submitLabel: Upload the count
+    onSuccess:
+      type: message
+      message: "Count sheet sent. In a moment, the Count uploads list on the upload page says what was recorded and what was set aside."
+    fields:
+      - kind: table-field
+        column: title
+        label: Title
+        required: true
+        helpText: "Such as \"Leeds, aisle 3\"."
+      - kind: table-field
+        column: warehouse
+        label: Warehouse
+        required: true
+      - kind: table-field
+        column: file
+        label: Count sheet
+        required: true
+        accept: "text/csv,.csv"
+pages:
+  - name: home
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Dashboard · Copperleaf Tea Co.
+      description: "Stock value, what to reorder and what moved this week, on one page."
+      favicon: ./favicon.svg
+    scripts:
+      inlineScripts:
+        - position: body-end
+          code: "const stamp = document.getElementById('figures-read-at')\nif (stamp) {\n  const now = new Date()\n  const time = now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0')\n  stamp.textContent = 'Figures read at ' + time\n}\n"
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Dashboard
+                  - type: text
+                    element: p
+                    props:
+                      id: figures-read-at
+                      className: flex-1 text-xs text-muted-foreground
+                    content: ""
+                  - type: button
+                    variant: outline
+                    visibility:
+                      roles:
+                        - admin
+                    props:
+                      className: h-7 px-2.5 text-xs
+                    content: Write a reorder list
+                    action:
+                      type: fetch
+                      method: POST
+                      url: /api/automations/reorder-list/trigger
+                      onSuccess:
+                        type: toast
+                        message: Reorder list written. Open it under Reorder lists.
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Stock value
+                        visibility:
+                          roles:
+                            - admin
+                        dataSource:
+                          table: products
+                        kpiAggregate:
+                          function: sum
+                          field: stock_value
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: GBP
+                      - type: kpi
+                        label: Below reorder level
+                        dataSource:
+                          table: products
+                          filter:
+                            - field: stock_state
+                              operator: eq
+                              value: Reorder
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Movements this week
+                        dataSource:
+                          table: movements
+                          filter:
+                            - field: moved_at
+                              operator: gte
+                              value: $today-7d
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Units in stock
+                        dataSource:
+                          table: movements
+                        kpiAggregate:
+                          function: sum
+                          field: quantity
+                        kpiFormat:
+                          type: number
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Products by category
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Products by category
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: products
+                            chartAggregate:
+                              function: count
+                              groupBy: category
+                              order: option
+                            emptyMessage: Products appear here by category. Add a product to start.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Below reorder level
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Below reorder level
+                          - type: list
+                            dataSource:
+                              table: products
+                              filter:
+                                - field: stock_state
+                                  operator: eq
+                                  value: Reorder
+                              sort:
+                                - field: on_hand
+                                  direction: asc
+                              limit: 6
+                            onRowClick:
+                              action: openSheet
+                              component: products-record
+                            listDisplay:
+                              maxItems: 6
+                              emptyMessage: Nothing to reorder. A product appears here once its stock falls under its reorder level.
+                              itemTemplate:
+                                title: $record.name
+                                metadata:
+                                  - field: on_hand
+                                  - field: supplier
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Latest movements
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Latest movements
+                      - type: list
+                        dataSource:
+                          table: movements
+                          sort:
+                            - field: moved_at
+                              direction: desc
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: movements-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: No movements yet. Record the first delivery to start the ledger.
+                          itemTemplate:
+                            title: $record.product
+                            metadata:
+                              - field: kind
+                              - field: quantity
+                              - field: moved_at
+                                format: short-date
+                  - type: sheet
+                    id: products-record
+                    props:
+                      title: $record.name
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: products
+                    navigation:
+                      siblings: true
+                  - type: sheet
+                    id: movements-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: movements
+                    navigation:
+                      siblings: true
+  - name: products
+    path: /products
+    presence: true
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Products · Copperleaf Tea Co.
+      description: "Every product, its stock on hand and when to reorder it."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Products
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: products-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    rowHeight: short
+                    dataSource:
+                      table: products
+                      bindTo: products-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: sku
+                        label: SKU
+                        frozen: true
+                      - field: name
+                        label: Name
+                        frozen: true
+                      - field: category
+                        label: Category
+                      - field: on_hand
+                        label: On hand
+                        align: right
+                      - field: reorder_level
+                        label: Reorder level
+                        align: right
+                        editable: true
+                      - field: stock_state
+                        label: Stock state
+                      - field: unit_price
+                        label: Unit price
+                      - field: stock_value
+                        label: Stock value
+                        format: currency
+                        align: right
+                      - field: supplier
+                        label: Supplier
+                      - field: updated_at
+                        label: Last modified
+                        visible: hidden
+                    summary:
+                      - field: sku
+                        function: count
+                        label: Products
+                      - field: on_hand
+                        function: sum
+                        label: Units
+                      - field: stock_value
+                        function: sum
+                        label: Value
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: products-record
+                    emptyMessage: No products yet.
+                    emptyDescription: "Add the first product with New product, or bring your existing tables over with sovrium import."
+                    noMatchMessage: No products match these filters.
+                  - type: sheet
+                    id: products-record
+                    props:
+                      title: $record.name
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: products
+                    navigation:
+                      siblings: true
+  - name: products-board
+    path: /products/board
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: By category · Copperleaf Tea Co.
+      description: "The catalogue as cards, one column per category."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Products by category
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: products-toolbar
+                  - type: kanban
+                    dataSource:
+                      table: products
+                      bindTo: products-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: sku
+                          direction: asc
+                    kanbanGroupBy:
+                      field: category
+                      columnSizing: fill
+                    drag:
+                      enabled: true
+                    emptyColumnMessage: No products in this category.
+                    card:
+                      children:
+                        - type: text
+                          element: h2
+                          props:
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.name
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-muted-foreground
+                          content: $record.sku
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-foreground
+                          content: $record.on_hand on hand · $record.stock_state
+                      footer:
+                        - field: supplier
+                      onClick:
+                        action: openSheet
+                        component: products-record
+                  - type: sheet
+                    id: products-record
+                    props:
+                      title: $record.name
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: products
+                    navigation:
+                      siblings: true
+  - name: products-gallery
+    path: /products/gallery
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Product gallery · Copperleaf Tea Co.
+      description: "Every product as a card, with its photo."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Product gallery
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: products-toolbar
+                  - type: gallery
+                    dataSource:
+                      table: products
+                      bindTo: products-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: sku
+                          direction: asc
+                    gridColumns:
+                      mobile: 1
+                      sm: 2
+                      md: 3
+                      lg: 4
+                    classes:
+                      parts:
+                        body: flex flex-col gap-1 py-1
+                    galleryCard:
+                      onClick:
+                        action: openSheet
+                        component: products-record
+                      children:
+                        - type: text
+                          element: h2
+                          props:
+                            className: "text-[14px] font-semibold text-foreground"
+                          content: $record.name
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-muted-foreground
+                          content: $record.category
+                  - type: sheet
+                    id: products-record
+                    props:
+                      title: $record.name
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: products
+                    navigation:
+                      siblings: true
+  - name: movements
+    path: /movements
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Stock movements · Copperleaf Tea Co.
+      description: "Every delivery, dispatch and count correction, latest first."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "flex-1 text-[15px] font-semibold text-foreground"
+                    content: Stock movements
+                  - type: link
+                    visibility:
+                      roles:
+                        - admin
+                        - group:loading-bay
+                    props:
+                      href: /movements/trash
+                      className: inline-flex h-8 items-center gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground
+                    content: Deleted movements
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: movements-toolbar
+                  - type: table
+                    dataSource:
+                      table: movements
+                      bindTo: movements-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: ref
+                        label: Ref
+                        frozen: true
+                      - field: product
+                        label: Product
+                        frozen: true
+                      - field: kind
+                        label: Kind
+                      - field: quantity
+                        label: Quantity
+                        align: right
+                      - field: warehouse
+                        label: Warehouse
+                      - field: moved_at
+                        label: Date
+                      - field: recorded_by
+                        label: Recorded by
+                      - field: note
+                        label: Note
+                    summary:
+                      - field: ref
+                        function: count
+                        label: Movements
+                      - field: quantity
+                        function: sum
+                        label: Net units
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: movements-record
+                    emptyMessage: No stock movements yet.
+                    emptyDescription: "Record the first delivery with New movement, or import your workspace export with sovrium import."
+                    noMatchMessage: No movements match these filters.
+                  - type: sheet
+                    id: movements-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: movements
+                    navigation:
+                      siblings: true
+  - name: movements-calendar
+    path: /movements/calendar
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Movement calendar · Copperleaf Tea Co.
+      description: Deliveries and dispatches on the day they happen.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Movement calendar
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: movements-toolbar
+                  - type: event-calendar
+                    dataSource:
+                      table: movements
+                      bindTo: movements-filter
+                      sharedFilter: {}
+                    dateField: moved_at
+                    labelField: product_name
+                    colorField: kind
+                    defaultView: month
+                    calendarEvent:
+                      onEventClick:
+                        type: navigate
+                        path: /movements/calendar?record=$record.id
+                  - type: sheet
+                    id: movements-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: movements
+                    navigation:
+                      siblings: true
+  - name: movements-timeline
+    path: /movements/timeline
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Deliveries timeline · Copperleaf Tea Co.
+      description: "Every delivery from the day it was ordered to the day it arrived, by warehouse."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Deliveries timeline
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: timeline
+                    dataSource:
+                      table: movements
+                      filter:
+                        - field: kind
+                          operator: eq
+                          value: Received
+                    props:
+                      startField: ordered_at
+                      endField: moved_at
+                      labelField: product_name
+                      colorField: kind
+                      groupBy: warehouse
+                      defaultZoom: month
+                  - type: sheet
+                    id: movements-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: movements
+                    navigation:
+                      siblings: true
+  - name: movements-trash
+    path: /movements/trash
+    access:
+      require:
+        - admin
+        - group:loading-bay
+      redirectTo: /sign-in
+    meta:
+      title: Deleted movements · Copperleaf Tea Co.
+      description: "The movements that were deleted from the ledger, ready to be restored."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Deleted movements
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      system:
+                        endpoint: /api/tables/movements/trash
+                        rowsKey: records
+                    columns:
+                      - field: ref
+                        label: Ref
+                      - field: kind
+                        label: Kind
+                      - field: quantity
+                        label: Quantity
+                        align: right
+                      - field: note
+                        label: Note
+                      - field: deleted_at
+                        label: Deleted
+                        format: relative-time
+                      - type: actions
+                        label: Restore
+                        actions:
+                          - label: Restore
+                            icon: rotate-ccw
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/tables/movements/records/$record.id/restore
+                    emptyMessage: No deleted movements.
+                    emptyDescription: A movement an admin or a Loading bay member deletes waits here until one of them restores it.
+  - name: movements-record-delivery
+    path: /movements/record-delivery
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Record a delivery · Copperleaf Tea Co.
+      description: "Log what arrived; the product's stock on hand updates as soon as you send it."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Stock movements
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    props:
+                      className: max-w-xl
+                    children:
+                      - type: form
+                        formRef: record-delivery
+  - name: movements-stock-count
+    path: /movements/stock-count
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Count the stock · Copperleaf Tea Co.
+      description: Count one product on the shelf and record the difference.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Counting
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    props:
+                      className: max-w-xl
+                    children:
+                      - type: form
+                        formRef: stock-count
+  - name: count-upload
+    path: /movements/count-upload
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Upload a stock count · Copperleaf Tea Co.
+      description: "Upload the CSV sheet of a shelf count, and see what each sheet held."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Upload a stock count
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    props:
+                      className: max-w-xl
+                    children:
+                      - type: form
+                        formRef: count-upload
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Count uploads
+                  - type: table
+                    dataSource:
+                      table: count_uploads
+                    columns:
+                      - field: title
+                        label: Title
+                      - field: warehouse
+                        label: Warehouse
+                      - field: result
+                        label: Result
+                      - field: set_aside
+                        label: Set aside
+                      - field: lines_read
+                        label: Lines recorded
+                        align: right
+                      - field: units_counted
+                        label: Units recorded
+                        align: right
+                      - field: uploaded_at
+                        label: Uploaded
+                        format: relative-time
+                    emptyMessage: No count sheet uploaded yet.
+                    emptyDescription: Upload the first one with the form above.
+  - name: stock-counts
+    path: /stock-counts
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Stock counts · Copperleaf Tea Co.
+      description: "The shelf counts planned in each warehouse, and the ones each waits on."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Stock counts
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: stock_counts
+                    columns:
+                      - field: name
+                        label: Count
+                        frozen: true
+                      - field: warehouse
+                        label: Warehouse
+                      - field: starts_on
+                        label: First day
+                      - field: ends_on
+                        label: Last day
+                      - field: after
+                        label: After
+                    onRowClick:
+                      action: openSheet
+                      component: stock-counts-record
+                    emptyMessage: No stock counts planned.
+                    emptyDescription: Plan the next shelf count here; a count that waits on another moves when it moves.
+                  - type: sheet
+                    id: stock-counts-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: stock_counts
+  - name: reorder-lists
+    path: /reorder-lists
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Reorder lists · Copperleaf Tea Co.
+      description: The reorder lists written from the products under their reorder level.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Reorder lists
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: reorder_lists
+                    columns:
+                      - field: title
+                        label: List
+                        frozen: true
+                      - field: product_count
+                        label: Products
+                        align: right
+                      - field: units_short
+                        label: Units short
+                        align: right
+                      - field: written_at
+                        label: Written
+                        format: relative-time
+                    onRowClick:
+                      action: openSheet
+                      component: reorder-lists-record
+                    emptyMessage: No reorder list yet.
+                    emptyDescription: Write one from the Dashboard. It names every product under its reorder level.
+                  - type: sheet
+                    id: reorder-lists-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: reorder_lists
+  - name: corrections
+    path: /corrections
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Corrections log · Copperleaf Tea Co.
+      description: A line for every movement deleted from the ledger.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Corrections log
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: corrections
+                    columns:
+                      - field: summary
+                        label: Correction
+                        frozen: true
+                      - field: quantity
+                        label: Quantity
+                        align: right
+                      - field: note
+                        label: Note
+                      - field: logged_at
+                        label: Logged
+                        format: relative-time
+                    onRowClick:
+                      action: openSheet
+                      component: corrections-record
+                    emptyMessage: No corrections yet.
+                    emptyDescription: "A movement deleted from the ledger leaves a line here, with its number and its note."
+                  - type: sheet
+                    id: corrections-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: corrections
+  - name: suppliers
+    path: /suppliers
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Suppliers · Copperleaf Tea Co.
+      description: "Who supplies each product, how to reach them and how long they take."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Suppliers
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: suppliers-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: suppliers
+                      bindTo: suppliers-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: name
+                        label: Name
+                        frozen: true
+                      - field: origin
+                        label: Origin
+                      - field: contact_email
+                        label: Contact email
+                      - field: phone
+                        label: Phone
+                      - field: open_website
+                        label: Website
+                      - field: lead_time_days
+                        label: Lead time (days)
+                        align: right
+                      - field: rating
+                        label: Rating
+                      - field: product_count
+                        label: Products supplied
+                        align: right
+                    summary:
+                      - field: name
+                        function: count
+                        label: Suppliers
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: suppliers-record
+                    emptyMessage: No suppliers yet.
+                    emptyDescription: "Add the first supplier with New supplier, then pick it on each product it supplies."
+                    noMatchMessage: No suppliers match these filters.
+                  - type: sheet
+                    id: suppliers-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: suppliers
+                    navigation:
+                      siblings: true
+  - name: warehouses
+    path: /warehouses
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Warehouses · Copperleaf Tea Co.
+      description: "The places stock is kept, and how much has moved through each."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: leaf
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Copperleaf Tea Co.
+                      - type: notification-bell
+                        emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+                        sourceHrefs:
+                          products: "/products?record={recordId}"
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: layout-dashboard
+                  - label: Products
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All products
+                        href: /products
+                        icon: table
+                      - label: By category
+                        href: /products/board
+                        icon: kanban
+                      - label: Product gallery
+                        href: /products/gallery
+                        icon: layout-grid
+                  - label: Stock movements
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All movements
+                        href: /movements
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/movements/records?limit=1
+                          valuePath: pagination.total
+                      - label: Movement calendar
+                        href: /movements/calendar
+                        icon: calendar
+                      - label: Record a delivery
+                        href: /movements/record-delivery
+                        icon: file-text
+                  - label: Counting
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Count the stock
+                        href: /movements/stock-count
+                        icon: clipboard-list
+                      - label: Upload a stock count
+                        href: /movements/count-upload
+                        icon: upload
+                      - label: Stock counts
+                        href: /stock-counts
+                        icon: calendar-range
+                  - label: Suppliers and warehouses
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All suppliers
+                        href: /suppliers
+                        icon: table
+                        capability: admin-console
+                      - label: All warehouses
+                        href: /warehouses
+                        icon: warehouse
+                  - label: Planning
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Deliveries timeline
+                        href: /movements/timeline
+                        icon: gantt-chart
+                      - label: Reorder lists
+                        href: /reorder-lists
+                        icon: list-checks
+                  - label: Corrections
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Corrections log
+                        href: /corrections
+                        icon: history
+                      - label: Deleted movements
+                        href: /movements/trash
+                        icon: trash-2
+                        capability: admin-console
+                  - label: Shared
+                    landmark: Tables
+                    headingLevel: 2
+                    collapsible: true
+                    items:
+                      - label: Public catalogue
+                        href: /catalogue
+                        icon: book-open
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Warehouses
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: warehouses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: warehouses
+                      bindTo: warehouses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: name
+                        label: Name
+                        frozen: true
+                      - field: region
+                        label: Region
+                      - field: address
+                        label: Address
+                      - field: movement_count
+                        label: Movements recorded
+                        align: right
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: warehouses-record
+                    emptyMessage: No warehouses yet.
+                    emptyDescription: Add the first warehouse with New warehouse; every movement names one.
+                    noMatchMessage: No warehouses match these filters.
+                  - type: sheet
+                    id: warehouses-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: warehouses
+                    navigation:
+                      siblings: true
+  - name: catalogue
+    path: /catalogue
+    meta:
+      title: Our teas · Copperleaf Tea Co.
+      description: The loose-leaf teas and accessories Copperleaf Tea Co. sells to cafés and shops.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: min-h-screen bg-background text-foreground
+        children:
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 md:px-6
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: flex-1 text-sm font-medium text-muted-foreground
+                    content: Copperleaf Tea Co.
+                  - type: link
+                    visibility:
+                      when: authenticated
+                    props:
+                      href: /
+                      className: inline-flex h-8 items-center px-2 text-sm text-foreground underline-offset-4 hover:underline
+                    content: Open the app
+                  - type: button
+                    variant: outline
+                    visibility:
+                      when: authenticated
+                    props:
+                      className: h-8 px-3 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /catalogue
+              - type: container
+                props:
+                  className: flex flex-col gap-1
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-2xl font-semibold
+                    content: Our teas
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: The loose-leaf teas and accessories we sell to cafés and shops. Ask us for the trade price list.
+              - type: container
+                element: section
+                props:
+                  aria-label: The catalogue
+                  className: flex flex-col
+                children:
+                  - type: list
+                    dataSource:
+                      table: products
+                      view: catalogue
+                    listDisplay:
+                      maxItems: 100
+                      emptyMessage: Nothing in the catalogue yet. Our teas appear here once we list them.
+                      itemTemplate:
+                        title: $record.name
+                        metadata:
+                          - field: category
+                          - field: sku
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Copperleaf Tea Co.
+      description: Sign in to Copperleaf Tea Co..
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: leaf
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Copperleaf Tea Co.
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+              - type: form
+                props:
+                  id: sso-sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: sso
+                  onSuccess:
+                    navigate: /
+              - type: form
+                props:
+                  id: google-sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: oauth
+                  provider: google
+                  onSuccess:
+                    navigate: /
+badge:
+  placement: floating
+components:
+  - name: products-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Product controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search products
+        props:
+          aria-label: Search products
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: products-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Category
+          aria-label: Category
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: products
+          field: category
+        publishes:
+          bindTo: products-filter
+          field: category
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: products-filter
+        fieldsFrom:
+          table: products
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: products-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/products/export?format=csv
+              filename: products.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: products-filter
+              state: failed
+            action:
+              action: openImport
+              table: products
+          - type: button
+            label: New product
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: products-filter
+              state: failed
+            action:
+              action: openSheet
+              component: products-record
+  - name: movements-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Movement controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search movements
+        props:
+          aria-label: Search movements
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: movements-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Kind
+          aria-label: Kind
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: movements
+          field: kind
+        publishes:
+          bindTo: movements-filter
+          field: kind
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: movements-filter
+        fieldsFrom:
+          table: movements
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: movements-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/movements/export?format=csv
+              filename: movements.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: movements-filter
+              state: failed
+            action:
+              action: openImport
+              table: movements
+          - type: button
+            label: New movement
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: movements-filter
+              state: failed
+            action:
+              action: openSheet
+              component: movements-record
+  - name: suppliers-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Supplier controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search suppliers
+        props:
+          aria-label: Search suppliers
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: suppliers-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Origin
+          aria-label: Origin
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: suppliers
+          field: origin
+        publishes:
+          bindTo: suppliers-filter
+          field: origin
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: suppliers-filter
+        fieldsFrom:
+          table: suppliers
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: suppliers-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/suppliers/export?format=csv
+              filename: suppliers.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: suppliers-filter
+              state: failed
+            action:
+              action: openImport
+              table: suppliers
+          - type: button
+            label: New supplier
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: suppliers-filter
+              state: failed
+            action:
+              action: openSheet
+              component: suppliers-record
+  - name: warehouses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Warehouse controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search warehouses
+        props:
+          aria-label: Search warehouses
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: warehouses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Region
+          aria-label: Region
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: warehouses
+          field: region
+        publishes:
+          bindTo: warehouses-filter
+          field: region
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: warehouses-filter
+        fieldsFrom:
+          table: warehouses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: warehouses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/warehouses/export?format=csv
+              filename: warehouses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: warehouses-filter
+              state: failed
+            action:
+              action: openImport
+              table: warehouses
+          - type: button
+            label: New warehouse
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: warehouses-filter
+              state: failed
+            action:
+              action: openSheet
+              component: warehouses-record

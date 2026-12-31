@@ -1,0 +1,183 @@
+{
+  "tool": "fillout",
+  "kinds": [
+    "forms"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Fillout's REST API v1 (forms list, form metadata, offset-paginated submissions) with base URLs, auth, rate limit and question vocabulary, and the finding that it exposes no options, pages or conditional logic.",
+  "pageContract": null,
+  "account": "A Fillout account with an API key (Developer settings) and one form using a Dropdown, MultiSelect, FileUpload, Address, Signature, a calculation and a URL parameter, with at least three submissions (one with a file). Replaces the three synthetic samples and settles facts c2, f3, f4. The samples/*.real.json come from a free organisation through Zite, with one unpublished form, on 2026-10-20; they hold no submission, which f3 and f4 need.",
+  "sources": [
+    {
+      "url": "https://www.fillout.com/help/fillout-rest-api",
+      "what": "REST API overview: Bearer auth, base URL from the dashboard (EU agent and self-host differ), 5 calls per second"
+    },
+    {
+      "url": "https://fillout.com/help/openapi.json",
+      "what": "OpenAPI 3.0.1 document: servers (US and EU), paths, FormMetadata, Question type enum, Submission schemas; no examples"
+    },
+    {
+      "url": "https://fillout.com/help/api-reference/get-forms",
+      "what": "GET /forms reference"
+    },
+    {
+      "url": "https://fillout.com/help/api-reference/get-form-metadata",
+      "what": "GET /forms/{formId} reference"
+    },
+    {
+      "url": "https://fillout.com/help/api-reference/get-all-submissions",
+      "what": "GET /forms/{formId}/submissions parameters and response"
+    },
+    {
+      "url": "https://fillout.com/help/api-reference/get-submission-by-id",
+      "what": "GET /forms/{formId}/submissions/{submissionId} reference"
+    },
+    {
+      "url": "https://fillout.com/help/logic",
+      "what": "Fillout's form logic features (product side, not API)"
+    },
+    {
+      "url": "https://fillout.com/help/file-upload",
+      "what": "File upload question; files may be stored in the customer's own storage"
+    },
+    {
+      "url": "https://fillout.com/help/webhook",
+      "what": "Default webhook sends the full submission as JSON"
+    },
+    {
+      "url": "https://fillout.com/help/llms.txt",
+      "what": "Help center index listing the API reference pages and the OpenAPI document"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "What the folder pins, the fetch surface and auth",
+      "bytes": 1602,
+      "sha256": "e90a0887b29bab647c22f33ad2b6292c894d9d80547aeeee4235d950ecbf1f78"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Base URL, auth, pagination, rate-limit, question vocabulary, logic exposure and submission facts with verdicts, and the verdict for the plan",
+      "bytes": 9448,
+      "sha256": "4e661f7db86e41328f19ab01d9b5d033e0afa4b66649a8e17f3bce98e0cc6f3f"
+    },
+    {
+      "path": "samples/form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://fillout.com/help/api-reference/get-form-metadata",
+      "what": "GET /forms/{formId} response following FormMetadata: 11 questions (ShortAnswer, EmailInput, Dropdown, MultiSelect, NumberInput, DatePicker, FileUpload, Switch, StarRating, Address, Signature), two calculations, two URL parameters, one scheduling field, quiz disabled",
+      "bytes": 1702,
+      "sha256": "044cf43f98e74e841dfe83877eb52d69e96e7bd0887b4ad61adf8568a1d4f5c3"
+    },
+    {
+      "path": "samples/submissions.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://fillout.com/help/api-reference/get-all-submissions",
+      "what": "GET /forms/{formId}/submissions response { responses, totalResponses, pageCount } with three submissions following the Submission schema; question value shapes are guesses (FileUpload as [{ url, filename }] on example.invalid, Address and Signature null) since no shape is documented (facts f3, f4)",
+      "bytes": 8231,
+      "sha256": "5b9d902fe6f22e011a2eb797b331baa9f4cbfc7a22b0e3fd1a1709b474939481"
+    },
+    {
+      "path": "samples/list-forms.real.json",
+      "origin": "captured",
+      "source": "Fillout forms of a free Zite/Fillout organisation (sandbox), the organisation's API key, captured 2026-10-20: GET https://api.fillout.com/v1/api/forms",
+      "what": "One unpublished sandbox form, with tags, isPublished and a numeric id beside name and formId. Also replaced, by an invented value of the same length: the form id.",
+      "bytes": 109,
+      "sha256": "c38d756021cf394127aab8c1b80919601d29dfbed911e32cd474c6c4791ce0bc"
+    },
+    {
+      "path": "samples/form.real.json",
+      "origin": "captured",
+      "source": "Fillout forms of a free Zite/Fillout organisation (sandbox), the organisation's API key, captured 2026-10-20: GET /v1/api/forms/{formId}",
+      "what": "An unpublished form with ShortAnswer, EmailInput, Dropdown, MultiSelect, a choice matrix (read back as three MultipleChoice rows), FileUpload, Address and Signature. Also replaced, by an invented value of the same length: the form id.",
+      "bytes": 1412,
+      "sha256": "c2afc6b3da43a712875eb4dcd59c5044c24189bae7d8a082720e4ee3969db855"
+    },
+    {
+      "path": "samples/submissions-empty.real.json",
+      "origin": "captured",
+      "source": "Fillout forms of a free Zite/Fillout organisation (sandbox), the organisation's API key, captured 2026-10-20: GET /v1/api/forms/{formId}/submissions",
+      "what": "Verbatim: no submissions, { responses: [], totalResponses: 0, pageCount: 0 }.",
+      "bytes": 49,
+      "sha256": "979a606994564b24700f22e758d363b8321101ccbade2bab2d127ce3478946f9"
+    },
+    {
+      "path": "samples/error-429.real.json",
+      "origin": "captured",
+      "source": "Fillout forms of a free Zite/Fillout organisation (sandbox), the organisation's API key, captured 2026-10-20: one of 20 parallel GET /v1/api/forms (15 answered 429)",
+      "what": "Verbatim 429 body; the response carried retry-after: 1 and ratelimit-limit: 5, ratelimit-policy: 5;w=1.",
+      "bytes": 93,
+      "sha256": "8a6b8778dfdbd857a2abbf9d6e487f42b72debdeab56fb0c63c4d2882fec1031"
+    }
+  ],
+  "verified": [
+    "a1-a7 US and EU base URLs under /v1/api, dashboard-supplied URL for self-host and EU agent, Bearer API key or OAuth token, the three read endpoints, no official examples",
+    "b1-b3 submissions limit 1 to 150 (default 50) with offset, afterDate, beforeDate, status (finished by default), sort, search; response responses, totalResponses, pageCount",
+    "c1 5 calls per second per account or key",
+    "d1-d5 38-value question type enum; a question is only id, name, type; calculations, URL parameters, scheduling and payment shapes",
+    "e1 Fillout forms have logic in the product",
+    "f1, f2, f5 submission shape, untyped question values, string calculation values, webhook sends the full submission",
+    "429 body and Retry-After",
+    "list items carry isPublished and include unpublished forms",
+    "choice options exposed in metadata"
+  ],
+  "unverified": [
+    "f3 per-type question value shapes (FileUpload, Address, Matrix, Signature, ...)",
+    "f4 uploaded-file URL host and lifetime"
+  ],
+  "disproved": [
+    "e2 the REST API exposes conditional logic",
+    "e3 the REST API exposes choice options of choice questions",
+    "Questions carry only id, name, type (choice options are exposed)"
+  ],
+  "repull": "curl https://fillout.com/help/openapi.json and diff paths and components.schemas against facts.md; re-read https://www.fillout.com/help/fillout-rest-api for base URL and rate-limit changes; with the sandbox key capture GET /v1/api/forms, GET /v1/api/forms/{formId} and GET /v1/api/forms/{formId}/submissions?limit=3 and replace the synthetic samples.",
+  "fake": {
+    "realBaseUrl": "https://api.fillout.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": true,
+      "body": {
+        "statusCode": 429,
+        "error": "Too Many Requests",
+        "message": "Too many requests. Try again soon."
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v1/api/forms",
+        "sample": "samples/list-forms.real.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/api/forms/{formId}",
+        "sample": "samples/form.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/api/forms/{formId}/submissions",
+        "sample": "samples/submissions.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "responses",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "totalResponses",
+          "pageCountKey": "pageCount"
+        }
+      }
+    ],
+    "attachmentUrlPattern": "^https://example\\.invalid/fillout-file-host/"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "capturedFrom": "src/admin (the console preview, served at the ROOT \u2014 /_admin 404s locally). Base-independent routes ONLY: every row here exists on any base. The per-type UI-kit family (/design-system/ui-kit and /design-system/ui-kit/<type>) retired with the console's UI kit on 2026-10-15. The /design-system/components/<id> family is deliberately ABSENT \u2014 those are the HOST app's declared components[], so the set differs per base; reach them with --routes all. Add --mount-prefix /_admin to capture a MOUNTED console; the route values here stay unprefixed.",
+  "total": 5,
+  "routes": [
+    {
+      "route": "/design-system",
+      "slug": "design-system",
+      "group": "console"
+    },
+    {
+      "route": "/design-system/foundations",
+      "slug": "design-system--foundations",
+      "group": "console"
+    },
+    {
+      "route": "/design-system/brand",
+      "slug": "design-system--brand",
+      "group": "console"
+    },
+    {
+      "route": "/design-system/voice",
+      "slug": "design-system--voice",
+      "group": "console"
+    },
+    {
+      "route": "/design-system/components",
+      "slug": "design-system--components",
+      "group": "console"
+    }
+  ]
+}

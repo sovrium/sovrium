@@ -1,0 +1,27 @@
+# Email and password sign-in, closed to strangers, with self-service API keys
+# so the console's API keys page and the API page's Keys tab have something to
+# show.
+#
+# Beyond the built-in admin, member and viewer, two roles of our own: an
+# `editor` who writes to the relational tables, and an `auditor` who only reads
+# the audit trail. The console's read-only tier is the built-in `admin-viewer`
+# role, which needs no declaration (see seed/users.yaml).
+allowSignUp: false
+defaultRole: member
+apiKeys: true
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+roles:
+  - name: editor
+    description: Writes to the relational tables, reads the audit trail.
+    level: 30
+  - name: auditor
+    description: Reads the audit trail and nothing else of note.
+    level: 20
+groups:
+  - name: ops
+    description: The people who keep the instance running.
+  - name: sales
+    description: The people who talk to customers.
+    maxMembers: 10

@@ -1,0 +1,128 @@
+{
+  "$comment": "Organization Door Census, part C (scripts/drift/check-organization-door-census-doors.ts, ADR-185 D8). Written by hand, never regenerated. beyondOrganizations: every use of `beyondOrganizations` or of `NEUTRAL_REACH`, the two names that limit a statement or a program to no organisation, counted per module, with its reason. outsideAreas: directories holding only what builds the database, which answer nobody. unnamedTables and unjudged: a module or a table waiting for its judgement, with who gives it; both only shrink, and an empty one says every module is judged. provenElsewhere: a criterion a matrix row names, driven by a step of its own domain's spec, or of a spec beside the two matrix specs, rather than of a matrix spec, with that spec. A module leaves unjudged when it gets a row in specs/tables/permissions/organization-doors.ts or names its tables through the statement builder.",
+  "beyondOrganizations": {
+    "src/application/use-cases/automations/run/stored-run-reach.ts": {
+      "uses": 2,
+      "reason": "The reach of a stored run, or of one known by its id, in an app serving no organisations: both uses are answered only when servesOrganizations is false. In any other app the run reaches what its own row names, or nothing."
+    },
+    "src/application/use-cases/buckets/engine-file-owner.ts": {
+      "uses": 1,
+      "reason": "Asks only whether the file at a key is a screenshot a run took, and hands nothing of it back. When it is, findReadableRun says who reads it, within the organisations the caller reaches; a screenshot of any organisation is known for one, so that question is always asked."
+    },
+    "src/application/use-cases/buckets/sweep-temp-storage.ts": {
+      "uses": 1,
+      "reason": "Removes temporary files past their age, whoever's write set the sweep off: it answers nobody."
+    },
+    "src/application/use-cases/tables/caller-reach.ts": {
+      "uses": 1,
+      "reason": "A file kept with a record of a table every organisation shares is stored in none, so everyone who reads the record opens it."
+    },
+    "src/cli/commands/assist-ai-choice.ts": {
+      "uses": 1,
+      "reason": "The desktop editor's assistant works on a config file: there is no record, so no organisation."
+    },
+    "src/cli/commands/seed/asset-store.ts": {
+      "uses": 1,
+      "reason": "Works out where a seed file goes when no seed run is given, so no app and no organisation; a run gives its own reach."
+    },
+    "src/infrastructure/database/account-purge-objects.ts": {
+      "uses": 1,
+      "reason": "Removes the picture of an erased account: a picture is the person's, filed under no organisation."
+    },
+    "src/infrastructure/database/ai-compute-writeback.ts": {
+      "uses": 1,
+      "reason": "Writes one computed value into the record whose own write asked for it, by its id: the caller was limited when that record was written, and nobody is signed in when the value arrives."
+    },
+    "src/infrastructure/database/seed-reset-clear.ts": {
+      "uses": 1,
+      "reason": "A reset empties the whole database, so the files of every organisation go with it."
+    },
+    "src/infrastructure/server/form-clock-sweep.ts": {
+      "uses": 1,
+      "reason": "The boot sweep of form clocks when no app is given; with one it runs as a job of the instance."
+    },
+    "src/infrastructure/server/template-preview-runtime.ts": {
+      "uses": 1,
+      "reason": "Draws a template preview over a storage that holds nothing: there is no file to limit."
+    },
+    "src/presentation/api/auth/account-avatar-routes.ts": {
+      "uses": 2,
+      "reason": "Stores and removes the caller's own profile picture, which follows her into every organisation."
+    },
+    "src/presentation/api/buckets/routes.ts": {
+      "uses": 2,
+      "reason": "Serves a file of a bucket open to everyone, before any caller is known. In an app serving organisations the second use comes after downloadLinkEnded has asked whether the file's own has closed; until then, whose file it is decides nothing."
+    },
+    "src/presentation/api/buckets/signed-download.ts": {
+      "uses": 1,
+      "reason": "A signed link was made by somebody who reads the file and opens for whoever holds it; the route asks first whether its organisation has closed."
+    },
+    "src/presentation/api/middleware/caller-reach.ts": {
+      "uses": 1,
+      "reason": "Compares the reach a live connection opened with to the one it has now: a value, never a statement."
+    },
+    "src/presentation/api/pages/file-url-signer.ts": {
+      "uses": 2,
+      "reason": "Reads which reach the request published, to know whether files are judged by organisation: a value, never a statement."
+    }
+  },
+  "outsideAreas": {
+    "src/infrastructure/database/schema-migration/": "Changes the tables between two versions of an app, before the first request.",
+    "src/infrastructure/database/schema/": "Builds the tables, functions, triggers and indexes of an app, before the first request, and tries a change on a copy.",
+    "src/infrastructure/database/table-operations/": "Alters one table when the app changes, before the first request, and reads its rows only to refuse a change they do not fit.",
+    "src/infrastructure/database/generators/": "Writes the text of triggers and constraints, which run inside the statement that fires them.",
+    "src/infrastructure/database/formula/": "Writes the expressions of computed columns and the triggers keeping them, never a query of its own.",
+    "src/infrastructure/database/views/": "Writes the text of the views the app declares."
+  },
+  "unnamedTables": {},
+  "unjudged": {},
+  "provenElsewhere": {
+    "ADMIN-DASHBOARD-ORGANIZATIONS-020": "specs/admin/console/dashboard/customer-organizations.spec.ts",
+    "ADMIN-DASHBOARD-RECORDS-ORGANIZATION-004": "specs/admin/console/dashboard/records-organization.spec.ts",
+    "ADMIN-DASHBOARD-RECORDS-ORGANIZATION-009": "specs/admin/console/dashboard/records-organization.spec.ts",
+    "ADMIN-ORGANIZATIONS-003": "specs/admin/organizations/customer-organizations.spec.ts",
+    "ADMIN-ORGANIZATIONS-005": "specs/admin/organizations/customer-organizations.spec.ts",
+    "API-ACCOUNT-ORGANIZATION-LIFECYCLE-001": "specs/account/organization-lifecycle.spec.ts",
+    "API-ACCOUNT-ORGANIZATION-LIFECYCLE-023": "specs/account/organization-closing.spec.ts",
+    "API-ACCOUNT-ORGANIZATION-LIFECYCLE-029": "specs/account/organization-lifecycle.spec.ts",
+    "API-ACCOUNT-ORGANIZATION-LIFECYCLE-031": "specs/account/organization-lifecycle.spec.ts",
+    "API-ACCOUNT-ORGANIZATION-LIFECYCLE-034": "specs/account/organization-closing.spec.ts",
+    "API-ACCOUNT-ORGANIZATION-LIFECYCLE-036": "specs/account/organization-lifecycle.spec.ts",
+    "API-ACCOUNT-ORGANIZATION-LIFECYCLE-038": "specs/account/organization-lifecycle.spec.ts",
+    "API-ACCOUNT-ORGANIZATION-LIFECYCLE-039": "specs/account/organization-lifecycle.spec.ts",
+    "API-AUTH-DEVICE-AUTHORIZATION-024": "specs/authentication/device-authorization.spec.ts",
+    "API-AUTH-SCOPED-API-KEYS-030": "specs/authentication/scoped-api-keys.spec.ts",
+    "API-AUTH-SCOPED-API-KEYS-031": "specs/authentication/scoped-api-keys.spec.ts",
+    "API-AUTH-TENANT-ORGANIZATIONS-004": "specs/authentication/tenant-organizations.spec.ts",
+    "API-AUTH-TENANT-ORGANIZATIONS-014": "specs/authentication/tenant-organizations.spec.ts",
+    "APP-AI-RAG-SQLITE-VEC-007": "specs/ai/rag/sqlite-vector-acceleration.spec.ts",
+    "APP-AUTH-OAUTH-SERVER-086": "specs/authentication/oauth-server/consent-screen.spec.ts",
+    "APP-AUTH-OAUTH-SERVER-090": "specs/authentication/oauth-server/consent-screen.spec.ts",
+    "APP-AUTOMATION-ACTION-BROWSER-SESSION-013": "specs/automations/actions/browser/session.spec.ts",
+    "APP-AUTOMATIONS-INSTANCE-005": "specs/automations/instance-automations.spec.ts",
+    "APP-AUTOMATIONS-INSTANCE-015": "specs/automations/instance-automations.spec.ts",
+    "APP-AUTOMATIONS-INSTANCE-021": "specs/automations/instance-automations.spec.ts",
+    "APP-AUTOMATIONS-INSTANCE-025": "specs/automations/instance-automations.spec.ts",
+    "APP-AUTOMATIONS-INSTANCE-026": "specs/automations/instance-automations.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-013": "specs/tables/permissions/organization-people.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-014": "specs/tables/permissions/organization-people.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-015": "specs/tables/permissions/organization-people.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-016": "specs/tables/permissions/organization-people.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-019": "specs/tables/permissions/organization-key.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-020": "specs/tables/permissions/organization-key.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-030": "specs/tables/permissions/organization-key.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-036": "specs/tables/permissions/organization-people.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-037": "specs/tables/permissions/organization-people.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-038": "specs/tables/permissions/organization-people.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-044": "specs/tables/permissions/organization-key.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-046": "specs/tables/permissions/organization-key.spec.ts",
+    "APP-TABLES-ORGANIZATION-DOOR-048": "specs/tables/permissions/organization-key.spec.ts",
+    "APP-TABLES-ORGANIZATION-ISOLATION-021": "specs/tables/permissions/organization-staff.spec.ts",
+    "APP-TABLES-ORGANIZATION-ISOLATION-023": "specs/tables/permissions/organization-staff.spec.ts",
+    "APP-TABLES-ORGANIZATION-ISOLATION-048": "specs/tables/permissions/organization-staff.spec.ts",
+    "APP-TABLES-ORGANIZATION-ISOLATION-049": "specs/tables/permissions/organization-staff.spec.ts",
+    "APP-TABLES-ORGANIZATION-ISOLATION-050": "specs/tables/permissions/organization-staff.spec.ts",
+    "APP-TABLES-ORGANIZATION-ISOLATION-058": "specs/tables/permissions/organization-staff.spec.ts",
+    "CLI-SEED-SAMPLE-011": "specs/cli/seeding-data/remove-sample-records.spec.ts"
+  }
+}

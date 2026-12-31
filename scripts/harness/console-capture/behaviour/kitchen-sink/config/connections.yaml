@@ -1,0 +1,35 @@
+# Two OAuth connections against a mock provider whose address comes from the
+# environment. Both are per-user (`scope: user`), so each person connects their
+# own account.
+#
+# `expired-mock` is named for the expired-token state the Connections page and
+# the Welcome page's "tokens expired" cell can show. The engine no longer seeds
+# tokens on sign-up (the E2E harness does, for specs only), so in a capture it
+# holds no token unless the capture harness writes one.
+- name: crm-mock
+  label: Mock CRM
+  type: oauth2
+  props:
+    clientId: $env.KS_OAUTH_CLIENT_ID
+    clientSecret: $env.KS_OAUTH_CLIENT_SECRET
+    authorizationUrl: $env.KS_OAUTH_BASE_URL/oauth/authorize
+    tokenUrl: $env.KS_OAUTH_BASE_URL/oauth/token
+    scopes: [read]
+    scope: user
+  # One callable operation, so the `connection` action family has something
+  # to call (config/automations/action-families.yaml).
+  baseUrl: $env.KS_OAUTH_BASE_URL/api
+  operations:
+    - name: list-contacts
+      method: GET
+      path: /contacts
+- name: expired-mock
+  label: Mock CRM (expired)
+  type: oauth2
+  props:
+    clientId: $env.KS_OAUTH_CLIENT_ID
+    clientSecret: $env.KS_OAUTH_CLIENT_SECRET
+    authorizationUrl: $env.KS_OAUTH_BASE_URL/oauth/authorize
+    tokenUrl: $env.KS_OAUTH_BASE_URL/oauth/token
+    scopes: [read]
+    scope: user

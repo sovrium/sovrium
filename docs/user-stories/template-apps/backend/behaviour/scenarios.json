@@ -1,0 +1,37 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "provider": "mistral",
+  "fetchedOn": "2026-09-23",
+  "files": [
+    {
+      "file": "openapi.yaml",
+      "url": "https://docs.mistral.ai/openapi.yaml",
+      "sha256": "fa73befe1c61e1bf4847c532e6375612ae5c7a4a83f96db4a1087ee0115db8b7",
+      "bytes": 1180929
+    }
+  ],
+  "licence": [],
+  "retrieval": "fetched-at-build",
+  "licenceNote": "No licence found for this description (2026-12-18): it is fetched at build from its URL and never committed; only the generated set is."
+}

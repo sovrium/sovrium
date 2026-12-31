@@ -1,0 +1,50 @@
+# Timber merchants. Members read them; the office team writes them.
+id: 5
+name: suppliers
+label: $t:table.suppliers.one
+labelPlural: $t:table.suppliers.many
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: contact
+    label: Contact
+    type: single-line-text
+  - id: 3
+    name: email
+    label: Email
+    type: email
+  - id: 4
+    name: wood_species
+    label: Wood species
+    type: multi-select
+    options:
+      - Chêne
+      - Frêne
+      - Noyer
+      - Hêtre
+      - Ipé
+      - Douglas
+  - id: 5
+    name: lead_time_days
+    label: Lead time, days
+    type: integer
+  - id: 6
+    name: price_list
+    label: Price list
+    type: single-attachment
+    bucket: quote-documents
+
+views:
+  - id: all_suppliers
+    name: All suppliers
+    isDefault: true
+
+permissions:
+  read: [admin, member, viewer]
+  create: [admin, 'group:bureau']
+  update: [admin, 'group:bureau']
+  delete: [admin]

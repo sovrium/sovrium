@@ -1,0 +1,25 @@
+# One invoice in a short list: its number or “Draft”, what it is, where it
+# stands and its total.
+name: invoice-row
+type: container
+render: transparent
+props: { className: flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm }
+children:
+  - type: link
+    content: $record.number
+    visibility: { record: { field: number, isNotEmpty: true } }
+    props:
+      href: /invoices/$record.id
+      className: font-medium text-foreground underline-offset-4 hover:underline
+  - type: link
+    content: '$t:invoice.open-draft'
+    visibility: { record: { field: number, isEmpty: true } }
+    props:
+      href: /invoices/$record.id
+      className: font-medium text-foreground underline-offset-4 hover:underline
+  - component: invoice-standing
+  - type: text
+    element: span
+    props: { className: min-w-0 text-muted-foreground }
+    content: $record.subject
+  - { type: record-field, props: { field: total, className: ml-auto text-sm tabular-nums } }

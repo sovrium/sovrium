@@ -1,0 +1,57 @@
+# “Invoice a deposit” on an accepted quote: a draft invoice for the share agreed
+# on the quote, with one line for each rate of tax, so each rate keeps its part.
+name: invoice-deposit
+label: Invoice a deposit
+description: From an accepted quote, prepare a draft invoice for the deposit agreed.
+enabled: true
+trigger:
+  type: manual
+  label: Invoice a deposit
+  requiredRole: member
+actions:
+  - name: quote
+    type: record
+    operator: read
+    props: { table: quotes, id: '{{trigger.input.recordId}}' }
+  - name: draft
+    type: record
+    operator: create
+    props:
+      table: invoices
+      data:
+        client: '{{quote.record.client}}'
+        quote: '{{trigger.input.recordId}}'
+        subject: '{{quote.record.subject}}'
+        kind: deposit
+  - name: lines
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        quote: '{{quote.record}}'
+        invoice: '{{draft.result.id}}'
+        language: '{{trigger.user.language}}'
+      code: |
+        async function execute(context) {
+          const { quote, invoice, language } = context.inputData
+          const french = String(language ?? '').startsWith('fr')
+          const percent = Number(quote.deposit_percent ?? 0)
+          const share = String(percent).replace('.', french ? ',' : '.')
+          const rates = [['20', quote.base_20], ['10', quote.base_10], ['5.5', quote.base_5_5], ['0', quote.base_0]]
+          return {
+            items: rates
+              .filter(([, base]) => Number(base) !== 0)
+              .map(([rate, base]) => ({
+                invoice,
+                label: french ? `Acompte de ${share} %` : `Deposit of ${share}%`,
+                description: quote.subject,
+                quantity: 1,
+                price: Math.round(Number(base) * percent) / 100,
+                vat_rate: rate,
+              })),
+          }
+        }
+  - name: writeLines
+    type: record
+    operator: batchCreate
+    props: { table: invoice_lines, items: '{{lines.result.items}}' }

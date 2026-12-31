@@ -1,0 +1,4 @@
+{
+  "$comment": "Canonical JSON Single Definition (scripts/drift/check-canonical-json-definition.ts): the files outside src/domain/kernel/format/canonical-json.ts that may define canonicalJson (ADR-072). Empty: no other file does. Drain-only: --update-baseline removes a row once its file no longer defines the name, and adds none.",
+  "rows": []
+}

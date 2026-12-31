@@ -1,0 +1,13 @@
+# One equipment request opened in place: who asked, the item and the answers
+# that followed from it, the quote, then the decision. A manager writes the
+# reason for a decline here and saves. `?record=<id>` opens it directly.
+type: sheet
+id: equipment_responses-record
+drawerSide: right
+drawerSize: md
+# Named by who asked, never by the first text of the record (the cover's
+# name, on a time-off request).
+props:
+  title: Equipment asked by $record.requester
+dataSource:
+  table: equipment_responses

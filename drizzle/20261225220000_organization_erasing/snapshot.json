@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ae609691-4806-407f-bbef-a73be2b0f515",
+  "prevIds": [
+    "f8927e55-221d-4f50-85a9-6066c553a0a3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "organization",
+        "erasing_since"
+      ],
+      "writes": [
+        "s|col|auth.organization.erasing_since",
+        "n|col|auth.organization.erasing_since",
+        "e|col|auth.organization.erasing_since"
+      ],
+      "reads": [
+        "n|tbl|auth.organization",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "organization",
+        "name": "erasing_since",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

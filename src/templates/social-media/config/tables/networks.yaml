@@ -1,0 +1,52 @@
+# Where you publish, by the names you give. The app is connected to none of them:
+# it keeps the address of your own page there, to open it, and the longest text
+# that page takes, to tell you when a text is too long.
+id: 1
+name: networks
+label: '$t:networks.one'
+labelPlural: '$t:networks.many'
+fields:
+  - id: 1
+    name: name
+    label: '$t:field.name'
+    type: single-line-text
+    required: true
+    unique: true
+  - { id: 2, name: address, label: '$t:field.network-address', type: url }
+  - { id: 3, name: longest_text, label: '$t:field.longest-text', type: integer, min: 1 }
+  - { id: 4, name: notes, label: '$t:field.notes', type: long-text }
+  - id: 5
+    name: versions
+    label: '$t:versions.many'
+    type: relationship
+    relatedTable: versions
+    relationType: one-to-many
+    foreignKey: network
+  - {
+      id: 6,
+      name: post_count,
+      label: '$t:field.post-count',
+      type: count,
+      relationshipField: versions,
+    }
+
+views:
+  - id: all_networks
+    name: All networks
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+
+rules:
+  # A network with posts keeps its history: rename it rather than delete it.
+  - name: network-with-posts-kept
+    kind: lock
+    when: { field: post_count, operator: neq, value: 0 }
+    blocks: [delete]
+    message: '$t:rule.network-kept'
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

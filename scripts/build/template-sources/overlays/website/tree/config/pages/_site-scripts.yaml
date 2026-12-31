@@ -1,0 +1,9 @@
+# The studio's own script, run on every public page (each page names this
+# file under `scripts`). Put a small piece of the site's own behaviour here;
+# this one keeps the footer's copyright year current, so it never reads last
+# year in January.
+inlineScripts:
+  - position: body-end
+    code: |
+      var year = document.getElementById('site-year')
+      if (year) year.textContent = '© ' + new Date().getFullYear() + ' Kestrel & Finch'

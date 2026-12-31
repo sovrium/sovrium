@@ -1,0 +1,49 @@
+# Sign-in for the staff, closed to strangers.
+#
+# Every form here is internal: a request names the person who asked, so it
+# can only be filled in once signed in. Nobody signs themselves up: the first
+# administrator comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the
+# first start (see `.env.example`), and everyone else is added by an admin
+# with `sovrium admin create <email>`.
+#
+# Three roles for people (and a `feed` role, below, for the account Excel's
+# workbook reads as):
+# - a `member` fills in the forms and reads their own requests only;
+# - a `reviewer` (someone in HR, say) reads every response of every form and
+#   the shared summaries, decides nothing, and still files their own
+#   requests;
+# - an `admin` (a manager) reads every request, approves or declines it, and
+#   may delete one.
+# Each table's `permissions` block says which is which, so a new table
+# states its own rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# lands here rather than on a page this app does not serve.
+loginPage: /sign-in
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+  # "Sign in with Microsoft", for a company whose staff already have work
+  # accounts. Register the app in your Microsoft Entra admin centre, with
+  # <BASE_URL>/api/auth/callback/microsoft as its redirect address, and set
+  # MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET (see `.env.example`).
+  # Sign-up stays closed: a work account signs in only once an admin has
+  # added that address.
+  - type: oauth
+    providers: [microsoft]
+roles:
+  - name: reviewer
+    description: Reads every response and the shared summaries; decides no request.
+    level: 50
+  # Not a person: the role of the account the time-off workbook's feed reads
+  # as. It reads every time-off request (the workbook's rows) and nothing a
+  # member could not read, and files nothing.
+  - name: feed
+    description: The time-off workbook's feed. Reads the time-off requests; files nothing.
+    level: 5
+# Anyone may turn on a second step at sign-in, a code from an authenticator
+# app, from their own account; backup codes cover a lost phone.
+twoFactor:
+  issuer: Meridian Desk
+  backupCodes: true

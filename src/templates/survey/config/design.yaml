@@ -1,0 +1,95 @@
+# The design system of this app.
+#
+# `baseline: extend` keeps Sovrium's built-in design system, shadcn/ui's
+# neutral palette with the Geist faces, and changes only what is declared
+# here.
+#
+# A form is read by someone outside the team, often on a phone, so the app
+# runs at the cozy density: controls a thumb can hit, text a stranger reads
+# without leaning in. The accent stays the platform's own until you give the
+# app one here.
+baseline: extend
+
+# Follow the operating system's light or dark preference.
+colorScheme: system
+
+# Headings are set in Inter, Northlight's own face; running text stays in
+# Geist. Inter is served from the app's public folder (public/fonts/), never
+# from a font service, which would learn the address of every respondent.
+typeScale:
+  families:
+    title:
+      family: Inter
+      fallback: 'Geist, system-ui, sans-serif'
+      url: /fonts/inter.css
+
+# The bars of the Summary's charts. The neutral palette's first chart colour
+# is a pale grey that a bar on a white card does not tell apart from the card
+# (under the 3:1 a chart needs to be read); the mid grey here is 4.7:1 on
+# white. The dark scheme keeps the light grey, which already stands out on a
+# dark card.
+colors:
+  chart-1: '#737373'
+darkColors:
+  chart-1: '#d4d4d4'
+
+# A coloured option is an outlined chip with a dot of its colour, so a column
+# of answers stays quiet and only the dot tells them apart.
+badgeForm: outline-dot
+
+# The three steps are the platform's own values, written out so one number can
+# be tuned without restating the rest.
+density:
+  default: cozy
+  steps:
+    compact: { rowY: 5px, controlH: 36px, buttonH: 28px, gap: 7px, text: 11px }
+    cozy: { rowY: 8px, controlH: 40px, buttonH: 32px, gap: 10px, text: 13px }
+    roomy: { rowY: 14px, controlH: 44px, buttonH: 36px, gap: 16px, text: 14px }
+
+# Which pages speak to whom. The sign-in page and every form are read by
+# people outside the team, once; everything else is the team's working space.
+# A form added later, by hand or by `sovrium import`, answers under /forms/
+# and is covered by the second line; its responses page falls under
+# "everything else". Neither needs a new line here.
+zones:
+  - pattern: /sign-in
+    zone: public
+    voice:
+      avoid:
+        - No table, field or response vocabulary on a page a visitor reads once.
+  - pattern: /study
+    zone: public
+    voice:
+      prefer:
+        - Say who asks and what happens to the answers, before asking anything.
+  - pattern: /privacy
+    zone: public
+  - pattern: /two-step
+    zone: public
+  - pattern: /forms/*
+    zone: public
+    voice:
+      prefer:
+        - Ask one plain question at a time, in the words the respondent would use.
+      avoid:
+        - No table, field or response vocabulary in a question.
+  - pattern: everything else
+    zone: product
+
+# How the app speaks. Nothing reads these at runtime; they are the brief
+# anyone writing a question, a label, an empty state or an error follows.
+voice:
+  personality:
+    - plain
+    - warm
+  pronoun: you
+  prefer:
+    - 'Lead a button with its verb: Start, Next, Export CSV.'
+    - Every empty state says what the page will hold, then the one action that fills it.
+  avoid:
+    - No exclamation marks.
+    - No jargon the reader did not choose.
+  tone:
+    empty: Say what this page will hold once people answer, and how to share the form.
+    error: Name the answer that is missing or wrong, and how to fix it.
+    destructive: Name the response and say that it does not come back.

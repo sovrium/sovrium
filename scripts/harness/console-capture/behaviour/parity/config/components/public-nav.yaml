@@ -1,0 +1,11 @@
+# The public site's top navigation.
+name: public-nav
+type: menubar
+menus:
+  - label: Réalisations
+    items:
+      - { label: Cuisines }
+      - { label: Escaliers }
+  - label: Devis
+    items:
+      - { label: Demander un devis }

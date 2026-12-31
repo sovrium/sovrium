@@ -1,0 +1,29 @@
+# Admins only. A member who opens it gets the not-found page, as with any
+# resource they may not see.
+name: admin-only
+path: /operators
+meta:
+  title: $t:adminOnly.title
+access:
+  require:
+    - admin
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-5xl flex-col gap-6 px-5 py-10
+    children:
+      - type: text
+        element: h1
+        props:
+          className: text-2xl font-semibold
+        content: $t:adminOnly.title
+      - type: table
+        dataSource:
+          table: audit
+        columns:
+          - field: ref
+          - field: subject
+          - field: about
+          - field: created_by
+          - field: created_at

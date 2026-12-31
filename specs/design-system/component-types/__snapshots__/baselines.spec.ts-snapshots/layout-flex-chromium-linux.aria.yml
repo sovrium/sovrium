@@ -1,0 +1,6 @@
+- group:
+  - heading "flex" [level=2]
+  - group:
+    - group: A
+    - group: B
+    - group: C

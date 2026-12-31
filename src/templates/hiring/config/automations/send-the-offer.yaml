@@ -1,0 +1,54 @@
+# When a candidate reaches Offer, she is emailed the link to answer it. The
+# email is one row of candidate_links, created just before it is sent: the
+# link carries that row's id, a random key the server draws, and nothing else.
+# Her answer is linked to her, and moves her on, by that key (see
+# link-the-offer-answer.yaml). With no mail server configured (SMTP_HOST unset)
+# the email is written to the server log instead of being sent.
+name: send-the-offer
+label: Offer — email the candidate her link
+description: Email the offer form to a candidate when she reaches Offer.
+enabled: true
+trigger:
+  type: record
+  table: candidates
+  events:
+    - update
+  watchFields:
+    - stage
+actions:
+  - name: onlyAtOffer
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.stage}}'
+            operator: equals
+            value: Offer
+      onFalse: stop
+  - name: candidate
+    type: record
+    operator: read
+    props: { table: candidates, id: '{{trigger.data.record.id}}' }
+  - name: offerLink
+    type: record
+    operator: create
+    props:
+      table: candidate_links
+      data:
+        candidate: '{{trigger.data.record.id}}'
+        form: offer-acceptance
+        sent_at: '{{now}}'
+  - name: emailCandidate
+    type: email
+    operator: send
+    props:
+      from: 'Harbor & Co hiring <hiring@harborandco.example>'
+      to: '{{steps.candidate.record.email}}'
+      subject: Your offer from Harbor & Co
+      body: |
+        <p>Hello {{steps.candidate.record.full_name}},</p>
+        <p>We would like you to join Harbor &amp; Co as {{steps.candidate.record.role}}.
+        Tell us whether you accept, and if you do, when you can start:</p>
+        <p><a href="$env.BASE_URL/forms/offer-acceptance?token={{offerLink.result.id}}">$env.BASE_URL/forms/offer-acceptance?token={{offerLink.result.id}}</a></p>
+        <p>The Harbor &amp; Co hiring team</p>

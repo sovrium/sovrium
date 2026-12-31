@@ -1,0 +1,95 @@
+# Seven orders over the last three months, dated relative to the day you seed:
+# two shipped, three paid and still to ship (one of them past its delivery day),
+# one refunded and one cancelled. Alder & Pine Studio has two, a month apart, so
+# its spend by month has something to compare. AP-1042, six days old, is the
+# order the demo files a refund on.
+records:
+  - key: ap1024
+    fields:
+      reference: AP-1024
+      customer: '@customers.ember'
+      total: 1180.00
+      cost: 700.00
+      status: Refunded
+      placed_at: '{{today-63d 11:10}}'
+      white_glove: false
+      pieces: 5
+      dispatched_on: '{{today-62d}}'
+      delivery_date: '{{today-60d}}'
+  - key: ap1030
+    fields:
+      reference: AP-1030
+      customer: '@customers.birchline'
+      total: 690.00
+      cost: 420.00
+      status: Cancelled
+      placed_at: '{{today-20d 17:20}}'
+      white_glove: false
+      pieces: 2
+      dispatched_on: '{{today-19d}}'
+      delivery_date: '{{today-17d}}'
+  - key: ap1032
+    fields:
+      reference: AP-1032
+      customer: '@customers.alder'
+      total: 980.00
+      cost: 590.00
+      status: Shipped
+      placed_at: '{{today-31d 10:55}}'
+      pieces: 7
+      white_glove: true
+      dispatched_on: '{{today-30d}}'
+      delivery_date: '{{today-28d}}'
+      tracking_number: 'CX172408FR'
+  - key: ap1042
+    fields:
+      reference: AP-1042
+      customer: '@customers.alder'
+      total: 1290.00
+      cost: 770.00
+      status: Shipped
+      placed_at: '{{today-6d 15:20}}'
+      white_glove: false
+      pieces: 7
+      dispatched_on: '{{today-5d}}'
+      delivery_date: '{{today-3d}}'
+      tracking_number: 'CX251598FR'
+      line_items:
+        - { sku: OAK-TBL-180, name: Oak dining table 180, quantity: 1 }
+        - { sku: OAK-CHR-01, name: Oak chair, quantity: 6 }
+  - key: ap1044
+    fields:
+      reference: AP-1044
+      customer: '@customers.dune'
+      total: 1780.00
+      cost: 1070.00
+      status: Paid
+      placed_at: '{{today-4d 11:25}}'
+      pieces: 1
+      white_glove: true
+      dispatched_on: '{{today-3d}}'
+      delivery_date: '{{today-1d}}'
+  - key: ap1047
+    fields:
+      reference: AP-1047
+      customer: '@customers.cobalt'
+      total: 1050.00
+      cost: 630.00
+      status: Paid
+      placed_at: '{{today-1d 10:05}}'
+      pieces: 4
+      white_glove: true
+      dispatched_on: '{{today}}'
+      delivery_date: '{{today+2d}}'
+  - key: ap1049
+    fields:
+      reference: AP-1049
+      customer: '@customers.fjord'
+      total: 2460.00
+      cost: 1480.00
+      status: Paid
+      placed_at: '{{today 08:45}}'
+      white_glove: false
+      pieces: 9
+      dispatched_on: '{{today+1d}}'
+      delivery_date: '{{today+3d}}'

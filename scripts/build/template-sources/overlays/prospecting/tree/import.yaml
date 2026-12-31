@@ -1,0 +1,186 @@
+# The other names your lists, columns and choices may have in the file you bring
+# in, in English and in French. It is what puts a column called "Surname" in
+# Last name, and a line marked "Bounced" in the right state.
+#
+# Add your own words to it. Capitals, accents, spaces and punctuation do not
+# matter, but the whole name has to match. The names this app already shows
+# always match, in both languages, so they are not repeated here.
+#
+# None of your data is ever written here.
+words:
+  companies:
+    names:
+      [
+        account,
+        accounts,
+        organization,
+        organizations,
+        organisation,
+        société,
+        sociétés,
+        compte,
+        comptes,
+      ]
+    fields:
+      name:
+        [
+          company name,
+          account name,
+          organization name,
+          organisation name,
+          nom de l'entreprise,
+          nom de la société,
+          raison sociale,
+        ]
+      website: [domain, url, web, site, site internet, domaine]
+      sector: [industry, business type, secteur, secteur d'activité]
+      place: [city, location, commune, localité]
+      notes: [comments, description, commentaires, remarques]
+  contacts:
+    names:
+      [
+        contact,
+        contacts,
+        lead,
+        leads,
+        prospect,
+        prospects,
+        recipients,
+        audience,
+        destinataires,
+        piste,
+        pistes,
+      ]
+    fields:
+      first_name: [firstname, given name, forename]
+      last_name: [lastname, surname, family name, nom de famille]
+      email:
+        [email address, e-mail address, mail, work email, adresse e-mail, courriel, adresse mail]
+      phone: [phone number, mobile, telephone, mobile phone, tél, portable, numéro de téléphone]
+      company:
+        [
+          company name,
+          organization,
+          organisation,
+          account,
+          employer,
+          société,
+          nom de l'entreprise,
+          organisme,
+        ]
+      role: [job title, title, position, job, poste, fonction, rôle, titre]
+      profile_address:
+        [
+          profile,
+          profile url,
+          profile link,
+          public profile,
+          link,
+          url,
+          profil,
+          lien du profil,
+          lien,
+        ]
+      found_in: [source, origin, lead source, provenance, origine, canal]
+      found_in_words: [source detail, source details, how we met, détail de la source]
+      personal_line:
+        [
+          icebreaker,
+          intro line,
+          custom line,
+          personalization,
+          phrase d'accroche,
+          accroche,
+          personnalisation,
+        ]
+      state: [status, lead status, stage, statut, étape]
+      known_since:
+        [
+          created,
+          created at,
+          created on,
+          added,
+          added at,
+          date added,
+          import date,
+          créé le,
+          date d'ajout,
+          ajouté le,
+        ]
+      last_heard_on: [last reply, last replied, last answer, replied at, dernière réponse]
+      last_written_on:
+        [
+          last contacted,
+          last contacted at,
+          last sent,
+          last email sent,
+          dernier envoi,
+          dernier contact,
+        ]
+      write_again_on: [follow up on, next contact, relancer le, à relancer le]
+      refused:
+        [
+          do not contact,
+          unsubscribed,
+          opted out,
+          opt out,
+          blacklisted,
+          désabonné,
+          désinscrit,
+          opposition,
+        ]
+      notes: [comments, comment, description, commentaires, commentaire, remarques]
+    choices:
+      found_in:
+        Met in person: [meeting, in person, networking, rendez-vous]
+        Referral: [word of mouth, introduction, recommended, bouche à oreille, recommandé]
+        Their website: [website, web, company website, site, site internet]
+        Event: [fair, trade show, conference, salon, foire, conférence]
+        Directory: [database, list, base, fichier, liste]
+        They wrote first: [inbound, contact form, form, formulaire, demande entrante]
+      state:
+        To contact: [new, not contacted, to do, open, nouveau, à faire, non contacté]
+        In progress: [contacted, in sequence, active, running, sent, contacté, actif, envoyé]
+        Answered: [replied, responded, réponse]
+        Interested: [qualified, positive, meeting booked, hot, intéressé, qualifié, chaud]
+        Later: [not now, postponed, follow up later, pas maintenant, reporté]
+        Not interested:
+          [lost, unqualified, negative, refused, unsubscribed, pas intéressé, perdu, refus]
+  do_not_contact:
+    names:
+      [
+        unsubscribes,
+        unsubscribed,
+        blocklist,
+        blacklist,
+        exclusions,
+        exclusion list,
+        suppression list,
+        opt outs,
+        désabonnés,
+        désinscrits,
+        liste noire,
+        liste d'exclusion,
+      ]
+    fields:
+      address:
+        [email, email address, domain, mail, value, adresse e-mail, courriel, domaine, valeur]
+      asked_on:
+        [
+          date,
+          created at,
+          unsubscribed at,
+          unsubscribed on,
+          date added,
+          added at,
+          date d'ajout,
+          désabonné le,
+        ]
+      who_asked: [name, contact, full name, nom, nom complet, personne]
+      how: [source, origin, origine, canal]
+      note: [reason, comment, comments, raison, motif, commentaire]
+  closed_days:
+    names: [holidays, holiday, days off, congés, jours fériés]
+    fields:
+      day: [date, jour]
+      name: [name, label, nom, libellé]

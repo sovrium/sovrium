@@ -1,0 +1,158 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bun run typecheck)",
+      "Bash(bun run lint)",
+      "Bash(bun run license)",
+      "Bash(bun run scripts/dev/add-license-headers.ts)",
+      "Bash(git status *)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git show *)",
+      "Bash(git merge-base *)",
+      "Bash(git rev-parse *)",
+      "Bash(git branch)",
+      "Bash(git branch --show-current)",
+      "Bash(git branch -a)",
+      "Bash(git branch -v)",
+      "Bash(git branch -vv)",
+      "Bash(git worktree list)",
+      "Bash(git worktree list --porcelain)",
+      "Bash(bun run ids:next *)",
+      "Bash(bun run worktree list)",
+      "Bash(bun run integrate:lanes status)",
+      "Bash(bun run integrate:lanes status --dry-run)",
+      "Bash(bun run gates:lane --plan *)",
+      "Bash(bun run scripts/quality/check-drift.ts)",
+      "Bash(bun run scripts/drift/check-layout.ts)",
+      "Bash(bun run scripts/drift/check-layout.ts --explain *)",
+      "Bash(bun run scripts/drift/check-instruction-budget.ts)",
+      "Bash(bun run scripts/release/analyze-commits.ts --dry-run)"
+    ],
+    "deny": [
+      "Bash(git stash)",
+      "Bash(git stash:*)",
+      "Bash(git reset --hard)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(git checkout -- .)",
+      "Bash(git checkout .)",
+      "Bash(git restore .)",
+      "Bash(git add -A)",
+      "Bash(git add -A:*)",
+      "Bash(git add --all)",
+      "Bash(git add --all:*)",
+      "Bash(git add .)",
+      "Bash(pkill:*)",
+      "Bash(killall:*)"
+    ],
+    "ask": [
+      "Bash(git * --output*)"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/enforce-worktree-isolation.ts\" || true",
+            "timeout": 5,
+            "statusMessage": "Checking worktree isolation"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/enforce-bash-worktree-isolation.ts\"",
+            "timeout": 5,
+            "statusMessage": "Checking worktree isolation"
+          },
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/enforce-e2e-scope.ts\"",
+            "timeout": 5,
+            "statusMessage": "Checking E2E scope"
+          },
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/enforce-no-wait-loop.ts\"",
+            "timeout": 5,
+            "statusMessage": "Checking for wait loops"
+          },
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/enforce-commit-classification.ts\"",
+            "timeout": 10,
+            "statusMessage": "Checking commit classification"
+          },
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/enforce-contributor-role.ts\"",
+            "timeout": 10,
+            "statusMessage": "Checking contributor role"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/bridge-worktree-rules.ts\" || true",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/add-license-header.ts\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/subagent-context.ts\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/notify-attention.ts\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "outputStyle": "Learning",
+  "claudeMdExcludes": [
+    "**/vendor/**/CLAUDE.md",
+    "**/vendor/**/.claude/rules/**"
+  ],
+  "enabledPlugins": {
+    "humanizer@humanizer": true
+  }
+}

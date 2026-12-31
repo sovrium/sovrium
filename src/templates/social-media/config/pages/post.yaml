@@ -1,0 +1,330 @@
+# One post: its words, its pictures, the five questions asked before a day, and
+# each network with a version of its own.
+name: post
+path: /posts/:id
+access: { require: [admin, member], redirectTo: /sign-in }
+dataSource: { table: posts, mode: single, param: id }
+meta:
+  title: $record.title · Marrowfern
+  description: '$t:posts.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.title }
+    slots:
+      before:
+        - type: link
+          content: '$t:posts.many'
+          props: { href: /posts, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      - type: container
+        props: { className: flex flex-wrap items-center gap-x-4 gap-y-3 }
+        children:
+          - { type: record-field, props: { field: state, className: text-sm font-semibold } }
+          - type: record-field
+            visibility: { record: { field: planned_for, isNotEmpty: true } }
+            props: { field: planned_for, className: text-sm text-muted-foreground }
+            format: datetime
+          # What can be done with it, by its state. The way forward comes first.
+          - type: container
+            props: { className: 'flex flex-wrap items-center gap-2 empty:hidden' }
+            children:
+              - type: button
+                content: '$t:action.make-draft'
+                size: sm
+                visibility: { record: { field: state, eq: Idea } }
+                action:
+                  type: crud
+                  operation: update
+                  table: posts
+                  data: { state: Draft }
+                  onSuccess: { toast: { variant: success, message: '$t:toast.draft' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+              # Off, with the reason, while something is missing.
+              - type: button
+                content: '$t:action.plan'
+                size: sm
+                visibility: { record: { field: state, in: [Draft, On hold, Cancelled] } }
+                disabledWhen: { field: missing, isNotEmpty: true }
+                disabledReason: '$t:post.not-yet'
+                props: { className: 'aria-disabled:opacity-50' }
+                action:
+                  type: crud
+                  operation: update
+                  table: posts
+                  data: { state: Planned }
+                  onSuccess: { toast: { variant: success, message: '$t:toast.planned' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+              - type: button
+                content: '$t:action.hold'
+                size: sm
+                variant: outline
+                visibility: { record: { field: state, eq: Planned } }
+                action:
+                  type: automation
+                  name: post-hold
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.held' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+              - type: button
+                content: '$t:action.use-again'
+                size: sm
+                variant: outline
+                visibility: { record: { field: state, in: [Published, Cancelled] } }
+                action:
+                  type: automation
+                  name: post-again
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.again' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+              - type: button
+                content: '$t:action.cancel'
+                size: sm
+                variant: ghost
+                visibility: { record: { field: state, in: [Draft, Planned, On hold] } }
+                action:
+                  type: automation
+                  name: post-cancel
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.cancelled' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+      - type: container
+        visibility: { record: { field: state, in: [Idea, Draft, On hold, Cancelled] } }
+        props: { className: contents }
+        children:
+          - component: what-is-missing
+      - type: grid
+        props:
+          className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]'
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-8 }
+            children:
+              - type: container
+                element: section
+                visibility: { record: { field: state, neq: Published } }
+                children:
+                  - type: form
+                    dataSource: { table: posts, mode: single, param: id }
+                    showHeader: false
+                    classes: { parts: { submit: self-start } }
+                    fields:
+                      - { field: title }
+                      - { field: text, control: textarea }
+                      - { field: networks }
+                      - { field: planned_for }
+                      - { field: link }
+                      - { field: theme }
+                      - { field: campaign }
+                      - { field: publisher }
+                      - { field: notes, control: textarea }
+                    action:
+                      type: crud
+                      operation: update
+                      table: posts
+                      submitLabel: '$t:action.save-post'
+                      onSuccess: { toast: { variant: success, message: '$t:toast.saved' } }
+              # Out: what was published stays as it was.
+              - type: container
+                element: section
+                visibility: { record: { field: state, eq: Published } }
+                props: { className: flex flex-col gap-4 }
+                children:
+                  - type: text
+                    element: p
+                    props: { className: max-w-prose text-sm text-muted-foreground }
+                    content: '$t:post.is-out'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: text, isNotEmpty: true } }
+                    props:
+                      className: whitespace-pre-wrap break-words rounded-lg border border-border bg-card p-4 text-sm
+                    content: $record.text
+                  - type: description-list
+                    items:
+                      - {
+                          term: '$t:field.published-on',
+                          detail: $record.published_on,
+                          format: long-date,
+                        }
+                      - { term: '$t:field.networks', field: networks }
+                      - { term: '$t:field.theme', field: theme }
+                      - { term: '$t:field.campaign', field: campaign }
+                      - { term: '$t:field.address-out', field: address }
+                      - { term: '$t:field.notes', field: notes }
+              - type: container
+                element: section
+                props: { aria-labelledby: pictures-title, className: flex flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      { id: pictures-title, className: text-base font-semibold text-foreground }
+                    content: '$t:field.pictures'
+                  - type: container
+                    visibility: { record: { field: state, eq: Published } }
+                    children:
+                      - type: text
+                        element: p
+                        visibility: { record: { field: pictures, isEmpty: true } }
+                        props: { className: text-sm text-muted-foreground }
+                        content: '$t:post.no-picture'
+                      - type: file-preview
+                        visibility: { record: { field: pictures, isNotEmpty: true } }
+                        field: pictures
+                        altField: picture_words
+                        height: 320
+                  - type: form
+                    visibility: { record: { field: state, neq: Published } }
+                    dataSource: { table: posts, mode: single, param: id }
+                    showHeader: false
+                    classes: { parts: { submit: self-start } }
+                    fields:
+                      - { field: pictures }
+                      - { field: picture_words, control: textarea }
+                    action:
+                      type: crud
+                      operation: update
+                      table: posts
+                      submitLabel: '$t:action.save-pictures'
+                      onSuccess: { toast: { variant: success, message: '$t:toast.saved' } }
+          - type: container
+            element: aside
+            props: { className: flex min-w-0 flex-col gap-8 }
+            children:
+              - type: container
+                element: section
+                props: { aria-labelledby: networks-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      { id: networks-title, className: text-base font-semibold text-foreground }
+                    content: '$t:post.each-network'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: state, neq: Published } }
+                    props: { className: text-sm text-muted-foreground }
+                    content: '$t:post.each-network-help'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: state, eq: Published } }
+                    props: { className: text-sm text-muted-foreground }
+                    content: '$t:post.each-network-out'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: networks, isEmpty: true } }
+                    props: { className: text-sm text-foreground }
+                    content: '$t:post.no-network'
+                  - type: list
+                    visibility: { record: { field: networks, isNotEmpty: true } }
+                    dataSource:
+                      table: versions
+                      filter:
+                        - { field: post, operator: eq, value: $record.id }
+                        - { field: state, operator: neq, value: Not used }
+                      sort: [{ field: id, direction: asc }]
+                      limit: 50
+                    onRowClick: { type: navigate, path: /publish/$record.id }
+                    listDisplay: { emptyMessage: '$t:post.networks-soon' }
+                    children:
+                      - type: container
+                        props:
+                          { className: flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm }
+                        children:
+                          - type: record-field
+                            props: { field: network, className: text-sm font-medium }
+                          - type: badge
+                            variant: status
+                            visibility: { record: { field: too_long, eq: 'yes' } }
+                            content: '$t:publish.too-long-short'
+                          - type: record-field
+                            props:
+                              { field: state, className: ml-auto text-sm text-muted-foreground }
+              - type: container
+                element: section
+                visibility: { record: { field: state, notIn: [Published, Idea] } }
+                props: { aria-labelledby: questions-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      { id: questions-title, className: text-base font-semibold text-foreground }
+                    content: '$t:ask.title'
+                  - type: text
+                    element: p
+                    props: { className: text-sm text-muted-foreground }
+                    content: '$t:ask.help'
+                  - type: button
+                    content: '$t:action.none-of-these'
+                    size: sm
+                    variant: outline
+                    props: { className: self-start }
+                    visibility: { record: { field: answered, eq: false } }
+                    action:
+                      type: automation
+                      name: none-of-these
+                      inputData: { recordId: $record.id }
+                      await: true
+                      pendingLabel: '$t:ui.wait'
+                      onSuccess: { toast: { variant: success, message: '$t:toast.answers' } }
+                      onError: { toast: { variant: error, message: '$t:toast.failed' } }
+                  - type: form
+                    dataSource: { table: posts, mode: single, param: id }
+                    showHeader: false
+                    classes: { parts: { submit: self-start } }
+                    sections:
+                      - title: '$t:ask.yes'
+                        fields: [shows_people, is_paid, made_by_others, made_with_ai, gives_price]
+                      - title: '$t:ask.with-yes'
+                        fields: [agreement, offered_by, made_by, price, old_price, offer_ends_on]
+                    fields:
+                      - { field: shows_people }
+                      - { field: is_paid }
+                      - { field: made_by_others }
+                      - { field: made_with_ai }
+                      - { field: gives_price }
+                      - { field: agreement }
+                      - { field: offered_by }
+                      - { field: made_by }
+                      - { field: price }
+                      - { field: old_price }
+                      - { field: offer_ends_on }
+                    action:
+                      type: crud
+                      operation: update
+                      table: posts
+                      submitLabel: '$t:action.save-answers'
+                      onSuccess: { toast: { variant: success, message: '$t:toast.saved' } }
+              - type: link
+                content: '$t:post.the-old-one'
+                visibility: { record: { field: copied_from, isNotEmpty: true } }
+                props:
+                  {
+                    href: /posts/$record.copied_from.raw,
+                    className: text-sm underline underline-offset-4,
+                  }
+      # Last on the page, away from the buttons of every day.
+      - type: container
+        props: { className: border-t border-border pt-4 }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            # Its question is read whole on a phone.
+            props: { className: h-auto min-h-7 max-w-full shrink whitespace-normal }
+            size: sm
+            variant: ghost
+            confirm: { title: '$t:post.delete-title', message: '$t:post.delete-ask' }
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: posts,
+                onSuccess: { type: navigate, navigate: /posts },
+              }

@@ -1,0 +1,203 @@
+{
+  "provider": "Webflow (Designer Extensions API, Variables, code export, Data API)",
+  "version": "@webflow/designer-extension-typings 2.2.2 (npm latest, published 2026-06-26); docs read 2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Webflow as an IMPORT-ONLY migration source: the code-export ZIP (pages, site CSS, variables as CSS custom properties) and the per-Collection CMS CSV, with each fact VERIFIED / PARTIAL / DISPROVED / UNVERIFIED in facts.md; the Designer Extension API kept at low priority; Logic (sunset) and XscpData recorded. export-sample/ holds a sample written for this repository in the shape Webflow exports (a page, a Variables stylesheet, a CMS Collection CSV), about an invented organisation; no file or text in it is Webflow's or another site's.",
+  "sources": [
+    {
+      "url": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz",
+      "what": "The npm tarball of the Designer Extension typings 2.2.2 (MIT), downloaded 2026-10-19."
+    },
+    {
+      "url": "https://developers.webflow.com/designer/llms.txt",
+      "what": "The Designer API reference index and its pages, read 2026-10-19; facts.md cites each by its address, none is kept."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/llms.txt",
+      "what": "The Data API v2 reference index, read 2026-10-19; not kept."
+    },
+    {
+      "url": "https://help.webflow.com/hc/en-us/articles/33961386739347",
+      "what": "Help Center articles, read 2026-10-19; facts.md cites each by its address, none is kept."
+    },
+    {
+      "url": "https://webflow.com/",
+      "what": "Webflow's own published homepage and its CSS, read 2026-10-19 for facts c5, c5b and c7; not kept."
+    }
+  ],
+  "files": [
+    {
+      "path": "export-sample/cms-csv/Example Boat Library - FAQs.csv",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A CMS Collection CSV of an invented library, five items, with the header, system columns and date format facts f4 records.",
+      "bytes": 2759,
+      "sha256": "c432087986bba92e278e145d4c173ef38531e93c258f0c1ad901fb1c6b703e0c"
+    },
+    {
+      "path": "export-sample/site-export/css/lending-a1b2c3.webflow.css",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The invented site's stylesheet: layout classes, gaps on and off a spacing scale, media queries, no Variables.",
+      "bytes": 8212,
+      "sha256": "c90e9da5618d6550ad5bae1d443492431a1d84482144914cc13b180f7de3cf20"
+    },
+    {
+      "path": "export-sample/site-export/css/normalize.css",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A three-rule reset of ours, at the path an export gives normalize.css.",
+      "bytes": 179,
+      "sha256": "405beb2b2d3e6240c4e06018f4489c2e4b8486acc985aa7baadd15aa81f189a7"
+    },
+    {
+      "path": "export-sample/site-export/css/webflow.css",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Five rules of ours for the `w-` classes the page uses, at the path an export gives its shared stylesheet; none of Webflow's file.",
+      "bytes": 432,
+      "sha256": "565191a371e727bbc40c4f8e92d723b1e875926cb7c57055a93c5a5e1b9dba16"
+    },
+    {
+      "path": "export-sample/site-export/index.html",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "One page of an invented boat library in the shape of a code export (facts c2): layout blocks, Text Blocks, images, links, twelve dropdowns.",
+      "bytes": 24191,
+      "sha256": "d29337d33db505976e5fec0ba39c9ed9576f51d366bad7ac702077c46bdf24b4"
+    },
+    {
+      "path": "export-sample/site-export/js/webflow.js",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "One comment, at the path an export gives Webflow's runtime; none of Webflow's script.",
+      "bytes": 101,
+      "sha256": "c4736b08c658cc3d429cd1a0e300cc5935dd77a67fa82bf90a3e55735abbc7ee"
+    },
+    {
+      "path": "export-sample/variables-css/css/boat-library.webflow.css",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A site stylesheet of an invented site declaring 145 Variables as :root custom properties, in the spellings of facts c5.",
+      "bytes": 8277,
+      "sha256": "8f8ec9cd1a862e1e95ee9766d293403557e9aa1b23b02395a565206d91e76ef9"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Every Webflow fact the plan rested on, with a verdict and its source, and the feasibility verdict for tokens, pages via the extension, site-export import and XscpData.",
+      "bytes": 19746,
+      "sha256": "d7349e70e581ca13db984b1e7bf463ec3052d21fb24d09b3ca8368221e5f4cd0"
+    },
+    {
+      "path": "reference/typings/LICENCE.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/LICENCE",
+      "what": "The MIT licence of the typings; .txt suffix added.",
+      "bytes": 1100,
+      "sha256": "53b953e6eb602e01af23721f9ea46115e5807a9b05cc34931d31cb818d74c12d",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    },
+    {
+      "path": "reference/typings/api.d.ts.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/api.d.ts",
+      "what": "The typings file api.d.ts, byte for byte; .txt suffix added so tsconfig never loads its global declarations.",
+      "bytes": 40751,
+      "sha256": "8c7cb053efc8f58b016b7a0aaa71d6f7fe5c0d5ee4f91f335af66a908e910a6e",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    },
+    {
+      "path": "reference/typings/builder-element.d.ts.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/builder-element.d.ts",
+      "what": "The typings file builder-element.d.ts, byte for byte; .txt suffix added so tsconfig never loads its global declarations.",
+      "bytes": 410,
+      "sha256": "bd3123c168c078f467762638f2ad79dfdad411167545f0572c49180d7b066bbd",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    },
+    {
+      "path": "reference/typings/components.d.ts.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/components.d.ts",
+      "what": "The typings file components.d.ts, byte for byte; .txt suffix added so tsconfig never loads its global declarations.",
+      "bytes": 26154,
+      "sha256": "7786190edd20c98b8d84a9f28045c5f07f12d8c1d0cd41bdecc8488cae5f55fe",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    },
+    {
+      "path": "reference/typings/element-presets.d.ts.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/element-presets.d.ts",
+      "what": "The typings file element-presets.d.ts, byte for byte; .txt suffix added so tsconfig never loads its global declarations.",
+      "bytes": 327,
+      "sha256": "0d180b6be3d42dca316e83ec7fc74efe24fbbffe90ea138abaea2286db1dcd78",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    },
+    {
+      "path": "reference/typings/elements-generated.d.ts.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/elements-generated.d.ts",
+      "what": "The typings file elements-generated.d.ts, byte for byte; .txt suffix added so tsconfig never loads its global declarations.",
+      "bytes": 125005,
+      "sha256": "147fdb62fc8456ee7a8f072a55c393dd1e9ceb6371ff805593dd5d2ca4979825",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    },
+    {
+      "path": "reference/typings/package.json",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/package.json",
+      "what": "The package manifest naming the version and licence.",
+      "bytes": 213,
+      "sha256": "5a8585ff83c2d6e4eeb06f46ba2291d9b9b84a9fde0ddfcbeeee3f45174f0264",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    },
+    {
+      "path": "reference/typings/styles.d.ts.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/styles.d.ts",
+      "what": "The typings file styles.d.ts, byte for byte; .txt suffix added so tsconfig never loads its global declarations.",
+      "bytes": 14782,
+      "sha256": "ecccf7aec9ce6c38b625a261a2bf647a22a08b6cf2fc30650b3e6da75ee8ed32",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    },
+    {
+      "path": "reference/typings/variables.d.ts.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@webflow/designer-extension-typings/-/designer-extension-typings-2.2.2.tgz package/variables.d.ts",
+      "what": "The typings file variables.d.ts, byte for byte; .txt suffix added so tsconfig never loads its global declarations.",
+      "bytes": 27045,
+      "sha256": "1884cf211bd1d02612dd85e5cd07431d4f3eafe9dc29494ff1b3070c0bd6536a",
+      "licence": "MIT",
+      "licenceNotice": "reference/typings/LICENCE.txt"
+    }
+  ],
+  "verified": [
+    "Variables (colour, size, percentage, number, font family), collections and modes are creatable through the Designer API; modes apply by breakpoint or manually to a class.",
+    "Element insertion, the DOM-only bulk builder, styles with variable values, custom attributes, components and tree reads are in the typings and reference pages.",
+    "Code export needs a paid Workspace plan and drops CMS, User Accounts, Ecommerce and non-primary locales.",
+    "The Data API v2 has no endpoint that builds an element tree or touches variables.",
+    "CMS Collections export one CSV each; the field types are listed; Logic was sunset on 2025-06-27 and has nothing to export.",
+    "Export folder names css/, js/, images/, fonts/ and the <site-slug>[-<6hex>].webflow.css naming (facts c2), read off real exports, not kept.",
+    "Variables in an export: one :root block, --<group>--<name> and --<collection>---<group>--<name> (no leading underscore in 2025-09; webflow.com 2026 writes --_<collection>---) (c5).",
+    "Custom attributes survive into the export (c4); data-wf-element-id / native-id-path / component-context are absent from exports (c7, DISPROVED).",
+    "A CMS Collection CSV header names fields and system columns, not types (f4, DISPROVED)."
+  ],
+  "unverified": [
+    "How an extension gets a file out to the user (download or clipboard from its iframe).",
+    "XscpData: no Webflow-published source exists; nothing pinned.",
+    "Plan limits on variables and modes.",
+    "Whether a variable mode or a component variant reaches an EXPORT the way it reaches the published CSS (no export read has one).",
+    "Any Webflow export change after 2026-02 (the newest export read); export-sample/ is ours and cannot show one."
+  ],
+  "repull": "Download the new typings tarball from registry.npmjs.org and copy the seven .d.ts files with a .txt suffix plus package.json and LICENCE; Read again each Designer, Data API and Help Center page facts.md cites. Re-check every row of facts.md and add a NEW folder webflow/<typings version>/. export-sample/ is authored: when a fact of section c or f changes, write the new shape into the new folder's sample and regenerate its bytes and sha256."
+}

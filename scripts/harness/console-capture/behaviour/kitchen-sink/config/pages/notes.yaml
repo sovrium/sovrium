@@ -1,0 +1,16 @@
+# A folder of markdown served as pages: `content/notes/<file>.md` is read at
+# `/notes/<file>`. A content-directory page is also what turns on /llms.txt,
+# the plain-text index of the site for language models (see `llms` in
+# app.yaml).
+name: notes
+path: /notes/:path*
+contentDir:
+  directory: content/notes
+  slugFrom: filepath
+  index: welcome
+  sort:
+    field: order
+    direction: asc
+markdown:
+  layout: docs
+components: []

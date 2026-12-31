@@ -1,0 +1,7 @@
+- group:
+  - heading "field" [level=2]
+  - group:
+    - text: Email *
+    - textbox "Email *":
+      - /placeholder: you@example.com
+    - paragraph: We will never share your email address.

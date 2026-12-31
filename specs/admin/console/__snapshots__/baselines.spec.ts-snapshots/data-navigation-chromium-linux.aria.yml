@@ -1,0 +1,19 @@
+- navigation "Console":
+  - button "Data" [expanded]
+  - list:
+    - listitem:
+      - link "Records":
+        - /url: /_admin/records
+      - button "Collapse Records" [expanded]
+      - list:
+        - listitem:
+          - link "Contacts":
+            - /url: /_admin/records/contacts
+        - listitem:
+          - link "Deals":
+            - /url: /_admin/records/deals
+  - button "Audience"
+  - button "People & access"
+  - button "Instance"
+  - button "Developers"
+  - button "Design"

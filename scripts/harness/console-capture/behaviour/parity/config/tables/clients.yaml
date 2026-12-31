@@ -1,0 +1,93 @@
+# The people and organisations the workshop quotes for. The console groups
+# them by type, counts their quotes through the reverse link, and shows the
+# notes and photos columns as a long text and an attachment strip.
+id: 1
+name: clients
+label: $t:table.clients.one
+labelPlural: $t:table.clients.many
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: type
+    label: Type
+    type: single-select
+    options:
+      - Particulier
+      - Professionnel
+      - Collectivité
+    default: Particulier
+  - id: 3
+    name: email
+    label: Email
+    type: email
+  - id: 4
+    name: phone
+    label: Phone
+    type: phone-number
+  - id: 5
+    name: city
+    label: City
+    type: single-line-text
+  - id: 6
+    name: quotes
+    label: Quotes
+    type: relationship
+    relatedTable: quotes
+    relationType: one-to-many
+    reciprocalField: client
+  - id: 7
+    name: quote_count
+    label: Quotes
+    type: count
+    relationshipField: quotes
+  - id: 8
+    name: notes
+    label: Notes
+    type: long-text
+  - id: 9
+    name: photos
+    label: Photos
+    type: multiple-attachments
+    bucket: site-photos
+  - id: 10
+    name: address
+    label: Address
+    type: single-line-text
+
+views:
+  - id: all_clients
+    name: All clients
+    isDefault: true
+    fields: [name, email, phone, city, quote_count, notes, photos]
+    sorts:
+      - field: name
+        direction: asc
+    groupBy:
+      field: type
+      direction: asc
+  - id: professionals
+    name: Professionals
+    filters:
+      field: type
+      operator: equals
+      value: Professionnel
+
+comments:
+  threading: false
+
+# Everyone reads clients, because the public references page lists them:
+# the organisation map's "read by everyone" finding. Viewers and visitors do
+# not read the notes, the field rule the matrix calls out.
+permissions:
+  read: all
+  comment: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - field: notes
+      read: [admin, member]

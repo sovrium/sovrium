@@ -1,0 +1,1 @@
+ALTER TABLE "system"."form_submissions" ADD COLUMN "classification" text;

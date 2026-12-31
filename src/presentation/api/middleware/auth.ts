@@ -1,0 +1,534 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { markApiTimingCaller } from '@/application/ports/contracts/api-timing-caller'
+import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
+import {
+  isOpenToEveryone,
+  SIGNED_OUT_VISITOR_ROLE,
+  toPermissionValue,
+} from '@/domain/models/app/auth/permission-evaluation'
+import { resolveInheritedPermissions } from '@/domain/models/app/auth/permission-evaluator-service'
+import { isSessionBindingValid } from '@/domain/models/app/auth/session-binding-validation'
+import { guestThreadOpens as guestThreadOpensFor } from '@/domain/models/app/tables/comment-rights-service'
+import { logError, logWarning } from '@/infrastructure/logging/logger'
+import { runDomainPromise } from '@/infrastructure/logging/request-effect'
+import { publishSessionReach } from '@/presentation/api/middleware/caller-reach'
+import { adoptBatchedReadSession } from '@/presentation/api/runtime/batched-read-caller'
+import { withKeyScope } from './api-key-scope-gate'
+import { getRequestTrustedClientIp } from './client-ip'
+import { isSelfGatedRead } from './comment-file-read'
+import { isPublicViewRead, matchViewAggregateRead } from './public-view-read'
+import { carriesCredential } from './request-credential'
+import { releaseCallerFacts, resolveRequestSession, type SessionReader } from './stamped-session'
+import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { AdminRoleResolvable, App } from '@/domain/models/app'
+import type { Context, Next } from 'hono'
+
+/**
+ * Minimal Better Auth instance interface
+ *
+ * Typed to the subset of the Better Auth API actually used by the middleware.
+ * Better Auth's full type varies by configuration (plugins, providers)
+ * and uses optional fields (ipAddress?) that conflict with our Session type
+ * (ipAddress: string | null), so getSession returns Promise<unknown>.
+ * The middleware handles extraction with runtime checks and explicit casts.
+ */
+type BetterAuthLike = SessionReader
+
+/**
+ * Hono context with session attached
+ *
+ * Used by auth middleware to store extracted session for route handlers
+ */
+export type ContextWithSession = Context & {
+  readonly var: {
+    readonly session?: UserSession
+  }
+}
+
+/**
+ * Process session result and attach to context if valid
+ *
+ * Validates session binding and logs security warnings for failed validations.
+ */
+function processSessionResult(
+  c: Context,
+  sessionResult: { readonly session?: UserSession } | null
+): void {
+  if (!sessionResult?.session) {
+    return
+  }
+
+  // The vouched address only, never the transport peer: `session.ipAddress` is
+  // the client address handed to Better Auth when the session opened. Feeding
+  // the peer in makes a session look relocated, and `isSessionBindingValid`
+  // then rejects valid sessions.
+  const currentIP = getRequestTrustedClientIp(c)
+  const currentUserAgent = c.req.header('user-agent')
+
+  if (
+    isSessionBindingValid(sessionResult.session as UserSession, {
+      ipAddress: currentIP,
+      userAgent: currentUserAgent,
+    })
+  ) {
+    c.set('session', sessionResult.session as UserSession)
+    markApiTimingCaller(c, true) // signed in: her API answers may carry their timing
+  } else {
+    // Session binding validation failed - log for security monitoring
+    logWarning(
+      `[AUTH] Session binding validation failed: ${JSON.stringify({
+        sessionId: sessionResult.session.id,
+        expectedIP: sessionResult.session.ipAddress,
+        currentIP,
+        expectedUserAgent: sessionResult.session.userAgent,
+        currentUserAgent,
+      })}`
+    )
+  }
+}
+
+/**
+ * Auth middleware for Hono routes
+ *
+ * Extracts Better Auth session from request and attaches to context.
+ * Routes can access session via `c.var.session`.
+ *
+ * **Session Extraction Strategy**:
+ * 1. Forward the request headers to Better Auth, which resolves the session
+ *    from the `better-auth.session_token` **cookie**
+ * 2. Validate session binding (IP/User-Agent) if strict mode enabled
+ * 3. Attach session to context if valid
+ * 4. Continue to route handler (session may be undefined for public routes)
+ *
+ * Credentials this middleware actually resolves: the **session cookie**, and
+ * (once the api-key plugin is wired) the **`x-api-key`** header — both via the
+ * `else` branch below, which forwards `c.req.raw.headers` verbatim.
+ * `Authorization: Bearer` resolves NOTHING; see the comment on that branch.
+ *
+ * **Session Binding (Strict Mode)**:
+ * When enabled, sessions are bound to the IP address and User-Agent that
+ * created them. Requests from different IP/User-Agent will be rejected.
+ *
+ * **Usage**:
+ * ```typescript
+ * app.use('/api/tables/*', authMiddleware(auth))
+ * app.get('/api/tables/:id', async (c) => {
+ *   const session = c.var.session
+ *   if (!session) return c.json({ error: 'Unauthorized' }, 401)
+ * })
+ * ```
+ *
+ * @param auth - Better Auth instance with api.getSession method
+ * @returns Hono middleware function
+ */
+export function authMiddleware(auth: BetterAuthLike) {
+  return withKeyScope(async (c: Context, next: Next) => {
+    // No credential, no session to find; a read a batch dispatched takes the batch's session.
+    if (!carriesCredential(c) || adoptBatchedReadSession(c)) {
+      await next()
+      return
+    }
+    try {
+      const authHeader = c.req.header('authorization')
+
+      // This branch forwards a `Headers` holding ONLY `authorization`, from which
+      // `getSession` resolves no session: Better Auth reads one off that header only with
+      // its `bearer` plugin, and `buildAuthPlugins` does not register it. The Bearer form
+      // is non-authenticating by design, and an API auth API keys spec pins it. An
+      // `x-api-key` does not match `bearer `, so an API-key request takes the `else`
+      // branch.
+      //
+      // The credential contract:
+      // docs/architecture/testing-strategy/15-authentication-testing-strategy.md
+      if (authHeader?.toLowerCase().startsWith('bearer ')) {
+        const apiKey = authHeader.slice(7)
+        const result = (await auth.api.getSession({
+          headers: new Headers({ authorization: apiKey }),
+        })) as { readonly session?: UserSession } | null
+        processSessionResult(c, result)
+      } else {
+        // The identity stamp's one statement when it vouches; the auth library otherwise.
+        await resolveRequestSession(c, auth, processSessionResult)
+      }
+      await publishSessionReach(c)
+    } catch (error) {
+      logError('[AUTH] Session extraction failed', error)
+    }
+
+    try {
+      await next()
+    } finally {
+      releaseCallerFacts(c) // what the stamp vouched for holds for this request only
+    }
+  })
+}
+
+/** The 401 every session gate in this module answers. */
+const unauthorized = (c: Context): Response =>
+  c.json(
+    {
+      success: false,
+      error: 'Unauthorized',
+      message: 'Authentication required',
+      code: 'UNAUTHORIZED',
+    },
+    401
+  )
+
+/**
+ * Middleware handler for requiring authentication
+ */
+async function requireAuthHandler(c: ContextWithSession, next: Next) {
+  const { session } = c.var
+
+  if (!session) {
+    return unauthorized(c)
+  }
+
+  await next()
+}
+
+/**
+ * Anonymous carve-outs for the otherwise-auth-gated `/api/tables/*` surface.
+ *
+ * Five exemptions let unauthenticated traffic reach a table handler; every other
+ * path under `/api/tables/*` still gets the normal 401:
+ *
+ * 1. **guest comments** — `GET`/`POST /api/tables/:t/records/:r/comments`
+ *    when the table sets `comments.guestComments: true` AND its own gates are
+ *    open to a signed-out visitor (see {@link guestThreadOpens}). The honeypot +
+ *    rate-limit + classifier guards inside `comment-handlers.ts` (running BEFORE
+ *    record-exists / DB writes) provide the spam floor that makes this safe.
+ *
+ * 2. **the anonymous `permissions.read: 'all'` rule public read** — an anonymous `GET` on a table whose resolved
+ *    `permissions.read` is `'all'` (the documented "everyone incl.
+ *    unauthenticated"). Scoped TIGHT: reads only (list + single record), opt-in
+ *    per table. Non-`all` tables and writes keep the normal 401 (S1
+ *    anti-enumeration preserved).
+ *
+ * 3. **Public view read** — an anonymous `GET` on the definition or the records
+ *    of a view declaring `permissions: { public: true }`, and nothing else
+ *    under `/views` (the catalogue stays 401). See `public-view-read.ts`.
+ * 4. **Feed read** — a calendar feed (`GET …/calendar-feed/{token}.ics`) or a view
+ *    feed (`…/feed.csv?key=`), each checked by its own route (`calendar-feed-read.ts`).
+ * 5. **Comment file read** — a comment's file, judged by its route (`comment-file-read.ts`).
+ *
+ * Every branch injects the same minimal synthetic `guest` principal so
+ * downstream middleware (`enrichUserRole`, `validateTable`) and the handlers
+ * read consistent context — field-level and row-level read permissions then
+ * apply to the anonymous caller exactly as to any role.
+ *
+ * Implemented as a factory so the composition root can inject the App —
+ * `app.tables[]` is the source of truth for both per-table flags.
+ */
+export function requireAuthOrGuestComment(app: TablesApp | undefined) {
+  return async (c: ContextWithSession, next: Next): Promise<Response | undefined> => {
+    if (c.var.session) {
+      await next()
+      return undefined
+    }
+    const isGuestComment = isGuestCommentCreateRequest(c) && guestThreadOpens(c, app)
+    const isPublicRead =
+      (isPublicTableRecordReadRequest(c) && tableOpensToEveryone(c, app, 'read')) ||
+      isPublicViewRead(c, app) ||
+      isSelfGatedRead(c)
+    const isPublicCreate = isRecordCreateRequest(c) && tableOpensToEveryone(c, app, 'create')
+    if (isGuestComment || isPublicRead || isPublicCreate) {
+      injectGuestPrincipal(c)
+      await next()
+      return undefined
+    }
+    return unauthorized(c)
+  }
+}
+
+/**
+ * Inject a minimal synthetic `guest` principal onto the context so downstream
+ * middleware (`enrichUserRole`, `validateTable`) and handlers can read a
+ * consistent session/role without each re-implementing the guest-fallback
+ * branch. `enrichUserRole` skips its DB lookups for `userId: 'guest'` and keeps
+ * this pre-set role/groups.
+ *
+ * The role is `SIGNED_OUT_VISITOR_ROLE`, never the string `guest`: an app may
+ * declare its own `guest` role, and the evaluators read the visitor role as
+ * anonymous — `'authenticated'` (a table, a field, a write) never admits her.
+ */
+export function injectGuestPrincipal(c: ContextWithSession): void {
+  const guestSession: UserSession = {
+    userId: GUEST_USER_ID,
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    token: '',
+    ipAddress: null,
+    userAgent: null,
+  } as UserSession
+  c.set('session', guestSession)
+  c.set('userRole', SIGNED_OUT_VISITOR_ROLE)
+  c.set('userGroups', [] as readonly string[])
+}
+
+function isGuestCommentCreateRequest(c: Context): boolean {
+  // The guest exemption covers BOTH listing (GET) and posting (POST)
+  // comments: guests viewing a public post see the comments beside their own.
+  // PATCH/DELETE on `/comments/{id}` stay auth-gated (anchored below).
+  if (c.req.method !== 'POST' && c.req.method !== 'GET') return false
+  // The path portion (no query string), in the list/create shape
+  // `/api/tables/{X}/records/{Y}/comments`.
+  // Use a regex anchored to the full path so subroute collisions (e.g.
+  // `/comments/{commentId}`) don't accidentally bypass auth.
+  return /^\/api\/tables\/[^/]+\/records\/[^/]+\/comments\/?$/.test(c.req.path)
+}
+
+/** The part of the app the anonymous carve-outs read: its decoded tables. */
+type TablesApp = Pick<App, 'tables'>
+
+/**
+ * The table a `/api/tables/{table}/records...` or `/aggregate` request names, by name
+ * or by id. The segment is read off the path rather than from Hono's param
+ * binding, because this middleware runs upstream of `validateTable`.
+ */
+function findRequestedTable(
+  c: Context,
+  app: TablesApp | undefined
+): NonNullable<App['tables']>[number] | undefined {
+  const tableKey = c.req.path.match(/^\/api\/tables\/([^/]+)\/(?:records|aggregate)/)?.[1]
+  if (tableKey === undefined) return undefined
+  return app?.tables?.find(
+    (table) => table.name === tableKey || String(table.id ?? '') === tableKey
+  )
+}
+
+/**
+ * Whether a signed-out visitor is let through to a record's thread.
+ *
+ * `guestComments: true` opens the thread to a guest only where the record is
+ * itself open to her: the table's gate wins. Reading the thread (`GET`) needs
+ * the table's `read` to be `'all'` — the one rung an anonymous caller reads a
+ * record on — and posting (`POST`) needs, on top, a `comment` grant of `'all'`.
+ * An `'authenticated'` rung, a role list or no grant at all means a signed-in
+ * caller, so the visitor gets the same `401` the record gives her, and nothing
+ * is written.
+ */
+/** The guest carve-out of a comment thread: the one rule a page's comment box follows too. */
+function guestThreadOpens(c: Context, app: TablesApp | undefined): boolean {
+  const table = findRequestedTable(c, app)
+  if (table === undefined || app?.tables === undefined) return false
+  return guestThreadOpensFor(table, app.tables, c.req.method === 'POST' ? 'post' : 'read')
+}
+
+/**
+ * the anonymous `permissions.read: 'all'` rule public-read carve-out — matches the three READ routes only:
+ *   `GET /api/tables/:t/records`, `GET /api/tables/:t/aggregate`   (list, figures)
+ *   `GET /api/tables/:t/records/:id`     (single record)
+ * The single-record shape anchors to one trailing segment so deeper subroutes
+ * (`/comments`, `/comments/:id`, `/history`) do NOT match — they stay 401'd.
+ * Writes, `/trash`, `/subscribe`, `/export` are excluded by shape. `/views/*`
+ * and figures naming a `view` are excluded too: a public VIEW is admitted by its
+ * own carve-out (`public-view-read.ts`), which asks of the view, not the table.
+ */
+const PUBLIC_READ_LIST_PATH = /^\/api\/tables\/[^/]+\/(?:records|aggregate)\/?$/
+const PUBLIC_READ_SINGLE_PATH = /^\/api\/tables\/[^/]+\/records\/[^/]+\/?$/
+
+/**
+ * The trash view is a PRIVILEGE, not a query parameter.
+ *
+ * `?deleted=true` answers through `handleListTrash`, whose rows carry `deletedBy`, and
+ * `?includeDeleted=true` reaches the same rows (on the list, the single read of a trashed
+ * record, the figures read). `c.req.path` does not include the query string, so the
+ * public-read carve-out below excludes both here, by query parameter, as it excludes
+ * `/trash` by shape.
+ */
+function requestsDeletedRecords(c: Context): boolean {
+  return c.req.query('deleted') === 'true' || c.req.query('includeDeleted') === 'true'
+}
+
+export function isPublicTableRecordReadRequest(c: Context): boolean {
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return false // a HEAD reads as its GET
+  if (requestsDeletedRecords(c) || matchViewAggregateRead(c) !== undefined) return false
+  const { path } = c.req
+  return PUBLIC_READ_LIST_PATH.test(path) || PUBLIC_READ_SINGLE_PATH.test(path)
+}
+
+/**
+ * The records API's create verb exactly — `POST /api/tables/:t/records`, never `/aggregate` —
+ * and nothing beneath it: the batch, import, form and comment routes keep their own doors.
+ */
+function isRecordCreateRequest(c: Context): boolean {
+  return c.req.method === 'POST' && /^\/api\/tables\/[^/]+\/records\/?$/.test(c.req.path)
+}
+
+/**
+ * True when the `/api/tables/:t/records...` request targets a table whose
+ * RESOLVED `permissions.<operation>` is the `'all'` literal — everyone, the
+ * anonymous visitor included (public read under the anonymous `permissions.read: 'all'` rule; a public create, the
+ * records-API twin of a public form). The grant is read the way the records
+ * route reads it: through `inherit`, with `override` applied, so a table whose
+ * own block says `'all'` but whose override narrows it is closed, and a table
+ * that only inherits `'all'` is open. A role list, `'authenticated'`, an absent
+ * grant or an inheritance chain that does not resolve returns false, so
+ * anonymous callers keep the normal 401 (anti-enumeration preserved).
+ */
+function tableOpensToEveryone(
+  c: Context,
+  app: TablesApp | undefined,
+  operation: 'read' | 'create'
+): boolean {
+  const resolved = resolveRequestedTableGrants(c, app)
+  if (resolved === 'closed') return false
+  const grant = resolved?.[operation]
+  // Deliberately ONE rung, not the ladder: only the `'all'` literal opens a
+  // table to anonymous callers. `'authenticated'` and role arrays must
+  // keep the normal 401 so anti-enumeration is preserved.
+  return isOpenToEveryone(toPermissionValue(grant))
+}
+
+/**
+ * The grants of the table a `/api/tables/:t/records...` request names, once
+ * `inherit` and `override` are applied (`resolveInheritedPermissions`, the
+ * resolution the records route's evaluators use). `'closed'` when there is no
+ * such table or its inheritance chain does not resolve (missing parent, cycle),
+ * which the records route's own evaluation refuses as well; `undefined` when
+ * the table declares no permissions block.
+ */
+export function resolveRequestedTableGrants(
+  c: Context,
+  app: TablesApp | undefined
+): ReturnType<typeof resolveInheritedPermissions> | 'closed' {
+  const table = findRequestedTable(c, app)
+  if (!table || !app?.tables) return 'closed'
+  const permissions = resolveInheritedPermissions(table, app.tables)
+  const ownPermissions = table.permissions
+  return ownPermissions !== undefined && permissions === undefined ? 'closed' : permissions
+}
+
+/**
+ * Require authentication middleware
+ *
+ * Returns 401 if session is not present.
+ * Use this for protected routes that require authentication.
+ *
+ * **Usage**:
+ * ```typescript
+ * app.use('/api/tables/*', authMiddleware(auth))
+ * app.use('/api/tables/*', requireAuth())
+ * app.get('/api/tables/:id', async (c) => {
+ *   const session = c.var.session! // Safe to use non-null assertion
+ *   // Session is guaranteed to exist
+ * })
+ * ```
+ *
+ * @returns Hono middleware function
+ */
+export function requireAuth() {
+  return requireAuthHandler
+}
+
+/**
+ * The App judged for tier resolution. `{}` falls back to built-in roles
+ * only. Typed against the domain resolver's own `AdminRoleResolvable` contract
+ * (a type-only import — erased at runtime, so the middleware keeps no heavy
+ * domain-aggregate *value* dependency) rather than re-declaring an identical
+ * structural shape locally; only `auth.roles[]` is read by `resolveDashboardTier`.
+ */
+type TierApp = AdminRoleResolvable
+
+/** The one anti-enumeration 404 body every admin guard answers, anonymous or not. */
+export const adminNotFound = (c: Context) =>
+  c.json({ success: false, error: 'Not Found', message: 'Not found', code: 'NOT_FOUND' }, 404)
+
+/**
+ * Build the single admin guard middleware (Native Admin Dashboard / `/api/admin/*`).
+ *
+ * The returned handler reads the session, resolves the caller's global role,
+ * and admits it when that role reaches the admin surface at all (any tier of
+ * `resolveDashboardTier`) or, with `editorOnly`, only when it resolves to
+ * `admin-editor`: the read-only `admin-viewer` tier reads the console but is
+ * refused its operational writes. Every refusal is the anti-enumeration 404
+ * (never 403), so the admin route surface is never discoverable (S1). When
+ * `notFoundOnMissingSession` is true the guard also 404s unauthenticated
+ * callers; otherwise it 401s them.
+ *
+ * `app` is the App whose role vocabulary judges the caller, so a custom top
+ * role (e.g. `engineer`) resolves to admin access implicitly. When
+ * omitted, the resolver runs against an empty app, so built-in `admin` and the
+ * legacy `operator` role
+ * resolve, as for every call site that does not thread the app.
+ */
+function makeAdminGuard(notFoundOnMissingSession: boolean, app?: TierApp, editorOnly = false) {
+  return async (c: ContextWithSession, next: Next) => {
+    const { session } = c.var
+
+    if (!session) {
+      if (notFoundOnMissingSession) return adminNotFound(c)
+      return c.json(
+        {
+          success: false,
+          error: 'Unauthorized',
+          message: 'Authentication required',
+          code: 'UNAUTHORIZED',
+        },
+        401
+      )
+    }
+
+    // Lazy (no database / domain initialization at import time):
+    const { getUserRole } = await import('@/application/use-cases/tables/user-role')
+    const { canEditOperations, isAdminTier } = await import('@/domain/models/app')
+    const { adminPlaneNeedsPasskey } = await import('@/domain/models/app/auth/passkeys-service')
+    const tierApp = app ?? {}
+    const role = await runDomainPromise(c, getUserRole(session.userId, tierApp))
+    // `canEditOperations` is shared with the `edit-operations` page capability.
+    const admitted = editorOnly ? canEditOperations(role, tierApp) : isAdminTier(role, tierApp)
+
+    // S1 anti-enumeration: an authenticated caller below the required tier
+    // receives 404 (never 403) so the admin route surface is not discoverable.
+    if (!admitted || adminPlaneNeedsPasskey(tierApp, session.signInMethod)) return adminNotFound(c)
+
+    await next()
+  }
+}
+
+/**
+ * Require admin middleware (admin-gated routes).
+ *
+ * Returns 401 if no session, 404 if the caller is authenticated but not an
+ * admin-capable role (S1 anti-enumeration — the admin route surface is hidden
+ * from non-admins). Must be used after authMiddleware() which extracts the
+ * session.
+ *
+ * `app` (optional) is the App whose custom top role resolves to
+ * admin access implicitly. Built-in `admin` resolves regardless.
+ *
+ * @returns Hono middleware function
+ */
+export function requireAdmin(app?: TierApp) {
+  return makeAdminGuard(false, app)
+}
+
+/**
+ * Require admin middleware for read surfaces (same admin check as
+ * {@link requireAdmin}, but `notFoundOnMissingSession` is true so both
+ * missing-session and non-admin callers receive the anti-enumeration 404).
+ *
+ * A distinct export so the read-route call sites keep their
+ * anti-enumeration-on-missing-session posture without each having to opt in.
+ * It admits every tier; the operational writes add {@link requireAdminEditor}.
+ *
+ * @returns Hono middleware function
+ */
+export function requireAdminTier(app?: TierApp) {
+  return makeAdminGuard(true, app)
+}
+
+/**
+ * Require the `admin-editor` tier: the guard of the operational writes
+ * listed in `admin-editor-writes.ts`. Every other caller — the read-only
+ * `admin-viewer` tier and the legacy `operator` alias included — receives the
+ * same 404 as a stranger.
+ */
+export const requireAdminEditor = (app?: TierApp) => makeAdminGuard(true, app, true)

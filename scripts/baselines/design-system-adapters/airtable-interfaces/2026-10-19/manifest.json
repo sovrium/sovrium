@@ -1,0 +1,39 @@
+{
+  "provider": "Airtable Interfaces (as a page-import source)",
+  "version": "research snapshot 2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The DEFERRAL of an Airtable Interfaces page import: no file export of an interface layout found, the REST metadata API returns tables/fields/views only, and Airtable's MCP server (which does list interface pages, with unpublished output schemas) is an API that ADR-022 A14 page bound 1 keeps off the page conversion; verdicts in facts.md.",
+  "sources": [
+    {
+      "url": "https://airtable.com/developers/web/api/get-base-schema",
+      "what": "Get base schema: GET /v0/meta/bases/{baseId}/tables returns tables, fields, views; read 2026-10-19 (the page is a 633 kB application shell, not pinned)."
+    },
+    {
+      "url": "https://support.airtable.com/docs/legacy-interface-designer-functionality",
+      "what": "Interface Designer support pages found by search, 2026-10-19: duplication inside Airtable only, no export."
+    },
+    {
+      "url": "https://airtable.com/developers/agents/mcp/tools",
+      "what": "Airtable MCP tools reference: `list_pages_for_base` and `get_form_schema` exist, described in prose with no published output schema; read 2026-10-20 through the import-sources contract (scripts/baselines/import-sources/airtable/2026-10-19/facts.md f9, f10)."
+    }
+  ],
+  "files": [
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The facts and the conclusion: not feasible offline, deferred.",
+      "bytes": 3772,
+      "sha256": "6d74b216a8f90a93c393508f643e9a3093a0fcf3e0cd490f8811a04533e42deb"
+    }
+  ],
+  "verified": [
+    "The REST metadata API base schema carries no interface objects.",
+    "Airtable's official MCP server names interface-page tools (`list_pages_for_base`, `get_form_schema`)."
+  ],
+  "unverified": [
+    "That no interface export file exists anywhere (an absence; none found).",
+    "The JSON shape the MCP interface-page tools return (no output schema is published)."
+  ],
+  "repull": "Re-check the Airtable Web API reference, the MCP tools reference and support.airtable.com for an interface export file; if one appears, add a NEW folder airtable-interfaces/<date>/ with the artefact pinned. An MCP-based page source needs an amendment to ADR-022 A14 page bound 1 first."
+}

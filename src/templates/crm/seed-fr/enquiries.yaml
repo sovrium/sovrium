@@ -1,0 +1,68 @@
+# Ce que les gens ont demandé par le formulaire du site : deux attendent encore.
+records:
+  - key: bernard-sole
+    fields:
+      name: 'Bernard Sol'
+      company_name: 'Couvoir Sol'
+      email: 'bernard.sole@post.example'
+      phone: '+33 6 39 98 00 00'
+      city: 'Plouvern'
+      message: 'Nous avons 800 mètres carrés de toit sur deux poulaillers. Pouvez-vous venir voir ?'
+      status: 'New'
+      source: 'Web'
+      received: '{{today}}'
+  - key: lucie-barrow
+    fields:
+      name: 'Lucie Barreau'
+      phone: '+33 6 39 98 10 37'
+      city: 'Carhel'
+      message: 'Une petite maison dans le bourg, 40 mètres carrés plein sud.'
+      status: 'New'
+      source: 'Web'
+      received: '{{today}}'
+  - key: garry-north
+    fields:
+      name: 'Gaëtan Nord'
+      company_name: 'Garage de la Porte Nord'
+      email: 'garry.north@post.example'
+      phone: '+33 6 39 98 07 59'
+      city: 'Carhel'
+      message: 'Un deuxième essai, avec un toit plus petit.'
+      status: 'Followed'
+      source: 'Web'
+      received: '{{today-5d}}'
+      contact: '@contacts.garry'
+      deal: '@deals.northgate-work'
+  - key: paul-dray
+    fields:
+      name: 'Paul Dray'
+      company_name: 'Transports Dray'
+      email: 'paul.dray@post.example'
+      phone: '+33 6 39 98 08 96'
+      city: 'Dinlac'
+      message: 'Pouvez-vous chiffrer un toit plat ?'
+      status: 'Answered'
+      source: 'Web'
+      received: '{{today-6d}}'
+  - key: mina-cole
+    fields:
+      name: 'Mina Colle'
+      phone: '+33 6 39 98 09 33'
+      city: 'Kerbrac'
+      message: 'Combien coûte un kit de balcon ?'
+      status: 'Declined'
+      source: 'Téléphone'
+      received: '{{today-12d}}'
+  - key: fern-upton
+    fields:
+      name: 'Fernande Haut'
+      company_name: 'Laines des Hauts'
+      email: 'fern.upton@post.example'
+      phone: '+33 6 39 98 14 18'
+      city: 'Dinlac'
+      message: 'Et si on essayait plutôt la grange ?'
+      status: 'Followed'
+      source: 'Téléphone'
+      received: '{{today-22d}}'
+      contact: '@contacts.fern'
+      deal: '@deals.upland-barn'

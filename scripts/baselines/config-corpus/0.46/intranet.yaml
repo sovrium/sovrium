@@ -1,0 +1,2586 @@
+# Frozen 0.46 snapshot of src/templates/intranet/app.yaml at v0.46.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: halden-intranet
+version: 2.0.0
+description: "A company intranet: a public welcome page, sign-in by emailed link with a password fallback, and a hub with the must-read first, the news, a searchable people directory, the company's resources, and a Publish page for managers."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: magicLink
+      expirationMinutes: 15
+    - type: emailAndPassword
+      minPasswordLength: 8
+  roles:
+    - name: managers
+      description: People managers — publish announcements and set a must-read date
+      level: 60
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.16 210)
+    primary-hover: oklch(0.46 0.15 210)
+    primary-active: oklch(0.42 0.141 210)
+    primary-foreground: oklch(0.985 0.003 210)
+    primary-subtle: oklch(0.95 0.03 210)
+    primary-subtle-foreground: oklch(0.38 0.12 210)
+    ring: oklch(0.6 0.16 210)
+    background: oklch(0.985 0.003 210)
+    background-subtle: oklch(0.967 0.005 210)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 210)
+    foreground: oklch(0.21 0.008 210)
+    foreground-muted: oklch(0.45 0.012 210)
+    foreground-subtle: oklch(0.51 0.012 210)
+    foreground-disabled: oklch(0.71 0.012 210)
+    foreground-inverse: oklch(0.985 0.003 210)
+    border: oklch(0.925 0.008 210)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 210)
+  darkColors:
+    primary: oklch(0.78 0.12 210)
+    primary-hover: oklch(0.83 0.09 210)
+    primary-active: oklch(0.87 0.07 210)
+    primary-foreground: oklch(0.16 0.006 210)
+    primary-subtle: oklch(0.28 0.06 210)
+    primary-subtle-foreground: oklch(0.9 0.06 210)
+    ring: oklch(0.72 0.13 210)
+    background: oklch(0.16 0.006 210)
+    background-subtle: oklch(0.19 0.007 210)
+    background-raised: oklch(0.21 0.008 210)
+    background-overlay: oklch(0.23 0.008 210)
+    background-inset: oklch(0.13 0.005 210)
+    foreground: oklch(0.95 0.005 210)
+    foreground-muted: oklch(0.75 0.01 210)
+    foreground-subtle: oklch(0.68 0.012 210)
+    foreground-disabled: oklch(0.45 0.01 210)
+    foreground-inverse: oklch(0.16 0.006 210)
+    border: oklch(0.3 0.01 210)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 210)
+  typeScale:
+    steps:
+      display:
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1:
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2:
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3:
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 0.9375rem
+        lineHeight: 1.5
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+  radius:
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px rgb(20 20 30 / 0.06)
+    md: 0 4px 12px rgb(20 20 30 / 0.08)
+    lg: 0 12px 32px rgb(20 20 30 / 0.14)
+  colorRoles:
+    primary:
+      usage: "The one accent. Primary action fill, the current nav entry, the focus ring, the Sign in and Publish buttons. Never a category and never a team."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: "Selected and current states on quiet surfaces — the current page, the pinned announcement's band, the row open in the drawer."
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "An announcement you have acknowledged, a post published, and nothing else."
+      pairsWith: foreground
+    warning:
+      usage: A must-read whose acknowledgement is due within the week.
+      pairsWith: foreground
+    error:
+      usage: "A sign-in link that expired or failed, a publish that did not go through, a destructive action."
+      pairsWith: foreground
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+    byZone:
+      product: cozy
+      marketing: roomy
+  voice:
+    personality:
+      - warm
+      - clear
+      - inclusive
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Sign in, Publish, Acknowledge, Add a colleague."
+      - Name the person and the date on every announcement.
+      - Every empty state names the one next action.
+    avoid:
+      - "No exclamation marks, no \"Oops\", no corporate cheer (\"exciting news\")."
+      - "Never \"record\", \"row\" or \"table\" in front of an employee."
+      - Never tell someone they lack a role; show them what they can do.
+    tone:
+      empty: "Say what this space will hold, then the one action that fills it."
+      loading: "Name what is loading — the news, the directory — never a bare spinner."
+      error: State what did not work and the one thing that fixes it; keep what the person typed.
+      success: Confirm in past tense what happened and who can now see it.
+      destructive: Name the announcement or the colleague and whether it comes back.
+  zones:
+    - pattern: /portal
+      zone: product
+    - pattern: /news
+      zone: product
+    - pattern: /people
+      zone: product
+    - pattern: /resources
+      zone: product
+    - pattern: /publish
+      zone: product
+    - pattern: everything else
+      zone: marketing
+      voice:
+        avoid:
+          - "No internal names on the public side — no team names, no colleague names, no policy titles."
+  principles:
+    - "Everyone sees the same news first; managers see one more section, never a different app."
+    - "Every announcement shows who wrote it and when, and what it asks of you."
+    - "Colour means an outcome — acknowledged, due, failed — or it is not used."
+    - The hub is understood without a tour.
+env:
+  - key: MICROSOFT_CLIENT_ID
+    description: "Client id of your Microsoft Entra app, for the Teams connection."
+    required: false
+    secret: false
+  - key: MICROSOFT_CLIENT_SECRET
+    description: "Client secret of your Microsoft Entra app, for the Teams connection."
+    required: false
+  - key: TEAMS_TEAM_ID
+    description: Id of the Microsoft Teams team whose channel hears about new announcements.
+    required: false
+    secret: false
+  - key: TEAMS_CHANNEL_ID
+    description: Id of the Teams channel each new announcement is posted to.
+    required: false
+    secret: false
+tables:
+  - id: 6
+    name: company
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: members
+        type: relationship
+        relatedTable: members
+        relationType: one-to-many
+      - id: 3
+        name: headcount
+        type: rollup
+        relationshipField: members
+        relatedField: name
+        aggregation: COUNT
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 1
+    name: members
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 13
+        name: known_as
+        type: single-line-text
+      - id: 6
+        name: title
+        type: single-line-text
+      - id: 7
+        name: team
+        type: single-select
+        options:
+          - Operations
+          - Finance
+          - Platform
+          - People
+          - Support
+          - Product
+          - Data
+          - Sales
+          - Marketing
+          - Leadership
+      - id: 4
+        name: office
+        type: single-select
+        options:
+          - London
+          - Manchester
+          - Lyon
+          - Barcelona
+          - Stockholm
+          - Berlin
+      - id: 2
+        name: email
+        type: email
+        required: true
+      - id: 8
+        name: manager
+        type: relationship
+        relatedTable: members
+        relationType: many-to-one
+        displayField: name
+      - id: 9
+        name: joined_on
+        type: date
+      - id: 15
+        name: joined_label
+        type: formula
+        formula: "CASE substr(CAST(joined_on AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END || ' ' || substr(CAST(joined_on AS TEXT), 1, 4)"
+        resultType: string
+      - id: 3
+        name: bio
+        type: long-text
+      - id: 10
+        name: photo
+        type: single-attachment
+      - id: 11
+        name: account
+        type: user
+      - id: 12
+        name: company
+        type: relationship
+        relatedTable: company
+        relationType: many-to-one
+        displayField: name
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 2
+    name: posts
+    fields:
+      - id: 1
+        name: title
+        type: single-line-text
+        required: true
+      - id: 7
+        name: topic
+        type: single-select
+        options:
+          - Company
+          - Security
+          - Offices
+          - Policy
+          - People
+          - Engineering
+        default: Company
+      - id: 8
+        name: excerpt
+        type: long-text
+      - id: 2
+        name: body
+        type: long-text
+        required: true
+      - id: 4
+        name: author
+        type: relationship
+        relatedTable: members
+        relationType: many-to-one
+        displayField: name
+      - id: 18
+        name: author_name
+        type: lookup
+        relationshipField: author
+        relatedField: name
+      - id: 9
+        name: published_at
+        type: date
+      - id: 10
+        name: must_read_by
+        type: date
+      - id: 3
+        name: status
+        type: single-select
+        options:
+          - Draft
+          - Published
+        default: Published
+      - id: 13
+        name: audience
+        type: relationship
+        relatedTable: company
+        relationType: many-to-one
+        displayField: name
+      - id: 14
+        name: audience_size
+        type: lookup
+        relationshipField: audience
+        relatedField: headcount
+      - id: 11
+        name: acknowledgements
+        type: relationship
+        relatedTable: acknowledgements
+        relationType: one-to-many
+      - id: 12
+        name: ack_count
+        type: rollup
+        relationshipField: acknowledgements
+        relatedField: id
+        aggregation: COUNT
+      - id: 15
+        name: ack_line
+        type: formula
+        formula: "ack_count || ' of ' || audience_size"
+        resultType: string
+      - id: 16
+        name: is_must_read
+        type: formula
+        formula: CASE WHEN must_read_by IS NULL THEN 0 ELSE 1 END
+        resultType: number
+      - id: 17
+        name: due_label
+        type: formula
+        formula: "CASE WHEN must_read_by IS NULL THEN '' ELSE 'Acknowledge by ' || CAST(substr(CAST(must_read_by AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(must_read_by AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END END"
+        resultType: string
+      - id: 19
+        name: published_label
+        type: formula
+        formula: "CAST(substr(CAST(published_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(published_at AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END"
+        resultType: string
+      - id: 20
+        name: byline
+        type: formula
+        formula: "author_name || ' · ' || published_label || ' · ' || topic"
+        resultType: string
+      - id: 21
+        name: audience_line
+        type: formula
+        formula: "'Everyone · ' || audience_size || ' people'"
+        resultType: string
+      - id: 5
+        name: created_by
+        type: created-by
+      - id: 6
+        name: created_at
+        type: created-at
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - managers
+      update:
+        - admin
+        - managers
+      delete:
+        - admin
+    rowLevelPermissions:
+      read:
+        when:
+          logic: or
+          conditions:
+            - field: status
+              operator: eq
+              value: Published
+            - field: created_by
+              operator: eq
+              value: $currentUser.id
+  - id: 4
+    name: acknowledgements
+    fields:
+      - id: 1
+        name: post
+        type: relationship
+        relatedTable: posts
+        relationType: many-to-one
+        displayField: title
+        required: true
+      - id: 2
+        name: member
+        type: relationship
+        relatedTable: members
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: acknowledged_at
+        type: date
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - managers
+        - member
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 5
+    name: events
+    fields:
+      - id: 1
+        name: title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: starts_at
+        type: date
+        required: true
+      - id: 3
+        name: place
+        type: single-line-text
+      - id: 4
+        name: day_label
+        type: formula
+        formula: "CAST(substr(CAST(starts_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(starts_at AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END"
+        resultType: string
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - managers
+      update:
+        - admin
+        - managers
+      delete:
+        - admin
+  - id: 3
+    name: resources
+    fields:
+      - id: 1
+        name: title
+        type: single-line-text
+        required: true
+      - id: 3
+        name: category
+        type: single-select
+        options:
+          - Guides
+          - Policies
+          - Tools
+        required: true
+      - id: 2
+        name: url
+        type: url
+        required: true
+      - id: 6
+        name: note
+        type: single-line-text
+      - id: 4
+        name: added_at
+        type: created-at
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - managers
+      update:
+        - admin
+        - managers
+      delete:
+        - admin
+forms:
+  - id: 1
+    name: publish-announcement
+    title: Publish an announcement
+    description: "It reaches everyone's Home as soon as you publish."
+    access:
+      require:
+        - admin
+        - managers
+    submitTo:
+      table: posts
+    display:
+      submitLabel: Publish
+    onSuccess:
+      type: redirect
+      url: /portal
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: title
+        required: true
+        label: Title
+      - kind: table-field
+        column: body
+        required: true
+        label: Announcement
+      - kind: table-field
+        column: topic
+        label: Topic
+        helpText: "Left empty, it is filed under Company."
+      - kind: table-field
+        column: must_read_by
+        label: Acknowledge by
+        helpText: Set a date to turn it into a must-read.
+automations:
+  - name: sign-new-announcement
+    label: "New announcement — sign it, date it, address it"
+    description: "Fill a new announcement's author, date, audience and excerpt when it was published without them."
+    enabled: true
+    trigger:
+      type: record
+      table: posts
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.published_at}}"
+            operator: isEmpty
+    actions:
+      - name: readPost
+        type: record
+        operator: list
+        props:
+          table: posts
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          limit: 1
+      - name: findAuthor
+        type: record
+        operator: list
+        props:
+          table: members
+          filter:
+            conditions:
+              - field: account
+                operator: equals
+                value: "{{readPost.result.record.createdBy}}"
+          limit: 1
+      - name: findCompany
+        type: record
+        operator: list
+        props:
+          table: company
+          limit: 1
+      - name: today
+        type: date
+        operator: now
+        props: {}
+      - name: signPost
+        type: record
+        operator: update
+        props:
+          table: posts
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            author: "{{findAuthor.result.record.id}}"
+            audience: "{{findCompany.result.record.id}}"
+            published_at: "{{today.instant}}"
+            excerpt: "{{readPost.result.record.body}}"
+  - name: nightly-reset
+    label: Reset the demo to its seed every night
+    description: "At 04:07 every night, bring the app back to its seed data — only when the host sets SOVRIUM_SELF_SEED=reset."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 7 4 * * *
+      history: minimal
+    actions:
+      - name: reset
+        type: app
+        operator: seed
+        props:
+          mode: reset
+  - name: record-to-teams-channel
+    trigger:
+      type: record
+      table: posts
+      events:
+        - create
+    actions:
+      - name: announce
+        type: connection
+        operator: call
+        props:
+          connection: microsoft-365
+          operation: post-channel-message
+          params:
+            team_id: $env.TEAMS_TEAM_ID
+            channel_id: $env.TEAMS_CHANNEL_ID
+            body:
+              contentType: text
+              content: "New announcement on the intranet: {{trigger.data.record.title}}"
+pages:
+  - name: portal
+    path: /portal
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Home · Halden
+      description: "The must-read, the latest news, what is coming up and who joined."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: aside
+        props:
+          className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 md:fixed md:inset-y-0 md:left-0 md:z-20 max-lg:w-[57px] max-md:contents"
+        children:
+          - type: container
+            props:
+              className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+            children:
+              - type: icon
+                props:
+                  name: house
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Halden
+          - type: sidebar
+            visibility:
+              roles:
+                - admin
+                - managers
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                badge: "bg-transparent px-0 font-mono text-[11.5px]"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                    badge:
+                      endpoint: /api/tables/posts/records?limit=1
+                      valuePath: pagination.total
+                  - label: People
+                    href: /people
+                    icon: users
+                    badge:
+                      endpoint: /api/tables/members/records?limit=1
+                      valuePath: pagination.total
+                  - label: Resources
+                    href: /resources
+                    icon: link
+                    badge:
+                      endpoint: /api/tables/resources/records?limit=1
+                      valuePath: pagination.total
+              - label: Managers
+                landmark: Hub
+                headingLevel: 2
+                items:
+                  - label: Publish
+                    href: /publish
+                    icon: pencil
+          - type: sidebar
+            visibility:
+              roles:
+                - member
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                  - label: People
+                    href: /people
+                    icon: users
+                  - label: Resources
+                    href: /resources
+                    icon: link
+          - type: container
+            props:
+              className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+            children:
+              - type: button
+                variant: ghost
+                props:
+                  className: h-7 px-2 text-xs
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /
+      - type: container
+        element: header
+        props:
+          className: "flex h-12 items-center gap-3 border-b border-border px-5 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: text
+            element: p
+            props:
+              className: "text-[15px] font-semibold text-foreground"
+            content: Home
+      - type: container
+        element: section
+        props:
+          aria-label: Welcome
+          className: "flex flex-col gap-1 px-5 pt-5 md:ml-[57px] lg:ml-[232px] list-none"
+        dataSource:
+          table: members
+          filter:
+            - field: account
+              operator: eq
+              value: $currentUser.id
+          limit: 1
+        children:
+          - type: text
+            element: h1
+            props:
+              className: "text-[22px] font-semibold tracking-tight text-foreground"
+            content: "Welcome back, $record.known_as"
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: "The must-read comes first, then the latest news."
+      - type: container
+        props:
+          className: "flex items-center gap-2.5 px-5 pt-4 pb-4 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: search-input
+            scope: page
+            index: session
+            placeholder: Search the intranet
+            props:
+              aria-label: Search the intranet
+              className: "w-[360px] max-w-full"
+      - type: container
+        element: aside
+        props:
+          aria-label: "Coming up, new colleagues and resources"
+          className: "flex flex-col gap-5 px-5 pb-5 md:ml-[57px] lg:float-right lg:ml-5 lg:w-[350px] lg:pl-0"
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                content: Coming up
+              - type: list
+                props:
+                  className: rounded-lg border border-border bg-card
+                dataSource:
+                  table: events
+                  sort:
+                    - field: starts_at
+                      direction: asc
+                  limit: 3
+                listDisplay:
+                  emptyMessage: Dates the whole company should know about appear here.
+                  itemTemplate:
+                    title: $record.title
+                    subtitle: $record.place
+                    metadata:
+                      - field: day_label
+                        format: text
+                classes:
+                  parts:
+                    item: px-3
+          - type: container
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: container
+                props:
+                  className: flex items-center
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                    content: New in the last 30 days
+                  - type: container
+                    props:
+                      className: grow
+                  - type: link
+                    props:
+                      href: /people
+                      className: text-xs text-muted-foreground hover:text-foreground
+                    content: Everyone
+              - type: list
+                props:
+                  className: rounded-lg border border-border bg-card
+                dataSource:
+                  table: members
+                  filter:
+                    - field: joined_on
+                      operator: gte
+                      value: $today-30d
+                    - field: joined_on
+                      operator: lte
+                      value: $today
+                  sort:
+                    - field: joined_on
+                      direction: desc
+                listDisplay:
+                  emptyMessage: Colleagues who joined in the last 30 days appear here.
+                  itemTemplate:
+                    title: $record.name
+                    subtitle: $record.title · $record.office
+                classes:
+                  parts:
+                    item: px-3
+          - type: container
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: container
+                props:
+                  className: flex items-center
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                    content: Resources
+                  - type: container
+                    props:
+                      className: grow
+                  - type: link
+                    props:
+                      href: /resources
+                      className: text-xs text-muted-foreground hover:text-foreground
+                    content: All resources
+              - type: list
+                props:
+                  className: rounded-lg border border-border bg-card
+                dataSource:
+                  table: resources
+                  sort:
+                    - field: category
+                      direction: asc
+                    - field: title
+                      direction: asc
+                  limit: 5
+                listDisplay:
+                  emptyMessage: "Policies, guides and tools appear here once IT adds them."
+                  itemTemplate:
+                    title: $record.title
+                    badge: $record.category
+                classes:
+                  parts:
+                    item: px-3
+      - type: container
+        element: section
+        props:
+          aria-label: Must-read
+          className: "flex flex-col gap-3 px-5 md:ml-[57px] lg:ml-[232px] list-none"
+        dataSource:
+          table: posts
+          filter:
+            - field: is_must_read
+              operator: eq
+              value: 1
+            - field: status
+              operator: eq
+              value: Published
+          sort:
+            - field: published_at
+              direction: desc
+          pagination:
+            pageSize: 1
+        children:
+          - type: card
+            props:
+              className: flex flex-col gap-2 rounded-lg border border-foreground/80 bg-card px-4 py-3.5 text-left
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                content: Pinned · must read
+              - type: link
+                props:
+                  href: "?record=$record.id"
+                  className: "text-[15px] font-semibold leading-snug text-foreground hover:underline"
+                content: $record.title
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed text-muted-foreground
+                content: $record.excerpt
+              - type: container
+                props:
+                  className: flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: font-medium text-foreground
+                    content: $record.author_name
+                  - type: text
+                    element: span
+                    props:
+                      aria-hidden: "true"
+                    content: ·
+                  - type: text
+                    element: span
+                    props:
+                      className: font-mono
+                    content: $record.published_label
+                  - type: text
+                    element: span
+                    props:
+                      className: "rounded-sm border border-border px-1.5 py-px text-[11px] text-muted-foreground"
+                    content: $record.topic
+                  - type: container
+                    props:
+                      className: grow
+                  - type: text
+                    element: span
+                    props:
+                      className: "inline-flex items-center gap-1.5 rounded-sm border border-warning px-2 py-0.5 text-xs font-medium text-warning before:size-1.5 before:rounded-full before:bg-warning before:content-['']"
+                    content: $record.due_label
+                  - type: text
+                    element: span
+                    props:
+                      className: sr-only
+                    content: ", "
+                  - type: text
+                    element: span
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: $record.ack_line acknowledged
+      - type: container
+        props:
+          className: "flex items-center px-5 pt-5 pb-2 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: text
+            element: h2
+            props:
+              className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+            content: Latest news
+          - type: container
+            props:
+              className: grow
+          - type: link
+            props:
+              href: /news
+              className: text-xs text-muted-foreground hover:text-foreground
+            content: All announcements
+      - type: container
+        element: section
+        props:
+          aria-label: Latest news
+          className: "flex flex-col gap-3 px-5 pb-8 md:ml-[57px] lg:ml-[232px] list-none"
+        dataSource:
+          table: posts
+          filter:
+            - field: is_must_read
+              operator: eq
+              value: 0
+            - field: status
+              operator: eq
+              value: Published
+          sort:
+            - field: published_at
+              direction: desc
+          pagination:
+            pageSize: 3
+        children:
+          - type: card
+            props:
+              className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5 text-left
+            children:
+              - type: link
+                props:
+                  href: "?record=$record.id"
+                  className: "text-[15px] font-semibold leading-snug text-foreground hover:underline"
+                content: $record.title
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed text-muted-foreground
+                content: $record.excerpt
+              - type: container
+                props:
+                  className: flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: font-medium text-foreground
+                    content: $record.author_name
+                  - type: text
+                    element: span
+                    props:
+                      aria-hidden: "true"
+                    content: ·
+                  - type: text
+                    element: span
+                    props:
+                      className: font-mono
+                    content: $record.published_label
+                  - type: text
+                    element: span
+                    props:
+                      className: "rounded-sm border border-border px-1.5 py-px text-[11px] text-muted-foreground"
+                    content: $record.topic
+      - type: sheet
+        id: post-detail
+        drawerSide: right
+        drawerSize: md
+        canEdit: false
+        dataSource:
+          table: posts
+        props:
+          title: Announcement
+        recordFields:
+          - name: title
+            type: single-line-text
+            label: Announcement
+          - name: byline
+            type: single-line-text
+            label: From
+          - name: due_label
+            type: single-line-text
+            label: Asks you to
+          - name: audience_line
+            type: single-line-text
+            label: Audience
+          - name: ack_line
+            type: single-line-text
+            label: Acknowledged
+          - name: body
+            type: long-text
+            label: The announcement
+  - name: news
+    path: /news
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: News · Halden
+      description: "Every announcement published at Halden, newest first."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: aside
+        props:
+          className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 md:fixed md:inset-y-0 md:left-0 md:z-20 max-lg:w-[57px] max-md:contents"
+        children:
+          - type: container
+            props:
+              className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+            children:
+              - type: icon
+                props:
+                  name: house
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Halden
+          - type: sidebar
+            visibility:
+              roles:
+                - admin
+                - managers
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                badge: "bg-transparent px-0 font-mono text-[11.5px]"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                    badge:
+                      endpoint: /api/tables/posts/records?limit=1
+                      valuePath: pagination.total
+                  - label: People
+                    href: /people
+                    icon: users
+                    badge:
+                      endpoint: /api/tables/members/records?limit=1
+                      valuePath: pagination.total
+                  - label: Resources
+                    href: /resources
+                    icon: link
+                    badge:
+                      endpoint: /api/tables/resources/records?limit=1
+                      valuePath: pagination.total
+              - label: Managers
+                landmark: Hub
+                headingLevel: 2
+                items:
+                  - label: Publish
+                    href: /publish
+                    icon: pencil
+          - type: sidebar
+            visibility:
+              roles:
+                - member
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                  - label: People
+                    href: /people
+                    icon: users
+                  - label: Resources
+                    href: /resources
+                    icon: link
+          - type: container
+            props:
+              className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+            children:
+              - type: button
+                variant: ghost
+                props:
+                  className: h-7 px-2 text-xs
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /
+      - type: container
+        element: header
+        props:
+          className: "flex h-12 items-center gap-3 border-b border-border px-5 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: text
+            element: h1
+            props:
+              className: "text-[15px] font-semibold text-foreground"
+            content: News
+      - type: container
+        element: aside
+        props:
+          aria-label: Find an announcement
+          className: "flex flex-col gap-2 px-5 pt-5 md:ml-[57px] lg:float-right lg:ml-5 lg:w-[350px] lg:pl-0"
+        children:
+          - type: text
+            element: h2
+            props:
+              className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+            content: Find an announcement
+          - type: filter-bar
+            publishes:
+              bindTo: news-filter
+            fields:
+              - name: title
+                label: Title
+                kind: text
+              - name: topic
+                label: Topic
+                kind: select
+                options:
+                  - value: Company
+                    label: Company
+                  - value: Security
+                    label: Security
+                  - value: Offices
+                    label: Offices
+                  - value: Policy
+                    label: Policy
+                  - value: People
+                    label: People
+                  - value: Engineering
+                    label: Engineering
+          - type: list
+            props:
+              className: rounded-lg border border-border bg-card
+            dataSource:
+              table: posts
+              bindTo: news-filter
+              sharedFilter: {}
+              filter:
+                - field: status
+                  operator: eq
+                  value: Published
+              sort:
+                - field: published_at
+                  direction: desc
+            listDisplay:
+              itemLayout: stacked
+              emptyMessage: No announcement matches. Clear the filter to see them all.
+              itemTemplate:
+                title: $record.title
+                badge: $record.topic
+                metadata:
+                  - field: published_label
+                    format: text
+            classes:
+              parts:
+                item: px-3 gap-y-0.5
+      - type: container
+        element: section
+        props:
+          aria-label: Announcements
+          className: "flex flex-col gap-3 px-5 pt-5 pb-8 md:ml-[57px] lg:ml-[232px] list-none"
+        dataSource:
+          table: posts
+          filter:
+            - field: status
+              operator: eq
+              value: Published
+          sort:
+            - field: published_at
+              direction: desc
+        children:
+          - type: card
+            props:
+              className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5 text-left
+            children:
+              - type: link
+                props:
+                  href: "?record=$record.id"
+                  className: "text-[15px] font-semibold leading-snug text-foreground hover:underline"
+                content: $record.title
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed text-muted-foreground
+                content: $record.excerpt
+              - type: container
+                props:
+                  className: flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: font-medium text-foreground
+                    content: $record.author_name
+                  - type: text
+                    element: span
+                    props:
+                      aria-hidden: "true"
+                    content: ·
+                  - type: text
+                    element: span
+                    props:
+                      className: font-mono
+                    content: $record.published_label
+                  - type: text
+                    element: span
+                    props:
+                      className: "rounded-sm border border-border px-1.5 py-px text-[11px] text-muted-foreground"
+                    content: $record.topic
+      - type: sheet
+        id: post-detail
+        drawerSide: right
+        drawerSize: md
+        canEdit: false
+        dataSource:
+          table: posts
+        props:
+          title: Announcement
+        recordFields:
+          - name: title
+            type: single-line-text
+            label: Announcement
+          - name: byline
+            type: single-line-text
+            label: From
+          - name: due_label
+            type: single-line-text
+            label: Asks you to
+          - name: audience_line
+            type: single-line-text
+            label: Audience
+          - name: ack_line
+            type: single-line-text
+            label: Acknowledged
+          - name: body
+            type: long-text
+            label: The announcement
+  - name: people
+    path: /people
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: People · Halden
+      description: "Everyone at Halden, by name, team and office."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: aside
+        props:
+          className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 md:fixed md:inset-y-0 md:left-0 md:z-20 max-lg:w-[57px] max-md:contents"
+        children:
+          - type: container
+            props:
+              className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+            children:
+              - type: icon
+                props:
+                  name: house
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Halden
+          - type: sidebar
+            visibility:
+              roles:
+                - admin
+                - managers
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                badge: "bg-transparent px-0 font-mono text-[11.5px]"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                    badge:
+                      endpoint: /api/tables/posts/records?limit=1
+                      valuePath: pagination.total
+                  - label: People
+                    href: /people
+                    icon: users
+                    badge:
+                      endpoint: /api/tables/members/records?limit=1
+                      valuePath: pagination.total
+                  - label: Resources
+                    href: /resources
+                    icon: link
+                    badge:
+                      endpoint: /api/tables/resources/records?limit=1
+                      valuePath: pagination.total
+              - label: Managers
+                landmark: Hub
+                headingLevel: 2
+                items:
+                  - label: Publish
+                    href: /publish
+                    icon: pencil
+          - type: sidebar
+            visibility:
+              roles:
+                - member
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                  - label: People
+                    href: /people
+                    icon: users
+                  - label: Resources
+                    href: /resources
+                    icon: link
+          - type: container
+            props:
+              className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+            children:
+              - type: button
+                variant: ghost
+                props:
+                  className: h-7 px-2 text-xs
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /
+      - type: container
+        element: header
+        props:
+          className: "flex h-12 items-center gap-3 border-b border-border px-5 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: text
+            element: h1
+            props:
+              className: "text-[15px] font-semibold text-foreground"
+            content: People
+      - type: container
+        element: div
+        props:
+          className: "flex flex-col gap-3 px-5 pt-4 pb-8 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: search-input
+            placeholder: Search people
+            props:
+              aria-label: Search people
+              className: "h-8 w-full sm:w-[250px]"
+            publishes:
+              bindTo: people-filter
+              param: q
+          - type: filter-bar
+            publishes:
+              bindTo: people-filter
+            fields:
+              - name: team
+                label: Team
+                kind: select
+                options:
+                  - value: Leadership
+                    label: Leadership
+                  - value: Operations
+                    label: Operations
+                  - value: Finance
+                    label: Finance
+                  - value: People
+                    label: People
+                  - value: Support
+                    label: Support
+                  - value: Platform
+                    label: Platform
+                  - value: Product
+                    label: Product
+                  - value: Data
+                    label: Data
+                  - value: Sales
+                    label: Sales
+                  - value: Marketing
+                    label: Marketing
+              - name: office
+                label: Office
+                kind: select
+                options:
+                  - value: London
+                    label: London
+                  - value: Manchester
+                    label: Manchester
+                  - value: Lyon
+                    label: Lyon
+                  - value: Barcelona
+                    label: Barcelona
+                  - value: Stockholm
+                    label: Stockholm
+                  - value: Berlin
+                    label: Berlin
+          - type: table
+            dataSource:
+              table: members
+              bindTo: people-filter
+              sharedFilter: {}
+              sort:
+                - field: name
+                  direction: asc
+            columns:
+              - field: name
+                label: Name
+                sortable: true
+              - field: title
+                label: Role
+              - field: team
+                label: Team
+              - field: office
+                label: Office
+              - field: manager
+                label: Reports to
+              - field: joined_label
+                label: Joined
+            pagination:
+              pageSize: 50
+            emptyMessage: Nobody matches. Clear the filter to see everyone.
+  - name: resources
+    path: /resources
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Resources · Halden
+      description: "Guides, policies and the internal tools, grouped."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: aside
+        props:
+          className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 md:fixed md:inset-y-0 md:left-0 md:z-20 max-lg:w-[57px] max-md:contents"
+        children:
+          - type: container
+            props:
+              className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+            children:
+              - type: icon
+                props:
+                  name: house
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Halden
+          - type: sidebar
+            visibility:
+              roles:
+                - admin
+                - managers
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                badge: "bg-transparent px-0 font-mono text-[11.5px]"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                    badge:
+                      endpoint: /api/tables/posts/records?limit=1
+                      valuePath: pagination.total
+                  - label: People
+                    href: /people
+                    icon: users
+                    badge:
+                      endpoint: /api/tables/members/records?limit=1
+                      valuePath: pagination.total
+                  - label: Resources
+                    href: /resources
+                    icon: link
+                    badge:
+                      endpoint: /api/tables/resources/records?limit=1
+                      valuePath: pagination.total
+              - label: Managers
+                landmark: Hub
+                headingLevel: 2
+                items:
+                  - label: Publish
+                    href: /publish
+                    icon: pencil
+          - type: sidebar
+            visibility:
+              roles:
+                - member
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                  - label: People
+                    href: /people
+                    icon: users
+                  - label: Resources
+                    href: /resources
+                    icon: link
+          - type: container
+            props:
+              className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+            children:
+              - type: button
+                variant: ghost
+                props:
+                  className: h-7 px-2 text-xs
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /
+      - type: container
+        element: header
+        props:
+          className: "flex h-12 items-center gap-3 border-b border-border px-5 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: text
+            element: h1
+            props:
+              className: "text-[15px] font-semibold text-foreground"
+            content: Resources
+      - type: container
+        element: div
+        props:
+          className: "flex max-w-[860px] flex-col gap-3 px-5 pt-4 pb-8 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: "Guides first, then the policies, then the tools you open every day."
+          - type: list
+            props:
+              className: rounded-lg border border-border bg-card
+            dataSource:
+              table: resources
+              sort:
+                - field: category
+                  direction: asc
+                - field: title
+                  direction: asc
+            listDisplay:
+              emptyMessage: "Policies, guides and tools appear here once IT adds them."
+              itemTemplate:
+                title: $record.title
+                subtitle: $record.note
+                badge: $record.category
+                metadata:
+                  - field: url
+                    format: text
+            classes:
+              parts:
+                item: px-3
+  - name: publish
+    path: /publish
+    access:
+      require:
+        - admin
+        - managers
+      redirectTo: /sign-in
+    meta:
+      title: Publish · Halden
+      description: Publish an announcement to everyone at Halden.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: aside
+        props:
+          className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 md:fixed md:inset-y-0 md:left-0 md:z-20 max-lg:w-[57px] max-md:contents"
+        children:
+          - type: container
+            props:
+              className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+            children:
+              - type: icon
+                props:
+                  name: house
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Halden
+          - type: sidebar
+            visibility:
+              roles:
+                - admin
+                - managers
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                badge: "bg-transparent px-0 font-mono text-[11.5px]"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                    badge:
+                      endpoint: /api/tables/posts/records?limit=1
+                      valuePath: pagination.total
+                  - label: People
+                    href: /people
+                    icon: users
+                    badge:
+                      endpoint: /api/tables/members/records?limit=1
+                      valuePath: pagination.total
+                  - label: Resources
+                    href: /resources
+                    icon: link
+                    badge:
+                      endpoint: /api/tables/resources/records?limit=1
+                      valuePath: pagination.total
+              - label: Managers
+                landmark: Hub
+                headingLevel: 2
+                items:
+                  - label: Publish
+                    href: /publish
+                    icon: pencil
+          - type: sidebar
+            visibility:
+              roles:
+                - member
+            rail:
+              below: lg
+            drawer:
+              below: md
+              label: Menu
+            clientSideNavigation: true
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            classes:
+              parts:
+                link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+              states:
+                current:
+                  link: bg-primary-subtle font-medium text-primary-subtle-foreground
+            groups:
+              - landmark: Hub
+                items:
+                  - label: Home
+                    href: /portal
+                    icon: house
+                  - label: News
+                    href: /news
+                    icon: megaphone
+                  - label: People
+                    href: /people
+                    icon: users
+                  - label: Resources
+                    href: /resources
+                    icon: link
+          - type: container
+            props:
+              className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+            children:
+              - type: button
+                variant: ghost
+                props:
+                  className: h-7 px-2 text-xs
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /
+      - type: container
+        element: header
+        props:
+          className: "flex h-12 items-center gap-3 border-b border-border px-5 md:ml-[57px] lg:ml-[232px]"
+        children:
+          - type: text
+            element: p
+            props:
+              className: "font-mono text-[11px] uppercase tracking-wider text-foreground-subtle"
+            content: Managers
+          - type: text
+            element: p
+            props:
+              className: "text-[15px] font-semibold text-foreground"
+            content: Publish
+      - type: container
+        element: div
+        props:
+          className: "flex items-start gap-5 px-5 py-5 md:ml-[57px] lg:ml-[232px] max-lg:flex-col"
+        children:
+          - type: container
+            props:
+              className: "flex w-[440px] max-w-full flex-none flex-col gap-4 rounded-lg border border-border bg-card p-5"
+            children:
+              - type: form
+                formRef: publish-announcement
+                props:
+                  headingLevel: h1
+                classes:
+                  parts:
+                    title: "text-[17px] font-semibold"
+                    description: text-sm text-muted-foreground
+          - type: container
+            element: section
+            props:
+              aria-label: Directory
+              className: flex min-w-0 flex-1 flex-col gap-2.5 max-lg:w-full
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: "text-[17px] font-semibold text-foreground"
+                content: Directory
+              - type: search-input
+                placeholder: Search the directory
+                props:
+                  aria-label: Search the directory
+                  className: h-8 w-full
+                publishes:
+                  bindTo: directory-filter
+                  param: q
+              - type: table
+                readOnly: true
+                dataSource:
+                  table: members
+                  bindTo: directory-filter
+                  sharedFilter: {}
+                  sort:
+                    - field: name
+                      direction: asc
+                columns:
+                  - field: name
+                    label: Name
+                    sortable: true
+                  - field: title
+                    label: Role
+                  - field: office
+                    label: Location
+                  - field: joined_label
+                    label: Joined
+                pagination:
+                  pageSize: 10
+                emptyMessage: The directory is empty. IT adds each colleague.
+  - name: home
+    path: /
+    meta:
+      title: Halden · for everyone who works here
+      description: "The company's news, people and tools in one place. Sign in with your work email."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: header
+        props:
+          className: border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-[59px] items-center gap-6 px-10 max-md:px-4"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: house
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Halden
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Site
+                  className: flex items-center gap-5 text-sm
+                children:
+                  - type: link
+                    props:
+                      href: mailto:it@halden.example
+                      className: text-muted-foreground hover:text-foreground max-md:hidden
+                    content: Contact IT
+                  - type: link
+                    props:
+                      href: /sign-in
+                      className: inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-muted max-md:h-auto max-md:border-0 max-md:bg-transparent max-md:px-0
+                    content: Sign in
+      - type: container
+        element: div
+        props:
+          className: "flex flex-col gap-10 px-6 pt-[72px] pb-16 max-md:gap-5 max-md:px-3.5 max-md:pt-6"
+        children:
+          - type: container
+            props:
+              className: "mx-auto flex w-full max-w-[760px] flex-col items-center gap-[18px] text-center max-md:items-start max-md:gap-2.5 max-md:text-left"
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle max-md:hidden"
+                content: Halden · for everyone who works here
+              - type: text
+                element: p
+                props:
+                  className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle md:hidden"
+                content: For everyone at Halden
+              - type: text
+                element: h1
+                props:
+                  className: "text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground max-md:text-left max-md:text-[26px] max-md:leading-[1.15]"
+                content: "The company's news, people and tools in one place"
+              - type: text
+                element: p
+                props:
+                  className: "max-w-[600px] text-[17px] text-muted-foreground max-md:hidden"
+                content: Sign in with your work email. We send you a link — no password to remember.
+              - type: text
+                element: p
+                props:
+                  className: "text-[15px] text-muted-foreground md:hidden"
+                content: Sign in with your work email — we send you a link.
+              - type: link
+                props:
+                  href: /sign-in
+                  className: "inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-[11px] text-[13px] font-medium text-primary-foreground hover:bg-primary-hover max-md:hidden"
+                children:
+                  - type: icon
+                    props:
+                      name: mail
+                      size: 14
+                  - type: text
+                    element: span
+                    content: Sign in with your work email
+          - type: container
+            props:
+              className: md:hidden
+            children:
+              - type: form
+                props:
+                  id: home-magic-link
+                action:
+                  type: auth
+                  method: login
+                  strategy: magicLink
+                  submitLabel: Email me a sign-in link
+                  onSuccess:
+                    navigate: /portal
+          - type: container
+            props:
+              className: "mx-auto grid w-full max-w-[1040px] grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-5"
+            children:
+              - type: card
+                props:
+                  className: flex flex-col gap-2 rounded-lg border border-border bg-card p-5 text-left max-md:flex-row max-md:items-center max-md:gap-2.5 max-md:px-3.5 max-md:py-3
+                children:
+                  - type: icon
+                    props:
+                      name: megaphone
+                      size: 20
+                      className: text-muted-foreground
+                  - type: text
+                    element: h2
+                    props:
+                      className: "text-[17px] font-semibold text-foreground max-md:text-sm max-md:font-medium"
+                    content: News that asks something of you
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground max-md:hidden
+                    content: "Announcements from every team, with the must-reads you acknowledge in one click."
+              - type: card
+                props:
+                  className: flex flex-col gap-2 rounded-lg border border-border bg-card p-5 text-left max-md:flex-row max-md:items-center max-md:gap-2.5 max-md:px-3.5 max-md:py-3
+                children:
+                  - type: icon
+                    props:
+                      name: users
+                      size: 20
+                      className: text-muted-foreground
+                  - type: text
+                    element: h2
+                    props:
+                      className: "text-[17px] font-semibold text-foreground max-md:text-sm max-md:font-medium"
+                    content: "Everyone, findable"
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground max-md:hidden
+                    content: "A directory of every colleague with their role, team and office."
+              - type: card
+                props:
+                  className: flex flex-col gap-2 rounded-lg border border-border bg-card p-5 text-left max-md:flex-row max-md:items-center max-md:gap-2.5 max-md:px-3.5 max-md:py-3
+                children:
+                  - type: icon
+                    props:
+                      name: link
+                      size: 20
+                      className: text-muted-foreground
+                  - type: text
+                    element: h2
+                    props:
+                      className: "text-[17px] font-semibold text-foreground max-md:text-sm max-md:font-medium"
+                    content: The tools you use every day
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground max-md:hidden
+                    content: "Policies, guides and the links to every internal tool, grouped."
+      - type: container
+        element: footer
+        props:
+          className: border-t border-border
+        children:
+          - type: container
+            props:
+              className: flex items-center px-10 py-4 max-md:px-4 text-xs text-muted-foreground
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle max-md:hidden"
+                content: Halden · internal site
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle md:hidden"
+                content: Halden
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Halden
+      description: Sign in to Halden with your work email.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: header
+        props:
+          className: border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-[59px] items-center gap-6 px-10 max-md:px-4"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: house
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Halden
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Site
+                  className: flex items-center gap-5 text-sm
+                children:
+                  - type: link
+                    props:
+                      href: mailto:it@halden.example
+                      className: text-muted-foreground hover:text-foreground max-md:hidden
+                    content: Contact IT
+                  - type: link
+                    props:
+                      href: /sign-in
+                      className: inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-muted max-md:h-auto max-md:border-0 max-md:bg-transparent max-md:px-0
+                    content: Sign in
+      - type: container
+        element: div
+        props:
+          className: flex justify-center px-5 pt-12 pb-16 max-md:pt-8
+        children:
+          - type: container
+            props:
+              className: "flex w-full max-w-[440px] flex-col gap-5"
+            children:
+              - type: container
+                props:
+                  className: flex flex-col gap-1.5 text-center
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[28px] font-semibold tracking-tight text-foreground"
+                    content: Sign in to Halden
+                  - type: text
+                    element: p
+                    props:
+                      className: text-muted-foreground
+                    content: We email you a link that signs you in.
+              - type: container
+                props:
+                  className: flex flex-col gap-4 rounded-lg border border-border bg-card p-5 shadow-sm
+                children:
+                  - type: form
+                    props:
+                      id: magic-link-form
+                    action:
+                      type: auth
+                      method: login
+                      strategy: magicLink
+                      submitLabel: Email me a sign-in link
+                      onSuccess:
+                        navigate: /portal
+                  - type: container
+                    props:
+                      className: flex items-center justify-center gap-2 text-sm text-muted-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: lock
+                          size: 14
+                      - type: link
+                        props:
+                          href: /sign-in/password
+                          className: underline hover:text-foreground
+                        content: Use a password instead
+              - type: text
+                element: p
+                props:
+                  className: text-center text-xs text-muted-foreground
+                content: Only people with a Halden email can sign in. New here? Ask your manager to add you.
+      - type: container
+        element: footer
+        props:
+          className: border-t border-border
+        children:
+          - type: container
+            props:
+              className: flex items-center px-10 py-4 max-md:px-4 text-xs text-muted-foreground
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle max-md:hidden"
+                content: Halden · internal site
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle md:hidden"
+                content: Halden
+  - name: sign-in-password
+    path: /sign-in/password
+    meta:
+      title: Sign in with a password · Halden
+      description: Sign in to Halden with your work email and password.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: header
+        props:
+          className: border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-[59px] items-center gap-6 px-10 max-md:px-4"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: house
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Halden
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Site
+                  className: flex items-center gap-5 text-sm
+                children:
+                  - type: link
+                    props:
+                      href: mailto:it@halden.example
+                      className: text-muted-foreground hover:text-foreground max-md:hidden
+                    content: Contact IT
+                  - type: link
+                    props:
+                      href: /sign-in
+                      className: inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-muted max-md:h-auto max-md:border-0 max-md:bg-transparent max-md:px-0
+                    content: Sign in
+      - type: container
+        element: div
+        props:
+          className: flex justify-center px-5 pt-12 pb-16 max-md:pt-8
+        children:
+          - type: container
+            props:
+              className: "flex w-full max-w-[440px] flex-col gap-5"
+            children:
+              - type: container
+                props:
+                  className: flex flex-col gap-1.5 text-center
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[28px] font-semibold tracking-tight text-foreground"
+                    content: Sign in with a password
+                  - type: text
+                    element: p
+                    props:
+                      className: text-muted-foreground
+                    content: Your work email and the password IT gave you.
+              - type: container
+                props:
+                  className: flex flex-col gap-4 rounded-lg border border-border bg-card p-5 shadow-sm
+                children:
+                  - type: form
+                    props:
+                      id: password-sign-in-form
+                    action:
+                      type: auth
+                      method: login
+                      strategy: email
+                      onSuccess:
+                        navigate: /portal
+                  - type: container
+                    props:
+                      className: flex items-center justify-center gap-2 text-sm text-muted-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: mail
+                          size: 14
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: underline hover:text-foreground
+                        content: Email me a link instead
+      - type: container
+        element: footer
+        props:
+          className: border-t border-border
+        children:
+          - type: container
+            props:
+              className: flex items-center px-10 py-4 max-md:px-4 text-xs text-muted-foreground
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle max-md:hidden"
+                content: Halden · internal site
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle md:hidden"
+                content: Halden
+badge:
+  placement: footer
+connections:
+  - name: microsoft-365
+    type: oauth2
+    label: Microsoft 365
+    description: "Microsoft Graph, connected with OAuth"
+    props:
+      provider: microsoft
+      clientId: $env.MICROSOFT_CLIENT_ID
+      clientSecret: $env.MICROSOFT_CLIENT_SECRET
+      scopes:
+        - offline_access
+        - User.Read
+        - Mail.Send
+        - Mail.Read
+        - Calendars.ReadWrite
+        - Files.Read
+        - User.Read.All
+        - Team.ReadBasic.All
+        - Channel.ReadBasic.All
+        - ChannelMessage.Send
+        - ChatMessage.Send
+      pkce: S256
+    baseUrl: https://graph.microsoft.com/v1.0
+    operations:
+      - name: get-me
+        method: GET
+        path: /me
+        summary: Retrieve the profile of the connected user
+      - name: send-mail
+        method: POST
+        path: /me/sendMail
+        summary: Send an email from the connected mailbox
+        params:
+          message:
+            in: body
+            type: object
+            required: true
+            description: "{ subject, body: { contentType, content }, toRecipients }"
+          saveToSentItems:
+            in: body
+            type: boolean
+      - name: list-messages
+        method: GET
+        path: /me/messages
+        summary: List the messages of the connected mailbox
+        params:
+          $top:
+            in: query
+            type: integer
+          $filter:
+            in: query
+            type: string
+          $select:
+            in: query
+            type: string
+      - name: list-events
+        method: GET
+        path: /me/events
+        summary: List the events of the connected calendar
+        params:
+          $top:
+            in: query
+            type: integer
+          $filter:
+            in: query
+            type: string
+      - name: create-event
+        method: POST
+        path: /me/events
+        summary: Create an event in the connected calendar
+        params:
+          subject:
+            in: body
+            type: string
+            required: true
+          body:
+            in: body
+            type: object
+          start:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          end:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          attendees:
+            in: body
+            type: array
+      - name: list-drive-items
+        method: GET
+        path: /me/drive/root/children
+        summary: List the files at the root of the connected OneDrive
+      - name: list-users
+        method: GET
+        path: /users
+        summary: List the users of the organization
+        params:
+          $top:
+            in: query
+            type: integer
+          $filter:
+            in: query
+            type: string
+      - name: post-channel-message
+        method: POST
+        path: "/teams/{team_id}/channels/{channel_id}/messages"
+        summary: Post a message to a Teams channel
+        params:
+          team_id:
+            in: path
+            type: string
+            required: true
+          channel_id:
+            in: path
+            type: string
+            required: true
+          body:
+            in: body
+            type: object
+            required: true
+            description: "{ contentType: text or html, content }"
+      - name: list-joined-teams
+        method: GET
+        path: /me/joinedTeams
+        summary: List the Teams teams the connected user is a member of
+      - name: list-channels
+        method: GET
+        path: "/teams/{team_id}/channels"
+        summary: List the channels of a Teams team
+        params:
+          team_id:
+            in: path
+            type: string
+            required: true
+          $filter:
+            in: query
+            type: string
+      - name: post-chat-message
+        method: POST
+        path: "/chats/{chat_id}/messages"
+        summary: "Send a message in a Teams chat, one-to-one or group"
+        params:
+          chat_id:
+            in: path
+            type: string
+            required: true
+          body:
+            in: body
+            type: object
+            required: true
+            description: "{ contentType: text or html, content }"

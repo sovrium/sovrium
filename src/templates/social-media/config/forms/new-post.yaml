@@ -1,0 +1,20 @@
+# A post, written once for all its networks. It is a draft; its own page is where
+# the five questions are answered and where it is planned.
+id: 2
+name: new-post
+title: '$t:action.new-post'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: posts
+display:
+  submitLabel: '$t:action.save-draft'
+fields:
+  - { kind: table-field, column: title, label: '$t:field.title', required: true }
+  - { kind: table-field, column: text, label: '$t:field.text' }
+  - { kind: table-field, column: pictures, label: '$t:field.pictures', dropZone: true }
+  - { kind: table-field, column: networks, label: '$t:field.networks' }
+  - { kind: table-field, column: planned_for, label: '$t:field.planned-for' }
+  - { kind: table-field, column: state, label: '$t:field.state', hidden: true, defaultValue: Draft }
+onSuccess: { type: redirect, url: /posts/$record.id }

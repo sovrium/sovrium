@@ -1,0 +1,4125 @@
+# Frozen 0.53 snapshot of src/templates/social-media/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: marrowfern
+displayName: Marrowfern
+version: 1.0.0
+description: "Prepare the posts of a small business: ideas, one version for each network, the weeks ahead, and what to publish by hand today."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  loginPage: /sign-in
+  landingPath: /
+  roles:
+    - name: admin
+      label: $t:role.admin
+      defaultLanding: /
+    - name: member
+      label: $t:role.member
+      defaultLanding: /
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+  twoFactor:
+    issuer: Marrowfern
+    backupCodes: true
+  emailTemplates:
+    invitation:
+      subject: $inviterName · Marrowfern
+      text: "Hello $name,\n\n$inviterName has added you to Marrowfern, where we prepare our posts.\nChoose your password to sign in: $url\n\nBonjour $name,\n\n$inviterName t'a ajouté à Marrowfern, où nous préparons nos\npublications. Choisis ton mot de passe pour te connecter : $url\n"
+design:
+  baseline: extend
+  colorScheme: system
+  badgeForm: outline-dot
+  zones:
+    - pattern: /sign-in
+      zone: public
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - calm
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Plan it, Copy the words, Open the network."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+      - "A post nobody ticked is \"not ticked yet\". The app cannot see a network, so it says no more."
+    avoid:
+      - No exclamation marks.
+      - "No word from inside the software: record, table, field, status, relation."
+      - "Never say that the app publishes, that a post left, or that a post did not leave."
+      - Never say that a post is allowed. The app keeps the answers and judges nothing.
+    tone:
+      empty: "Say what this page will hold, then the one action that fills it."
+      error: Say what did not save and the one thing that fixes it.
+      destructive: Name what goes and say whether it comes back.
+languages:
+  default: en
+  supported:
+    - code: en
+      locale: en-GB
+      label: English
+      direction: ltr
+    - code: fr
+      locale: fr-FR
+      label: Français
+      direction: ltr
+  translations:
+    en:
+      signin.tab: Sign in · Marrowfern
+      signin.title: Sign in
+      signin.desc: Sign in to see the posts you are preparing.
+      role.admin: Admin
+      role.member: Member
+      by-hand: "You publish by hand, on each network. This app is connected to none of them: it never publishes, and only your tick says that a post is out."
+      nav.menu: Menu
+      nav.lists: Lists
+      nav.sign-out: Sign out
+      ui.delete: Delete
+      ui.wait: One moment
+      action.new-post: Write a post
+      action.save-draft: Save the draft
+      action.save-post: Save the post
+      action.save-pictures: Save the pictures
+      action.save-answers: Save the answers
+      action.save-words: Save the words
+      action.save-figures: Save the figures
+      action.save: Save
+      action.keep-idea: Keep this idea
+      action.make-draft: Make it a draft
+      action.plan: Plan it
+      action.hold: Put on hold
+      action.cancel: Cancel this post
+      action.use-again: Use again
+      action.none-of-these: None of these
+      action.copy-words: Copy the words
+      action.open-network: Open the network
+      action.out: It is out
+      action.skip: Not on this network
+      action.not-out: Not out after all
+      action.after-all: Take this network back
+      action.bring-in: Bring in posts
+      action.export: Export
+      action.add-network: Add this network
+      action.new-agreement: Add someone
+      action.add-person: Add this person
+      action.new-campaign: New campaign
+      action.add-campaign: Add the campaign
+      today.title: To publish
+      today.tab: To publish · Marrowfern
+      today.desc: "What goes out today, by your own hand."
+      today.late: Not ticked yet
+      today.late-empty: Nothing is waiting for a tick.
+      today.today: Today
+      today.today-empty: Nothing more to publish today.
+      today.tomorrow: Tomorrow
+      today.tomorrow-empty: Nothing planned for tomorrow.
+      today.no-mailbox: "The reminder of the evening before is off: reminders need a mailbox to leave from, and this app has none yet. Whoever looks after it adds one in the .env file."
+      first.title: Start here
+      first.text: "Name the networks where you post, then write a post for them."
+      first.networks: Name my networks
+      first.post: Write a post
+      publish.tab: To publish · Marrowfern
+      publish.waiting: "Planned, not ticked yet. Is it out?"
+      publish.out: You said that it is out.
+      publish.skipped: You left this network out for this post.
+      publish.words: The words
+      publish.length: "$record.length characters, $record.longest_text at most"
+      publish.too-long: Too long for this network. Write shorter words for it below; nothing is cut for you.
+      publish.too-long-short: Too long
+      publish.no-words: This post has no words yet.
+      publish.own-words: Words for this network
+      publish.own-words-help: Leave it empty to use the words of the post. What you write here stays when the post changes.
+      publish.figures: What this network shows
+      publish.figures-help: "Type what you read there, a day or a week later. Leave empty what you do not know: it does not count as zero."
+      ideas.many: Ideas
+      ideas.new: New idea
+      ideas.tab: Ideas · Marrowfern
+      ideas.yours: Your idea
+      ideas.help: One line is enough. An idea has no day until you make it a draft.
+      ideas.empty: "No idea yet. Write one above, in one line."
+      posts.one: Post
+      posts.many: Posts
+      posts.tab: Posts · Marrowfern
+      posts.desc: "Every post, from the draft to what is out."
+      posts.search: Search a word
+      posts.empty: "No post yet. Write one, or bring in the ones you have in a file."
+      posts.none: Nothing matches.
+      post.new-tab: Write a post · Marrowfern
+      post.not-yet: Something is still missing.
+      post.is-out: "It is out: its words, its pictures and its day stay as they were. To post it once more, use it again."
+      post.each-network: On each network
+      post.each-network-help: "Open one to read its words, or to write others for it."
+      post.each-network-out: "Open one to read its words, or to type its figures."
+      post.no-picture: This post has no picture.
+      post.no-network: "No network yet. Choose one or more, then save the post."
+      post.networks-soon: Your networks are being prepared. Open this page again in a moment.
+      post.the-old-one: See the post this one was made from
+      post.delete-title: Delete this post?
+      post.delete-ask: "Its words for each network and its figures go with it. To keep it without publishing it, cancel it instead."
+      missing.day: Give it a day and an hour first.
+      missing.network: "Choose at least one network first. One you left out can be taken back: open it on this page, under On each network."
+      missing.answers: Answer the five questions first.
+      missing.agreement: Say who agreed to be seen first.
+      ask.title: Before you plan it
+      ask.help: The app keeps your answers. It does not say whether a post is allowed.
+      ask.yes: Tick what is true
+      ask.with-yes: For what you ticked
+      ask.people: Somebody can be recognised in it
+      ask.paid: "It is paid for, or something was offered"
+      ask.others: Somebody else made the pictures or the words
+      ask.ai: An AI made the pictures or the words
+      ask.price: It gives a price
+      calendar.title: Calendar
+      calendar.tab: Calendar · Marrowfern
+      calendar.desc: "The weeks ahead, each post at its hour."
+      results.title: What worked
+      results.tab: What worked · Marrowfern
+      results.help: Only the figures you typed are here. A post without one is listed apart.
+      results.with: Your posts with figures
+      results.without: "Published, no figure yet"
+      results.empty: No figure yet. Open a post that is out and type what its network shows.
+      results.all-typed: Every post that is out has its figures.
+      networks.one: Network
+      networks.many: Networks
+      networks.mine: My networks
+      networks.new: Add a network
+      networks.tab: My networks · Marrowfern
+      networks.desc: "The places where you post, by the names you give them."
+      networks.help: "Give it the name you use. Its address opens your page there, and the longest text tells you when a post is too long for it. No password is asked for."
+      networks.empty: No network yet. Add the first one below.
+      networks.change: "Press a network to change or delete it. One that has posts stays, with their history: change its name instead."
+      networks.delete-ask: Delete this network? You can add it again later.
+      networks.none: No network matches.
+      agreements.one: Agreement to be seen
+      agreements.many: Agreements
+      agreements.tab: Agreements · Marrowfern
+      agreements.help: "Who agreed to be seen in your posts, for what and until when. The app keeps it; it does not say whether it is enough."
+      agreements.empty: Nobody yet. Add a person before a picture where you can recognise them.
+      agreements.none: Nobody matches.
+      agreements.ended: Ended
+      agreements.none-ended: No agreement has ended.
+      agreements.seen-in: Posts where they are seen
+      agreements.in-no-post: In no post yet.
+      agreements.delete-title: Delete this agreement?
+      agreements.delete-ask: "The posts stay, and no longer say who agreed."
+      campaigns.one: Campaign
+      campaigns.many: Campaigns
+      campaigns.tab: Campaigns · Marrowfern
+      campaigns.desc: Posts that go together.
+      campaigns.empty: "No campaign yet. Make one for an opening, or for a week around one subject."
+      campaigns.delete-ask: Delete this campaign? Its posts stay.
+      campaigns.none: No campaign matches.
+      versions.one: Post on a network
+      versions.many: Posts on each network
+      state.idea: Idea
+      state.draft: Draft
+      state.planned: Planned
+      state.on-hold: On hold
+      state.published: Published
+      state.cancelled: Cancelled
+      tick.waiting: To publish
+      tick.out: Published
+      tick.skipped: Skipped
+      tick.not-used: Not used
+      theme.news: News
+      theme.advice: Advice
+      theme.behind: Behind the scenes
+      theme.events: Events
+      theme.customers: Customers
+      field.name: Name
+      field.network-address: Address of my page
+      field.longest-text: Longest text
+      field.notes: Notes
+      field.aim: What it is for
+      field.starts-on: From
+      field.ends-on: To
+      field.who: Who
+      field.for-what: For what
+      field.until: Until
+      field.paper: The paper they signed
+      field.under-18: Under eighteen
+      field.parent: Parent who agreed
+      field.title: Title
+      field.state: State
+      field.text: Text
+      field.pictures: Pictures
+      field.picture-words: The pictures in words
+      field.link: Link
+      field.networks: Networks
+      field.network: Network
+      field.planned-for: Planned for
+      field.hour: Hour
+      field.theme: Theme
+      field.campaign: Campaign
+      field.publisher: Who publishes
+      field.written-by: Written by
+      field.answered: Questions answered
+      field.agreement: Who agreed to be seen
+      field.offered-by: Who paid or offered
+      field.made-by: Who made them
+      field.price: Price
+      field.old-price: Price before
+      field.offer-ends-on: Offer ends on
+      field.published-on: Published on
+      field.address-out: Address of the post
+      field.reminded-for: Last reminder was for
+      field.copied-from: Made from
+      field.day-in-file: Date
+      field.hour-in-file: Time
+      field.used-versions: Networks in use
+      field.missing: Still missing
+      field.has-a-day: Has a day
+      field.people-agreed: People agreed
+      field.said-out: Said to be out
+      field.post: Post
+      field.post-count: Posts
+      field.post-state: State of the post
+      field.base-text: Words of the post
+      field.own-text: Words for this network
+      field.words-before: Words added first
+      field.words-after: Words added last
+      field.length: Length
+      field.too-long: Too long
+      field.views: Views
+      field.likes: Likes
+      field.comments: Comments
+      field.shares: Shares
+      field.clicks: Clicks
+      field.figures-read-on: Read on
+      field.has-figures: Has figures
+      rule.day: Give this post a day and a time first.
+      rule.network: "Choose at least one network first. One you left out can be taken back: open it on this page, under On each network."
+      rule.answers: "Answer the five questions first, or press \"None of these\"."
+      rule.agreement: "Somebody can be recognised: say who agreed to be seen."
+      rule.tick: "A post is published when you say it is out, on its page To publish."
+      rule.arrives: "A file cannot plan a post. Write On hold instead of Planned in your file and bring it in again, then plan it from its page."
+      rule.stays: "This post is out, so it stays as it was. Use it again to post it once more."
+      rule.parent: Say which parent agreed.
+      rule.network-kept: "Posts were written for this network: change its name rather than delete it."
+      toast.saved: Saved.
+      toast.kept: Kept.
+      toast.added: Added.
+      toast.network-added: Network added.
+      toast.draft: It is a draft now.
+      toast.planned: Planned. You will publish it by hand.
+      toast.held: On hold. Nothing in it is lost.
+      toast.cancelled: "Cancelled, and kept."
+      toast.again: "A new draft is ready, first in Posts."
+      toast.answers: Answers kept.
+      toast.out: "Noted: it is out."
+      toast.skipped: "Noted: not on this network."
+      toast.after-all: "Noted: this network waits again."
+      toast.not-out: "Noted: it waits for you again."
+      toast.failed: That did not save. Try again.
+      mail.lead: "Here is what you publish by hand next, with its words, its address and its pictures. Copy, paste, and tick it in the app once it is out."
+      mail.end: This is a reminder. The app publishes nothing itself.
+      sovrium.action.disabled: This can’t be done here.
+      sovrium.action.unavailable: This can’t be done here.
+      sovrium.action.unreachable: It did not work. Try again.
+      sovrium.auth.linkExpired: This sign-in link has expired or was already used. Ask for a new one below.
+      sovrium.auth.resetSent: "Check your email: a link to choose a new password is on its way."
+      sovrium.auth.sessionEnded: You were signed out. Sign in to go on.
+      sovrium.commandPalette.commandPlaceholder: Type a name or a title…
+      sovrium.commandPalette.createIn: "Add: {table}"
+      sovrium.commandPalette.createTitle: "Add: {table}"
+      sovrium.commandPalette.kind.record: Found
+      sovrium.commandPalette.kindNoun.record: "posts, networks and campaigns"
+      sovrium.commandPalette.kindOne.record: Found
+      sovrium.commandPalette.searchAll: Search everything
+      sovrium.component.readFailure.notFound: you can’t see this
+      sovrium.component.readFailure.rateLimited: "too many requests at once, wait a moment"
+      sovrium.component.readFailure.sessionEnded: "you were signed out, sign in again"
+      sovrium.component.refreshToRetry: Refresh the page to try again.
+      sovrium.csvImport.busyRow: "Not brought in: the app was busy. Bring this line in again later."
+      sovrium.csvImport.checkFailed: The file could not be checked. It is checked again when you press Import.
+      sovrium.csvImport.completed: "{count} already in the app, empty boxes filled in"
+      sovrium.csvImport.csvColumn: In your file
+      sovrium.csvImport.drop: Drag your CSV file here
+      sovrium.csvImport.dropHint: "Your spreadsheet, or the tool you are leaving, can save your list as CSV."
+      sovrium.csvImport.field: Goes to
+      sovrium.csvImport.fieldFor: "Where column {column} goes"
+      sovrium.csvImport.imported: "{count} rows brought in"
+      sovrium.csvImport.importedOne: "{count} row brought in"
+      sovrium.csvImport.importing: "Bringing in your file: {done} of {total} rows"
+      sovrium.csvImport.leftOut: "{count} left out: there is no telling which ones in the app they are"
+      sovrium.csvImport.leftOutOne: "{count} left out: there is no telling which one in the app it is"
+      sovrium.csvImport.linkTied: "{count} rows linked"
+      sovrium.csvImport.linkTiedOne: "{count} row linked"
+      sovrium.csvImport.noField: "Nothing: only a row identical in every way"
+      sovrium.csvImport.noFieldAddsAll: "Nothing: every row is added"
+      sovrium.csvImport.noRows: "Nothing to bring in was found. The first line names the columns, and each line under it is one item."
+      sovrium.csvImport.noteClash: "One of its values may exist only once, and is already in the app"
+      sovrium.csvImport.noteDiffers: "{field}: something else is written here, so “{value}” was not kept"
+      sovrium.csvImport.noteMissingField: "{field}: “{value}” was not added, because {missing} is needed too"
+      sovrium.csvImport.noteNotAllowed: "{field}: “{value}” is not here yet, and you can’t add it"
+      sovrium.csvImport.noteNotChanged: "{field}: you can’t change this one, so “{value}” was not kept"
+      sovrium.csvImport.noteNotTied: "{field}: “{value}” could not be found"
+      sovrium.csvImport.noteSeveral: "{field}: {count} are named “{value}”, so this row is tied to none"
+      sovrium.csvImport.noteSeveralRecords: "{field}: {count} hold “{value}”, so the row was left out"
+      sovrium.csvImport.overwriteDuplicatesHint: "Your changes are lost, and what is empty in the file is emptied here too."
+      sovrium.csvImport.readSingleSelect: One choice
+      sovrium.csvImport.requiredUnmapped: "Choose the column that holds '{field}'"
+      sovrium.csvImport.skipDuplicatesHint: Your changes stay. What is empty here is filled in when everything else matches.
+      sovrium.csvImport.title: Bring in posts
+      sovrium.csvImport.uniqueField: How to tell that a row is already in the app
+      sovrium.csvImport.uniqueFieldHint: Two rows with the same value here are the same thing.
+      sovrium.csvImport.unknownValues: "Words of {field} the app does not know"
+      sovrium.csvImport.untiedNotAllowed: "Not linked, because you cannot add to {table}: {names}"
+      sovrium.csvImport.untiedSeveral: "Not linked, because several have this name: {names}"
+      sovrium.datatable.bulkConfirm: "{action} on {count} lines?"
+      sovrium.datatable.createFailed: It could not be saved. Try again.
+      sovrium.datatable.deleteConfirm: "Delete {count} lines?"
+      sovrium.datatable.hideFields: Hide columns
+      sovrium.datatable.loadFailed: This list could not be loaded.
+      sovrium.datatable.loading: Loading
+      sovrium.datatable.newRecord: Add
+      sovrium.datatable.noRecords: Nothing here
+      sovrium.datatable.noRecordsIn: "{table}: nothing here yet"
+      sovrium.datatable.notFound: This list is not available.
+      sovrium.datatable.picker.linkedRecords: Linked
+      sovrium.dialog.typeToConfirm: "To confirm, type “{text}”"
+      sovrium.filterBar.field: What to look at
+      sovrium.form.aboveMaxNamed: "{label} must be at most {max}"
+      sovrium.form.belowMinNamed: "{label} must be at least {min}"
+      sovrium.form.dropFiles: "Drop your pictures here, or click to choose them"
+      sovrium.form.invalidDateNamed: "{label} must be a valid date"
+      sovrium.form.invalidNumberNamed: "{label} must be a number"
+      sovrium.form.notAcceptedNamed: "{label} does not accept this value"
+      sovrium.form.recordDeleted: This was deleted.
+      sovrium.form.recordMissingNamed: "What was chosen for {label} is no longer here"
+      sovrium.form.required: This is needed
+      sovrium.form.requiredLegend: A star * marks what is needed
+      sovrium.form.requiredNamed: "{label} is required"
+      sovrium.form.selectUser: Choose a person…
+      sovrium.form.takenNamed: "{label} is already in use"
+      sovrium.form.tooLongNamed: "{label} must be at most {max} characters long"
+      sovrium.form.uploadFailed: The file did not arrive. Try again.
+      sovrium.form.uploadTypeRefused: This kind of file is not accepted here. Choose a picture or a video.
+      sovrium.forms.busy: "The app is busy right now. Try again in {seconds} s."
+      sovrium.forms.rateLimited: Too many at once. Try again shortly.
+      sovrium.picker.loadFailed: The list could not be loaded
+      sovrium.picker.noMatchingRecords: Nothing like that
+      sovrium.rateLimit.message: "Too much at once. Wait a moment, then try again."
+      sovrium.rateLimit.retryIn: "Too much at once. Try again in {seconds} s."
+      sovrium.recordDrawer.activityCreated: "{name} added this"
+      sovrium.recordDrawer.activityDeleted: "{name} deleted this"
+      sovrium.recordDrawer.activityRestored: "{name} brought this back"
+      sovrium.recordDrawer.browse: choose it
+      sovrium.recordDrawer.discardQuestionBody: "What you changed in {title} will be lost."
+      sovrium.recordDrawer.dropFiles: "Drop a file or {browse}"
+      sovrium.recordDrawer.navigation: Previous and next
+      sovrium.recordDrawer.newRecord: "Add: {label}"
+      sovrium.recordDrawer.notFound: This is no longer here.
+      sovrium.recordDrawer.readFailed: This could not be opened.
+      sovrium.recordDrawer.relatedCreateFailed: It could not be added.
+      sovrium.recordDrawer.requiredNote: A star * marks what is needed
+      sovrium.recordDrawer.saveRefused: "You cannot change this line, or it no longer exists."
+      sovrium.recordDrawer.title: Details
+      sovrium.sharedFilter.resultCount: "{count} found"
+      sovrium.sharedFilter.resultCountOne: "{count} found"
+      sovrium.write.conflict: Someone changed this meanwhile. Your change was not saved.
+      sovrium.write.gone: This is not here any more.
+      sovrium.write.notSaved: Your change was not saved.
+      sovrium.write.offline: "Your change was not saved: the connection was lost."
+      sovrium.write.remoteChanged: Someone else changed this.
+    fr:
+      signin.tab: Connexion · Marrowfern
+      signin.title: Connecte-toi
+      signin.desc: Connecte-toi pour voir les publications que tu prépares.
+      role.admin: Admin
+      role.member: Membre
+      by-hand: "Tu publies à la main, sur chaque réseau. L'app n'est reliée à aucun d'eux : elle ne publie jamais, et seule ta coche dit qu'une publication est en ligne."
+      nav.menu: Menu
+      nav.lists: Listes
+      nav.sign-out: Se déconnecter
+      ui.delete: Supprimer
+      ui.wait: Un instant
+      action.new-post: Écrire une publication
+      action.save-draft: Enregistrer le brouillon
+      action.save-post: Enregistrer la publication
+      action.save-pictures: Enregistrer les images
+      action.save-answers: Enregistrer les réponses
+      action.save-words: Enregistrer les mots
+      action.save-figures: Enregistrer les chiffres
+      action.save: Enregistrer
+      action.keep-idea: Garder cette idée
+      action.make-draft: En faire un brouillon
+      action.plan: La prévoir
+      action.hold: Mettre en attente
+      action.cancel: Annuler cette publication
+      action.use-again: Réutiliser
+      action.none-of-these: Rien de tout ça
+      action.copy-words: Copier les mots
+      action.open-network: Ouvrir le réseau
+      action.out: "C'est en ligne"
+      action.skip: Pas sur ce réseau
+      action.not-out: "Pas en ligne, finalement"
+      action.after-all: Reprendre ce réseau
+      action.bring-in: Importer des publications
+      action.export: Exporter
+      action.add-network: Ajouter ce réseau
+      action.new-agreement: "Ajouter quelqu'un"
+      action.add-person: Ajouter cette personne
+      action.new-campaign: Nouvelle campagne
+      action.add-campaign: Ajouter la campagne
+      today.title: À publier
+      today.tab: À publier · Marrowfern
+      today.desc: "Ce qui part aujourd'hui, de ta main."
+      today.late: Pas encore cochées
+      today.late-empty: "Rien n'attend ta coche."
+      today.today: "Aujourd'hui"
+      today.today-empty: "Plus rien à publier aujourd'hui."
+      today.tomorrow: Demain
+      today.tomorrow-empty: Rien de prévu demain.
+      today.no-mailbox: "Le rappel de la veille est coupé : il lui faut une boîte mail d'où partir, et l'app n'en a pas encore. La personne qui s'en occupe en ajoute une dans le fichier .env."
+      first.title: Commence ici
+      first.text: "Nomme les réseaux où tu publies, puis écris une publication."
+      first.networks: Nommer mes réseaux
+      first.post: Écrire une publication
+      publish.tab: À publier · Marrowfern
+      publish.waiting: "Prévue, pas encore cochée. C'est en ligne ?"
+      publish.out: "Tu as dit que c'est en ligne."
+      publish.skipped: Tu as écarté ce réseau pour cette publication.
+      publish.words: Les mots
+      publish.length: "$record.length caractères, $record.longest_text au plus"
+      publish.too-long: "Trop long pour ce réseau. Écris-lui des mots plus courts plus bas ; rien n'est coupé à ta place."
+      publish.too-long-short: Trop long
+      publish.no-words: "Cette publication n'a pas encore de mots."
+      publish.own-words: Les mots pour ce réseau
+      publish.own-words-help: Laisse vide pour garder les mots de la publication. Ce que tu écris ici reste quand elle change.
+      publish.figures: Ce que montre ce réseau
+      publish.figures-help: "Recopie ce que tu y lis, un jour ou une semaine après. Laisse vide ce que tu ne sais pas : ça ne compte pas pour zéro."
+      ideas.many: Idées
+      ideas.new: Nouvelle idée
+      ideas.tab: Idées · Marrowfern
+      ideas.yours: Ton idée
+      ideas.help: "Une ligne suffit. Une idée n'a pas de jour tant que tu n'en fais pas un brouillon."
+      ideas.empty: "Pas encore d'idée. Écris-en une au-dessus, en une ligne."
+      posts.one: Publication
+      posts.many: Publications
+      posts.tab: Publications · Marrowfern
+      posts.desc: "Toutes les publications, du brouillon à ce qui est en ligne."
+      posts.search: Chercher un mot
+      posts.empty: "Pas encore de publication. Écris-en une, ou importe celles que tu as dans un fichier."
+      posts.none: Rien ne correspond.
+      post.new-tab: Écrire une publication · Marrowfern
+      post.not-yet: Il manque encore quelque chose.
+      post.is-out: "Elle est en ligne : ses mots, ses images et son jour restent comme ils étaient. Pour la republier, réutilise-la."
+      post.each-network: Sur chaque réseau
+      post.each-network-help: "Ouvres-en un pour lire ses mots, ou lui en écrire d'autres."
+      post.each-network-out: "Ouvres-en un pour relire ses mots, ou noter ses chiffres."
+      post.no-picture: Cette publication n’a pas d’image.
+      post.no-network: "Pas encore de réseau. Choisis-en un ou plusieurs, puis enregistre."
+      post.networks-soon: Tes réseaux se préparent. Rouvre cette page dans un instant.
+      post.the-old-one: "Voir la publication d'origine"
+      post.delete-title: Supprimer cette publication ?
+      post.delete-ask: "Ses mots pour chaque réseau et ses chiffres partent avec elle. Pour la garder sans la publier, annule-la plutôt."
+      missing.day: "Donne-lui d'abord un jour et une heure."
+      missing.network: "Choisis d'abord au moins un réseau. Si tu en as écarté un, ouvre-le dans cette page, sous Sur chaque réseau, pour le reprendre."
+      missing.answers: "Réponds d'abord aux cinq questions."
+      missing.agreement: "Dis d'abord qui a accepté d'être vu."
+      ask.title: Avant de la prévoir
+      ask.help: "L'app garde tes réponses. Elle ne dit pas si une publication est permise."
+      ask.yes: Coche ce qui est vrai
+      ask.with-yes: Pour ce que tu as coché
+      ask.people: "On peut y reconnaître quelqu'un"
+      ask.paid: "Elle est payée, ou on t'a offert quelque chose"
+      ask.others: "Quelqu'un d'autre a fait les images ou les mots"
+      ask.ai: Une IA a fait les images ou les mots
+      ask.price: Elle donne un prix
+      calendar.title: Calendrier
+      calendar.tab: Calendrier · Marrowfern
+      calendar.desc: "Les semaines à venir, chaque publication à son heure."
+      results.title: Ce qui a marché
+      results.tab: Ce qui a marché · Marrowfern
+      results.help: "Ici, seulement les chiffres que tu as tapés. Une publication sans chiffre est à part."
+      results.with: Tes publications avec des chiffres
+      results.without: "En ligne, sans chiffre"
+      results.empty: Pas encore de chiffre. Ouvre une publication en ligne et recopie ce que montre son réseau.
+      results.all-typed: Toutes les publications en ligne ont leurs chiffres.
+      networks.one: Réseau
+      networks.many: Réseaux
+      networks.mine: Mes réseaux
+      networks.new: Ajouter un réseau
+      networks.tab: Mes réseaux · Marrowfern
+      networks.desc: "Les endroits où tu publies, avec les noms que tu leur donnes."
+      networks.help: "Donne-lui le nom que tu utilises. Son adresse ouvre ta page là-bas, et le texte le plus long te dit quand une publication est trop longue. Aucun mot de passe n'est demandé."
+      networks.empty: Pas encore de réseau. Ajoute le premier ci-dessous.
+      networks.change: "Appuie sur un réseau pour le changer ou le supprimer. Celui qui a des publications reste, avec leur histoire : change plutôt son nom."
+      networks.delete-ask: Supprimer ce réseau ? Tu pourras l’ajouter de nouveau.
+      networks.none: Aucun réseau ne correspond.
+      agreements.one: Accord pour être vu
+      agreements.many: Accords
+      agreements.tab: Accords · Marrowfern
+      agreements.help: "Qui a accepté d'être vu dans tes publications, pour quoi et jusqu'à quand. L'app le garde ; elle ne dit pas si c'est suffisant."
+      agreements.empty: "Personne pour l'instant. Ajoute quelqu'un avant une image où on le reconnaît."
+      agreements.none: Personne ne correspond.
+      agreements.ended: Terminés
+      agreements.none-ended: "Aucun accord n'est terminé."
+      agreements.seen-in: Les publications où on les voit
+      agreements.in-no-post: Dans aucune publication.
+      agreements.delete-title: Supprimer cet accord ?
+      agreements.delete-ask: "Les publications restent, mais ne disent plus qui a accepté."
+      campaigns.one: Campagne
+      campaigns.many: Campagnes
+      campaigns.tab: Campagnes · Marrowfern
+      campaigns.desc: Des publications qui vont ensemble.
+      campaigns.empty: "Pas encore de campagne. Crées-en une pour une ouverture, ou une semaine autour d'un sujet."
+      campaigns.delete-ask: Supprimer cette campagne ? Ses publications restent.
+      campaigns.none: Aucune campagne ne correspond.
+      versions.one: Publication sur un réseau
+      versions.many: Publications sur chaque réseau
+      state.idea: Idée
+      state.draft: Brouillon
+      state.planned: Prévue
+      state.on-hold: En attente
+      state.published: Publiée
+      state.cancelled: Annulée
+      tick.waiting: À publier
+      tick.out: Publiée
+      tick.skipped: Laissée de côté
+      tick.not-used: Pas utilisée
+      theme.news: Nouvelles
+      theme.advice: Conseils
+      theme.behind: Coulisses
+      theme.events: Événements
+      theme.customers: Clients
+      field.name: Nom
+      field.network-address: Adresse de ma page
+      field.longest-text: Texte le plus long
+      field.notes: Notes
+      field.aim: À quoi elle sert
+      field.starts-on: Du
+      field.ends-on: Au
+      field.who: Qui
+      field.for-what: Pour quoi
+      field.until: "Jusqu'au"
+      field.paper: Le papier signé
+      field.under-18: Moins de dix-huit ans
+      field.parent: Parent qui a accepté
+      field.title: Titre
+      field.state: État
+      field.text: Texte
+      field.pictures: Images
+      field.picture-words: Les images en mots
+      field.link: Lien
+      field.networks: Réseaux
+      field.network: Réseau
+      field.planned-for: Prévue le
+      field.hour: Heure
+      field.theme: Thème
+      field.campaign: Campagne
+      field.publisher: Qui publie
+      field.written-by: Écrite par
+      field.answered: Questions répondues
+      field.agreement: "Qui a accepté d'être vu"
+      field.offered-by: Qui a payé ou offert
+      field.made-by: Qui les a faits
+      field.price: Prix
+      field.old-price: "Prix d'avant"
+      field.offer-ends-on: "Fin de l'offre"
+      field.published-on: Publiée le
+      field.address-out: Adresse de la publication
+      field.reminded-for: Dernier rappel pour
+      field.copied-from: Faite à partir de
+      field.day-in-file: Jour
+      field.hour-in-file: Heure
+      field.used-versions: Réseaux utilisés
+      field.missing: Il manque
+      field.has-a-day: A un jour
+      field.people-agreed: Les gens ont accepté
+      field.said-out: Dite en ligne
+      field.post: Publication
+      field.post-count: Publications
+      field.post-state: État de la publication
+      field.base-text: Mots de la publication
+      field.own-text: Les mots pour ce réseau
+      field.words-before: Mots ajoutés au début
+      field.words-after: Mots ajoutés à la fin
+      field.length: Longueur
+      field.too-long: Trop long
+      field.views: Vues
+      field.likes: "J'aime"
+      field.comments: Commentaires
+      field.shares: Partages
+      field.clicks: Clics
+      field.figures-read-on: Lu le
+      field.has-figures: A des chiffres
+      rule.day: "Donne d'abord un jour et une heure à cette publication."
+      rule.network: "Choisis d'abord au moins un réseau. Si tu en as écarté un, ouvre-le dans cette page, sous Sur chaque réseau, pour le reprendre."
+      rule.answers: "Réponds d'abord aux cinq questions, ou appuie sur « Rien de tout ça »."
+      rule.agreement: "On peut reconnaître quelqu'un : dis qui a accepté d'être vu."
+      rule.tick: "Une publication est publiée quand tu dis qu'elle est en ligne, sur la page À publier."
+      rule.arrives: "Un fichier ne peut pas prévoir une publication. Écris En attente au lieu de Prévue dans ton fichier et reprends-le, puis prévois-la depuis sa page."
+      rule.stays: "Cette publication est en ligne, elle reste donc comme elle était. Réutilise-la pour la republier."
+      rule.parent: Dis quel parent a accepté.
+      rule.network-kept: "Des publications ont été écrites pour ce réseau : change son nom plutôt que de le supprimer."
+      toast.saved: Enregistré.
+      toast.kept: Gardée.
+      toast.added: Ajouté.
+      toast.network-added: Réseau ajouté.
+      toast.draft: "C'est un brouillon maintenant."
+      toast.planned: Prévue. Tu la publieras à la main.
+      toast.held: "En attente. Rien n'est perdu."
+      toast.cancelled: "Annulée, et gardée."
+      toast.again: "Un nouveau brouillon est prêt, dans Publications."
+      toast.answers: Réponses gardées.
+      toast.out: "Noté : c'est en ligne."
+      toast.skipped: "Noté : pas sur ce réseau."
+      toast.after-all: "Noté : ce réseau attend de nouveau."
+      toast.not-out: "Noté : elle t'attend de nouveau."
+      toast.failed: "Ça n'a pas été enregistré. Réessaie."
+      mail.lead: "Voici ce que tu publies à la main ensuite, avec ses mots, son adresse et ses images. Copie, colle, puis coche dans l'app une fois en ligne."
+      mail.end: "C'est un rappel. L'app ne publie rien elle-même."
+      sovrium.action.disabled: Ce n’est pas possible ici.
+      sovrium.action.unavailable: Ce n’est pas possible ici.
+      sovrium.action.unreachable: Ça n’a pas marché. Réessaie.
+      sovrium.auth.linkExpired: Ce lien de connexion a expiré ou a déjà servi. Demandes-en un nouveau ci-dessous.
+      sovrium.auth.resetSent: "Regarde tes e-mails\_: un lien pour choisir un nouveau mot de passe arrive."
+      sovrium.auth.sessionEnded: Ta session a pris fin. Reconnecte-toi pour continuer.
+      sovrium.commandPalette.commandPlaceholder: Tape un nom ou un titre…
+      sovrium.commandPalette.createIn: "Ajouter\_: {table}"
+      sovrium.commandPalette.createTitle: "Ajouter\_: {table}"
+      sovrium.commandPalette.kind.record: Trouvés
+      sovrium.commandPalette.kindNoun.record: "les publications, les réseaux et les campagnes"
+      sovrium.commandPalette.kindOne.record: Trouvé
+      sovrium.commandPalette.searchAll: Chercher partout
+      sovrium.component.readFailure.notFound: tu ne peux pas voir ceci
+      sovrium.component.readFailure.rateLimited: "trop de demandes à la fois, attends un instant"
+      sovrium.component.readFailure.sessionEnded: "ta session a pris fin, reconnecte-toi"
+      sovrium.component.refreshToRetry: Actualise la page pour réessayer.
+      sovrium.csvImport.busyRow: "Pas importée\_: l’application était occupée. Importe cette ligne plus tard."
+      sovrium.csvImport.checkFailed: Le fichier n’a pas pu être vérifié. Il le sera de nouveau quand tu appuieras sur Importer.
+      sovrium.csvImport.completed: "{count} déjà dans l’application, cases vides remplies"
+      sovrium.csvImport.csvColumn: Dans ton fichier
+      sovrium.csvImport.drop: Glisse ton fichier CSV ici
+      sovrium.csvImport.dropHint: "Ton tableur, ou l’outil que tu quittes, peut enregistrer ta liste en CSV."
+      sovrium.csvImport.field: Va dans
+      sovrium.csvImport.fieldFor: "Où va la colonne {column}"
+      sovrium.csvImport.imported: "{count} lignes importées"
+      sovrium.csvImport.importedOne: "{count} ligne importée"
+      sovrium.csvImport.importing: "Ton fichier arrive\_: {done} lignes sur {total}"
+      sovrium.csvImport.leftOut: "{count} laissées de côté : impossible de savoir à quoi elles correspondent dans l’application"
+      sovrium.csvImport.leftOutOne: "{count} laissée de côté : impossible de savoir à quoi elle correspond dans l’application"
+      sovrium.csvImport.linkTied: "{count} lignes reliées"
+      sovrium.csvImport.linkTiedOne: "{count} ligne reliée"
+      sovrium.csvImport.noField: "Rien\_: seulement une ligne identique en tout point"
+      sovrium.csvImport.noFieldAddsAll: "Rien\_: toutes les lignes sont ajoutées"
+      sovrium.csvImport.noRows: "Rien à importer dans ce fichier. La première ligne nomme les colonnes, et chaque ligne en dessous est un élément."
+      sovrium.csvImport.noteClash: "Une de ses valeurs ne peut exister qu’une fois, et elle est déjà dans l’application"
+      sovrium.csvImport.noteDiffers: "{field}\_: autre chose est déjà écrit, «\_{value}\_» n’a pas été gardé"
+      sovrium.csvImport.noteMissingField: "{field}\_: «\_{value}\_» n’a pas été ajouté, car il manque aussi {missing}"
+      sovrium.csvImport.noteNotAllowed: "{field}\_: «\_{value}\_» n’existe pas encore, et tu ne peux pas l’ajouter"
+      sovrium.csvImport.noteNotChanged: "{field}\_: tu ne peux pas modifier cette fiche, «\_{value}\_» n’a pas été gardé"
+      sovrium.csvImport.noteNotTied: "{field}\_: «\_{value}\_» est introuvable"
+      sovrium.csvImport.noteSeveral: "{field}\_: {count} s’appellent «\_{value}\_», la ligne n’est liée à aucun"
+      sovrium.csvImport.noteSeveralRecords: "{field}\_: {count} contiennent «\_{value}\_», la ligne est laissée de côté"
+      sovrium.csvImport.overwriteDuplicatesHint: "Tes modifications sont perdues, et ce qui est vide dans le fichier est vidé ici aussi."
+      sovrium.csvImport.readSingleSelect: Un choix
+      sovrium.csvImport.requiredUnmapped: "Choisis la colonne qui contient «\_{field}\_»"
+      sovrium.csvImport.skipDuplicatesHint: Tes modifications restent. Ce qui est vide ici est rempli si tout le reste concorde.
+      sovrium.csvImport.title: Importer des publications
+      sovrium.csvImport.uniqueField: Comment reconnaître une ligne déjà dans l’application
+      sovrium.csvImport.uniqueFieldHint: Deux lignes avec la même valeur ici désignent la même chose.
+      sovrium.csvImport.unknownValues: "Mots de {field} que l’app ne connaît pas"
+      sovrium.csvImport.untiedNotAllowed: "Sans lien, car tu ne peux pas ajouter dans {table}\_: {names}"
+      sovrium.csvImport.untiedSeveral: "Sans lien, car plusieurs portent ce nom\_: {names}"
+      sovrium.datatable.bulkConfirm: "{action} sur {count} lignes\_?"
+      sovrium.datatable.createFailed: L’ajout n’a pas marché. Réessaie.
+      sovrium.datatable.deleteConfirm: "Supprimer {count} ligne(s)\_?"
+      sovrium.datatable.hideFields: Masquer des colonnes
+      sovrium.datatable.loadFailed: La liste n’a pas pu se charger.
+      sovrium.datatable.loading: Chargement
+      sovrium.datatable.newRecord: Ajouter
+      sovrium.datatable.noRecords: Rien ici
+      sovrium.datatable.noRecordsIn: "{table}\_: rien pour l’instant"
+      sovrium.datatable.notFound: Cette liste n’est pas disponible.
+      sovrium.datatable.picker.linkedRecords: Liés
+      sovrium.dialog.typeToConfirm: "Pour confirmer, écris «\_{text}\_»"
+      sovrium.filterBar.field: Ce qu’on regarde
+      sovrium.form.aboveMaxNamed: "« {label} » doit valoir au plus {max}"
+      sovrium.form.belowMinNamed: "« {label} » doit valoir au moins {min}"
+      sovrium.form.dropFiles: "Dépose tes images ici, ou clique pour les choisir"
+      sovrium.form.invalidDateNamed: "« {label} » doit être une date valide"
+      sovrium.form.invalidNumberNamed: "« {label} » doit être un nombre"
+      sovrium.form.notAcceptedNamed: "« {label} » n’accepte pas cette valeur"
+      sovrium.form.recordDeleted: Ceci a été supprimé.
+      sovrium.form.recordMissingNamed: "Ce qui était choisi pour {label} n’existe plus"
+      sovrium.form.required: C’est nécessaire
+      sovrium.form.requiredLegend: L’étoile * marque ce qui est nécessaire
+      sovrium.form.requiredNamed: "« {label} » est obligatoire"
+      sovrium.form.selectUser: Choisis une personne…
+      sovrium.form.takenNamed: "« {label} » est déjà utilisé"
+      sovrium.form.tooLongNamed: "« {label} » doit faire au plus {max} caractères"
+      sovrium.form.uploadFailed: Le fichier n’est pas arrivé. Réessaie.
+      sovrium.form.uploadTypeRefused: Ce type de fichier n’est pas accepté ici. Choisis une image ou une vidéo.
+      sovrium.forms.busy: "L’application est très demandée en ce moment. Réessaie dans {seconds} s."
+      sovrium.forms.rateLimited: Trop d’envois à la fois. Réessaie dans un instant.
+      sovrium.picker.loadFailed: La liste n’a pas pu se charger
+      sovrium.picker.noMatchingRecords: Rien de tel
+      sovrium.rateLimit.message: "Trop de demandes à la fois. Attends un instant, puis réessaie."
+      sovrium.rateLimit.retryIn: "Trop de demandes à la fois. Réessaie dans {seconds} s."
+      sovrium.recordDrawer.activityCreated: "{name} a ajouté cette fiche"
+      sovrium.recordDrawer.activityDeleted: "{name} a supprimé cette fiche"
+      sovrium.recordDrawer.activityRestored: "{name} a rétabli cette fiche"
+      sovrium.recordDrawer.browse: choisis-le
+      sovrium.recordDrawer.discardQuestionBody: "Tes changements dans {title} seront perdus."
+      sovrium.recordDrawer.dropFiles: "Dépose un fichier ou {browse}"
+      sovrium.recordDrawer.navigation: Précédent et suivant
+      sovrium.recordDrawer.newRecord: "Ajouter\_: {label}"
+      sovrium.recordDrawer.notFound: Cette fiche n’existe plus.
+      sovrium.recordDrawer.readFailed: Cette fiche n’a pas pu s’ouvrir.
+      sovrium.recordDrawer.relatedCreateFailed: L’ajout n’a pas marché.
+      sovrium.recordDrawer.requiredNote: L’étoile * marque ce qui est nécessaire
+      sovrium.recordDrawer.saveRefused: "Tu ne peux pas modifier cette ligne, ou elle n’existe plus."
+      sovrium.recordDrawer.title: Détails
+      sovrium.sharedFilter.resultCount: "{count} trouvées"
+      sovrium.sharedFilter.resultCountOne: "{count} trouvée"
+      sovrium.write.conflict: Quelqu’un a modifié ceci entre-temps. Ta modification n’est pas enregistrée.
+      sovrium.write.gone: Ceci n’est plus ici.
+      sovrium.write.notSaved: Ta modification n’est pas enregistrée.
+      sovrium.write.offline: "Ta modification n’est pas enregistrée\_: la connexion est perdue."
+      sovrium.write.remoteChanged: Quelqu’un d’autre a modifié ceci.
+tables:
+  - id: 1
+    name: networks
+    label: $t:networks.one
+    labelPlural: $t:networks.many
+    fields:
+      - id: 1
+        name: name
+        label: $t:field.name
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 2
+        name: address
+        label: $t:field.network-address
+        type: url
+      - id: 3
+        name: longest_text
+        label: $t:field.longest-text
+        type: integer
+        min: 1
+      - id: 4
+        name: notes
+        label: $t:field.notes
+        type: long-text
+      - id: 5
+        name: versions
+        label: $t:versions.many
+        type: relationship
+        relatedTable: versions
+        relationType: one-to-many
+        foreignKey: network
+      - id: 6
+        name: post_count
+        label: $t:field.post-count
+        type: count
+        relationshipField: versions
+    views:
+      - id: all_networks
+        name: All networks
+        isDefault: true
+        sorts:
+          - field: name
+            direction: asc
+    rules:
+      - name: network-with-posts-kept
+        kind: lock
+        when:
+          field: post_count
+          operator: neq
+          value: 0
+        blocks:
+          - delete
+        message: $t:rule.network-kept
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+        - member
+  - id: 2
+    name: campaigns
+    label: $t:campaigns.one
+    labelPlural: $t:campaigns.many
+    fields:
+      - id: 1
+        name: name
+        label: $t:field.name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: aim
+        label: $t:field.aim
+        type: long-text
+      - id: 3
+        name: starts_on
+        label: $t:field.starts-on
+        type: date
+      - id: 4
+        name: ends_on
+        label: $t:field.ends-on
+        type: date
+      - id: 5
+        name: posts
+        label: $t:posts.many
+        type: relationship
+        relatedTable: posts
+        relationType: one-to-many
+        foreignKey: campaign
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+        - member
+  - id: 3
+    name: agreements
+    label: $t:agreements.one
+    labelPlural: $t:agreements.many
+    fields:
+      - id: 1
+        name: who
+        label: $t:field.who
+        type: single-line-text
+        required: true
+      - id: 2
+        name: for_what
+        label: $t:field.for-what
+        type: single-line-text
+      - id: 3
+        name: ends_on
+        label: $t:field.until
+        type: date
+      - id: 4
+        name: paper
+        label: $t:field.paper
+        type: single-attachment
+        allowedFileTypes:
+          - image/*
+          - application/pdf
+      - id: 5
+        name: under_18
+        label: $t:field.under-18
+        type: checkbox
+        default: false
+      - id: 6
+        name: parent
+        label: $t:field.parent
+        type: single-line-text
+      - id: 7
+        name: posts
+        label: $t:posts.many
+        type: relationship
+        relatedTable: posts
+        relationType: one-to-many
+        foreignKey: agreement
+    views:
+      - id: all_agreements
+        name: All agreements
+        isDefault: true
+        sorts:
+          - field: who
+            direction: asc
+    rules:
+      - name: a-child-needs-a-parent
+        kind: validate
+        "on":
+          - create
+          - update
+        if:
+          field: under_18
+          operator: eq
+          value: true
+        require:
+          field: parent
+          operator: neq
+          value: ""
+        message: $t:rule.parent
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+        - member
+  - id: 4
+    name: posts
+    label: $t:posts.one
+    labelPlural: $t:posts.many
+    fields:
+      - id: 1
+        name: title
+        label: $t:field.title
+        type: single-line-text
+      - id: 2
+        name: state
+        label: $t:field.state
+        type: single-select
+        options:
+          - value: Idea
+            label: $t:state.idea
+            color: "#e9d5ff"
+          - value: Draft
+            label: $t:state.draft
+            color: "#e2e8f0"
+          - value: Planned
+            label: $t:state.planned
+            color: "#bfdbfe"
+          - value: On hold
+            label: $t:state.on-hold
+            color: "#fde68a"
+          - value: Published
+            label: $t:state.published
+            color: "#bbf7d0"
+          - value: Cancelled
+            label: $t:state.cancelled
+            color: "#e5e5e5"
+        default: On hold
+      - id: 3
+        name: text
+        label: $t:field.text
+        type: long-text
+      - id: 4
+        name: pictures
+        label: $t:field.pictures
+        type: multiple-attachments
+        maxFiles: 10
+        allowedFileTypes:
+          - image/jpeg
+          - image/png
+          - image/webp
+          - image/avif
+          - image/gif
+          - image/heic
+          - video/mp4
+          - video/quicktime
+          - video/webm
+      - id: 5
+        name: picture_words
+        label: $t:field.picture-words
+        type: long-text
+      - id: 7
+        name: networks
+        label: $t:field.networks
+        type: relationship
+        relatedTable: networks
+        relationType: many-to-many
+        displayField: name
+      - id: 8
+        name: planned_for
+        label: $t:field.planned-for
+        type: datetime
+      - id: 9
+        name: theme
+        label: $t:field.theme
+        type: single-select
+        options:
+          - value: News
+            label: $t:theme.news
+            color: "#bfdbfe"
+          - value: Advice
+            label: $t:theme.advice
+            color: "#bbf7d0"
+          - value: Behind the scenes
+            label: $t:theme.behind
+            color: "#fde68a"
+          - value: Events
+            label: $t:theme.events
+            color: "#fecaca"
+          - value: Customers
+            label: $t:theme.customers
+            color: "#e9d5ff"
+      - id: 10
+        name: campaign
+        label: $t:field.campaign
+        type: relationship
+        relatedTable: campaigns
+        relationType: many-to-one
+        displayField: name
+        onDelete: set-null
+      - id: 11
+        name: publisher
+        label: $t:field.publisher
+        type: user
+        default: $currentUser
+      - id: 12
+        name: written_by
+        label: $t:field.written-by
+        type: created-by
+      - id: 13
+        name: notes
+        label: $t:field.notes
+        type: long-text
+      - id: 14
+        name: shows_people
+        label: $t:ask.people
+        type: checkbox
+        default: false
+      - id: 15
+        name: is_paid
+        label: $t:ask.paid
+        type: checkbox
+        default: false
+      - id: 16
+        name: made_by_others
+        label: $t:ask.others
+        type: checkbox
+        default: false
+      - id: 17
+        name: made_with_ai
+        label: $t:ask.ai
+        type: checkbox
+        default: false
+      - id: 18
+        name: gives_price
+        label: $t:ask.price
+        type: checkbox
+        default: false
+      - id: 19
+        name: answered
+        label: $t:field.answered
+        type: checkbox
+        default: false
+      - id: 20
+        name: agreement
+        label: $t:field.agreement
+        type: relationship
+        relatedTable: agreements
+        relationType: many-to-one
+        displayField: who
+        onDelete: set-null
+      - id: 21
+        name: offered_by
+        label: $t:field.offered-by
+        type: single-line-text
+      - id: 22
+        name: made_by
+        label: $t:field.made-by
+        type: single-line-text
+      - id: 23
+        name: price
+        label: $t:field.price
+        type: currency
+        currency: EUR
+      - id: 24
+        name: old_price
+        label: $t:field.old-price
+        type: currency
+        currency: EUR
+      - id: 25
+        name: offer_ends_on
+        label: $t:field.offer-ends-on
+        type: date
+      - id: 26
+        name: published_on
+        label: $t:field.published-on
+        type: datetime
+      - id: 27
+        name: address
+        label: $t:field.address-out
+        type: url
+      - id: 6
+        name: link
+        label: $t:field.link
+        type: url
+      - id: 28
+        name: reminded_for
+        label: $t:field.reminded-for
+        type: datetime
+      - id: 29
+        name: copied_from
+        label: $t:field.copied-from
+        type: relationship
+        relatedTable: posts
+        relationType: many-to-one
+        displayField: title
+        onDelete: set-null
+      - id: 30
+        name: day_in_the_file
+        label: $t:field.day-in-file
+        type: long-text
+      - id: 31
+        name: hour_in_the_file
+        label: $t:field.hour-in-file
+        type: long-text
+      - id: 32
+        name: versions
+        label: $t:versions.many
+        type: relationship
+        relatedTable: versions
+        relationType: one-to-many
+        foreignKey: post
+      - id: 34
+        name: used_versions
+        label: $t:field.used-versions
+        type: count
+        relationshipField: versions
+        filters:
+          field: state
+          operator: in
+          value:
+            - To publish
+            - Published
+      - id: 35
+        name: missing
+        label: $t:field.missing
+        type: formula
+        formula: "CASE WHEN planned_for IS NULL THEN 'day' WHEN COALESCE(used_versions, 0) = 0 THEN 'network' WHEN answered = FALSE THEN 'answers' WHEN shows_people AND agreement IS NULL THEN 'agreement' ELSE '' END"
+        resultType: string
+      - id: 36
+        name: has_a_day
+        label: $t:field.has-a-day
+        type: formula
+        formula: "CASE WHEN planned_for IS NULL THEN 'no' ELSE 'yes' END"
+        resultType: string
+      - id: 37
+        name: people_agreed
+        label: $t:field.people-agreed
+        type: formula
+        formula: "CASE WHEN shows_people AND agreement IS NULL THEN 'no' ELSE 'yes' END"
+        resultType: string
+      - id: 38
+        name: said_out
+        label: $t:field.said-out
+        type: formula
+        formula: "CASE WHEN published_on IS NULL AND COALESCE(day_in_the_file, '') = '' THEN 'no' ELSE 'yes' END"
+        resultType: string
+      - id: 39
+        name: none_of_these
+        type: button
+        label: $t:action.none-of-these
+        action: automation
+        automation: none-of-these
+        visibleWhen:
+          field: answered
+          eq: false
+      - id: 40
+        name: hold
+        type: button
+        label: $t:action.hold
+        action: automation
+        automation: post-hold
+        visibleWhen:
+          field: state
+          eq: Planned
+      - id: 41
+        name: cancel
+        type: button
+        label: $t:action.cancel
+        action: automation
+        automation: post-cancel
+        visibleWhen:
+          field: state
+          in:
+            - Draft
+            - Planned
+            - On hold
+      - id: 42
+        name: use_again
+        type: button
+        label: $t:action.use-again
+        action: automation
+        automation: post-again
+    views:
+      - id: all_posts
+        name: All posts
+        isDefault: true
+        sorts:
+          - field: planned_for
+            direction: desc
+    rules:
+      - name: planned-has-a-day
+        kind: validate
+        "on":
+          - update
+        if:
+          field: state
+          operator: eq
+          value: Planned
+        require:
+          field: has_a_day
+          operator: neq
+          value: "no"
+        message: $t:rule.day
+      - name: planned-has-a-network
+        kind: validate
+        "on":
+          - update
+        if:
+          field: state
+          operator: eq
+          value: Planned
+        require:
+          field: used_versions
+          operator: neq
+          value: 0
+        message: $t:rule.network
+      - name: planned-has-answers
+        kind: validate
+        "on":
+          - update
+        if:
+          field: state
+          operator: eq
+          value: Planned
+        require:
+          field: answered
+          operator: eq
+          value: true
+        message: $t:rule.answers
+      - name: people-agreed
+        kind: validate
+        "on":
+          - update
+        if:
+          field: state
+          operator: eq
+          value: Planned
+        require:
+          field: people_agreed
+          operator: neq
+          value: "no"
+        message: $t:rule.agreement
+      - name: published-by-a-tick
+        kind: validate
+        "on":
+          - update
+        if:
+          field: state
+          operator: eq
+          value: Published
+        require:
+          field: said_out
+          operator: neq
+          value: "no"
+        message: $t:rule.tick
+      - name: arrives-unplanned
+        kind: validate
+        "on":
+          - create
+        require:
+          field: state
+          operator: neq
+          value: Planned
+        message: $t:rule.arrives
+      - name: published-stays
+        kind: lock
+        when:
+          field: state
+          operator: eq
+          value: Published
+        fields:
+          - text
+          - pictures
+          - planned_for
+        message: $t:rule.stays
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+        - member
+  - id: 5
+    name: versions
+    label: $t:versions.one
+    labelPlural: $t:versions.many
+    fields:
+      - id: 1
+        name: post
+        label: $t:field.post
+        type: relationship
+        relatedTable: posts
+        relationType: many-to-one
+        displayField: title
+        required: true
+        onDelete: cascade
+      - id: 2
+        name: network
+        label: $t:field.network
+        type: relationship
+        relatedTable: networks
+        relationType: many-to-one
+        displayField: name
+        required: true
+        onDelete: restrict
+      - id: 3
+        name: state
+        label: $t:field.state
+        type: single-select
+        options:
+          - value: To publish
+            label: $t:tick.waiting
+            color: "#bfdbfe"
+          - value: Published
+            label: $t:tick.out
+            color: "#bbf7d0"
+          - value: Skipped
+            label: $t:tick.skipped
+            color: "#e2e8f0"
+          - value: Not used
+            label: $t:tick.not-used
+            color: "#e5e5e5"
+        default: To publish
+      - id: 4
+        name: base_text
+        label: $t:field.base-text
+        type: long-text
+      - id: 5
+        name: own_text
+        label: $t:field.own-text
+        type: long-text
+      - id: 6
+        name: words_before
+        label: $t:field.words-before
+        type: single-line-text
+      - id: 7
+        name: words_after
+        label: $t:field.words-after
+        type: long-text
+      - id: 8
+        name: text
+        label: $t:field.text
+        type: formula
+        formula: "TRIM(CASE WHEN COALESCE(words_before, '') = '' THEN '' ELSE words_before || chr(10) || chr(10) END || COALESCE(NULLIF(own_text, ''), base_text, '') || CASE WHEN COALESCE(words_after, '') = '' THEN '' ELSE chr(10) || chr(10) || words_after END)"
+        resultType: string
+      - id: 9
+        name: longest_text
+        label: $t:field.longest-text
+        type: lookup
+        relationshipField: network
+        relatedField: longest_text
+      - id: 10
+        name: length
+        label: $t:field.length
+        type: formula
+        formula: LENGTH(text)
+        resultType: number
+      - id: 11
+        name: too_long
+        label: $t:field.too-long
+        type: formula
+        formula: "CASE WHEN longest_text IS NOT NULL AND LENGTH(text) > longest_text THEN 'yes' ELSE 'no' END"
+        resultType: string
+      - id: 12
+        name: address
+        label: $t:field.address-out
+        type: url
+      - id: 13
+        name: published_on
+        label: $t:field.published-on
+        type: datetime
+      - id: 14
+        name: views
+        label: $t:field.views
+        type: integer
+        min: 0
+      - id: 15
+        name: likes
+        label: $t:field.likes
+        type: integer
+        min: 0
+      - id: 16
+        name: comments
+        label: $t:field.comments
+        type: integer
+        min: 0
+      - id: 17
+        name: shares
+        label: $t:field.shares
+        type: integer
+        min: 0
+      - id: 18
+        name: clicks
+        label: $t:field.clicks
+        type: integer
+        min: 0
+      - id: 19
+        name: figures_read_on
+        label: $t:field.figures-read-on
+        type: date
+      - id: 20
+        name: has_figures
+        label: $t:field.has-figures
+        type: formula
+        formula: "CASE WHEN COALESCE(views, likes, comments, shares, clicks) IS NULL THEN 'no' ELSE 'yes' END"
+        resultType: string
+      - id: 21
+        name: planned_for
+        label: $t:field.planned-for
+        type: lookup
+        relationshipField: post
+        relatedField: planned_for
+      - id: 22
+        name: post_state
+        label: $t:field.post-state
+        type: lookup
+        relationshipField: post
+        relatedField: state
+      - id: 23
+        name: theme
+        label: $t:field.theme
+        type: lookup
+        relationshipField: post
+        relatedField: theme
+      - id: 24
+        name: network_address
+        label: $t:field.network-address
+        type: lookup
+        relationshipField: network
+        relatedField: address
+      - id: 25
+        name: out
+        type: button
+        label: $t:action.out
+        action: automation
+        automation: version-out
+        visibleWhen:
+          field: state
+          eq: To publish
+      - id: 26
+        name: not_out
+        type: button
+        label: $t:action.not-out
+        action: automation
+        automation: version-not-out
+        visibleWhen:
+          field: state
+          eq: Published
+      - id: 27
+        name: skip
+        type: button
+        label: $t:action.skip
+        action: automation
+        automation: version-skip
+        visibleWhen:
+          field: state
+          eq: To publish
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+        - member
+assets:
+  - path: templates/reminder.html
+automations:
+  - name: post-arrives
+    label: Name a new post and give it its day
+    description: "On a new post, fill the title and the day, then prepare its networks."
+    enabled: true
+    trigger:
+      type: record
+      table: posts
+      events:
+        - create
+    actions:
+      - name: arrive
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            id: "{{trigger.data.record.id}}"
+            language: "{{trigger.user.language}}"
+            otherwise: en
+          code: "async function execute(context: CodeContext) {\n  const { language, otherwise } = context.inputData\n  const id = String(context.inputData.id)\n  const { record } = context.actions\n  const found = await record.read({ table: 'posts', id })\n  const post = found.record\n  const french = String(language || otherwise).startsWith('fr')\n  const data: Record<string, unknown> = {}\n\n  if (!post.title) {\n    const words = String(post.text ?? '').trim().split(/\\s+/).slice(0, 8).join(' ').slice(0, 80)\n    data['title'] = words || (french ? 'Une publication sans texte' : 'A post without words')\n  }\n\n  if (!post.planned_for && post.day_in_the_file) {\n    const [hour = '10', minute = '00'] = String(post.hour_in_the_file || '10:00').split(/[:h]/)\n    const clock = `${hour.trim().padStart(2, '0')}:${(minute.trim() || '00').padEnd(2, '0')}`\n    const day = String(post.day_in_the_file).trim()\n    const pattern = day.includes('/') ? 'dd/MM/yyyy HH:mm' : 'yyyy-MM-dd HH:mm'\n    const read = await context.actions.date.parse({ input: `${day} ${clock}`, pattern })\n    if (read.valid) data['planned_for'] = read.instant\n  }\n\n  // The file said that it is out, so it is: the day is the one it gave.\n  if (post.state === 'Published' && !post.published_on) {\n    const day = data['planned_for'] ?? post.planned_for\n    if (day) data['published_on'] = day\n  }\n\n  if (Object.keys(data).length > 0) await record.update({ table: 'posts', id, data })\n  return { filled: Object.keys(data) }\n}\n"
+      - name: prepare
+        type: automation
+        operator: call
+        props:
+          name: prepare-versions
+          inputData:
+            recordId: "{{trigger.data.record.id}}"
+            language: "{{trigger.user.language}}"
+  - name: versions-follow
+    label: "Keep each network's version up to date"
+    description: "On a change to a post, bring the version of each network up to date."
+    enabled: true
+    trigger:
+      type: record
+      table: posts
+      events:
+        - update
+      watchFields:
+        - networks
+        - text
+        - link
+        - is_paid
+        - offered_by
+        - made_by_others
+        - made_by
+        - made_with_ai
+    actions:
+      - name: prepare
+        type: automation
+        operator: call
+        props:
+          name: prepare-versions
+          inputData:
+            recordId: "{{trigger.data.record.id}}"
+            language: "{{trigger.user.language}}"
+  - name: prepare-versions
+    label: Prepare a version for each network
+    description: Write or refresh one version for each network ticked on a post.
+    enabled: true
+    trigger:
+      type: automation-call
+      inputSchema:
+        recordId:
+          type: string
+        language:
+          type: string
+    actions:
+      - name: follow
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            id: "{{trigger.input.recordId}}"
+            language: "{{trigger.input.language}}"
+            otherwise: en
+          code: "async function execute(context: CodeContext) {\n  const { language, otherwise } = context.inputData\n  const id = String(context.inputData.id)\n  const { record } = context.actions\n  const { record: post } = await record.read({ table: 'posts', id })\n  const { records: versions } = await record.list({\n    table: 'versions',\n    filter: { logic: 'and', conditions: [{ field: 'post', operator: 'equals', value: id }] },\n    limit: 100,\n  })\n\n  const french = String(language || otherwise).startsWith('fr')\n  const before =\n    post.is_paid && post.offered_by\n      ? french\n        ? `Partenariat rémunéré avec ${post.offered_by}.`\n        : `Paid partnership with ${post.offered_by}.`\n      : ''\n  const after = [\n    post.made_by_others && post.made_by\n      ? `${french ? 'Images :' : 'Pictures:'} ${post.made_by}.`\n      : '',\n    post.made_with_ai ? (french ? 'Fait avec une IA.' : 'Made with an AI.') : '',\n  ]\n    .filter(Boolean)\n    .join('\\n')\n  const words = {\n    base_text: [post.text, post.link].filter(Boolean).join('\\n\\n'),\n    words_before: before,\n    words_after: after,\n  }\n\n  const idOf = (link: any): string => String(link?.id ?? link)\n  const ticked = (Array.isArray(post.networks) ? post.networks : []).map(idOf)\n  // A file may bring in a post that is already out: its first versions are out too.\n  const out =\n    post.state === 'Published' && versions.length === 0\n      ? {\n          state: 'Published',\n          published_on: post.published_on ?? post.planned_for ?? null,\n          ...(post.address ? { address: post.address } : {}),\n        }\n      : { state: 'To publish' }\n\n  for (const network of ticked) {\n    const there = versions.find((version: any) => idOf(version.network) === network)\n    if (!there) {\n      await record.create({ table: 'versions', data: { post: id, network, ...words, ...out } })\n      continue\n    }\n    const back = there.state === 'Not used'\n    const stale = Object.entries(words).some(([field, value]) => (there[field] ?? '') !== value)\n    if (there.state !== 'Published' && (back || stale)) {\n      const data = back ? { ...words, state: 'To publish' } : words\n      await record.update({ table: 'versions', id: there.id, data })\n    }\n  }\n  for (const version of versions) {\n    if (version.state === 'To publish' && !ticked.includes(idOf(version.network))) {\n      await record.update({ table: 'versions', id: version.id, data: { state: 'Not used' } })\n    }\n  }\n  return { networks: ticked.length }\n}\n"
+  - name: five-answered
+    label: Keep the five answers
+    description: "On a yes to one of the five questions, note that they are answered."
+    enabled: true
+    trigger:
+      type: record
+      table: posts
+      events:
+        - update
+      watchFields:
+        - shows_people
+        - is_paid
+        - made_by_others
+        - made_with_ai
+        - gives_price
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.answered}}"
+            operator: equals
+            value: false
+    actions:
+      - name: keep
+        type: record
+        operator: update
+        props:
+          table: posts
+          id: "{{trigger.data.record.id}}"
+          data:
+            answered: true
+  - name: none-of-these
+    label: None of these
+    description: "Answer no to the five questions, in one press."
+    enabled: true
+    trigger:
+      type: manual
+      label: None of these
+      requiredRole: member
+    actions:
+      - name: note
+        type: record
+        operator: update
+        props:
+          table: posts
+          id: "{{trigger.input.recordId}}"
+          data:
+            answered: true
+            shows_people: false
+            is_paid: false
+            made_by_others: false
+            made_with_ai: false
+            gives_price: false
+  - name: post-hold
+    label: Put on hold
+    description: "Take a planned post out of the days, and keep everything in it."
+    enabled: true
+    trigger:
+      type: manual
+      label: Put on hold
+      requiredRole: member
+    actions:
+      - name: note
+        type: record
+        operator: update
+        props:
+          table: posts
+          id: "{{trigger.input.recordId}}"
+          data:
+            state: On hold
+  - name: post-cancel
+    label: Cancel this post
+    description: "Cancel a post, and keep it."
+    enabled: true
+    trigger:
+      type: manual
+      label: Cancel this post
+      requiredRole: member
+    actions:
+      - name: note
+        type: record
+        operator: update
+        props:
+          table: posts
+          id: "{{trigger.input.recordId}}"
+          data:
+            state: Cancelled
+  - name: post-again
+    label: Use a post again
+    description: "Copy a post into a new draft, without its day, its answers or its figures."
+    enabled: true
+    trigger:
+      type: manual
+      label: Use a post again
+      requiredRole: member
+    actions:
+      - name: copy
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            id: "{{trigger.input.recordId}}"
+          code: "async function execute(context: CodeContext) {\n  const id = String(context.inputData.id)\n  const { record } = context.actions\n  const { record: old } = await record.read({ table: 'posts', id })\n  const idOf = (link: any): string => String(link?.id ?? link)\n  const kept = Object.fromEntries(\n    ['title', 'text', 'link', 'theme', 'picture_words']\n      .filter((field) => old[field])\n      .map((field) => [field, old[field]])\n  )\n  const pictures = (old.pictures ?? []).map((file: any) => file?.key ?? file)\n  const made = await record.create({\n    table: 'posts',\n    data: {\n      ...kept,\n      state: 'Draft',\n      copied_from: id,\n      networks: (old.networks ?? []).map(idOf),\n      ...(pictures.length > 0 ? { pictures } : {}),\n      ...(old.publisher ? { publisher: idOf(old.publisher) } : {}),\n    },\n  })\n  return { post: made.id }\n}\n"
+  - name: version-out
+    label: It is out
+    description: Note that a post is out on one network.
+    enabled: true
+    trigger:
+      type: manual
+      label: It is out
+      requiredRole: member
+    actions:
+      - name: note
+        type: record
+        operator: update
+        props:
+          table: versions
+          id: "{{trigger.input.recordId}}"
+          data:
+            state: Published
+            published_on: "{{now}}"
+  - name: version-not-out
+    label: Not out after all
+    description: Take back a tick given by mistake.
+    enabled: true
+    trigger:
+      type: manual
+      label: Not out after all
+      requiredRole: member
+    actions:
+      - name: note
+        type: record
+        operator: update
+        props:
+          table: versions
+          id: "{{trigger.input.recordId}}"
+          data:
+            state: To publish
+            published_on: null
+  - name: version-skip
+    label: Not on this network
+    description: Leave a post off one network.
+    enabled: true
+    trigger:
+      type: manual
+      label: Not on this network
+      requiredRole: member
+    actions:
+      - name: note
+        type: record
+        operator: update
+        props:
+          table: versions
+          id: "{{trigger.input.recordId}}"
+          data:
+            state: Skipped
+  - name: post-closes
+    label: Settle a post once every network is
+    description: "After a tick, note the post as published, cancelled or planned again, from what its networks say."
+    enabled: true
+    trigger:
+      type: record
+      table: versions
+      events:
+        - update
+      watchFields:
+        - state
+    actions:
+      - name: settle
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            post: "{{trigger.data.record.post}}"
+          code: "async function execute(context: CodeContext) {\n  const id = String(context.inputData.post?.id ?? context.inputData.post)\n  const { record } = context.actions\n  const { record: post } = await record.read({ table: 'posts', id })\n  const { records } = await record.list({\n    table: 'versions',\n    filter: { logic: 'and', conditions: [{ field: 'post', operator: 'equals', value: id }] },\n    limit: 100,\n  })\n  const used = records.filter((version: any) => version.state !== 'Not used')\n  const waiting = used.some((version: any) => version.state === 'To publish')\n  const days = used\n    .filter((version: any) => version.state === 'Published')\n    .map((version: any) => version.published_on)\n    .filter(Boolean)\n    .sort()\n\n  if (!waiting && used.length > 0 && post.state === 'Planned') {\n    const data = days.length > 0 ? { state: 'Published', published_on: days[0] } : { state: 'Cancelled' }\n    await record.update({ table: 'posts', id, data })\n    return data\n  }\n  if (waiting && post.state === 'Published') {\n    // One a file brought in may lack what a planned post needs: it waits on hold.\n    const data = { state: post.missing ? 'On hold' : 'Planned', published_on: null }\n    await record.update({ table: 'posts', id, data })\n    return data\n  }\n  return { state: post.state }\n}\n"
+  - name: evening-reminder
+    label: Email what goes out tomorrow
+    description: "From six in the evening, email each person the posts she publishes the next day."
+    enabled: true
+    confidential: true
+    concurrency:
+      limit: 1
+    trigger:
+      type: cron
+      expression: every 15 minutes
+      history: minimal
+    actions:
+      - name: midnight
+        type: date
+        operator: startOf
+        props:
+          input: "{{now}}"
+          unit: day
+      - name: evening
+        type: date
+        operator: add
+        props:
+          input: "{{midnight.instant}}"
+          hours: 18
+      - name: tomorrow
+        type: date
+        operator: add
+        props:
+          input: "{{midnight.instant}}"
+          days: 1
+      - name: after
+        type: date
+        operator: add
+        props:
+          input: "{{midnight.instant}}"
+          days: 2
+      - name: due
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            now: "{{now}}"
+            evening: "{{evening.instant}}"
+            tomorrow: "{{tomorrow.instant}}"
+            after: "{{after.instant}}"
+          code: "async function execute(context: CodeContext) {\n  const { now, evening, tomorrow, after } = context.inputData\n  const { record, file } = context.actions\n  const until = Date.parse(now) < Date.parse(evening) ? tomorrow : after\n\n  const { records: planned } = await record.list({\n    table: 'posts',\n    filter: {\n      logic: 'and',\n      conditions: [\n        { field: 'state', operator: 'equals', value: 'Planned' },\n        { field: 'planned_for', operator: 'greaterThan', value: now },\n        { field: 'planned_for', operator: 'lessThan', value: until },\n      ],\n    },\n    sort: [{ field: 'planned_for', direction: 'asc' }],\n    limit: 100,\n  })\n  const posts = planned.filter(\n    (post: any) =>\n      post.publisher?.email &&\n      !post.missing &&\n      Date.parse(post.reminded_for ?? '') !== Date.parse(post.planned_for)\n  )\n  if (posts.length === 0) return { emails: [] }\n\n  const { records: waiting } = await record.list({\n    table: 'versions',\n    filter: {\n      logic: 'and',\n      conditions: [\n        { field: 'post', operator: 'in', value: posts.map((post: any) => String(post.id)) },\n        { field: 'state', operator: 'equals', value: 'To publish' },\n      ],\n    },\n    limit: 1000,\n  })\n  const { records: networks } = await record.list({ table: 'networks', limit: 1000 })\n  const idOf = (link: any): string => String(link?.id ?? link)\n\n  const emails: any[] = []\n  for (const post of posts) {\n    const versions = waiting\n      .filter((version: any) => idOf(version.post) === String(post.id))\n      .map((version: any) => {\n        const network = networks.find((one: any) => String(one.id) === idOf(version.network))\n        return { network: network?.name, address: network?.address ?? '', text: version.text }\n      })\n    if (versions.length === 0) continue\n    let email = emails.find((one) => one.to === post.publisher.email)\n    if (!email) {\n      email = { to: post.publisher.email, posts: [], marks: [], files: [] }\n      emails.push(email)\n    }\n    email.posts.push({ title: post.title, at: post.planned_for, versions })\n    email.marks.push({ id: String(post.id), planned_for: post.planned_for })\n    for (const picture of post.pictures ?? []) {\n      // Light enough to travel, large enough to post. A video stays in the app.\n      if (email.files.length >= 20) break\n      try {\n        const light = await file.transformImage({\n          source: picture?.key ?? picture,\n          width: 1440,\n          height: 1440,\n          fit: 'inside',\n          format: 'jpeg',\n          quality: 80,\n        })\n        email.files.push(light.key)\n      } catch {\n        context.log.warn('a file of this post is not a picture and stays in the app', post.id)\n      }\n    }\n  }\n  return {\n    emails: emails.map((email) => ({\n      ...email,\n      subject: email.posts.map((post: any) => post.title).join(' · '),\n    })),\n  }\n}\n"
+      - name: each
+        type: loop
+        operator: each
+        props:
+          items: "{{due.result.emails}}"
+          continueOnItemError: true
+          actions:
+            - name: mail
+              type: email
+              operator: send
+              props:
+                to: "{{loop.item.to}}"
+                subject: "{{loop.item.subject}}"
+                template:
+                  asset: templates/reminder.html
+                data:
+                  posts: "{{loop.item.posts}}"
+                locale: en
+                attachments: "{{loop.item.files}}"
+            - name: marks
+              type: loop
+              operator: each
+              props:
+                items: "{{loop.item.marks}}"
+                actions:
+                  - name: mark
+                    type: record
+                    operator: update
+                    props:
+                      table: posts
+                      id: "{{loop.item.id}}"
+                      data:
+                        reminded_for: "{{loop.item.planned_for}}"
+  - name: nightly-reset
+    label: Reset the demo to its seed every night
+    description: "At 04:07 every night, bring the app back to its seed data — only when the host sets SOVRIUM_SELF_SEED=reset."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 7 4 * * *
+      history: minimal
+    actions:
+      - name: reset
+        type: app
+        operator: seed
+        props:
+          mode: reset
+forms:
+  - id: 1
+    name: new-idea
+    title: $t:ideas.new
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    submitTo:
+      table: posts
+    display:
+      submitLabel: $t:action.keep-idea
+    fields:
+      - kind: table-field
+        column: title
+        label: $t:ideas.yours
+        required: true
+      - kind: table-field
+        column: state
+        label: $t:field.state
+        hidden: true
+        defaultValue: Idea
+    onSuccess:
+      type: toast
+      message: $t:toast.kept
+  - id: 2
+    name: new-post
+    title: $t:action.new-post
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    submitTo:
+      table: posts
+    display:
+      submitLabel: $t:action.save-draft
+    fields:
+      - kind: table-field
+        column: title
+        label: $t:field.title
+        required: true
+      - kind: table-field
+        column: text
+        label: $t:field.text
+      - kind: table-field
+        column: pictures
+        label: $t:field.pictures
+        dropZone: true
+      - kind: table-field
+        column: networks
+        label: $t:field.networks
+      - kind: table-field
+        column: planned_for
+        label: $t:field.planned-for
+      - kind: table-field
+        column: state
+        label: $t:field.state
+        hidden: true
+        defaultValue: Draft
+    onSuccess:
+      type: redirect
+      url: /posts/$record.id
+  - id: 3
+    name: new-network
+    title: $t:networks.new
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    submitTo:
+      table: networks
+    display:
+      submitLabel: $t:action.add-network
+    fields:
+      - kind: table-field
+        column: name
+        label: $t:field.name
+        required: true
+      - kind: table-field
+        column: address
+        label: $t:field.network-address
+        width: half
+      - kind: table-field
+        column: longest_text
+        label: $t:field.longest-text
+        width: half
+    onSuccess:
+      type: toast
+      message: $t:toast.network-added
+  - id: 4
+    name: new-agreement
+    title: $t:action.new-agreement
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    submitTo:
+      table: agreements
+    display:
+      submitLabel: $t:action.add-person
+    fields:
+      - kind: table-field
+        column: who
+        label: $t:field.who
+        required: true
+      - kind: table-field
+        column: for_what
+        label: $t:field.for-what
+      - kind: table-field
+        column: ends_on
+        label: $t:field.until
+      - kind: table-field
+        column: under_18
+        label: $t:field.under-18
+      - kind: table-field
+        column: parent
+        label: $t:field.parent
+        required: true
+        visibleWhen:
+          field: under_18
+          operator: eq
+          value: true
+      - kind: table-field
+        column: paper
+        label: $t:field.paper
+    onSuccess:
+      type: redirect
+      url: /agreements/$record.id
+  - id: 5
+    name: new-campaign
+    title: $t:action.new-campaign
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    submitTo:
+      table: campaigns
+    display:
+      submitLabel: $t:action.add-campaign
+    fields:
+      - kind: table-field
+        column: name
+        label: $t:field.name
+        required: true
+      - kind: table-field
+        column: aim
+        label: $t:field.aim
+      - kind: table-field
+        column: starts_on
+        label: $t:field.starts-on
+        width: half
+      - kind: table-field
+        column: ends_on
+        label: $t:field.ends-on
+        width: half
+    onSuccess:
+      type: toast
+      message: $t:toast.added
+pages:
+  - name: to-publish
+    path: /
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:today.tab
+      description: $t:today.desc
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:today.title
+        slots:
+          actions:
+            - type: button
+              content: $t:action.new-post
+              size: sm
+              action:
+                type: navigate
+                path: /posts/new
+        children:
+          - component: by-hand
+          - component: first-steps
+          - component: due-list
+            vars:
+              key: late
+              heading: $t:today.late
+              hour: datetime
+              empty: $t:today.late-empty
+              rows:
+                table: versions
+                filter:
+                  - field: state
+                    operator: eq
+                    value: To publish
+                  - field: post_state
+                    operator: eq
+                    value: Planned
+                  - field: planned_for
+                    operator: lte
+                    value: $now
+                sort:
+                  - field: planned_for
+                    direction: asc
+          - component: due-list
+            vars:
+              key: today
+              heading: $t:today.today
+              hour: time
+              empty: $t:today.today-empty
+              rows:
+                table: versions
+                filter:
+                  - field: state
+                    operator: eq
+                    value: To publish
+                  - field: post_state
+                    operator: eq
+                    value: Planned
+                  - field: planned_for
+                    operator: gt
+                    value: $now
+                  - field: planned_for
+                    operator: lt
+                    value: $today+1d
+                sort:
+                  - field: planned_for
+                    direction: asc
+          - component: due-list
+            vars:
+              key: tomorrow
+              heading: $t:today.tomorrow
+              hour: time
+              empty: $t:today.tomorrow-empty
+              rows:
+                table: versions
+                filter:
+                  - field: state
+                    operator: eq
+                    value: To publish
+                  - field: post_state
+                    operator: eq
+                    value: Planned
+                  - field: planned_for
+                    operator: gte
+                    value: $today+1d
+                  - field: planned_for
+                    operator: lt
+                    value: $today+2d
+                sort:
+                  - field: planned_for
+                    direction: asc
+          - type: text
+            element: p
+            visibility:
+              unlessRuntime: email
+            props:
+              className: max-w-prose border-t border-border pt-4 text-sm text-muted-foreground
+            content: $t:today.no-mailbox
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: $t:signin.tab
+      description: $t:signin.desc
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen flex-col items-center justify-center gap-6 bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: calendar-check
+                      size: 16
+                      className: box-content rounded-md bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Marrowfern
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold tracking-tight text-foreground
+                content: $t:signin.title
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    type: role-landing
+          - type: language-switcher
+  - name: publish
+    path: /publish/:id
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    dataSource:
+      table: versions
+      mode: single
+      param: id
+    meta:
+      title: $t:publish.tab
+      description: $t:today.desc
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $record.network
+        slots:
+          before:
+            - type: link
+              content: $t:today.title
+              props:
+                href: /
+                className: text-xs text-muted-foreground hover:text-foreground
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-2xl flex-col gap-6
+            children:
+              - type: container
+                props:
+                  className: flex flex-col gap-1.5
+                children:
+                  - type: link
+                    content: $record.post
+                    props:
+                      href: /posts/$record.post.raw
+                      className: text-base font-medium underline underline-offset-4
+                  - type: container
+                    props:
+                      className: flex flex-wrap items-center gap-x-3 gap-y-1 text-sm
+                    children:
+                      - type: record-field
+                        props:
+                          field: state
+                          className: font-semibold
+                      - type: container
+                        dataSource:
+                          table: posts
+                          filter:
+                            - field: id
+                              operator: eq
+                              value: $record.post.raw
+                          limit: 1
+                        children:
+                          - type: record-field
+                            props:
+                              field: planned_for
+                              className: text-muted-foreground
+                            format: datetime
+                  - type: text
+                    element: p
+                    visibility:
+                      record:
+                        field: state
+                        eq: To publish
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: $t:publish.waiting
+                  - type: text
+                    element: p
+                    visibility:
+                      record:
+                        field: state
+                        eq: Published
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: $t:publish.out
+                  - type: text
+                    element: p
+                    visibility:
+                      record:
+                        field: state
+                        eq: Skipped
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: $t:publish.skipped
+              - type: container
+                element: section
+                props:
+                  aria-labelledby: words-title
+                  className: flex flex-col gap-2
+                children:
+                  - type: container
+                    props:
+                      className: flex flex-wrap items-baseline justify-between gap-x-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          id: words-title
+                          className: text-base font-semibold text-foreground
+                        content: $t:publish.words
+                      - type: text
+                        element: span
+                        visibility:
+                          record:
+                            field: longest_text
+                            isNotEmpty: true
+                        props:
+                          className: text-xs text-muted-foreground tabular-nums
+                        content: $t:publish.length
+                  - type: alert
+                    alertVariant: warning
+                    visibility:
+                      record:
+                        field: too_long
+                        eq: "yes"
+                    content: $t:publish.too-long
+                  - type: text
+                    element: p
+                    visibility:
+                      record:
+                        field: text
+                        isNotEmpty: true
+                    props:
+                      className: whitespace-pre-wrap break-words rounded-lg border border-border bg-card p-4 text-sm text-foreground
+                    content: $record.text
+                  - type: text
+                    element: p
+                    visibility:
+                      record:
+                        field: text
+                        isEmpty: true
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: $t:publish.no-words
+              - type: container
+                element: section
+                dataSource:
+                  table: posts
+                  filter:
+                    - field: id
+                      operator: eq
+                      value: $record.post.raw
+                  limit: 1
+                children:
+                  - type: container
+                    visibility:
+                      record:
+                        field: pictures
+                        isNotEmpty: true
+                    props:
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-base font-semibold text-foreground
+                        content: $t:field.pictures
+                      - type: file-preview
+                        field: pictures
+                        altField: picture_words
+                        height: 320
+                      - type: container
+                        visibility:
+                          record:
+                            field: picture_words
+                            isNotEmpty: true
+                        props:
+                          className: flex flex-col items-start gap-1 text-sm
+                        children:
+                          - type: text
+                            element: span
+                            props:
+                              className: text-muted-foreground
+                            content: $t:field.picture-words
+                          - type: text
+                            element: p
+                            content: $record.picture_words
+              - type: container
+                visibility:
+                  record:
+                    field: state
+                    neq: Not used
+                props:
+                  className: grid grid-cols-2 gap-2 border-t border-border bg-background py-3 max-md:sticky max-md:bottom-0 max-md:z-10 md:flex md:flex-wrap md:items-center
+                children:
+                  - type: button
+                    content: $t:action.copy-words
+                    props:
+                      className: max-md:w-full
+                    variant: outline
+                    visibility:
+                      record:
+                        field: text
+                        isNotEmpty: true
+                    action:
+                      type: clipboard
+                      value: $record.text
+                  - type: link
+                    content: $t:action.open-network
+                    visibility:
+                      record:
+                        field: network_address
+                        isNotEmpty: true
+                    props:
+                      href: $record.network_address
+                      target: _blank
+                      rel: noopener
+                      className: inline-flex h-8 items-center justify-center rounded-lg border border-border px-2.5 text-sm font-medium hover:bg-muted
+                  - type: button
+                    content: $t:action.out
+                    props:
+                      className: max-md:w-full
+                    visibility:
+                      record:
+                        field: state
+                        eq: To publish
+                    action:
+                      type: automation
+                      name: version-out
+                      inputData:
+                        recordId: $record.id
+                      await: true
+                      pendingLabel: $t:ui.wait
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.out
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+                  - type: button
+                    content: $t:action.skip
+                    props:
+                      className: max-md:w-full
+                    variant: ghost
+                    visibility:
+                      record:
+                        field: state
+                        eq: To publish
+                    action:
+                      type: automation
+                      name: version-skip
+                      inputData:
+                        recordId: $record.id
+                      await: true
+                      pendingLabel: $t:ui.wait
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.skipped
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+                  - type: button
+                    content: $t:action.not-out
+                    props:
+                      className: max-md:w-full
+                    variant: ghost
+                    visibility:
+                      record:
+                        field: state
+                        eq: Published
+                    action:
+                      type: automation
+                      name: version-not-out
+                      inputData:
+                        recordId: $record.id
+                      await: true
+                      pendingLabel: $t:ui.wait
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.not-out
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+                  - type: button
+                    content: $t:action.after-all
+                    props:
+                      className: max-md:w-full
+                    variant: outline
+                    visibility:
+                      record:
+                        field: state
+                        eq: Skipped
+                    action:
+                      type: automation
+                      name: version-not-out
+                      inputData:
+                        recordId: $record.id
+                      await: true
+                      pendingLabel: $t:ui.wait
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.after-all
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+              - type: container
+                element: section
+                visibility:
+                  record:
+                    field: state
+                    neq: Published
+                children:
+                  - type: form
+                    dataSource:
+                      table: versions
+                      mode: single
+                      param: id
+                    showHeader: false
+                    classes:
+                      parts:
+                        submit: self-start
+                    fields:
+                      - field: own_text
+                        label: $t:publish.own-words
+                        description: $t:publish.own-words-help
+                        control: textarea
+                    action:
+                      type: crud
+                      operation: update
+                      table: versions
+                      submitLabel: $t:action.save-words
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.saved
+              - type: container
+                element: section
+                visibility:
+                  record:
+                    field: state
+                    eq: Published
+                props:
+                  aria-labelledby: figures-title
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      id: figures-title
+                      className: text-base font-semibold text-foreground
+                    content: $t:publish.figures
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: $t:publish.figures-help
+                  - type: form
+                    dataSource:
+                      table: versions
+                      mode: single
+                      param: id
+                    layout: two-column
+                    showHeader: false
+                    classes:
+                      parts:
+                        submit: self-start
+                    fields:
+                      - field: views
+                      - field: likes
+                      - field: comments
+                      - field: shares
+                      - field: clicks
+                      - field: figures_read_on
+                      - field: address
+                    action:
+                      type: crud
+                      operation: update
+                      table: versions
+                      submitLabel: $t:action.save-figures
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.saved
+  - name: ideas
+    path: /ideas
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:ideas.tab
+      description: $t:ideas.help
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:ideas.many
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-xl flex-col gap-3
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: $t:ideas.help
+              - type: form
+                formRef: new-idea
+                classes:
+                  parts:
+                    title: hidden
+                    submit: self-start
+          - type: table
+            dataSource:
+              table: posts
+              filter:
+                - field: state
+                  operator: eq
+                  value: Idea
+              sort:
+                - field: id
+                  direction: desc
+            viewSwitcher: false
+            readOnly: true
+            phoneLayout: rows
+            columns:
+              - field: title
+                frozen: true
+              - field: notes
+              - field: theme
+            pagination:
+              pageSize: 50
+            onRowClick:
+              type: navigate
+              path: /posts/$record.id
+            emptyMessage: $t:ideas.empty
+            noMatchMessage: $t:posts.none
+  - name: posts
+    path: /posts
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:posts.tab
+      description: $t:posts.desc
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:posts.many
+        slots:
+          actions:
+            - type: button
+              content: $t:action.new-post
+              size: sm
+              action:
+                type: navigate
+                path: /posts/new
+            - type: button
+              content: $t:action.bring-in
+              size: sm
+              variant: outline
+              action:
+                action: openImport
+                table: posts
+            - type: button
+              content: $t:action.export
+              size: sm
+              variant: outline
+              action:
+                type: fetch
+                mode: download
+                url: /api/tables/posts/export?format=csv
+                filename: posts.csv
+        children:
+          - type: search-input
+            placeholder: $t:posts.search
+            props:
+              aria-label: $t:posts.search
+              className: h-8 w-full sm:w-72
+            publishes:
+              bindTo: posts-filter
+              param: q
+          - type: table
+            dataSource:
+              table: posts
+              sort:
+                - field: planned_for
+                  direction: desc
+                - field: id
+                  direction: desc
+              bindTo: posts-filter
+              sharedFilter: {}
+            viewSwitcher: false
+            readOnly: true
+            phoneLayout: rows
+            columns:
+              - field: title
+                frozen: true
+              - field: state
+              - field: planned_for
+                format: datetime
+              - field: networks
+              - field: theme
+              - field: campaign
+            pagination:
+              pageSize: 50
+            onRowClick:
+              type: navigate
+              path: /posts/$record.id
+            emptyMessage: $t:posts.empty
+            noMatchMessage: $t:posts.none
+  - name: new-post
+    path: /posts/new
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:post.new-tab
+      description: $t:posts.desc
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:action.new-post
+        slots:
+          before:
+            - type: link
+              content: $t:posts.many
+              props:
+                href: /posts
+                className: text-xs text-muted-foreground hover:text-foreground
+        children:
+          - type: container
+            props:
+              className: w-full max-w-2xl
+            children:
+              - type: form
+                formRef: new-post
+                classes:
+                  parts:
+                    title: hidden
+                    submit: self-start
+  - name: post
+    path: /posts/:id
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    dataSource:
+      table: posts
+      mode: single
+      param: id
+    meta:
+      title: $record.title · Marrowfern
+      description: $t:posts.desc
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $record.title
+        slots:
+          before:
+            - type: link
+              content: $t:posts.many
+              props:
+                href: /posts
+                className: text-xs text-muted-foreground hover:text-foreground
+        children:
+          - type: container
+            props:
+              className: flex flex-wrap items-center gap-x-4 gap-y-3
+            children:
+              - type: record-field
+                props:
+                  field: state
+                  className: text-sm font-semibold
+              - type: record-field
+                visibility:
+                  record:
+                    field: planned_for
+                    isNotEmpty: true
+                props:
+                  field: planned_for
+                  className: text-sm text-muted-foreground
+                format: datetime
+              - type: container
+                props:
+                  className: flex flex-wrap items-center gap-2 empty:hidden
+                children:
+                  - type: button
+                    content: $t:action.make-draft
+                    size: sm
+                    visibility:
+                      record:
+                        field: state
+                        eq: Idea
+                    action:
+                      type: crud
+                      operation: update
+                      table: posts
+                      data:
+                        state: Draft
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.draft
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+                  - type: button
+                    content: $t:action.plan
+                    size: sm
+                    visibility:
+                      record:
+                        field: state
+                        in:
+                          - Draft
+                          - On hold
+                          - Cancelled
+                    disabledWhen:
+                      field: missing
+                      isNotEmpty: true
+                    disabledReason: $t:post.not-yet
+                    props:
+                      className: aria-disabled:opacity-50
+                    action:
+                      type: crud
+                      operation: update
+                      table: posts
+                      data:
+                        state: Planned
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.planned
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+                  - type: button
+                    content: $t:action.hold
+                    size: sm
+                    variant: outline
+                    visibility:
+                      record:
+                        field: state
+                        eq: Planned
+                    action:
+                      type: automation
+                      name: post-hold
+                      inputData:
+                        recordId: $record.id
+                      await: true
+                      pendingLabel: $t:ui.wait
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.held
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+                  - type: button
+                    content: $t:action.use-again
+                    size: sm
+                    variant: outline
+                    visibility:
+                      record:
+                        field: state
+                        in:
+                          - Published
+                          - Cancelled
+                    action:
+                      type: automation
+                      name: post-again
+                      inputData:
+                        recordId: $record.id
+                      await: true
+                      pendingLabel: $t:ui.wait
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.again
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+                  - type: button
+                    content: $t:action.cancel
+                    size: sm
+                    variant: ghost
+                    visibility:
+                      record:
+                        field: state
+                        in:
+                          - Draft
+                          - Planned
+                          - On hold
+                    action:
+                      type: automation
+                      name: post-cancel
+                      inputData:
+                        recordId: $record.id
+                      await: true
+                      pendingLabel: $t:ui.wait
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.cancelled
+                      onError:
+                        toast:
+                          variant: error
+                          message: $t:toast.failed
+          - type: container
+            visibility:
+              record:
+                field: state
+                in:
+                  - Idea
+                  - Draft
+                  - On hold
+                  - Cancelled
+            props:
+              className: contents
+            children:
+              - component: what-is-missing
+          - type: grid
+            props:
+              className: "grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]"
+            children:
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-8
+                children:
+                  - type: container
+                    element: section
+                    visibility:
+                      record:
+                        field: state
+                        neq: Published
+                    children:
+                      - type: form
+                        dataSource:
+                          table: posts
+                          mode: single
+                          param: id
+                        showHeader: false
+                        classes:
+                          parts:
+                            submit: self-start
+                        fields:
+                          - field: title
+                          - field: text
+                            control: textarea
+                          - field: networks
+                          - field: planned_for
+                          - field: link
+                          - field: theme
+                          - field: campaign
+                          - field: publisher
+                          - field: notes
+                            control: textarea
+                        action:
+                          type: crud
+                          operation: update
+                          table: posts
+                          submitLabel: $t:action.save-post
+                          onSuccess:
+                            toast:
+                              variant: success
+                              message: $t:toast.saved
+                  - type: container
+                    element: section
+                    visibility:
+                      record:
+                        field: state
+                        eq: Published
+                    props:
+                      className: flex flex-col gap-4
+                    children:
+                      - type: text
+                        element: p
+                        props:
+                          className: max-w-prose text-sm text-muted-foreground
+                        content: $t:post.is-out
+                      - type: text
+                        element: p
+                        visibility:
+                          record:
+                            field: text
+                            isNotEmpty: true
+                        props:
+                          className: whitespace-pre-wrap break-words rounded-lg border border-border bg-card p-4 text-sm
+                        content: $record.text
+                      - type: description-list
+                        items:
+                          - term: $t:field.published-on
+                            detail: $record.published_on
+                            format: long-date
+                          - term: $t:field.networks
+                            field: networks
+                          - term: $t:field.theme
+                            field: theme
+                          - term: $t:field.campaign
+                            field: campaign
+                          - term: $t:field.address-out
+                            field: address
+                          - term: $t:field.notes
+                            field: notes
+                  - type: container
+                    element: section
+                    props:
+                      aria-labelledby: pictures-title
+                      className: flex flex-col gap-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          id: pictures-title
+                          className: text-base font-semibold text-foreground
+                        content: $t:field.pictures
+                      - type: container
+                        visibility:
+                          record:
+                            field: state
+                            eq: Published
+                        children:
+                          - type: text
+                            element: p
+                            visibility:
+                              record:
+                                field: pictures
+                                isEmpty: true
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: $t:post.no-picture
+                          - type: file-preview
+                            visibility:
+                              record:
+                                field: pictures
+                                isNotEmpty: true
+                            field: pictures
+                            altField: picture_words
+                            height: 320
+                      - type: form
+                        visibility:
+                          record:
+                            field: state
+                            neq: Published
+                        dataSource:
+                          table: posts
+                          mode: single
+                          param: id
+                        showHeader: false
+                        classes:
+                          parts:
+                            submit: self-start
+                        fields:
+                          - field: pictures
+                          - field: picture_words
+                            control: textarea
+                        action:
+                          type: crud
+                          operation: update
+                          table: posts
+                          submitLabel: $t:action.save-pictures
+                          onSuccess:
+                            toast:
+                              variant: success
+                              message: $t:toast.saved
+              - type: container
+                element: aside
+                props:
+                  className: flex min-w-0 flex-col gap-8
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-labelledby: networks-title
+                      className: flex min-w-0 flex-col gap-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          id: networks-title
+                          className: text-base font-semibold text-foreground
+                        content: $t:post.each-network
+                      - type: text
+                        element: p
+                        visibility:
+                          record:
+                            field: state
+                            neq: Published
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: $t:post.each-network-help
+                      - type: text
+                        element: p
+                        visibility:
+                          record:
+                            field: state
+                            eq: Published
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: $t:post.each-network-out
+                      - type: text
+                        element: p
+                        visibility:
+                          record:
+                            field: networks
+                            isEmpty: true
+                        props:
+                          className: text-sm text-foreground
+                        content: $t:post.no-network
+                      - type: list
+                        visibility:
+                          record:
+                            field: networks
+                            isNotEmpty: true
+                        dataSource:
+                          table: versions
+                          filter:
+                            - field: post
+                              operator: eq
+                              value: $record.id
+                            - field: state
+                              operator: neq
+                              value: Not used
+                          sort:
+                            - field: id
+                              direction: asc
+                          limit: 50
+                        onRowClick:
+                          type: navigate
+                          path: /publish/$record.id
+                        listDisplay:
+                          emptyMessage: $t:post.networks-soon
+                        children:
+                          - type: container
+                            props:
+                              className: flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm
+                            children:
+                              - type: record-field
+                                props:
+                                  field: network
+                                  className: text-sm font-medium
+                              - type: badge
+                                variant: status
+                                visibility:
+                                  record:
+                                    field: too_long
+                                    eq: "yes"
+                                content: $t:publish.too-long-short
+                              - type: record-field
+                                props:
+                                  field: state
+                                  className: ml-auto text-sm text-muted-foreground
+                  - type: container
+                    element: section
+                    visibility:
+                      record:
+                        field: state
+                        notIn:
+                          - Published
+                          - Idea
+                    props:
+                      aria-labelledby: questions-title
+                      className: flex min-w-0 flex-col gap-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          id: questions-title
+                          className: text-base font-semibold text-foreground
+                        content: $t:ask.title
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: $t:ask.help
+                      - type: button
+                        content: $t:action.none-of-these
+                        size: sm
+                        variant: outline
+                        props:
+                          className: self-start
+                        visibility:
+                          record:
+                            field: answered
+                            eq: false
+                        action:
+                          type: automation
+                          name: none-of-these
+                          inputData:
+                            recordId: $record.id
+                          await: true
+                          pendingLabel: $t:ui.wait
+                          onSuccess:
+                            toast:
+                              variant: success
+                              message: $t:toast.answers
+                          onError:
+                            toast:
+                              variant: error
+                              message: $t:toast.failed
+                      - type: form
+                        dataSource:
+                          table: posts
+                          mode: single
+                          param: id
+                        showHeader: false
+                        classes:
+                          parts:
+                            submit: self-start
+                        sections:
+                          - title: $t:ask.yes
+                            fields:
+                              - shows_people
+                              - is_paid
+                              - made_by_others
+                              - made_with_ai
+                              - gives_price
+                          - title: $t:ask.with-yes
+                            fields:
+                              - agreement
+                              - offered_by
+                              - made_by
+                              - price
+                              - old_price
+                              - offer_ends_on
+                        fields:
+                          - field: shows_people
+                          - field: is_paid
+                          - field: made_by_others
+                          - field: made_with_ai
+                          - field: gives_price
+                          - field: agreement
+                          - field: offered_by
+                          - field: made_by
+                          - field: price
+                          - field: old_price
+                          - field: offer_ends_on
+                        action:
+                          type: crud
+                          operation: update
+                          table: posts
+                          submitLabel: $t:action.save-answers
+                          onSuccess:
+                            toast:
+                              variant: success
+                              message: $t:toast.saved
+                  - type: link
+                    content: $t:post.the-old-one
+                    visibility:
+                      record:
+                        field: copied_from
+                        isNotEmpty: true
+                    props:
+                      href: /posts/$record.copied_from.raw
+                      className: text-sm underline underline-offset-4
+          - type: container
+            props:
+              className: border-t border-border pt-4
+            children:
+              - type: button
+                content: $t:ui.delete
+                props:
+                  className: h-auto min-h-7 max-w-full shrink whitespace-normal
+                size: sm
+                variant: ghost
+                confirm:
+                  title: $t:post.delete-title
+                  message: $t:post.delete-ask
+                action:
+                  type: crud
+                  operation: delete
+                  table: posts
+                  onSuccess:
+                    type: navigate
+                    navigate: /posts
+  - name: calendar
+    path: /calendar
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:calendar.tab
+      description: $t:calendar.desc
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:calendar.title
+        slots:
+          actions:
+            - type: button
+              content: $t:action.new-post
+              size: sm
+              action:
+                type: navigate
+                path: /posts/new
+        children:
+          - type: event-calendar
+            dataSource:
+              table: posts
+              filter:
+                - field: state
+                  operator: in
+                  value:
+                    - Draft
+                    - Planned
+                    - On hold
+                    - Published
+            dateField: planned_for
+            labelField: title
+            colorField: state
+            defaultView: week
+            calendarEvent:
+              onEventClick:
+                type: navigate
+                path: /posts/$record.id
+  - name: results
+    path: /results
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:results.tab
+      description: $t:results.help
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:results.title
+        children:
+          - type: text
+            element: p
+            props:
+              className: max-w-prose text-sm text-muted-foreground
+            content: $t:results.help
+          - type: container
+            element: section
+            props:
+              aria-labelledby: with-title
+              className: flex min-w-0 flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  id: with-title
+                  className: text-base font-semibold text-foreground
+                content: $t:results.with
+              - type: table
+                dataSource:
+                  table: versions
+                  filter:
+                    - field: state
+                      operator: eq
+                      value: Published
+                    - field: has_figures
+                      operator: eq
+                      value: "yes"
+                  sort:
+                    - field: likes
+                      direction: desc
+                viewSwitcher: false
+                readOnly: true
+                columns:
+                  - field: post
+                    frozen: true
+                  - field: likes
+                    align: right
+                  - field: comments
+                    align: right
+                  - field: views
+                    align: right
+                  - field: shares
+                    align: right
+                  - field: clicks
+                    align: right
+                  - field: network
+                  - field: theme
+                    valueLabels:
+                      News: $t:theme.news
+                      Advice: $t:theme.advice
+                      Behind the scenes: $t:theme.behind
+                      Events: $t:theme.events
+                      Customers: $t:theme.customers
+                  - field: published_on
+                    format: short-date
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  type: navigate
+                  path: /publish/$record.id
+                emptyMessage: $t:results.empty
+                noMatchMessage: $t:posts.none
+          - type: container
+            element: section
+            props:
+              aria-labelledby: without-title
+              className: flex min-w-0 flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  id: without-title
+                  className: text-base font-semibold text-foreground
+                content: $t:results.without
+              - type: table
+                dataSource:
+                  table: versions
+                  filter:
+                    - field: state
+                      operator: eq
+                      value: Published
+                    - field: has_figures
+                      operator: eq
+                      value: "no"
+                    - field: post_state
+                      operator: eq
+                      value: Published
+                  sort:
+                    - field: published_on
+                      direction: desc
+                viewSwitcher: false
+                readOnly: true
+                phoneLayout: rows
+                columns:
+                  - field: post
+                    frozen: true
+                  - field: network
+                  - field: published_on
+                    format: short-date
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  type: navigate
+                  path: /publish/$record.id
+                emptyMessage: $t:results.all-typed
+                noMatchMessage: $t:posts.none
+  - name: agreements
+    path: /agreements
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:agreements.tab
+      description: $t:agreements.help
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:agreements.many
+        slots:
+          actions:
+            - type: button
+              content: $t:action.new-agreement
+              size: sm
+              action:
+                action: openDialog
+                component: agreement-dialog
+        children:
+          - type: text
+            element: p
+            props:
+              className: max-w-prose text-sm text-muted-foreground
+            content: $t:agreements.help
+          - type: table
+            dataSource:
+              table: agreements
+              sort:
+                - field: who
+                  direction: asc
+            viewSwitcher: false
+            readOnly: true
+            phoneLayout: rows
+            columns:
+              - field: who
+                frozen: true
+              - field: for_what
+              - field: ends_on
+                format: long-date
+              - field: parent
+              - field: paper
+            pagination:
+              pageSize: 50
+            onRowClick:
+              type: navigate
+              path: /agreements/$record.id
+            emptyMessage: $t:agreements.empty
+            noMatchMessage: $t:agreements.none
+          - type: container
+            element: section
+            visibility:
+              data:
+                table: agreements
+            props:
+              aria-labelledby: ended-title
+              className: flex min-w-0 flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  id: ended-title
+                  className: text-base font-semibold text-foreground
+                content: $t:agreements.ended
+              - type: table
+                dataSource:
+                  table: agreements
+                  filter:
+                    - field: ends_on
+                      operator: lt
+                      value: $today
+                  sort:
+                    - field: ends_on
+                      direction: desc
+                viewSwitcher: false
+                readOnly: true
+                phoneLayout: rows
+                columns:
+                  - field: who
+                    frozen: true
+                  - field: for_what
+                  - field: ends_on
+                    format: long-date
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  type: navigate
+                  path: /agreements/$record.id
+                emptyMessage: $t:agreements.none-ended
+                noMatchMessage: $t:agreements.none
+          - type: dialog
+            props:
+              id: agreement-dialog
+            title: $t:action.new-agreement
+            children:
+              - type: form
+                formRef: new-agreement
+                classes:
+                  parts:
+                    title: hidden
+                    submit: self-start
+  - name: agreement
+    path: /agreements/:id
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    dataSource:
+      table: agreements
+      mode: single
+      param: id
+    meta:
+      title: $record.who · Marrowfern
+      description: $t:agreements.help
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $record.who
+        slots:
+          before:
+            - type: link
+              content: $t:agreements.many
+              props:
+                href: /agreements
+                className: text-xs text-muted-foreground hover:text-foreground
+        children:
+          - type: grid
+            props:
+              className: "grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]"
+            children:
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-8
+                children:
+                  - type: description-list
+                    items:
+                      - term: $t:field.for-what
+                        field: for_what
+                      - term: $t:field.until
+                        detail: $record.ends_on
+                        format: long-date
+                      - term: $t:field.parent
+                        field: parent
+                      - term: $t:field.paper
+                        field: paper
+                  - type: container
+                    element: section
+                    props:
+                      aria-labelledby: seen-title
+                      className: flex min-w-0 flex-col gap-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          id: seen-title
+                          className: text-base font-semibold text-foreground
+                        content: $t:agreements.seen-in
+                      - type: table
+                        dataSource:
+                          table: posts
+                          filter:
+                            - field: agreement
+                              operator: eq
+                              value: $record.id
+                          sort:
+                            - field: planned_for
+                              direction: desc
+                        viewSwitcher: false
+                        readOnly: true
+                        phoneLayout: rows
+                        columns:
+                          - field: title
+                            frozen: true
+                          - field: state
+                          - field: planned_for
+                            format: short-date
+                        pagination:
+                          pageSize: 50
+                        onRowClick:
+                          type: navigate
+                          path: /posts/$record.id
+                        emptyMessage: $t:agreements.in-no-post
+                        noMatchMessage: $t:posts.none
+              - type: container
+                element: aside
+                props:
+                  className: min-w-0
+                children:
+                  - type: form
+                    dataSource:
+                      table: agreements
+                      mode: single
+                      param: id
+                    showHeader: false
+                    classes:
+                      parts:
+                        submit: self-start
+                    fields:
+                      - field: who
+                      - field: for_what
+                      - field: ends_on
+                      - field: under_18
+                      - field: parent
+                      - field: paper
+                    action:
+                      type: crud
+                      operation: update
+                      table: agreements
+                      submitLabel: $t:action.save
+                      onSuccess:
+                        toast:
+                          variant: success
+                          message: $t:toast.saved
+          - type: container
+            props:
+              className: border-t border-border pt-4
+            children:
+              - type: button
+                content: $t:ui.delete
+                props:
+                  className: h-auto min-h-7 max-w-full shrink whitespace-normal
+                size: sm
+                variant: ghost
+                confirm:
+                  title: $t:agreements.delete-title
+                  message: $t:agreements.delete-ask
+                action:
+                  type: crud
+                  operation: delete
+                  table: agreements
+                  onSuccess:
+                    type: navigate
+                    navigate: /agreements
+  - name: networks
+    path: /networks
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:networks.tab
+      description: $t:networks.desc
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:networks.mine
+        children:
+          - component: by-hand
+          - type: table
+            dataSource:
+              table: networks
+              sort:
+                - field: name
+                  direction: asc
+            viewSwitcher: false
+            readOnly: true
+            phoneLayout: rows
+            columns:
+              - field: name
+                frozen: true
+              - field: address
+              - field: longest_text
+                align: right
+              - field: notes
+            pagination:
+              pageSize: 50
+            onRowClick:
+              action: openSheet
+              component: networks-record
+            emptyMessage: $t:networks.empty
+            noMatchMessage: $t:networks.none
+          - type: text
+            element: p
+            props:
+              className: max-w-xl text-sm text-muted-foreground
+            content: $t:networks.change
+          - type: container
+            element: section
+            props:
+              aria-labelledby: add-title
+              className: flex w-full max-w-xl flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  id: add-title
+                  className: text-base font-semibold text-foreground
+                content: $t:networks.new
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: $t:networks.help
+              - type: form
+                formRef: new-network
+                classes:
+                  parts:
+                    title: hidden
+                    submit: self-start
+          - type: sheet
+            id: networks-record
+            drawerSide: right
+            drawerSize: md
+            dataSource:
+              table: networks
+            recordFields:
+              - name: name
+                type: single-line-text
+              - name: address
+                type: url
+              - name: longest_text
+                type: integer
+              - name: notes
+                type: long-text
+            actions:
+              - label: $t:ui.delete
+                variant: destructive
+                confirm: $t:networks.delete-ask
+                visibleWhen:
+                  field: post_count
+                  eq: 0
+                action:
+                  type: crud
+                  operation: delete
+                  table: networks
+  - name: campaigns
+    path: /campaigns
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: $t:campaigns.tab
+      description: $t:campaigns.desc
+      favicon: ./favicon.svg
+    components:
+      - component: shell
+        vars:
+          heading: $t:campaigns.many
+        slots:
+          actions:
+            - type: button
+              content: $t:action.new-campaign
+              size: sm
+              action:
+                action: openDialog
+                component: campaign-dialog
+        children:
+          - type: table
+            dataSource:
+              table: campaigns
+              sort:
+                - field: starts_on
+                  direction: desc
+            viewSwitcher: false
+            readOnly: true
+            phoneLayout: rows
+            columns:
+              - field: name
+                frozen: true
+              - field: aim
+              - field: starts_on
+                format: short-date
+              - field: ends_on
+                format: short-date
+              - field: posts
+            pagination:
+              pageSize: 50
+            onRowClick:
+              action: openSheet
+              component: campaigns-record
+            emptyMessage: $t:campaigns.empty
+            noMatchMessage: $t:campaigns.none
+          - type: dialog
+            props:
+              id: campaign-dialog
+            title: $t:action.new-campaign
+            children:
+              - type: form
+                formRef: new-campaign
+                classes:
+                  parts:
+                    title: hidden
+                    submit: self-start
+          - type: sheet
+            id: campaigns-record
+            drawerSide: right
+            drawerSize: md
+            dataSource:
+              table: campaigns
+            recordFields:
+              - name: name
+                type: single-line-text
+              - name: aim
+                type: long-text
+              - name: starts_on
+                type: date
+              - name: ends_on
+                type: date
+            actions:
+              - label: $t:ui.delete
+                variant: destructive
+                confirm: $t:campaigns.delete-ask
+                action:
+                  type: crud
+                  operation: delete
+                  table: campaigns
+badge: false
+components:
+  - name: shell
+    type: container
+    render: transparent
+    inputs:
+      heading:
+        kind: text
+        required: true
+      before:
+        kind: slot
+      actions:
+        kind: slot
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - type: container
+        element: aside
+        props:
+          className: flex w-60 flex-none flex-col border-r border-border bg-sidebar px-2.5 py-3 max-md:contents
+        children:
+          - type: sidebar
+            drawer:
+              below: md
+              label: $t:nav.menu
+            props:
+              className: flex min-h-0 flex-col gap-0.5 md:flex-1
+            header:
+              - type: container
+                props:
+                  className: mb-2 flex h-9 items-center gap-2 pl-1.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: calendar-check
+                      size: 16
+                      className: box-content rounded-md bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    props:
+                      className: min-w-0 flex-1 truncate
+                    content: Marrowfern
+            footer:
+              - type: container
+                props:
+                  className: flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border px-1 pt-2.5
+                children:
+                  - type: language-switcher
+                  - type: button
+                    variant: ghost
+                    size: sm
+                    content: $t:nav.sign-out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+            groups:
+              - items:
+                  - label: $t:today.title
+                    href: /
+                    icon: send
+                  - label: $t:ideas.many
+                    href: /ideas
+                    icon: lightbulb
+                  - label: $t:posts.many
+                    href: /posts
+                    icon: files
+                    activeMatch: prefix
+                  - label: $t:calendar.title
+                    href: /calendar
+                    icon: calendar-days
+                  - label: $t:results.title
+                    href: /results
+                    icon: chart-column
+              - label: $t:nav.lists
+                items:
+                  - label: $t:networks.mine
+                    href: /networks
+                    icon: share-2
+                  - label: $t:campaigns.many
+                    href: /campaigns
+                    icon: folder
+                  - label: $t:agreements.many
+                    href: /agreements
+                    icon: user-check
+                    activeMatch: prefix
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex min-h-14 flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 py-2 md:px-6
+            children:
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col
+                children:
+                  - type: container
+                    props:
+                      className: contents
+                    children: $slots.before
+                  - type: text
+                    element: h1
+                    props:
+                      className: truncate text-lg font-semibold text-foreground
+                    content: $heading
+              - type: container
+                element: div
+                props:
+                  className: ml-auto flex flex-wrap items-center gap-2
+                children: $slots.actions
+          - type: container
+            props:
+              className: flex flex-col gap-6 px-4 pb-10 pt-5 md:px-6
+            children: $children
+  - name: by-hand
+    type: text
+    render: transparent
+    element: p
+    props:
+      className: max-w-prose text-sm text-muted-foreground
+    content: $t:by-hand
+  - name: first-steps
+    type: container
+    render: transparent
+    element: section
+    visibility:
+      data:
+        table: posts
+        exists: false
+    props:
+      aria-labelledby: first-title
+      className: flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 px-4 py-3
+    children:
+      - type: container
+        props:
+          className: flex min-w-0 flex-1 basis-72 flex-col gap-0.5
+        children:
+          - type: text
+            element: h2
+            props:
+              id: first-title
+              className: text-sm font-semibold text-foreground
+            content: $t:first.title
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: $t:first.text
+      - type: container
+        props:
+          className: flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium
+        children:
+          - type: link
+            content: $t:first.networks
+            props:
+              href: /networks
+              className: underline underline-offset-4
+          - type: link
+            content: $t:first.post
+            props:
+              href: /posts/new
+              className: underline underline-offset-4
+  - name: due-list
+    type: container
+    render: transparent
+    element: section
+    inputs:
+      key:
+        kind: text
+        required: true
+      heading:
+        kind: text
+        required: true
+      rows:
+        kind: json
+        required: true
+      hour:
+        kind: text
+        required: true
+      empty:
+        kind: text
+        required: true
+    props:
+      aria-labelledby: due-$key
+      className: flex min-w-0 flex-col gap-3
+    children:
+      - type: text
+        element: h2
+        props:
+          id: due-$key
+          className: text-base font-semibold text-foreground
+        content: $heading
+      - type: table
+        dataSource: $rows
+        viewSwitcher: false
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - field: post
+            frozen: true
+          - field: network
+          - field: planned_for
+            label: $t:field.hour
+            format: $hour
+        pagination:
+          pageSize: 50
+        onRowClick:
+          type: navigate
+          path: /publish/$record.id
+        emptyMessage: $empty
+  - name: what-is-missing
+    type: alert
+    render: transparent
+    alertVariant: info
+    visibility:
+      record:
+        field: missing
+        isNotEmpty: true
+    children:
+      - type: text
+        element: p
+        visibility:
+          record:
+            field: missing
+            eq: day
+        props:
+          className: text-sm
+        content: $t:missing.day
+      - type: text
+        element: p
+        visibility:
+          record:
+            field: missing
+            eq: network
+        props:
+          className: text-sm
+        content: $t:missing.network
+      - type: text
+        element: p
+        visibility:
+          record:
+            field: missing
+            eq: answers
+        props:
+          className: text-sm
+        content: $t:missing.answers
+      - type: text
+        element: p
+        visibility:
+          record:
+            field: missing
+            eq: agreement
+        props:
+          className: text-sm
+        content: $t:missing.agreement

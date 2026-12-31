@@ -1,0 +1,32 @@
+# A database webhook: each new note is posted to another system, the moment
+# it is stored. Point `NOTES_WEBHOOK_URL` at the endpoint that should hear of
+# it (a chat channel, a search indexer, your own service); unset, the step is
+# skipped and nothing leaves the server.
+#
+# The body is the note as JSON, with its id. A failed call is retried and
+# kept in the run history, readable in the operator console.
+name: note-created
+trigger:
+  type: record
+  table: notes
+  events: [create]
+actions:
+  # Unset, the run ends here, as a success: nothing to send.
+  - name: onlyWhenSet
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '$env.NOTES_WEBHOOK_URL', operator: isNotEmpty }
+      onFalse: stop
+  - name: post
+    type: http
+    operator: post
+    props:
+      url: $env.NOTES_WEBHOOK_URL
+      body:
+        event: note.created
+        id: '{{trigger.data.record.id}}'
+        title: '{{trigger.data.record.title}}'
+        team: '{{trigger.data.record.team}}'

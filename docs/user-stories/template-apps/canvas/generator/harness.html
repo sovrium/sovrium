@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>template canvas harness</title>
+<!--
+  The in-page half of the layout harness. measure.mjs loads each board of project/ in Playwright,
+  injects the script below, and calls window.measureBoard(). It reads this canvas's
+  `.root > .content` and its `.f` frames.
+    height    — the board root's height is released first, so a board that got shorter reports
+                its true height instead of the height it was built with
+    overlaps  — two in-flow siblings of a flex/grid container intersecting by more than 2 px
+    overflows — a frame whose content is cut (scroll size > box), or an element sticking out of
+                its frame without an ancestor that clips it; content taller than the root
+    empties   — an h1/h2 or a data-kit element with no text and no graphic
+    leaks     — `{{`, `undefined`, `[object Object]`, `NaN`, `$record`, `$t:` in rendered text
+    contrast  — text under 4.5:1 against its nearest opaque ground (3:1 at 18.66px bold / 24px)
+-->
+<script id="measure">
+window.measureBoard = () => {
+  const r = (e) => e.getBoundingClientRect()
+  const desc = (e) => { const t = (e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40); return `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? '.' + e.className.split(' ')[0] : ''} "${t}"` }
+  const samples = []
+  const note = (s) => { if (samples.length < 12) samples.push(s) }
+  const root = document.querySelector('.root')
+  const declared = root ? parseFloat(root.style.height) : 0
+  if (root) root.style.height = 'auto'
+  const content = document.querySelector('.content')
+  const height = Math.ceil((content ? r(content).bottom : 0) + 48 - (root ? r(root).top : 0))
+  let overlaps = 0, overflows = 0, empties = 0, leaks = 0, lowContrast = 0, engineContrast = 0
+  if (height > declared + 1) { overflows++; note(`root: content ${height}px > declared ${declared}px`) }
+  const frames = [...document.querySelectorAll('.f')]
+  const clippedWithin = (e, stop) => { const er = r(e); let a = e.parentElement; while (a && a !== stop) { const o = getComputedStyle(a); if (/hidden|clip|auto|scroll/.test(o.overflow + o.overflowX + o.overflowY)) { const ar = r(a); if (er.right > ar.right + 1 || er.bottom > ar.bottom + 1 || er.left < ar.left - 1) return true } a = a.parentElement } return false }
+  for (const f of frames) {
+    if (f.scrollHeight > f.clientHeight + 2) { overflows++; note(`frame cut: ${desc(f.parentElement.querySelector('.fl-l') || f)} (+${f.scrollHeight - f.clientHeight}px)`) }
+    if (f.scrollWidth > f.clientWidth + 2) { overflows++; note(`frame too wide: ${desc(f.parentElement.querySelector('.fl-l') || f)} (+${f.scrollWidth - f.clientWidth}px)`) }
+    const fr = r(f)
+    for (const e of f.querySelectorAll('*')) {
+      const er = r(e); if (!er.width || !er.height) continue
+      if ((er.right > fr.right + 1 || er.bottom > fr.bottom + 1) && !clippedWithin(e, f)) { overflows++; note('beyond frame: ' + desc(e)); break }
+    }
+  }
+  for (const c of document.querySelectorAll('.f *, .content > *')) {
+    const cs = getComputedStyle(c); if (!/flex|grid/.test(cs.display)) continue
+    if (c.closest('.lift, [data-fz=lift]')) continue // a card drawn mid-drag is rotated: its own children's boxes overlap
+    const kids = [...c.children].filter((k) => { const s = getComputedStyle(k); return s.position !== 'absolute' && s.position !== 'fixed' && !k.classList.contains('lift') && k.dataset.fz !== 'lift' && r(k).width && r(k).height })
+    for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+      const a = r(kids[i]), b = r(kids[j])
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) { overlaps++; note(`overlap: ${desc(kids[i])} × ${desc(kids[j])}`) }
+    }
+  }
+  for (const h of document.querySelectorAll('h1, h2')) if (!h.textContent.trim()) { empties++; note('empty ' + h.tagName) }
+  for (const k of document.querySelectorAll('[data-kit]')) if (!k.textContent.trim() && !k.matches('input, textarea, select, img, svg') && !k.querySelector('svg, input, textarea, img') && !k.hasAttribute('data-spacer')) { empties++; note('empty kit: ' + k.dataset.kit) }
+  const text = document.body.innerText
+  for (const l of ['{{', 'undefined', '[object Object]', 'NaN', '$record', '$t:']) if (text.includes(l)) { leaks++; note('leak: ' + l) }
+  // contrast: resolve any CSS colour (oklch, color-mix) to sRGB through a 1×1 canvas
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d', { willReadFrequently: true })
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data] }
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+  const L = ([R, G, B]) => 0.2126 * lin(R) + 0.7152 * lin(G) + 0.0722 * lin(B)
+  const ground = (e) => { let a = e; while (a) { const bg = getComputedStyle(a).backgroundColor; const p = rgba(bg); if (p[3] > 250 && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return p; a = a.parentElement } return [255, 255, 255, 255] }
+  for (const f of frames) for (const e of f.querySelectorAll('*')) {
+    const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()); if (!own) continue
+    const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || parseFloat(cs.opacity) < 1) continue
+    const fg = rgba(cs.color), bg = ground(e)
+    const [x, y] = [L(fg), L(bg)].sort((p, q) => q - p); const ratio = (x + 0.05) / (y + 0.05)
+    const size = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight) >= 600
+    const need = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5
+    if (ratio < need - 0.05) { if (e.closest('[data-ec]')) engineContrast++; else { lowContrast++; note(`contrast ${ratio.toFixed(2)}:1 < ${need}: ${desc(e)}`) } }
+  }
+  return { height, declared, overlaps, overflows, empties, leaks, lowContrast, engineContrast, samples }
+}
+</script>

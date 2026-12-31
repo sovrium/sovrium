@@ -1,0 +1,16 @@
+# The home page's opening section.
+name: quote-hero
+type: container
+props:
+  className: flex flex-col gap-4 py-16
+children:
+  - type: text
+    element: h1
+    props:
+      className: text-3xl font-semibold tracking-tight
+    content: Menuiserie sur mesure, Lille
+  - type: text
+    element: p
+    props:
+      className: text-muted-foreground
+    content: Cuisines, escaliers, dressings et menuiseries, dessinés et fabriqués à l’atelier.

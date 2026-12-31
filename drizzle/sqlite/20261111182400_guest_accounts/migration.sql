@@ -1,0 +1,1 @@
+ALTER TABLE `auth_user` ADD `is_anonymous` integer DEFAULT false NOT NULL;

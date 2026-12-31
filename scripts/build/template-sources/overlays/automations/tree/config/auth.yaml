@@ -1,0 +1,67 @@
+# Email and password sign-in, closed to strangers, open to the team.
+#
+# A workflow writes into the team's tables and calls the team's services, so
+# nobody from outside signs themselves up: the first administrator comes from
+# `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the first start (see
+# `.env.example`), and everyone else is added by an admin with
+# `sovrium admin create <email>`, or joins with a company address.
+#
+# Three roles: `viewer` reads the orders, `member` also packs and edits them
+# and the other records the workflows write, and `admin` may also delete
+# them, reads the workflows, their runs and the approvals, and decides them.
+# Each table's `permissions` block says which is which, so a new table states
+# its own rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# (from the sign-in code page opened with no sign-in pending, for one) lands
+# here rather than on a page this app does not serve.
+loginPage: /sign-in
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+
+# Each person may create API keys on her Account page, so a tool of hers (an
+# AI client over MCP, a script) acts as her, with her role and nothing more.
+apiKeys: true
+
+# Anyone with a birchandco.example address may join on her own, as a member:
+# she types her address on the Join page, and chooses her password from the
+# link it emails her. Replace the domain with your own.
+domains:
+  - domain: birchandco.example
+    role: member
+
+# Signing in with the company's identity provider, as well as with a
+# password. The certificate comes from SSO_SAML_CERT; until it is set, the
+# company account button is not drawn. Replace the two addresses with your
+# provider's.
+sso:
+  - id: company
+    type: saml
+    label: Sign in with your company account
+    allowSignUp: false
+    saml:
+      entityId: https://idp.birchandco.example/metadata
+      entryPoint: https://idp.birchandco.example/sso/saml
+      cert: $env.SSO_SAML_CERT
+
+# A second step at sign-in for anyone who turns it on on her Account page: a
+# code from an authenticator app, with backup codes for a lost phone. The
+# sign-in form sends such an account on to /two-step for the code.
+twoFactor:
+  issuer: Birch & Co
+  backupCodes: true
+
+# A viewer who needs to do more asks for the member role; an admin approves
+# or declines from the email or the API.
+accessRequests:
+  roles: [member]
+  kinds: [role]
+  requesters: [viewer]
+  approvers: [admin]
+
+# The identity provider's directory may create and deactivate the accounts
+# here, with SCIM_TOKEN. Unset, the SCIM endpoints answer 404.
+scim:
+  token: $env.SCIM_TOKEN

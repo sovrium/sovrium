@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "fd37a68f-f4d0-4c2e-ac38-442e4ae889a4",
+  "prevIds": [
+    "9e6c1a17-f1af-4686-96a2-477ec32d79f3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "defect_frames"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.defect_frames",
+        "n|col|system.automation_runs.defect_frames",
+        "e|col|system.automation_runs.defect_frames"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "defect_frames",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# Who asked to be left alone: three addresses, and one whole company.
+records:
+  - key: first
+    fields:
+      address: 'willa@stonebeckbrewery.example'
+      who_asked: 'Willa Croft'
+      asked_on: '{{today-3d}}'
+      how: 'Answered a message'
+  - key: second
+    fields:
+      address: 'xavier@yarrowbyvets.example'
+      who_asked: 'Xavier Pike'
+      asked_on: '{{today-4d}}'
+      how: 'Answered a message'
+  - key: whole-company
+    fields:
+      address: 'thornlea.example'
+      asked_on: '{{today-90d}}'
+      how: 'By phone'
+      note: 'The whole company asked.'
+  - key: earlier
+    fields:
+      address: 'sam@eastmarch.example'
+      asked_on: '{{today-300d}}'
+      how: 'Previous tool'

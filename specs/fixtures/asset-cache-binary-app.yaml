@@ -1,0 +1,63 @@
+# Fixture: asset-cache-binary-app.yaml
+#
+# App config used by the binary packaging-tier asset-caching specs
+# (CLI-PACKAGING-ASSET-007..011 in
+# specs/infrastructure/binary-packaging-tier/embedded-asset-serving.spec.ts).
+#
+# One page, /controls, that makes the server emit ALL FOUR stable-named
+# client entries the caching contract covers:
+#
+#   - /assets/islands/island-entry.js  — the `select` and `accordion` islands
+#   - /assets/client.js                — the `button` carrying a fetch `action`
+#   - /assets/language-switcher.js     — the `languages` block
+#   - /assets/scroll-animation.js      — any schema-authored component
+#
+# The `accordion` island is also the one whose dynamically imported chunk the
+# loader-recovery specs make fail, so keep it on the page.
+#
+# Validate with:
+#   bun run src/cli/index.ts validate specs/fixtures/asset-cache-binary-app.yaml
+
+name: asset-cache-binary-app
+version: 1.0.0
+
+languages:
+  default: en
+  supported:
+    - code: en
+      locale: en-US
+      label: English
+      direction: ltr
+    - code: fr
+      locale: fr-FR
+      label: Français
+      direction: ltr
+
+pages:
+  - name: controls
+    path: /controls
+    meta:
+      title: Order controls
+    components:
+      - type: text
+        element: h1
+        content: Order controls
+      - type: select
+        options:
+          - label: Draft
+            value: draft
+          - label: Published
+            value: published
+          - label: Archived
+            value: archived
+        defaultValue: draft
+      - type: accordion
+        accordionType: single
+        defaultOpen:
+          - shipping
+      - type: button
+        content: Refresh status
+        action:
+          type: fetch
+          url: /api/health
+          method: GET

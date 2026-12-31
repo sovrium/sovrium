@@ -1,0 +1,72 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b336ecf3-8228-4116-9c90-40d98615c1fa",
+  "prevIds": [
+    "97779591-20c1-47ac-a7ec-0a80bd60c906"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "record_comments",
+        "record_comments_guest_email_status_idx"
+      ],
+      "writes": [
+        "s|idx|system.record_comments_guest_email_status_idx",
+        "n|idx|system.record_comments_guest_email_status_idx",
+        "e|idx|system.record_comments_guest_email_status_idx",
+        "n|rel|system.record_comments_guest_email_status_idx"
+      ],
+      "reads": [
+        "n|tbl|system.record_comments",
+        "n|sch|system",
+        "n|col|system.record_comments.table_id",
+        "n|col|system.record_comments.guest_email",
+        "n|col|system.record_comments.status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "record_comments",
+        "name": "record_comments_guest_email_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "table_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "guest_email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

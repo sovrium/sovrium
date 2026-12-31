@@ -1,0 +1,52 @@
+# Where the invoices of the tool you used before come in: one line each, from the
+# file that tool gives you, or typed. Each line becomes an invoice of the app,
+# final from the start, with its own number, date and amounts
+# (bring-past-invoice.yaml), and this list keeps what the file said.
+id: 12
+name: past_invoices
+label: '$t:past.one'
+labelPlural: '$t:past.many'
+fields:
+  # The number comes first: it is what tells an invoice already brought in from a
+  # new one, when the same file is brought in twice.
+  - { id: 2, name: number, label: '$t:past.number', type: single-line-text, required: true }
+  - {
+      id: 1,
+      name: client_name,
+      label: '$t:field.client-name',
+      type: single-line-text,
+      required: true,
+    }
+  - id: 3
+    name: kind
+    label: '$t:past.kind'
+    type: single-select
+    options:
+      - { value: invoice, label: '$t:kind.invoice' }
+      - { value: credit-note, label: '$t:kind.credit-note' }
+    default: invoice
+  - { id: 4, name: issued_on, label: '$t:past.issued-on', type: date, required: true }
+  - { id: 5, name: due_on, label: '$t:past.due-on', type: date }
+  - { id: 6, name: before_tax, label: '$t:past.before-tax', type: decimal, precision: 2 }
+  - { id: 7, name: tax, label: '$t:past.tax', type: decimal, precision: 2 }
+  - { id: 8, name: total, label: '$t:past.total', type: decimal, precision: 2, required: true }
+  # Empty means euros, like the rest of the app. Any other is kept as text on
+  # the invoice, and counted in no total.
+  - { id: 9, name: currency, label: '$t:field.currency', type: single-line-text }
+  - { id: 10, name: paid_on, label: '$t:past.paid-on', type: date }
+  - { id: 11, name: came_from, label: '$t:field.came-from', type: single-line-text }
+
+views:
+  - id: all_past
+    name: All brought in
+    isDefault: true
+    sorts:
+      - { field: issued_on, direction: desc }
+
+legalKeep: { years: 10, field: issued_on }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

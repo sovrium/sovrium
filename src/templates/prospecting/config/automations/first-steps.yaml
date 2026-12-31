@@ -1,0 +1,59 @@
+# A new sequence starts with three short messages, so that nobody faces an
+# empty page. They are there to be rewritten: each says what belongs in it.
+#
+# They come in the language chosen for the messages, or in the one the person
+# writing the sequence chose for the app.
+name: first-steps
+label: Give a new sequence three messages
+description: Write three messages to start from, in the language of the sequence.
+enabled: true
+trigger:
+  type: record
+  table: sequences
+  events: [create]
+actions:
+  - name: three
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        sequence: '{{trigger.data.record.id}}'
+        chosen: '{{trigger.data.record.language}}'
+        reader: '{{default trigger.user.language "en"}}'
+        line: '{{trigger.data.record.refusal_line}}'
+      code: |
+        const ENGLISH = {
+          refusal: 'If you would rather not hear from me again, just tell me and I will not write to you any more.',
+          messages: [
+            ['A word about {company}', 'Hello {first name},\n\nSay here in two sentences why you write to them, and ask one question.'],
+            ['Following up', 'Hello {first name},\n\nAdd one useful thing you did not say the first time.'],
+            ['My last message', 'Hello {first name},\n\nSay that you will not insist, and how to reach you later.'],
+          ],
+        }
+        const FRENCH = {
+          refusal: 'Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.',
+          messages: [
+            ['Un mot à propos de {entreprise}', 'Bonjour {prénom},\n\nDis ici en deux phrases pourquoi tu leur écris, et pose une question.'],
+            ['Je reviens vers vous', 'Bonjour {prénom},\n\nAjoute une chose utile que tu n’as pas dite la première fois.'],
+            ['Mon dernier message', 'Bonjour {prénom},\n\nDis que tu n’insisteras pas, et comment te joindre plus tard.'],
+          ],
+        }
+
+        async function execute(context: CodeContext) {
+          const { sequence, chosen, reader, line } = context.inputData as any
+          const record = context.actions.record as any
+          const french = chosen === 'French' || (chosen !== 'English' && String(reader).startsWith('fr'))
+          const words = french ? FRENCH : ENGLISH
+
+          const waits = [0, 3, 5]
+          for (const [index, [subject, text]] of words.messages.entries()) {
+            const data = { sequence, position: index + 1, kind: 'Email', wait_days: waits[index], subject, text }
+            await record.create({ table: 'steps', data })
+          }
+
+          const changes: any = { first_messages: true }
+          if (!chosen) changes.language = french ? 'French' : 'English'
+          if (french && line === ENGLISH.refusal) changes.refusal_line = FRENCH.refusal
+          await record.update({ table: 'sequences', id: sequence, data: changes })
+          return { messages: words.messages.length }
+        }

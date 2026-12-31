@@ -1,0 +1,26 @@
+# An enquiry that is deleted takes the call to make for it along: the call repeats
+# the name, the phone number and the message. Both wait in the bin.
+name: enquiry-deleted
+label: Enquiry deleted, drop its call
+description: Delete the call to make for an enquiry when the enquiry is deleted.
+enabled: true
+# Its runs keep what was done, never the names or the words.
+confidential: true
+trigger:
+  type: record
+  table: enquiries
+  events: [delete]
+actions:
+  - name: dropTheCall
+    type: record
+    operator: delete
+    props:
+      table: tasks
+      filter:
+        conditions:
+          - {
+              field: title,
+              operator: equals,
+              value: '{{trigger.data.record.name}}{{#if trigger.data.record.company_name}} · {{trigger.data.record.company_name}}{{/if}}',
+            }
+          - { field: contact, operator: isEmpty }

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/$defs/Redirect"
+      },
+      "minItems": 1,
+      "title": "URL Redirects",
+      "description": "Retired URLs and their replacements. Each rule answers a path with an HTTP redirect (default 301) before page resolution, so restructuring a site never breaks an indexed link.",
+      "examples": [
+        [
+          {
+            "from": "/products/platform",
+            "to": "/"
+          },
+          {
+            "from": "/products/partner",
+            "to": "/partner",
+            "status": 301
+          }
+        ]
+      ]
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

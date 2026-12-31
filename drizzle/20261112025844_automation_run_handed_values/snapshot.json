@@ -1,0 +1,50 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a9ec8655-ac61-4500-8ae8-7e51d88b97bd",
+  "prevIds": [
+    "46405f40-9b0c-4347-a28a-8d06b3b29046",
+    "07f49107-9bb7-42b7-956c-c144684dc8f1",
+    "658a9362-4eca-410b-8e51-fea7a3f415a2",
+    "e545728d-b4c7-48c3-8521-6c04a4920c5d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "handed_values"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.handed_values",
+        "n|col|system.automation_runs.handed_values",
+        "e|col|system.automation_runs.handed_values"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "handed_values",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=offer-acceptance-responses-filter&exportLabel=Export%20CSV&facetField=decision&facetLabel=Decision&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20answer&newSheet=offer_acceptance_responses-record&searchLabel=&searchPlaceholder=Search%20answers&table=offer_acceptance_responses&toolbarLabel=Offer%20answer%20controls
+name: offer-acceptance-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Offer answer controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search answers
+    props:
+      aria-label: Search answers
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: offer-acceptance-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Decision
+      aria-label: Decision
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: offer_acceptance_responses
+      field: decision
+    publishes:
+      bindTo: offer-acceptance-responses-filter
+      field: decision
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: offer-acceptance-responses-filter
+    fieldsFrom:
+      table: offer_acceptance_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: offer-acceptance-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/offer_acceptance_responses/export?format=csv
+          filename: offer_acceptance_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: offer-acceptance-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: offer_acceptance_responses
+      - type: button
+        label: New answer
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: offer-acceptance-responses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: offer_acceptance_responses-record

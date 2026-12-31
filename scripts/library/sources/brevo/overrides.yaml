@@ -1,0 +1,13 @@
+# Brevo — the v3 OpenAPI description Brevo serves from its own API host.
+# Its URL serves whatever Brevo publishes today; no public address serves the bytes
+# the manifest pins (`no-pinned-address`).
+provider: brevo
+title: Brevo
+docsUrl: https://developers.brevo.com/reference
+sources:
+  - url: https://api.brevo.com/v3/swagger_definition_v3.yml
+    file: swagger_definition_v3.yml
+baseUrl: https://api.brevo.com/v3
+auth:
+  type: apiKey
+  header: api-key

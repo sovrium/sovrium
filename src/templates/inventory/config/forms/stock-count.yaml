@@ -1,0 +1,58 @@
+# The shelf count, one question per screen, for a phone held in one hand at
+# the warehouse: which warehouse, which product, how many on the shelf. Each
+# count is a new Adjustment on the ledger, the difference the counter found,
+# and the stock on hand follows. It answers at /forms/stock-count, for
+# signed-in members only.
+id: 2
+name: stock-count
+title: Count the stock
+description: One question at a time. Write the difference you found, negative when the shelf holds less than the app says.
+access:
+  require: authenticated
+  redirectTo: /sign-in
+submitTo:
+  table: movements
+# One question per step, Next between them: a step is one screen.
+layout: multi-step
+display:
+  submitLabel: Record the count
+prefill:
+  kind: Adjustment
+onSuccess:
+  type: redirect
+  url: /movements
+fields:
+  # Leeds holds most of the stock, so the count starts there; pick Bristol
+  # when counting the other floor.
+  - kind: table-field
+    column: warehouse
+    label: Warehouse
+    required: true
+    defaultValue:
+      lookup:
+        table: warehouses
+        where: { field: name, operator: eq, value: Leeds }
+  - kind: table-field
+    column: product
+    label: Product
+    required: true
+  - kind: table-field
+    column: quantity
+    label: Difference found
+    required: true
+    helpText: The units counted less the units the app shows; negative when some are missing.
+  - kind: table-field
+    column: moved_at
+    label: Date
+    required: true
+  - kind: table-field
+    column: kind
+    hidden: true
+  - kind: table-field
+    column: note
+    label: Note
+steps:
+  - { id: where, fields: [warehouse] }
+  - { id: what, fields: [product] }
+  - { id: how-many, fields: [quantity] }
+  - { id: when, fields: [moved_at, note, kind] }

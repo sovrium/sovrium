@@ -1,0 +1,17 @@
+# “The client said yes”: the quote can now be invoiced.
+name: quote-accepted
+label: Note that a quote was accepted
+description: Mark a quote as accepted today.
+enabled: true
+trigger:
+  type: manual
+  label: Note that a quote was accepted
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: quotes
+      id: '{{trigger.input.recordId}}'
+      data: { status: accepted, answered_on: '{{today}}' }

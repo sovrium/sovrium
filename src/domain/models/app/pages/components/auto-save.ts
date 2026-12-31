@@ -1,0 +1,106 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { Schema } from 'effect'
+
+// ---------------------------------------------------------------------------
+// Save mode
+// ---------------------------------------------------------------------------
+
+/**
+ * Controls when and how edits are persisted to the database.
+ *
+ * - `auto`: Debounced auto-save after each keystroke (Airtable-like)
+ * - `onBlur`: Save when the edited field loses focus (Notion-like)
+ * - `manual`: Explicit save button required (default, backward compatible)
+ */
+export const SaveModeSchema = Schema.Literals(['auto', 'onBlur', 'manual']).annotate({
+  identifier: 'SaveMode',
+  title: 'Save Mode',
+  description:
+    "How edits are persisted: 'auto' (debounced auto-save), 'onBlur' (save on field blur), 'manual' (explicit save button)",
+})
+
+// ---------------------------------------------------------------------------
+// Save indicator position
+// ---------------------------------------------------------------------------
+
+/**
+ * Where the save status indicator is displayed.
+ *
+ * - `inline`: Near the edited cell or field
+ * - `toast`: As a toast notification
+ * - `toolbar`: In the component toolbar area
+ */
+export const SaveIndicatorPositionSchema = Schema.Literals(['inline', 'toast', 'toolbar']).annotate(
+  {
+    identifier: 'SaveIndicatorPosition',
+    title: 'Save Indicator Position',
+    description: 'Where the save status indicator appears',
+  }
+)
+
+// ---------------------------------------------------------------------------
+// Auto-save configuration
+// ---------------------------------------------------------------------------
+
+/**
+ * Configuration for automatic persistence of edits.
+ *
+ * Applies to editable components: data-table, form, kanban, calendar.
+ * When omitted, the component uses the default manual save behavior.
+ *
+ * WHEN edits persist is configurable; WHAT persists them is not. Auto-save
+ * always derives a CRUD update from the component's bound `dataSource.table`.
+ * There is no `saveAction` override: a config option the interpreter does not
+ * interpret is worse than a missing one — it is documented, autocompleted from
+ * the published JSON Schema, and silent. Adding a real override is a feature
+ * with a spec behind it, not a property.
+ *
+ * @example
+ * ```yaml
+ * # Airtable-like: saved 500 ms after the last keystroke, status always shown
+ * autoSave:
+ *   saveMode: auto
+ *   saveIndicatorPosition: inline
+ *
+ * # Notion-like: save on blur
+ * autoSave:
+ *   saveMode: onBlur
+ *
+ * # Explicit save (same as omitting autoSave entirely)
+ * autoSave:
+ *   saveMode: manual
+ * ```
+ */
+export const AutoSaveConfigSchema = Schema.Struct({
+  /** How edits are persisted */
+  saveMode: Schema.optional(
+    SaveModeSchema.annotate({
+      description:
+        "Save trigger strategy: 'auto' (saved 500 ms after the last keystroke), 'onBlur' (field blur), 'manual' (button). Default: 'manual'. With 'auto' or 'onBlur' the save status (Saving… / Saved / Error) is always shown.",
+    })
+  ),
+  /** Debounce delay in milliseconds for auto save mode (min: 100, default: 500) */
+  saveIndicatorPosition: Schema.optional(SaveIndicatorPositionSchema),
+}).annotate({
+  identifier: 'AutoSaveConfig',
+  title: 'Auto Save Configuration',
+  description:
+    'Configuration for automatic persistence of edits. Applies to table, form, kanban, and calendar components.',
+})
+
+// ---------------------------------------------------------------------------
+// Type exports
+// ---------------------------------------------------------------------------
+
+/** @public */
+export type SaveMode = Schema.Schema.Type<typeof SaveModeSchema>
+/** @public */
+export type SaveIndicatorPosition = Schema.Schema.Type<typeof SaveIndicatorPositionSchema>
+/** @public */
+export type AutoSaveConfig = Schema.Schema.Type<typeof AutoSaveConfigSchema>

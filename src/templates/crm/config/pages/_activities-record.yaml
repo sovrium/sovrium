@@ -1,0 +1,24 @@
+# A call or a meeting to correct: the day, who was there, what was said.
+type: sheet
+id: activities-record
+drawerSide: right
+drawerSize: md
+title: '$t:activities.one'
+dataSource: { table: activities }
+recordFields:
+  - { name: notes, type: long-text }
+  - { name: kind, type: single-select }
+  - { name: date, type: date }
+  - { name: outcome, type: single-select }
+  - { name: direction, type: single-select }
+  - { name: contact, type: relationship }
+  - { name: also_present, type: relationship }
+  - { name: company, type: relationship }
+  - { name: deal, type: relationship }
+  - { name: owner, type: user }
+# Offered to those the table lets delete. It goes to the bin first.
+actions:
+  - label: '$t:ui.delete'
+    variant: destructive
+    confirm: '$t:activities.delete-ask'
+    action: { type: crud, operation: delete, table: activities }

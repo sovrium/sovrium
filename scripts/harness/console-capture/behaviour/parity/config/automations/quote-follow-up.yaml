@@ -1,0 +1,42 @@
+# Every morning, find the quotes due for a reminder, render the reminder,
+# push it to the accountant's tool and mark the quotes reminded. Four steps,
+# the five-step count of the run page includes the trigger.
+name: quote-follow-up
+label: Quote follow-up
+description: Reminds clients whose quote expires within a week.
+trigger:
+  type: cron
+  expression: '0 6 * * *'
+  timezone: Europe/Paris
+actions:
+  - name: findDueQuotes
+    label: Find due quotes
+    type: record
+    operator: list
+    props:
+      table: quotes
+      filter:
+        logic: and
+        conditions:
+          - { field: status, operator: equals, value: Sent }
+      limit: 50
+  - name: renderReminder
+    label: Render reminder
+    type: data
+    operator: set
+    props:
+      value: '{{json findDueQuotes.records}}'
+  - name: pushToPennylane
+    label: Push to Pennylane
+    type: connection
+    operator: call
+    props:
+      connection: pennylane
+      operation: create-invoice
+  - name: markReminded
+    label: Mark reminded
+    type: state
+    operator: set
+    props:
+      key: last-reminder
+      value: '{{now}}'

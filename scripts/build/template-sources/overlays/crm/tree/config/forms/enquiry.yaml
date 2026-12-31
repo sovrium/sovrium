@@ -1,0 +1,31 @@
+# The form for your website, open to everyone at /forms/enquiry: link to it, or
+# place it in a page of yours. Each answer arrives on the Enquiries page and
+# adds a call to make the same day.
+id: 1
+name: enquiry
+title: '$t:form.enquiry.title'
+access:
+  require: all
+submitTo:
+  table: enquiries
+display:
+  submitLabel: '$t:form.enquiry.send'
+fields:
+  - { kind: table-field, column: name, required: true }
+  - { kind: table-field, column: company_name, label: '$t:form.enquiry.company' }
+  - { kind: table-field, column: phone, width: half }
+  - { kind: table-field, column: email, width: half }
+  - { kind: table-field, column: city }
+  # What a visitor reads before sending is the promise you make her: say who
+  # reads the answer, what for, and how long you keep it.
+  - kind: table-field
+    column: message
+    label: '$t:form.enquiry.message'
+    helpText: '$t:form.enquiry.privacy'
+  # Kept with the answer, then with the person: where her details came from. One
+  # word that reads the same in every language; write the name of your site here.
+  - { kind: table-field, column: source, hidden: true, defaultValue: Web }
+onSuccess:
+  type: redirect
+  # The thank-you page in the language of the form.
+  url: '$t:form.enquiry.after'

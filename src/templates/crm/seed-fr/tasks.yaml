@@ -1,0 +1,57 @@
+# Ce qui est en retard, à faire aujourd’hui, à venir et fait. Celles qui ne sont à
+# personne s’affichent sur la page Aujourd’hui de tout le monde.
+records:
+  - key: next-halden-barn
+    fields:
+      title: 'Demander ce qu’ils pensent du devis'
+      due_date: '{{today-3d}}'
+      status: 'To do'
+      kind: 'Call'
+      contact: '@contacts.ingrid'
+      company: '@companies.halden'
+      deal: '@deals.halden-barn'
+      owner: '@user:tom.marsh@quillmoor.example'
+  - key: then-halden-barn
+    fields:
+      title: 'Renvoyer le devis avec la batterie'
+      due_date: '{{today+8d}}'
+      status: 'To do'
+      kind: 'Email'
+      contact: '@contacts.ingrid'
+      company: '@companies.halden'
+      deal: '@deals.halden-barn'
+      owner: '@user:tom.marsh@quillmoor.example'
+  - key: next-dunmore-store
+    fields:
+      title: 'Présenter l’étude'
+      due_date: '{{today+6d}}'
+      status: 'To do'
+      kind: 'Meeting'
+      contact: '@contacts.sam-dunmore'
+      company: '@companies.dunmore'
+      deal: '@deals.dunmore-store'
+      owner: '@user:lena.duval@quillmoor.example'
+  - key: done-10
+    fields:
+      title: 'Vérifier le raccordement'
+      due_date: '{{today-62d}}'
+      status: 'Done'
+      kind: 'Other'
+      contact: '@contacts.hannah'
+      company: '@companies.quarry'
+      deal: '@deals.quarry-work'
+      owner: '@user:tom.marsh@quillmoor.example'
+  - key: enquiry-1
+    fields:
+      title: 'Bernard Sol · Couvoir Sol'
+      due_date: '{{today}}'
+      status: 'To do'
+      kind: 'Call'
+      notes: 'Nous avons 800 mètres carrés de toit sur deux poulaillers. Pouvez-vous venir voir ?'
+  - key: enquiry-2
+    fields:
+      title: 'Lucie Barreau'
+      due_date: '{{today}}'
+      status: 'To do'
+      kind: 'Call'
+      notes: 'Une petite maison dans le bourg, 40 mètres carrés plein sud.'

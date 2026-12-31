@@ -1,0 +1,21 @@
+# A KPI card: label, value, caption.
+name: stat-card
+type: card
+props:
+  className: flex flex-col gap-1 p-4
+children:
+  - type: text
+    element: span
+    props:
+      className: text-sm text-muted-foreground
+    content: $label
+  - type: text
+    element: span
+    props:
+      className: text-2xl font-semibold
+    content: $value
+  - type: text
+    element: span
+    props:
+      className: text-xs text-muted-foreground
+    content: $caption

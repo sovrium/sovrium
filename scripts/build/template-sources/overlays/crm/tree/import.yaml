@@ -1,0 +1,472 @@
+# The other names your tables, columns and choices may have in the tool you come
+# from, in English and in French. When you bring your data in, this list is what
+# puts a list called "Sociétés" in Companies, and its "Ville" in City.
+#
+# Add your own words to it. Capitals, accents, spaces and punctuation do not
+# matter, but the whole name has to match: "Contacts archive" is not
+# "Contacts". The names this app already shows always match, in both languages,
+# so they are not repeated here.
+#
+# Two names with " + " between them are put together, in that order: a list with
+# a "First name" and a "Last name" fills Name with both.
+#
+# Some words stand under both companies and contacts, "clients" for one: some
+# teams mean the business by it, others the person. A list with such a name is
+# kept apart instead of being guessed at. If yours only ever means one of the
+# two, take the word out of the other.
+#
+# The companies come first, then the contacts, then the deals, so that a company
+# named on a contact's line is already here to be linked.
+#
+# The Import button of a page reads this file each time, so a word you add counts
+# from the next import. From the terminal, `sovrium import` reads it too, and
+# writes what it decided at the end, below your words, which it never changes.
+# None of your data is ever written here.
+words:
+  companies:
+    names:
+      - account
+      - accounts
+      - business
+      - businesses
+      - firm
+      - firms
+      - client
+      - clients
+      - customer
+      - customers
+      - organization
+      - organizations
+      - organisation
+      - organisations
+      - compte
+      - comptes
+      - établissement
+      - établissements
+      - société
+      - sociétés
+      - structure
+      - structures
+    fields:
+      name:
+        [
+          company name,
+          account name,
+          business name,
+          organization name,
+          organisation name,
+          nom de l'entreprise,
+          nom de la société,
+          raison sociale,
+        ]
+      industry: [sector, business type, type of business, secteur d'activité, activité]
+      city: [town, commune]
+      country: [country/region]
+      address: [street, street address, full address, rue, adresse complète]
+      website: [site, url, web site, web address, domain, site internet, domaine]
+      phone: [telephone, tel, phone number, main phone, tél, numéro de téléphone, standard]
+      email: [mail, email address, courriel, adresse mail, adresse e-mail]
+      size:
+        [
+          employees,
+          number of employees,
+          headcount,
+          company size,
+          nombre d'employés,
+          nombre de salariés,
+          taille,
+        ]
+      owner:
+        [
+          company owner,
+          account manager,
+          assigned to,
+          responsable,
+          propriétaire,
+          attribué à,
+          commercial,
+        ]
+      part_of: [parent company, parent account, group, maison mère, société mère, groupe]
+      notes:
+        [
+          note,
+          comment,
+          comments,
+          description,
+          remarks,
+          commentaire,
+          commentaires,
+          remarque,
+          remarques,
+        ]
+      status: [type, lifecycle stage, relationship, phase du cycle de vie, relation]
+    choices:
+      status:
+        Prospect: [prospective, potential customer, lead, à prospecter, client potentiel, piste]
+        Customer: [signed, active customer, signé, client signé, client actif]
+        Partner: [prescriber, referrer, prescripteur, apporteur d'affaires]
+        Supplier: [vendor, provider, prestataire]
+        Past customer: [former customer, churned, inactive customer, client perdu, client inactif]
+  contacts:
+    names:
+      - person
+      - persons
+      - people
+      - client
+      - clients
+      - customer
+      - customers
+      - personne
+      - personnes
+      - interlocuteur
+      - interlocuteurs
+      - address book
+      - carnet d'adresses
+    fields:
+      name:
+        - full name
+        - contact name
+        - person name
+        - first name + last name
+        - nom complet
+        - nom du contact
+        - prénom + nom
+        - prénom + nom de famille
+      email:
+        [mail, email address, work email, primary email, courriel, adresse mail, adresse e-mail]
+      phone:
+        [
+          mobile,
+          tel,
+          telephone,
+          cell,
+          cell phone,
+          phone number,
+          mobile phone,
+          portable,
+          tél,
+          numéro de téléphone,
+        ]
+      role: [title, role, position, job, poste, rôle, intitulé du poste]
+      company: [employer, organization, organisation, account, business, employeur, société, compte]
+      other_emails: [email 2, secondary email, additional emails, e-mail 2, e-mail secondaire]
+      other_phones: [phone 2, other phone, work phone, home phone, téléphone 2, téléphone fixe]
+      owner:
+        [
+          contact owner,
+          account manager,
+          sales rep,
+          assigned to,
+          responsable,
+          propriétaire,
+          attribué à,
+          commercial,
+        ]
+      status: [type, lifecycle stage, lead status, phase du cycle de vie]
+      tags: [labels, label, categories, category, étiquette, tag, catégories, catégorie]
+      address: [street, home address, rue, adresse postale]
+      link: [profile, profile url, profil, lien du profil]
+      notes:
+        [
+          note,
+          comment,
+          comments,
+          description,
+          remarks,
+          commentaire,
+          commentaires,
+          remarque,
+          remarques,
+        ]
+      source:
+        [
+          origin,
+          channel,
+          lead source,
+          original source,
+          how we met,
+          origine,
+          canal,
+          provenance,
+          comment on s'est connus,
+        ]
+      known_since:
+        [
+          added,
+          created,
+          created on,
+          created at,
+          created date,
+          create date,
+          ajouté le,
+          créé le,
+          date de création,
+          date d'ajout,
+        ]
+      earlier_contact:
+        [
+          last contacted,
+          last contact,
+          last contact date,
+          last activity,
+          last activity date,
+          dernier contact,
+          date du dernier contact,
+          dernière activité,
+        ]
+      opted_out:
+        [
+          do not contact,
+          opted out,
+          opt out,
+          unsubscribed,
+          no marketing,
+          ne pas contacter,
+          désinscrit,
+          désinscrite,
+          opposition,
+        ]
+    choices:
+      status:
+        Prospect: [prospective, potential customer, lead, à prospecter, client potentiel, piste]
+        Customer: [signed, active customer, signé, client signé, client actif]
+        Partner: [prescriber, referrer, prescripteur, apporteur d'affaires]
+        Supplier: [vendor, provider, prestataire]
+        Past customer: [former customer, churned, inactive customer, client perdu, client inactif]
+  # A list called Projects or Quotes gets a place of its own: it is often
+  # something else than sales. If yours are your deals, add the word here.
+  deals:
+    names:
+      - opportunity
+      - opportunities
+      - sale
+      - sales
+      - pipeline
+      - opportunité
+      - opportunités
+      - transaction
+      - transactions
+      - vente
+      - ventes
+    fields:
+      name:
+        [
+          deal name,
+          opportunity name,
+          title,
+          name,
+          subject,
+          nom,
+          nom de l'affaire,
+          nom de la transaction,
+          intitulé,
+          titre,
+          objet,
+        ]
+      stage: [deal stage, step, phase, status, phase de la transaction, statut]
+      amount: [value, deal value, estimated value, price, budget, montant estimé, valeur, prix]
+      close_date:
+        [
+          close date,
+          closing date,
+          expected close date,
+          date de clôture,
+          date de clôture prévue,
+          date de signature prévue,
+          date de conclusion prévue,
+        ]
+      company: [account, organization, organisation, customer, client, compte, société]
+      contact: [person, contact person, main contact, personne, interlocuteur]
+      owner: [deal owner, sales rep, assigned to, responsable, propriétaire, attribué à, commercial]
+      source: [origin, channel, lead source, canal, provenance]
+      closed_on:
+        [
+          closed at,
+          won time,
+          won date,
+          lost date,
+          lost time,
+          clôturée le,
+          date de gain,
+          date de perte,
+        ]
+      why_lost: [lost reason, closed lost reason, reason, motif de perte, raison]
+      files: [file, attachment, attachments, documents, fichier, pièce jointe, pièces jointes]
+      notes: [note, comment, comments, description, commentaire, commentaires, remarques]
+    choices:
+      stage:
+        New:
+          [
+            lead,
+            open,
+            qualified,
+            contacted,
+            piste,
+            nouveau,
+            qualifié,
+            qualifiée,
+            contacté,
+            contactée,
+          ]
+        Survey booked:
+          [
+            meeting booked,
+            appointment scheduled,
+            visit scheduled,
+            rendez-vous pris,
+            visite planifiée,
+          ]
+        Design ready: [proposal, proposal ready, proposition]
+        Quote sent: [proposal sent, quoted, proposition envoyée, offre envoyée]
+        Negotiating: [negotiation, in negotiation, en négociation]
+        Won: [closed won, signed, conclu, conclue, gagné, signé, signée]
+        Lost: [closed lost, abandoned, perdu, abandonné, abandonnée]
+      why_lost:
+        Price: [price, budget, prix]
+        Competitor: [lost to competitor, competition, concurrent, concurrence]
+        Postponed: [timing, not now, on hold, plus tard, reporté]
+        No answer: [no response, unresponsive, sans réponse, injoignable]
+  tasks:
+    names:
+      - to do
+      - to dos
+      - reminder
+      - reminders
+      - follow-up
+      - follow-ups
+      - next step
+      - next steps
+      - à faire
+      - rappel
+      - rappels
+      - relance
+      - relances
+    fields:
+      title: [name, title, subject, task, task name, nom, titre, objet, tâche]
+      due_date:
+        [
+          due,
+          due date,
+          due on,
+          deadline,
+          date,
+          échéance,
+          date d'échéance,
+          date limite,
+          à faire pour le,
+        ]
+      status: [state, done, completed, état, terminé, effectué]
+      kind: [task type, activity type, type de tâche]
+      contact: [person, personne, interlocuteur]
+      company: [account, organization, organisation, compte, société]
+      deal: [opportunity, sale, opportunité, transaction, vente]
+      owner: [assigned to, assignee, owner, attribué à, responsable]
+      notes: [note, comment, description, commentaire, remarque]
+    choices:
+      status:
+        To do: [open, not started, planned, in progress, pas commencé, prévu, en cours]
+        Done: [complete, completed, finished, closed, terminé, terminée, faite, effectué]
+      kind:
+        Call: [phone call, appel téléphonique]
+        Meeting: [appointment, lunch, réunion, déjeuner]
+  activities:
+    names:
+      - activity
+      - activities
+      - call
+      - calls
+      - meeting
+      - meetings
+      - interaction
+      - interactions
+      - history
+      - log
+      - activité
+      - activités
+      - appel
+      - appels
+      - rendez-vous
+      - réunion
+      - réunions
+      - échange
+      - échanges
+      - historique
+    fields:
+      kind: [activity type, interaction type, type d'activité]
+      date: [date, activity date, start time, done on, date de l'activité, le]
+      notes:
+        [
+          note,
+          notes,
+          summary,
+          comment,
+          comments,
+          description,
+          subject,
+          compte rendu,
+          commentaire,
+          résumé,
+          objet,
+        ]
+      outcome: [outcome, result, call outcome, issue]
+      direction: [direction, inbound or outbound, sens]
+      owner: [owner, assigned to, logged by, propriétaire, responsable, attribué à]
+      contact: [contact, contacts, person, people, contact person, personne, interlocuteur]
+      company: [account, organization, organisation, compte, société]
+      deal: [opportunity, sale, opportunité, transaction, vente]
+    choices:
+      kind:
+        Call: [phone call, appel téléphonique]
+        Meeting: [appointment, lunch, réunion, déjeuner]
+        Email: [mail, courriel]
+      outcome:
+        Spoke: [connected, reached, joint, jointe]
+        Left a message: [voicemail, left voicemail, messagerie, message vocal]
+        No answer: [no reply, busy, occupé, injoignable]
+      direction:
+        Out: [outbound, outgoing, sortant]
+        In: [inbound, incoming, entrant]
+  enquiries:
+    names:
+      - enquiry
+      - inquiry
+      - inquiries
+      - lead
+      - leads
+      - prospect
+      - prospects
+      - request
+      - requests
+      - piste
+      - pistes
+    fields:
+      name:
+        - full name
+        - contact name
+        - first name + last name
+        - nom complet
+        - nom du contact
+        - prénom + nom
+      company_name:
+        [
+          company name,
+          business,
+          business name,
+          organization,
+          organisation,
+          société,
+          nom de l'entreprise,
+        ]
+      email: [mail, email address, courriel, adresse mail, adresse e-mail]
+      phone: [mobile, tel, telephone, phone number, portable, tél, numéro de téléphone]
+      city: [town, commune]
+      message: [request, details, notes, comments, demande, détails, commentaire]
+      source: [source, origin, channel, lead source, canal, provenance]
+      status: [state, lead status, état]
+    choices:
+      status:
+        Answered: [contacted, called back, contacté, contactée, rappelé, rappelée]
+        Followed: [converted, qualified, converti, convertie, qualifié, qualifiée]
+        Declined: [refused, rejected, disqualified, unqualified, refusé, refusée, non qualifié]
+  tags:
+    names: [label, labels, category, categories, tag, étiquette, catégorie, catégories]

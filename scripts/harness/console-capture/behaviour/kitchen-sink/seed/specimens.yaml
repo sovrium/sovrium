@@ -1,0 +1,877 @@
+# Thirty-five specimens, one page and a half of the console grid. The first
+# row fills every column; later rows leave some empty, because an empty cell
+# is a state each field type has to draw too. Dates are relative to the day
+# the seed runs, so the calendar and the "due" column never look abandoned.
+records:
+  - key: s01
+    fields:
+      title: 'Amber specimen'
+      notes: 'Plain notes for the amber row.'
+      body: '<p><strong>Amber</strong> carries <em>rich</em> text.</p>'
+      contact_email: amber@example.com
+      phone: '+33 1 99 00 11 00'
+      website: https://example.com/amber
+      quantity: 7
+      weight: 1.25
+      score: 3
+      price: 12.50
+      discount: 3
+      completion: 9
+      stars: 2
+      due_on: '{{today+1d}}'
+      starts_at: '{{today+1d 09:30}}'
+      opens_at: '09:00'
+      effort: 900
+      active: false
+      tags: [Alpha]
+      priority: Low
+      stage: Draft
+      sku: '4000000000001'
+      owner: '@user:admin@ks.local'
+      aliases: [amber, amber-1]
+      snippet: '{"row": 1}'
+      swatch: '#2563eb'
+      payload: '{"index": 1, "name": "Amber"}'
+      internal_cost: 4.00
+      cover: '@asset:cover.avif'
+      documents: ['@asset:brief.pdf', '@asset:figures.csv']
+      approval: '@asset:signature.svg'
+      location: '48.8566,2.3522'
+  - key: s02
+    fields:
+      title: 'Basalt specimen'
+      notes: 'Plain notes for the basalt row.'
+      body: '<p><strong>Basalt</strong> carries <em>rich</em> text.</p>'
+      contact_email: basalt@example.com
+      phone: '+33 1 99 00 12 00'
+      website: https://example.com/basalt
+      quantity: 14
+      weight: 2.50
+      score: 6
+      price: 25.00
+      discount: 6
+      completion: 18
+      stars: 3
+      due_on: '{{today-2d}}'
+      starts_at: '{{today+2d 09:30}}'
+      opens_at: '10:00'
+      effort: 1800
+      active: true
+      tags: [Beta, Gamma]
+      priority: Medium
+      stage: Review
+      sku: '4000000000002'
+      owner: '@user:member@ks.local'
+      aliases: [basalt, basalt-2]
+      snippet: '{"row": 2}'
+      swatch: '#16a34a'
+      payload: '{"index": 2, "name": "Basalt"}'
+      internal_cost: 8.00
+  - key: s03
+    fields:
+      title: 'Cedar specimen'
+      notes: 'Plain notes for the cedar row.'
+      body: '<p><strong>Cedar</strong> carries <em>rich</em> text.</p>'
+      contact_email: cedar@example.com
+      phone: '+33 1 99 00 13 00'
+      website: https://example.com/cedar
+      quantity: 21
+      weight: 3.75
+      score: 9
+      price: 37.50
+      discount: 9
+      completion: 27
+      stars: 4
+      due_on: '{{today+3d}}'
+      starts_at: '{{today+3d 09:30}}'
+      opens_at: '11:00'
+      effort: 2700
+      active: false
+      tags: []
+      priority: High
+      stage: Done
+      sku: '4000000000003'
+      owner: '@user:editor@ks.local'
+      aliases: [cedar, cedar-3]
+      snippet: '{"row": 3}'
+      swatch: '#dc2626'
+      payload: '{"index": 3, "name": "Cedar"}'
+      internal_cost: 12.00
+  - key: s04
+    fields:
+      title: 'Delta specimen'
+      notes: 'Plain notes for the delta row.'
+      body: '<p><strong>Delta</strong> carries <em>rich</em> text.</p>'
+      contact_email: delta@example.com
+      phone: '+33 1 99 00 14 00'
+      website: https://example.com/delta
+      quantity: 28
+      weight: 5.00
+      score: 12
+      price: 50.00
+      discount: 12
+      completion: 36
+      stars: 5
+      due_on: '{{today-4d}}'
+      starts_at: '{{today+4d 09:30}}'
+      opens_at: '12:00'
+      effort: 3600
+      active: true
+      tags: [Alpha, Beta, Gamma]
+      priority: Low
+      stage: Draft
+      sku: '4000000000004'
+      owner: '@user:admin@ks.local'
+      aliases: [delta, delta-4]
+      snippet: '{"row": 4}'
+      swatch: '#9333ea'
+      payload: '{"index": 4, "name": "Delta"}'
+      internal_cost: 16.00
+  - key: s05
+    fields:
+      title: 'Ember specimen'
+      priority: Medium
+  - key: s06
+    fields:
+      title: 'Fjord specimen'
+      notes: 'Plain notes for the fjord row.'
+      body: '<p><strong>Fjord</strong> carries <em>rich</em> text.</p>'
+      contact_email: fjord@example.com
+      phone: '+33 1 99 00 16 00'
+      website: https://example.com/fjord
+      quantity: 42
+      weight: 7.50
+      score: 18
+      price: 75.00
+      discount: 18
+      completion: 54
+      stars: 2
+      due_on: '{{today-6d}}'
+      starts_at: '{{today+6d 09:30}}'
+      opens_at: '14:00'
+      effort: 5400
+      active: true
+      tags: [Beta, Gamma]
+      priority: High
+      stage: Done
+      sku: '4000000000006'
+      owner: '@user:editor@ks.local'
+      aliases: [fjord, fjord-6]
+      snippet: '{"row": 6}'
+      swatch: '#2563eb'
+      payload: '{"index": 6, "name": "Fjord"}'
+      internal_cost: 24.00
+  - key: s07
+    fields:
+      title: 'Garnet specimen'
+      notes: 'Plain notes for the garnet row.'
+      body: '<p><strong>Garnet</strong> carries <em>rich</em> text.</p>'
+      contact_email: garnet@example.com
+      phone: '+33 1 99 00 17 00'
+      website: https://example.com/garnet
+      quantity: 49
+      weight: 8.75
+      score: 21
+      price: 87.50
+      discount: 21
+      completion: 63
+      stars: 3
+      due_on: '{{today+7d}}'
+      starts_at: '{{today+7d 09:30}}'
+      opens_at: '15:00'
+      effort: 6300
+      active: false
+      tags: []
+      priority: Low
+      stage: Draft
+      sku: '4000000000007'
+      owner: '@user:admin@ks.local'
+      aliases: [garnet, garnet-7]
+      snippet: '{"row": 7}'
+      swatch: '#16a34a'
+      payload: '{"index": 7, "name": "Garnet"}'
+      internal_cost: 28.00
+  - key: s08
+    fields:
+      title: 'Harbor specimen'
+      notes: 'Plain notes for the harbor row.'
+      body: '<p><strong>Harbor</strong> carries <em>rich</em> text.</p>'
+      contact_email: harbor@example.com
+      phone: '+33 1 99 00 18 00'
+      website: https://example.com/harbor
+      quantity: 56
+      weight: 10.00
+      score: 24
+      price: 100.00
+      discount: 24
+      completion: 72
+      stars: 4
+      due_on: '{{today-8d}}'
+      starts_at: '{{today+8d 09:30}}'
+      opens_at: '16:00'
+      effort: 7200
+      active: true
+      tags: [Alpha, Beta, Gamma]
+      priority: Medium
+      stage: Review
+      sku: '4000000000008'
+      owner: '@user:member@ks.local'
+      aliases: [harbor, harbor-8]
+      snippet: '{"row": 8}'
+      swatch: '#dc2626'
+      payload: '{"index": 8, "name": "Harbor"}'
+      internal_cost: 32.00
+  - key: s09
+    fields:
+      title: 'Indigo specimen'
+      notes: 'Plain notes for the indigo row.'
+      body: '<p><strong>Indigo</strong> carries <em>rich</em> text.</p>'
+      contact_email: indigo@example.com
+      phone: '+33 1 99 00 19 00'
+      website: https://example.com/indigo
+      quantity: 63
+      weight: 11.25
+      score: 27
+      price: 112.50
+      discount: 27
+      completion: 81
+      stars: 5
+      due_on: '{{today+9d}}'
+      starts_at: '{{today+0d 09:30}}'
+      opens_at: '17:00'
+      effort: 8100
+      active: false
+      tags: [Alpha]
+      priority: High
+      stage: Done
+      sku: '4000000000009'
+      owner: '@user:editor@ks.local'
+      aliases: [indigo, indigo-9]
+      snippet: '{"row": 9}'
+      swatch: '#9333ea'
+      payload: '{"index": 9, "name": "Indigo"}'
+      internal_cost: 36.00
+  - key: s10
+    fields:
+      title: 'Juniper specimen'
+      priority: Low
+  - key: s11
+    fields:
+      title: 'Kestrel specimen'
+      notes: 'Plain notes for the kestrel row.'
+      body: '<p><strong>Kestrel</strong> carries <em>rich</em> text.</p>'
+      contact_email: kestrel@example.com
+      phone: '+33 1 99 00 21 00'
+      website: https://example.com/kestrel
+      quantity: 77
+      weight: 13.75
+      score: 33
+      price: 137.50
+      discount: 33
+      completion: 99
+      stars: 2
+      due_on: '{{today+11d}}'
+      starts_at: '{{today+2d 09:30}}'
+      opens_at: '09:00'
+      effort: 9900
+      active: false
+      tags: []
+      priority: Medium
+      stage: Review
+      sku: '4000000000011'
+      owner: '@user:member@ks.local'
+      aliases: [kestrel, kestrel-11]
+      snippet: '{"row": 11}'
+      swatch: '#2563eb'
+      payload: '{"index": 11, "name": "Kestrel"}'
+      internal_cost: 44.00
+  - key: s12
+    fields:
+      title: 'Lumen specimen'
+      notes: 'Plain notes for the lumen row.'
+      body: '<p><strong>Lumen</strong> carries <em>rich</em> text.</p>'
+      contact_email: lumen@example.com
+      phone: '+33 1 99 00 22 00'
+      website: https://example.com/lumen
+      quantity: 84
+      weight: 15.00
+      score: 36
+      price: 150.00
+      discount: 36
+      completion: 7
+      stars: 3
+      due_on: '{{today-12d}}'
+      starts_at: '{{today+3d 09:30}}'
+      opens_at: '10:00'
+      effort: 10800
+      active: true
+      tags: [Alpha, Beta, Gamma]
+      priority: High
+      stage: Done
+      sku: '4000000000012'
+      owner: '@user:editor@ks.local'
+      aliases: [lumen, lumen-12]
+      snippet: '{"row": 12}'
+      swatch: '#16a34a'
+      payload: '{"index": 12, "name": "Lumen"}'
+      internal_cost: 48.00
+  - key: s13
+    fields:
+      title: 'Meadow specimen'
+      notes: 'Plain notes for the meadow row.'
+      body: '<p><strong>Meadow</strong> carries <em>rich</em> text.</p>'
+      contact_email: meadow@example.com
+      phone: '+33 1 99 00 23 00'
+      website: https://example.com/meadow
+      quantity: 91
+      weight: 16.25
+      score: 39
+      price: 162.50
+      discount: 39
+      completion: 16
+      stars: 4
+      due_on: '{{today+13d}}'
+      starts_at: '{{today+4d 09:30}}'
+      opens_at: '11:00'
+      effort: 11700
+      active: false
+      tags: [Alpha]
+      priority: Low
+      stage: Draft
+      sku: '4000000000013'
+      owner: '@user:admin@ks.local'
+      aliases: [meadow, meadow-13]
+      snippet: '{"row": 13}'
+      swatch: '#dc2626'
+      payload: '{"index": 13, "name": "Meadow"}'
+      internal_cost: 52.00
+  - key: s14
+    fields:
+      title: 'Nimbus specimen'
+      notes: 'Plain notes for the nimbus row.'
+      body: '<p><strong>Nimbus</strong> carries <em>rich</em> text.</p>'
+      contact_email: nimbus@example.com
+      phone: '+33 1 99 00 24 00'
+      website: https://example.com/nimbus
+      quantity: 98
+      weight: 17.50
+      score: 42
+      price: 175.00
+      discount: 2
+      completion: 25
+      stars: 5
+      due_on: '{{today-14d}}'
+      starts_at: '{{today+5d 09:30}}'
+      opens_at: '12:00'
+      effort: 12600
+      active: true
+      tags: [Beta, Gamma]
+      priority: Medium
+      stage: Review
+      sku: '4000000000014'
+      owner: '@user:member@ks.local'
+      aliases: [nimbus, nimbus-14]
+      snippet: '{"row": 14}'
+      swatch: '#9333ea'
+      payload: '{"index": 14, "name": "Nimbus"}'
+      internal_cost: 56.00
+  - key: s15
+    fields:
+      title: 'Onyx specimen'
+      priority: High
+  - key: s16
+    fields:
+      title: 'Pebble specimen'
+      notes: 'Plain notes for the pebble row.'
+      body: '<p><strong>Pebble</strong> carries <em>rich</em> text.</p>'
+      contact_email: pebble@example.com
+      phone: '+33 1 99 00 26 00'
+      website: https://example.com/pebble
+      quantity: 112
+      weight: 20.00
+      score: 48
+      price: 200.00
+      discount: 8
+      completion: 43
+      stars: 2
+      due_on: '{{today-16d}}'
+      starts_at: '{{today+7d 09:30}}'
+      opens_at: '14:00'
+      effort: 14400
+      active: true
+      tags: [Alpha, Beta, Gamma]
+      priority: Low
+      stage: Draft
+      sku: '4000000000016'
+      owner: '@user:admin@ks.local'
+      aliases: [pebble, pebble-16]
+      snippet: '{"row": 16}'
+      swatch: '#2563eb'
+      payload: '{"index": 16, "name": "Pebble"}'
+      internal_cost: 64.00
+  - key: s17
+    fields:
+      title: 'Quartz specimen'
+      notes: 'Plain notes for the quartz row.'
+      body: '<p><strong>Quartz</strong> carries <em>rich</em> text.</p>'
+      contact_email: quartz@example.com
+      phone: '+33 1 99 00 27 00'
+      website: https://example.com/quartz
+      quantity: 119
+      weight: 21.25
+      score: 51
+      price: 212.50
+      discount: 11
+      completion: 52
+      stars: 3
+      due_on: '{{today+17d}}'
+      starts_at: '{{today+8d 09:30}}'
+      opens_at: '15:00'
+      effort: 15300
+      active: false
+      tags: [Alpha]
+      priority: Medium
+      stage: Review
+      sku: '4000000000017'
+      owner: '@user:member@ks.local'
+      aliases: [quartz, quartz-17]
+      snippet: '{"row": 17}'
+      swatch: '#16a34a'
+      payload: '{"index": 17, "name": "Quartz"}'
+      internal_cost: 68.00
+  - key: s18
+    fields:
+      title: 'Raven specimen'
+      notes: 'Plain notes for the raven row.'
+      body: '<p><strong>Raven</strong> carries <em>rich</em> text.</p>'
+      contact_email: raven@example.com
+      phone: '+33 1 99 00 28 00'
+      website: https://example.com/raven
+      quantity: 6
+      weight: 22.50
+      score: 54
+      price: 225.00
+      discount: 14
+      completion: 61
+      stars: 4
+      due_on: '{{today-18d}}'
+      starts_at: '{{today+0d 09:30}}'
+      opens_at: '16:00'
+      effort: 16200
+      active: true
+      tags: [Beta, Gamma]
+      priority: High
+      stage: Done
+      sku: '4000000000018'
+      owner: '@user:editor@ks.local'
+      aliases: [raven, raven-18]
+      snippet: '{"row": 18}'
+      swatch: '#dc2626'
+      payload: '{"index": 18, "name": "Raven"}'
+      internal_cost: 72.00
+  - key: s19
+    fields:
+      title: 'Sable specimen'
+      notes: 'Plain notes for the sable row.'
+      body: '<p><strong>Sable</strong> carries <em>rich</em> text.</p>'
+      contact_email: sable@example.com
+      phone: '+33 1 99 00 29 00'
+      website: https://example.com/sable
+      quantity: 13
+      weight: 23.75
+      score: 57
+      price: 237.50
+      discount: 17
+      completion: 70
+      stars: 5
+      due_on: '{{today+19d}}'
+      starts_at: '{{today+1d 09:30}}'
+      opens_at: '17:00'
+      effort: 17100
+      active: false
+      tags: []
+      priority: Low
+      stage: Draft
+      sku: '4000000000019'
+      owner: '@user:admin@ks.local'
+      aliases: [sable, sable-19]
+      snippet: '{"row": 19}'
+      swatch: '#9333ea'
+      payload: '{"index": 19, "name": "Sable"}'
+      internal_cost: 76.00
+  - key: s20
+    fields:
+      title: 'Tundra specimen'
+      priority: Medium
+  - key: s21
+    fields:
+      title: 'Umber specimen'
+      notes: 'Plain notes for the umber row.'
+      body: '<p><strong>Umber</strong> carries <em>rich</em> text.</p>'
+      contact_email: umber@example.com
+      phone: '+33 1 99 00 31 00'
+      website: https://example.com/umber
+      quantity: 27
+      weight: 26.25
+      score: 63
+      price: 262.50
+      discount: 23
+      completion: 88
+      stars: 2
+      due_on: '{{today+21d}}'
+      starts_at: '{{today+3d 09:30}}'
+      opens_at: '09:00'
+      effort: 18900
+      active: false
+      tags: [Alpha]
+      priority: High
+      stage: Done
+      sku: '4000000000021'
+      owner: '@user:editor@ks.local'
+      aliases: [umber, umber-21]
+      snippet: '{"row": 21}'
+      swatch: '#2563eb'
+      payload: '{"index": 21, "name": "Umber"}'
+      internal_cost: 84.00
+  - key: s22
+    fields:
+      title: 'Vale specimen'
+      notes: 'Plain notes for the vale row.'
+      body: '<p><strong>Vale</strong> carries <em>rich</em> text.</p>'
+      contact_email: vale@example.com
+      phone: '+33 1 99 00 32 00'
+      website: https://example.com/vale
+      quantity: 34
+      weight: 27.50
+      score: 66
+      price: 275.00
+      discount: 26
+      completion: 97
+      stars: 3
+      due_on: '{{today-22d}}'
+      starts_at: '{{today+4d 09:30}}'
+      opens_at: '10:00'
+      effort: 19800
+      active: true
+      tags: [Beta, Gamma]
+      priority: Low
+      stage: Draft
+      sku: '4000000000022'
+      owner: '@user:admin@ks.local'
+      aliases: [vale, vale-22]
+      snippet: '{"row": 22}'
+      swatch: '#16a34a'
+      payload: '{"index": 22, "name": "Vale"}'
+      internal_cost: 88.00
+  - key: s23
+    fields:
+      title: 'Willow specimen'
+      notes: 'Plain notes for the willow row.'
+      body: '<p><strong>Willow</strong> carries <em>rich</em> text.</p>'
+      contact_email: willow@example.com
+      phone: '+33 1 99 00 33 00'
+      website: https://example.com/willow
+      quantity: 41
+      weight: 28.75
+      score: 69
+      price: 287.50
+      discount: 29
+      completion: 5
+      stars: 4
+      due_on: '{{today+23d}}'
+      starts_at: '{{today+5d 09:30}}'
+      opens_at: '11:00'
+      effort: 20700
+      active: false
+      tags: []
+      priority: Medium
+      stage: Review
+      sku: '4000000000023'
+      owner: '@user:member@ks.local'
+      aliases: [willow, willow-23]
+      snippet: '{"row": 23}'
+      swatch: '#dc2626'
+      payload: '{"index": 23, "name": "Willow"}'
+      internal_cost: 92.00
+  - key: s24
+    fields:
+      title: 'Xenon specimen'
+      notes: 'Plain notes for the xenon row.'
+      body: '<p><strong>Xenon</strong> carries <em>rich</em> text.</p>'
+      contact_email: xenon@example.com
+      phone: '+33 1 99 00 34 00'
+      website: https://example.com/xenon
+      quantity: 48
+      weight: 30.00
+      score: 72
+      price: 300.00
+      discount: 32
+      completion: 14
+      stars: 5
+      due_on: '{{today-24d}}'
+      starts_at: '{{today+6d 09:30}}'
+      opens_at: '12:00'
+      effort: 21600
+      active: true
+      tags: [Alpha, Beta, Gamma]
+      priority: High
+      stage: Done
+      sku: '4000000000024'
+      owner: '@user:editor@ks.local'
+      aliases: [xenon, xenon-24]
+      snippet: '{"row": 24}'
+      swatch: '#9333ea'
+      payload: '{"index": 24, "name": "Xenon"}'
+      internal_cost: 96.00
+  - key: s25
+    fields:
+      title: 'Yarrow specimen'
+      priority: Low
+  - key: s26
+    fields:
+      title: 'Zephyr specimen'
+      notes: 'Plain notes for the zephyr row.'
+      body: '<p><strong>Zephyr</strong> carries <em>rich</em> text.</p>'
+      contact_email: zephyr@example.com
+      phone: '+33 1 99 00 36 00'
+      website: https://example.com/zephyr
+      quantity: 62
+      weight: 32.50
+      score: 78
+      price: 325.00
+      discount: 38
+      completion: 32
+      stars: 2
+      due_on: '{{today-26d}}'
+      starts_at: '{{today+8d 09:30}}'
+      opens_at: '14:00'
+      effort: 23400
+      active: true
+      tags: [Beta, Gamma]
+      priority: Medium
+      stage: Review
+      sku: '4000000000026'
+      owner: '@user:member@ks.local'
+      aliases: [zephyr, zephyr-26]
+      snippet: '{"row": 26}'
+      swatch: '#2563eb'
+      payload: '{"index": 26, "name": "Zephyr"}'
+      internal_cost: 104.00
+  - key: s27
+    fields:
+      title: 'Atlas specimen'
+      notes: 'Plain notes for the atlas row.'
+      body: '<p><strong>Atlas</strong> carries <em>rich</em> text.</p>'
+      contact_email: atlas@example.com
+      phone: '+33 1 99 00 37 00'
+      website: https://example.com/atlas
+      quantity: 69
+      weight: 33.75
+      score: 81
+      price: 337.50
+      discount: 1
+      completion: 41
+      stars: 3
+      due_on: '{{today+27d}}'
+      starts_at: '{{today+0d 09:30}}'
+      opens_at: '15:00'
+      effort: 24300
+      active: false
+      tags: []
+      priority: High
+      stage: Done
+      sku: '4000000000027'
+      owner: '@user:editor@ks.local'
+      aliases: [atlas, atlas-27]
+      snippet: '{"row": 27}'
+      swatch: '#16a34a'
+      payload: '{"index": 27, "name": "Atlas"}'
+      internal_cost: 108.00
+  - key: s28
+    fields:
+      title: 'Birch specimen'
+      notes: 'Plain notes for the birch row.'
+      body: '<p><strong>Birch</strong> carries <em>rich</em> text.</p>'
+      contact_email: birch@example.com
+      phone: '+33 1 99 00 38 00'
+      website: https://example.com/birch
+      quantity: 76
+      weight: 35.00
+      score: 84
+      price: 350.00
+      discount: 4
+      completion: 50
+      stars: 4
+      due_on: '{{today-28d}}'
+      starts_at: '{{today+1d 09:30}}'
+      opens_at: '16:00'
+      effort: 25200
+      active: true
+      tags: [Alpha, Beta, Gamma]
+      priority: Low
+      stage: Draft
+      sku: '4000000000028'
+      owner: '@user:admin@ks.local'
+      aliases: [birch, birch-28]
+      snippet: '{"row": 28}'
+      swatch: '#dc2626'
+      payload: '{"index": 28, "name": "Birch"}'
+      internal_cost: 112.00
+  - key: s29
+    fields:
+      title: 'Comet specimen'
+      notes: 'Plain notes for the comet row.'
+      body: '<p><strong>Comet</strong> carries <em>rich</em> text.</p>'
+      contact_email: comet@example.com
+      phone: '+33 1 99 00 39 00'
+      website: https://example.com/comet
+      quantity: 83
+      weight: 36.25
+      score: 87
+      price: 362.50
+      discount: 7
+      completion: 59
+      stars: 5
+      due_on: '{{today+29d}}'
+      starts_at: '{{today+2d 09:30}}'
+      opens_at: '17:00'
+      effort: 26100
+      active: false
+      tags: [Alpha]
+      priority: Medium
+      stage: Review
+      sku: '4000000000029'
+      owner: '@user:member@ks.local'
+      aliases: [comet, comet-29]
+      snippet: '{"row": 29}'
+      swatch: '#9333ea'
+      payload: '{"index": 29, "name": "Comet"}'
+      internal_cost: 116.00
+  - key: s30
+    fields:
+      title: 'Dune specimen'
+      priority: High
+  - key: s31
+    fields:
+      title: 'Echo specimen'
+      notes: 'Plain notes for the echo row.'
+      body: '<p><strong>Echo</strong> carries <em>rich</em> text.</p>'
+      contact_email: echo@example.com
+      phone: '+33 1 99 00 41 00'
+      website: https://example.com/echo
+      quantity: 97
+      weight: 38.75
+      score: 93
+      price: 387.50
+      discount: 13
+      completion: 77
+      stars: 2
+      due_on: '{{today+31d}}'
+      starts_at: '{{today+4d 09:30}}'
+      opens_at: '09:00'
+      effort: 27900
+      active: false
+      tags: []
+      priority: Low
+      stage: Draft
+      sku: '4000000000031'
+      owner: '@user:admin@ks.local'
+      aliases: [echo, echo-31]
+      snippet: '{"row": 31}'
+      swatch: '#2563eb'
+      payload: '{"index": 31, "name": "Echo"}'
+      internal_cost: 124.00
+  - key: s32
+    fields:
+      title: 'Flint specimen'
+      notes: 'Plain notes for the flint row.'
+      body: '<p><strong>Flint</strong> carries <em>rich</em> text.</p>'
+      contact_email: flint@example.com
+      phone: '+33 1 99 00 42 00'
+      website: https://example.com/flint
+      quantity: 104
+      weight: 40.00
+      score: 96
+      price: 400.00
+      discount: 16
+      completion: 86
+      stars: 3
+      due_on: '{{today-32d}}'
+      starts_at: '{{today+5d 09:30}}'
+      opens_at: '10:00'
+      effort: 28800
+      active: true
+      tags: [Alpha, Beta, Gamma]
+      priority: Medium
+      stage: Review
+      sku: '4000000000032'
+      owner: '@user:member@ks.local'
+      aliases: [flint, flint-32]
+      snippet: '{"row": 32}'
+      swatch: '#16a34a'
+      payload: '{"index": 32, "name": "Flint"}'
+      internal_cost: 128.00
+  - key: s33
+    fields:
+      title: 'Grove specimen'
+      notes: 'Plain notes for the grove row.'
+      body: '<p><strong>Grove</strong> carries <em>rich</em> text.</p>'
+      contact_email: grove@example.com
+      phone: '+33 1 99 00 43 00'
+      website: https://example.com/grove
+      quantity: 111
+      weight: 41.25
+      score: 99
+      price: 412.50
+      discount: 19
+      completion: 95
+      stars: 4
+      due_on: '{{today+33d}}'
+      starts_at: '{{today+6d 09:30}}'
+      opens_at: '11:00'
+      effort: 29700
+      active: false
+      tags: [Alpha]
+      priority: High
+      stage: Done
+      sku: '4000000000033'
+      owner: '@user:editor@ks.local'
+      aliases: [grove, grove-33]
+      snippet: '{"row": 33}'
+      swatch: '#dc2626'
+      payload: '{"index": 33, "name": "Grove"}'
+      internal_cost: 132.00
+  - key: s34
+    fields:
+      title: 'Heron specimen'
+      notes: 'Plain notes for the heron row.'
+      body: '<p><strong>Heron</strong> carries <em>rich</em> text.</p>'
+      contact_email: heron@example.com
+      phone: '+33 1 99 00 44 00'
+      website: https://example.com/heron
+      quantity: 118
+      weight: 42.50
+      score: 102
+      price: 425.00
+      discount: 22
+      completion: 3
+      stars: 5
+      due_on: '{{today-34d}}'
+      starts_at: '{{today+7d 09:30}}'
+      opens_at: '12:00'
+      effort: 30600
+      active: true
+      tags: [Beta, Gamma]
+      priority: Low
+      stage: Draft
+      sku: '4000000000034'
+      owner: '@user:admin@ks.local'
+      aliases: [heron, heron-34]
+      snippet: '{"row": 34}'
+      swatch: '#9333ea'
+      payload: '{"index": 34, "name": "Heron"}'
+      internal_cost: 136.00
+  - key: s35
+    fields:
+      title: 'Iris specimen'
+      priority: Medium

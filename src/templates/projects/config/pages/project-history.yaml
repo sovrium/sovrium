@@ -1,0 +1,107 @@
+# A project's history, oldest change first: who changed it, when, and what.
+# Restore on a line brings the project back to how it was just after that
+# change, as one new change (listed as an edit), written as the person
+# restoring may write it; it is asked
+# first. A guest is not served the history (the engine answers her an empty
+# one) and is told the team keeps it. Reached from
+# History at the foot of the project's drawer. A project the reader may not
+# read answers 404, as one that does not exist.
+name: project-history
+path: /projects/:id/history
+access:
+  require: [admin, member, viewer]
+  redirectTo: /sign-in
+dataSource:
+  table: projects
+  mode: single
+  param: id
+meta:
+  title: History of $record.name · Larkspur Labs
+  description: Every change to a project, and the way back to an earlier version.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: breadcrumb
+                breadcrumbItems:
+                  - { label: Projects, href: /projects }
+                  - { label: $record.name, href: /projects?record=$record.id }
+                  - { label: History }
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: History of $record.name
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Every change, oldest first. Restore on a line puts the project back as it was just after that change; the restore is itself a new change, so nothing is lost.
+              - type: table
+                visibility: { roles: [admin, member] }
+                props:
+                  aria-label: Changes to the project
+                dataSource:
+                  system:
+                    endpoint: /api/tables/projects/records/$param.id/history
+                    rowsKey: history
+                columns:
+                  - { field: createdAt, label: When, format: datetime }
+                  - { field: user.name, label: Who }
+                  - field: action
+                    label: Change
+                    valueLabels:
+                      create: Created
+                      update: Edited
+                      delete: Deleted
+                  - type: actions
+                    label: Restore
+                    actions:
+                      - label: Restore
+                        icon: rotate-ccw
+                        visibleWhen: { field: action, neq: delete }
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/projects/records/$param.id/history/$record.id/restore
+                        confirm:
+                          title: Restore this version?
+                          message: The project goes back to how it was just after this change. The restore is recorded as a new change.
+                          confirmLabel: Restore
+                emptyMessage: No change yet.
+                emptyDescription: Each edit to the project is listed here, with who made it.
+              - type: table
+                visibility: { roles: [viewer] }
+                props:
+                  aria-label: Changes to the project
+                dataSource:
+                  system:
+                    endpoint: /api/tables/projects/records/$param.id/history
+                    rowsKey: history
+                columns:
+                  - { field: createdAt, label: When, format: datetime }
+                  - { field: user.name, label: Who }
+                  - field: action
+                    label: Change
+                    valueLabels:
+                      create: Created
+                      update: Edited
+                      delete: Deleted
+                emptyMessage: The team keeps this project's history.
+                emptyDescription: As a guest you read the project as it is now; ask the team for an earlier version.

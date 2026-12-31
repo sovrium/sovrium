@@ -1,0 +1,20 @@
+# A deal to add or to change. Only its name is asked for: no company is needed
+# for a sale to a private person.
+type: sheet
+id: deals-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: deals }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: stage, type: single-select }
+  - { name: amount, type: decimal }
+  - { name: currency, type: single-select }
+  - { name: close_date, type: date }
+  - { name: company, type: relationship }
+  - { name: contact, type: relationship }
+  - { name: other_contacts, type: relationship }
+  - { name: owner, type: user }
+  - { name: source, type: single-line-text }
+  - { name: notes, type: long-text }
+  - { name: files, type: multiple-attachments }

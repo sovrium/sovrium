@@ -1,0 +1,18 @@
+# “Carry on”, for someone whose sequence was paused because a colleague answered.
+name: follow-up-resume
+label: Carry on
+description: Take up again what was paused for one person.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Carry on
+  requiredRole: member
+actions:
+  - name: resume
+    type: record
+    operator: update
+    props:
+      table: follow_ups
+      id: '{{trigger.input.recordId}}'
+      data: { state: In progress, why_stopped: null }

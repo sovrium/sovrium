@@ -1,0 +1,45 @@
+{
+  // Dedicated tsconfig for the eslint-import-resolver-typescript program ONLY.
+  //
+  // Why this file exists (PRIMARY reason — alias resolution, NOT the OOM):
+  //   eslint-import-resolver-typescript needs `compilerOptions.paths`
+  //   to resolve the `@/*` and `@/specs/*` aliases. Pointing its `project` at a
+  //   config with a populated `include` makes it eagerly build a whole-repo
+  //   TypeScript program just to read those aliases — pure waste, since the
+  //   resolver does file-on-disk resolution via its own glob walking, not via a
+  //   `tsc` program. An empty `include` (`[]`) gives it the `paths` it
+  //   needs from a ZERO-FILE program: instant, no type-graph. This value is
+  //   permanent and orthogonal to any memory ceiling — keep this file regardless.
+  //
+  // Historical note on the OOM (corrected 2026-05-21):
+  //   This file landed in the cold-`eslint .` OOM fix, so its original comment
+  //   credited the transitive Effect/React/Drizzle/Better-Auth type graph as the
+  //   heap-buster. A later bisect found the DOMINANT driver was actually a 404 MB
+  //   committed `src/infrastructure/css/generated-css-assets.generated.ts` (a generator
+  //   feedback-loop bug, since fixed to 372 KB); with it gone the widest
+  //   type surface peaks at ~4 GB, not OOM. The resolver-program detail below is
+  //   still true, but this file's justification is the alias-resolution win above,
+  //   not OOM avoidance.
+  //
+  // What this fixes:
+  //   We extend the root config purely to INHERIT `compilerOptions.paths`
+  //   (the `@/*` and `@/specs/*` alias mappings, `./`-relative since the root
+  //   config dropped `baseUrl`), then set an EMPTY `include` (`[]`).
+  //   eslint-import-resolver-typescript reads the `paths`
+  //   it needs for alias resolution from this config WITHOUT having to build a
+  //   TypeScript program — file-on-disk resolution is handled by the resolver's
+  //   own glob walking, not by a `tsc` program. An empty `include` therefore means
+  //   a zero-file program: instant to construct, no whole-repo type-graph, no OOM.
+  //
+  //   Directory-scoped includes (src/** etc.) were tried first and STILL OOM'd:
+  //   `src/**` transitively pulls in the entire Effect/React/Drizzle/Better-Auth
+  //   type universe, which alone exceeds V8's heap ceiling even at 12 GB. The only
+  //   reliable bound is to not build a program at all for resolution purposes.
+  //
+  // Used by: eslint/import.config.ts and eslint/boundaries.config.ts
+  //   (eslint-import-resolver-typescript `project` setting). NOT used for
+  //   `bun run typecheck` — that still uses the root tsconfig.json.
+  "extends": "./tsconfig.json",
+  "include": [],
+  "exclude": ["node_modules", "dist", "tmp", "vendor", "design-system", "docs"]
+}

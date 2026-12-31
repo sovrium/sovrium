@@ -1,0 +1,452 @@
+[
+  {
+    "file": "src/presentation/islands/parts/chart-primitives.tsx",
+    "upstream": "chart",
+    "commit": "c257f688cf4d"
+  },
+  {
+    "file": "scripts/baselines/shadcn-registry/index.json",
+    "upstream": "styles/base-nova/index.json",
+    "commit": "4.21.5"
+  },
+  {
+    "file": "scripts/baselines/shadcn-registry/colors/neutral.json",
+    "upstream": "colors/neutral.json",
+    "commit": "4.21.5"
+  },
+  {
+    "file": "scripts/baselines/shadcn-registry/font-geist.json",
+    "upstream": "styles/base-nova/font-geist.json",
+    "commit": "4.21.5"
+  },
+  {
+    "file": "scripts/baselines/shadcn-registry/registry.json",
+    "upstream": "styles/base-nova/registry.json",
+    "commit": "4.21.5"
+  },
+  {
+    "file": "scripts/baselines/shadcn-registry/tailwind.css",
+    "upstream": "shadcn/dist/tailwind.css",
+    "commit": "4.21.5"
+  },
+  {
+    "file": "scripts/baselines/shadcn-registry/new-york-v4/registry.json",
+    "upstream": "styles/new-york-v4/registry.json",
+    "commit": "4.21.5"
+  },
+  {
+    "file": "scripts/baselines/shadcn-registry/new-york/registry.json",
+    "upstream": "styles/new-york/registry.json",
+    "commit": "4.21.5"
+  },
+  {
+    "file": "src/presentation/design/form-layout-classes.ts",
+    "upstream": "label",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/forms-default-classes.ts",
+    "upstream": "switch",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/input-default-classes.ts",
+    "upstream": "input, textarea",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/input-group-default-classes.ts",
+    "upstream": "input-group, button",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/select-default-classes.ts",
+    "upstream": "select, combobox, input-group, native-select",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/islands/form-controls/checkbox-island.tsx",
+    "upstream": "checkbox",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/islands/form-controls/radio-island.tsx",
+    "upstream": "radio-group",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/slider-default-classes.ts",
+    "upstream": "slider",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/toggle-default-classes.ts",
+    "upstream": "toggle, toggle-group, switch",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/badge-default-classes.ts",
+    "upstream": "badge",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/display-default-classes.ts",
+    "upstream": "empty, item, table, avatar",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/feedback-default-classes.ts",
+    "upstream": "skeleton, progress",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/interactive-content-default-classes.ts",
+    "upstream": "kbd",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/dialog-default-classes.ts",
+    "upstream": "base-nova dialog, alert-dialog",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/sheet-default-classes.ts",
+    "upstream": "base-nova sheet",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/islands/overlays/popover-default-classes.ts",
+    "upstream": "base-nova popover, hover-card",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/islands/overlays/tooltip-default-classes.ts",
+    "upstream": "base-nova tooltip",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/islands/overlays/menu-default-classes.ts",
+    "upstream": "base-nova dropdown-menu, context-menu, menubar",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/breadcrumb-default-classes.ts",
+    "upstream": "breadcrumb",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/pagination-default-classes.ts",
+    "upstream": "pagination, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/card-default-classes.ts",
+    "upstream": "card",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/sidebar-default-classes.ts",
+    "upstream": "sidebar",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/navigation-menu-default-classes.ts",
+    "upstream": "navigation-menu",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/parts/day-picker.tsx",
+    "upstream": "base-nova calendar",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/islands/parts/command-primitives.tsx",
+    "upstream": "base-nova command",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/command-default-classes.ts",
+    "upstream": "base-nova command",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/islands/parts/resizable-primitives.tsx",
+    "upstream": "base-nova resizable",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/islands/parts/carousel-primitives.tsx",
+    "upstream": "base-nova carousel",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/islands/parts/otp-primitives.tsx",
+    "upstream": "base-nova input-otp",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/item-default-classes.ts",
+    "upstream": "item",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/code-block-line-classes.ts",
+    "upstream": "code-block",
+    "commit": "4233ed1caded8c38f4bc14b14afe1f93ebcaf966"
+  },
+  {
+    "file": "src/presentation/design/code-block-default-classes.ts",
+    "upstream": "card, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/button-variant-classes.ts",
+    "upstream": "button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/dropdown-menu-default-classes.ts",
+    "upstream": "dropdown-menu",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/reorderable-list-default-classes.ts",
+    "upstream": "item, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/search-input-default-classes.ts",
+    "upstream": "input-group, popover, command",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/timeline-anatomy-classes.ts",
+    "upstream": "card, badge",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/alert-default-classes.ts",
+    "upstream": "alert",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/aspect-ratio-default-classes.ts",
+    "upstream": "base-nova aspect-ratio",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/marker-default-classes.ts",
+    "upstream": "base-nova marker",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/attachment-default-classes.ts",
+    "upstream": "base-nova attachment",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/message-default-classes.ts",
+    "upstream": "base-nova message",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/ai-chat-composition-classes.ts",
+    "upstream": "base-nova bubble, textarea, input-group",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/bottom-drawer-default-classes.ts",
+    "upstream": "base-nova drawer",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/islands/parts/combobox/combobox-chips.tsx",
+    "upstream": "base-nova combobox",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/sidebar-shell-classes.ts",
+    "upstream": "base-nova sidebar",
+    "commit": "3464245c4513"
+  },
+  {
+    "file": "src/presentation/design/table-toolbar-default-classes.ts",
+    "upstream": "button, input, badge",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/table-panel-default-classes.ts",
+    "upstream": "native-select, badge",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/data-table/selection/grid-checkbox.tsx",
+    "upstream": "checkbox",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/field-default-classes.ts",
+    "upstream": "field, label",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/input-group-field-classes.ts",
+    "upstream": "input-group",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/button-group-default-classes.ts",
+    "upstream": "button-group",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/calendar-default-classes.ts",
+    "upstream": "button-group",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/comments-default-classes.ts",
+    "upstream": "item, avatar, textarea",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/empty-default-classes.ts",
+    "upstream": "empty",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/file-upload-default-classes.ts",
+    "upstream": "empty, item",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/filter-bar-default-classes.ts",
+    "upstream": "data-table, separator, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/gallery-default-classes.ts",
+    "upstream": "card, empty",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/input-group-block-classes.ts",
+    "upstream": "input-group",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/input-group-root-classes.ts",
+    "upstream": "input-group",
+    "commit": "30a58d4498f270af1c1e981a7d78a15cf5740841"
+  },
+  {
+    "file": "src/presentation/design/kanban-default-classes.ts",
+    "upstream": "card, badge",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/kpi-default-classes.ts",
+    "upstream": "dashboard-01",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/list-default-classes.ts",
+    "upstream": "item, separator, empty",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/sidebar-menu-default-classes.ts",
+    "upstream": "sidebar",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/sidebar-entry-default-classes.ts",
+    "upstream": "sidebar",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/sidebar-drawer-default-classes.ts",
+    "upstream": "sidebar",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/static-table-default-classes.ts",
+    "upstream": "table",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/tree-default-classes.ts",
+    "upstream": "sidebar-11",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/trace-default-classes.ts",
+    "upstream": "trace",
+    "commit": "4233ed1caded"
+  },
+  {
+    "file": "scripts/baselines/shadcn-registry/typeset.css",
+    "upstream": "typeset",
+    "commit": "4233ed1caded8c38f4bc14b14afe1f93ebcaf966"
+  },
+  {
+    "file": "src/presentation/design/spreadsheet-default-classes.ts",
+    "upstream": "button, dropdown-menu",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/overlays/record-drawer-share-control.tsx",
+    "upstream": "button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/overlays/record-drawer-share-dialog.tsx",
+    "upstream": "dialog, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/overlays/record-drawer-share-form.tsx",
+    "upstream": "field, input, native-select, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/overlays/record-drawer-share-people.tsx",
+    "upstream": "native-select, input, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/sheet/sheet-classes.ts",
+    "upstream": "input, button, dropdown-menu",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/sheet/sheet-clean-up-dialog.tsx",
+    "upstream": "dialog",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/sheet/sheet-clean-up-fields.tsx",
+    "upstream": "input, native-select, checkbox, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/sheet/sheet-find-replace.tsx",
+    "upstream": "input, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/sheet/sheet-format-dialog.tsx",
+    "upstream": "dialog, input, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/islands/sheet/sheet-replace-dialog.tsx",
+    "upstream": "dialog, input, native-select, checkbox, button",
+    "commit": "3464245c4513b7998b1d11fa9c67b71cc1534dc7"
+  },
+  {
+    "file": "src/presentation/design/organization-switcher-default-classes.ts",
+    "upstream": "sidebar-07 team-switcher",
+    "commit": "a3ba5d44947e53034ac124f728e20b3b5b20e53f"
+  }
+]

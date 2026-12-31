@@ -1,0 +1,20 @@
+# Five parents: four with children (so the count and the sum differ row to
+# row) and one with none, which is the empty case a rollup has to show.
+records:
+  - key: north
+    fields:
+      name: North office
+  - key: south
+    fields:
+      name: South office
+  - key: east
+    fields:
+      name: East office
+      belongs_to: '@parents.north'
+  - key: west
+    fields:
+      name: West office
+      belongs_to: '@parents.north'
+  - key: lonely
+    fields:
+      name: Office with no children

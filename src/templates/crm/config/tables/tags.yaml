@@ -1,0 +1,21 @@
+# The words you sort your contacts with. A tag is added from the contact itself,
+# by typing a word the list does not have; this table only keeps them.
+id: 8
+name: tags
+label: '$t:tags.one'
+labelPlural: '$t:tags.many'
+fields:
+  - id: 1
+    name: name
+    label: '$t:tags.one'
+    type: single-line-text
+    required: true
+
+import:
+  fireEvents: false
+
+permissions:
+  read: [admin, member, assistant, viewer]
+  create: [admin, member, assistant]
+  update: [admin, member, assistant]
+  delete: [admin, member]

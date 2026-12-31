@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "852b8da6-eab0-4793-b804-1f34d0e3200d",
+  "prevIds": [
+    "1093310b-92bb-4b40-9830-580d7e840203"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "device_code",
+        "key_name"
+      ],
+      "writes": [
+        "s|col|auth.device_code.key_name",
+        "n|col|auth.device_code.key_name",
+        "e|col|auth.device_code.key_name"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "key_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

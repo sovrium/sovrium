@@ -1,0 +1,22 @@
+# Text messages, through a Twilio account: the account id is the username,
+# the auth token the password. Its one operation is the endpoint that sends a
+# message; text-owner calls it by name.
+name: twilio
+label: Text messages
+description: Sends the owner a text when a large order comes in.
+type: basic
+baseUrl: https://api.twilio.com/2010-04-01
+props:
+  username: $env.TWILIO_ACCOUNT_SID
+  password: $env.TWILIO_AUTH_TOKEN
+operations:
+  - name: send-message
+    method: POST
+    path: /Accounts/{AccountSid}/Messages.json
+    summary: Send a text message
+    body: form
+    params:
+      AccountSid: { in: path, type: string, required: true }
+      To: { in: body, type: string, required: true }
+      From: { in: body, type: string }
+      Body: { in: body, type: string }

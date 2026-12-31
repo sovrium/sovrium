@@ -1,0 +1,418 @@
+- main:
+  - heading "Foundations" [level=1]
+  - group:
+    - group:
+      - group:
+        - heading "Colour" [level=2]
+        - list:
+          - listitem:
+            - group:
+              - text: background
+              - group:
+                - group:
+                  - text: "#FFFFFF"
+                  - button "Copy the hex value of background (#FFFFFF)"
+                - group:
+                  - text: oklch(1 0 0)
+                  - button "Copy the declared value of background (oklch(1 0 0))"
+          - listitem:
+            - group:
+              - text: foreground
+              - group:
+                - group:
+                  - text: "#0A0A0A"
+                  - button "Copy the hex value of foreground (#0A0A0A)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of foreground \(oklch\(\d+\.\d+ 0 0\)\)/
+                - group:
+                  - group:
+                    - group: /on background · \d+\.\d+:1 AAA/
+          - listitem:
+            - group:
+              - text: card
+              - group:
+                - group:
+                  - text: "#FFFFFF"
+                  - button "Copy the hex value of card (#FFFFFF)"
+                - group:
+                  - text: oklch(1 0 0)
+                  - button "Copy the declared value of card (oklch(1 0 0))"
+          - listitem:
+            - group:
+              - text: card-foreground
+              - group:
+                - group:
+                  - text: "#0A0A0A"
+                  - button "Copy the hex value of card-foreground (#0A0A0A)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of card-foreground \(oklch\(\d+\.\d+ 0 0\)\)/
+                - group:
+                  - group:
+                    - group: /on card · \d+\.\d+:1 AAA/
+          - listitem:
+            - group:
+              - text: popover
+              - group:
+                - group:
+                  - text: "#FFFFFF"
+                  - button "Copy the hex value of popover (#FFFFFF)"
+                - group:
+                  - text: oklch(1 0 0)
+                  - button "Copy the declared value of popover (oklch(1 0 0))"
+          - listitem:
+            - group:
+              - text: popover-foreground
+              - group:
+                - group:
+                  - text: "#0A0A0A"
+                  - button "Copy the hex value of popover-foreground (#0A0A0A)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of popover-foreground \(oklch\(\d+\.\d+ 0 0\)\)/
+                - group:
+                  - group:
+                    - group: /on popover · \d+\.\d+:1 AAA/
+          - listitem:
+            - group:
+              - text: primary
+              - group:
+                - group:
+                  - text: /#\d+/
+                  - button /Copy the hex value of primary \(#\d+\)/
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of primary \(oklch\(\d+\.\d+ 0 0\)\)/
+          - listitem:
+            - group:
+              - text: primary-foreground
+              - group:
+                - group:
+                  - text: "#FAFAFA"
+                  - button "Copy the hex value of primary-foreground (#FAFAFA)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of primary-foreground \(oklch\(\d+\.\d+ 0 0\)\)/
+                - group:
+                  - group:
+                    - group: /on primary · \d+\.\d+:1 AAA/
+          - listitem:
+            - group:
+              - text: secondary
+              - group:
+                - group:
+                  - text: "#F5F5F5"
+                  - button "Copy the hex value of secondary (#F5F5F5)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of secondary \(oklch\(\d+\.\d+ 0 0\)\)/
+          - listitem:
+            - group:
+              - text: secondary-foreground
+              - group:
+                - group:
+                  - text: /#\d+/
+                  - button /Copy the hex value of secondary-foreground \(#\d+\)/
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of secondary-foreground \(oklch\(\d+\.\d+ 0 0\)\)/
+                - group:
+                  - group:
+                    - group: /on secondary · \d+\.\d+:1 AAA/
+          - listitem:
+            - group:
+              - text: muted
+              - group:
+                - group:
+                  - text: "#F5F5F5"
+                  - button "Copy the hex value of muted (#F5F5F5)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of muted \(oklch\(\d+\.\d+ 0 0\)\)/
+          - listitem:
+            - group:
+              - text: muted-foreground
+              - group:
+                - group:
+                  - text: /#\d+/
+                  - button /Copy the hex value of muted-foreground \(#\d+\)/
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of muted-foreground \(oklch\(\d+\.\d+ 0 0\)\)/
+                - group:
+                  - group:
+                    - group: /on muted · \d+\.\d+:1 AA/
+          - listitem:
+            - group:
+              - text: accent
+              - group:
+                - group:
+                  - text: "#F5F5F5"
+                  - button "Copy the hex value of accent (#F5F5F5)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of accent \(oklch\(\d+\.\d+ 0 0\)\)/
+          - listitem:
+            - group:
+              - text: accent-foreground
+              - group:
+                - group:
+                  - text: /#\d+/
+                  - button /Copy the hex value of accent-foreground \(#\d+\)/
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of accent-foreground \(oklch\(\d+\.\d+ 0 0\)\)/
+                - group:
+                  - group:
+                    - group: /on accent · \d+\.\d+:1 AAA/
+          - listitem:
+            - group:
+              - text: destructive
+              - group:
+                - group:
+                  - text: /oklch\(0\.5 \d+\.\d+ \d+\.\d+\)/
+                  - button /Copy the declared value of destructive \(oklch\(0\.5 \d+\.\d+ \d+\.\d+\)\)/
+                - text: Outside sRGB — no faithful hex
+                - group:
+                  - group:
+                    - group: /on background · \d+\.\d+:1 AA/
+          - listitem:
+            - group:
+              - text: border
+              - group:
+                - group:
+                  - text: "#E5E5E5"
+                  - button "Copy the hex value of border (#E5E5E5)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of border \(oklch\(\d+\.\d+ 0 0\)\)/
+          - listitem:
+            - group:
+              - text: input
+              - group:
+                - group:
+                  - text: "#8F8F8F"
+                  - button "Copy the hex value of input (#8F8F8F)"
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of input \(oklch\(\d+\.\d+ 0 0\)\)/
+          - listitem:
+            - group:
+              - text: ring
+              - group:
+                - group:
+                  - text: /#\d+/
+                  - button /Copy the hex value of ring \(#\d+\)/
+                - group:
+                  - text: /oklch\(\d+\.\d+ 0 0\)/
+                  - button /Copy the declared value of ring \(oklch\(\d+\.\d+ 0 0\)\)/
+        - group:
+          - paragraph: Data series
+          - group:
+            - group: chart-1
+            - group: chart-2
+            - group: chart-3
+            - group: chart-4
+            - group: chart-5
+        - group:
+          - paragraph: State
+          - group:
+            - group: ✓ success
+            - group: "! warning"
+            - group: i info
+            - group: × error
+        - heading "Type" [level=2]
+        - paragraph: Faces
+        - list:
+          - listitem:
+            - group:
+              - paragraph: sans · Geist Variable, sans-serif
+              - paragraph: The quick brown fox jumps over the lazy dog, and keeps reading long enough to show how this face sets a paragraph.
+          - listitem:
+            - group:
+              - paragraph: mono · Geist Mono Variable, monospace
+              - paragraph: The quick brown fox jumps over the lazy dog, and keeps reading long enough to show how this face sets a paragraph.
+        - paragraph: Ladder
+        - group:
+          - list:
+            - listitem:
+              - group:
+                - paragraph: This app declares no type scale, so text renders at the platform ladder below and no named step of its own is emitted.
+                - link "Declare design.typeScale.steps to publish your own →":
+                  - /url: https://sovrium.com/en/docs/design-type-scale
+                - group:
+                  - paragraph: Platform ladder, in force
+                  - group:
+                    - group:
+                      - group: /text-2xs \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-xs \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-sm \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-base \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-md \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-lg \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-xl \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-2xl \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-3xl \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-4xl \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-5xl \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+                    - group:
+                      - group: /text-6xl \d+ \/ \d+ The quick brown fox jumps over the lazy dog/
+        - paragraph: Emphasis
+        - group:
+          - group:
+            - paragraph: Primary
+            - paragraph: The one action a reader is meant to take on this screen.
+          - group:
+            - paragraph: Muted
+            - paragraph: Present, readable, and clearly not the thing to click.
+          - group:
+            - paragraph: Disabled
+            - paragraph: Visible so its position is stable, dimmed so it reads as inert.
+        - heading "Space" [level=2]
+        - list:
+          - listitem:
+            - group:
+              - paragraph: This app declares no spacing scale. Sovrium components space themselves with Tailwind utilities rather than through a token, so there is nothing to override until you declare design.spacing.
+        - group:
+          - paragraph: Density
+          - group:
+            - group:
+              - button "Small button" [disabled]
+              - text: density.buttonH
+            - group:
+              - group: A field, at control height
+              - text: density.controlH
+        - heading "Shape" [level=2]
+        - list:
+          - listitem:
+            - group: none 0px
+          - listitem:
+            - group: sm 0.375rem
+          - listitem:
+            - group: base 4px
+          - listitem:
+            - group: md 0.5rem
+          - listitem:
+            - group: lg 0.625rem
+          - listitem:
+            - group: xl 0.875rem
+          - listitem:
+            - group: 2xl 1.125rem
+          - listitem:
+            - group: 3xl 1.375rem
+          - listitem:
+            - group: 4xl 1.625rem
+          - listitem:
+            - group: full 9999px
+        - heading "Elevation" [level=2]
+        - list:
+          - listitem:
+            - group: /sm 0 1px 2px rgb\(0 0 0 \/ \d+\.\d+\)/
+          - listitem:
+            - group: /md 0 4px 12px rgb\(0 0 0 \/ \d+\.\d+\)/
+          - listitem:
+            - group: /lg 0 8px 24px rgb\(0 0 0 \/ \d+\.\d+\)/
+        - group:
+          - group:
+            - paragraph: Card on the page background
+            - article:
+              - paragraph: Raised surface
+          - group:
+            - paragraph: Subtle surface
+            - group:
+              - paragraph: Subtle surface
+        - heading "Motion" [level=2]
+        - group:
+          - paragraph: Duration
+          - list:
+            - listitem:
+              - group: /fast \d+[hmsp]+/
+            - listitem:
+              - group: /base \d+[hmsp]+/
+            - listitem:
+              - group: /slow \d+[hmsp]+/
+        - group:
+          - paragraph: Easing
+          - list:
+            - listitem:
+              - group:
+                - figure "default":
+                  - img "Easing curve default"
+                  - text: ""
+                - text: default
+            - listitem:
+              - group:
+                - figure "enter":
+                  - img "Easing curve enter"
+                  - text: ""
+                - text: enter
+            - listitem:
+              - group:
+                - figure "exit":
+                  - img "Easing curve exit"
+                  - text: ""
+                - text: exit
+        - heading "Code" [level=2]
+        - paragraph: A syntax role listed here takes its colour from your palette. Every other role keeps the default colours. Declare design.code.tokens to colour one.
+        - heading "Breakpoints" [level=2]
+        - group:
+          - table "Breakpoints":
+            - rowgroup:
+              - row "Breakpoint Switches at":
+                - columnheader "Breakpoint":
+                  - button "Breakpoint"
+                - columnheader "Switches at":
+                  - button "Switches at"
+            - rowgroup:
+              - row "sm 40rem":
+                - cell "sm"
+                - cell "40rem"
+              - row "md 48rem":
+                - cell "md"
+                - cell "48rem"
+              - row "lg 64rem":
+                - cell "lg"
+                - cell "64rem"
+              - row "xl 80rem":
+                - cell "xl"
+                - cell "80rem"
+              - row "2xl 96rem":
+                - cell "2xl"
+                - cell "96rem"
+        - heading "Declared, and not a token" [level=3]
+        - group:
+          - paragraph: Inert — validated, then read by no renderer
+        - group:
+          - paragraph: Shipped, with no faithful DTCG form
+    - group:
+      - group:
+        - group:
+          - paragraph: On this page
+        - group:
+          - link "Colour":
+            - /url: "#colour"
+          - link "Type":
+            - /url: "#type"
+          - link "Space":
+            - /url: "#space"
+          - link "Shape":
+            - /url: "#shape"
+          - link "Elevation":
+            - /url: "#elevation"
+          - link "Motion":
+            - /url: "#motion"
+          - link "Code":
+            - /url: "#code"
+          - link "Breakpoints":
+            - /url: "#breakpoints"

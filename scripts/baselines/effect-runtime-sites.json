@@ -1,0 +1,24 @@
+{
+  "$comment": "Allowlist for scripts/drift/check-effect-runtime-drift.ts. Regenerate with `bun run scripts/drift/check-effect-runtime-drift.ts --update-manifest` in the SAME commit as the change that moves a runtime. Never as a way to clear a red gate: every entry is a claim that a fiber runtime, or a merged automation layer, belongs exactly where it is.",
+  "managedRuntimeSites": [
+    {
+      "file": "src/infrastructure/server/domain-runtime.ts",
+      "symbol": "createDomainRuntime"
+    },
+    {
+      "file": "src/infrastructure/telemetry/observability-runtime.ts",
+      "symbol": "bootstrapRuntime"
+    },
+    {
+      "file": "src/infrastructure/telemetry/observability-runtime.ts",
+      "symbol": "initObsRuntime"
+    }
+  ],
+  "automationCompositions": [
+    {
+      "file": "src/infrastructure/automations/runtime-layer.ts",
+      "name": "AutomationRuntimeLayer"
+    }
+  ],
+  "enforceScoped": true
+}

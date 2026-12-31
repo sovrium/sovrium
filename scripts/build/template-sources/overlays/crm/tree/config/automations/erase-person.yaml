@@ -1,0 +1,175 @@
+# The "Erase this person" button on a contact: for someone who asks to be
+# forgotten, or whom nobody has spoken to for years. Everything that says who
+# the person is goes at once, on the contact, on the enquiries she sent and on
+# what was made from them, then the emptied contact is deleted. The calls and
+# the deals stay, tied to nobody. Her enquiries and the tasks that were only
+# about her go to the bin with the contact.
+#
+# The history of changes still holds the old words, for a year at most. Erasing
+# for good from the bin clears it, so an administrator finishes there; the
+# history of a deal that stays is cleared by its age.
+name: erase-person
+label: Erase this person
+description: Empty everything that says who a person is, then delete the contact.
+enabled: true
+# Its runs keep what was done, never the names or the words.
+confidential: true
+trigger:
+  type: manual
+  label: Erase this person
+  requiredRole: member
+actions:
+  - name: emptyDetails
+    type: record
+    operator: update
+    props:
+      table: contacts
+      id: '{{trigger.input.recordId}}'
+      data:
+        name: '{{trigger.input.as}}'
+        email: ''
+        phone: ''
+        role: ''
+        company: ''
+        other_emails: ''
+        other_phones: ''
+        address: ''
+        link: ''
+        notes: ''
+        source: ''
+        maybe_same_as: ''
+  - name: leaveCalls
+    type: record
+    operator: update
+    props:
+      table: activities
+      filter:
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.input.recordId}}' }
+      data:
+        contact: ''
+  - name: leaveLookalikes
+    type: record
+    operator: update
+    props:
+      table: contacts
+      filter:
+        conditions:
+          - { field: maybe_same_as, operator: equals, value: '{{trigger.input.recordId}}' }
+      data:
+        maybe_same_as: ''
+  - name: emptyOwnTasks
+    type: record
+    operator: update
+    props:
+      table: tasks
+      filter:
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: deal, operator: isEmpty }
+      data:
+        title: '{{trigger.input.as}}'
+        notes: ''
+        status: Done
+        contact: ''
+  - name: leaveTasks
+    type: record
+    operator: update
+    props:
+      table: tasks
+      filter:
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.input.recordId}}' }
+      data:
+        contact: ''
+  # A deal with a private person carries her name; one that came from an enquiry
+  # carries her message.
+  - name: emptyOwnDeals
+    type: record
+    operator: update
+    props:
+      table: deals
+      filter:
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: company, operator: isEmpty }
+      data:
+        name: '{{trigger.input.as}}'
+        notes: ''
+        contact: ''
+  - name: enquiries
+    type: record
+    operator: list
+    props:
+      table: enquiries
+      filter:
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: deal, operator: isNotEmpty }
+  - name: eachEnquiry
+    type: loop
+    operator: each
+    props:
+      items: '{{enquiries.records}}'
+      actions:
+        - name: emptyItsDeal
+          type: record
+          operator: update
+          props:
+            table: deals
+            filter:
+              conditions:
+                - { field: id, operator: equals, value: '{{loop.item.deal}}' }
+            data: { notes: '' }
+  - name: leaveDeals
+    type: record
+    operator: update
+    props:
+      table: deals
+      filter:
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.input.recordId}}' }
+      data:
+        contact: ''
+  - name: emptyEnquiries
+    type: record
+    operator: update
+    props:
+      table: enquiries
+      filter:
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.input.recordId}}' }
+      data:
+        name: '{{trigger.input.as}}'
+        company_name: ''
+        email: ''
+        phone: ''
+        city: ''
+        message: ''
+        contact: ''
+  - name: deleteOwnTasks
+    type: record
+    operator: delete
+    props:
+      table: tasks
+      filter:
+        conditions:
+          - { field: title, operator: equals, value: '{{trigger.input.as}}' }
+          - { field: contact, operator: isEmpty }
+  - name: deleteEnquiries
+    type: record
+    operator: delete
+    props:
+      table: enquiries
+      filter:
+        conditions:
+          - { field: name, operator: equals, value: '{{trigger.input.as}}' }
+          - { field: contact, operator: isEmpty }
+  - name: deleteContact
+    type: record
+    operator: delete
+    props:
+      table: contacts
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.input.recordId}}' }

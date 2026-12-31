@@ -1,0 +1,8 @@
+# One reference opened in place: who gave it, about which candidate, and what
+# they said. `?record=<id>` opens it directly.
+type: sheet
+id: reference_responses-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: reference_responses

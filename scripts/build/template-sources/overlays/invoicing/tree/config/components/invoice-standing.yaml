@@ -1,0 +1,43 @@
+# Where an invoice stands today, in one word of the reader's language. Page of
+# one invoice only; in a list the column translates the word itself.
+name: invoice-standing
+type: container
+render: transparent
+props: { className: contents }
+children:
+  - type: badge
+    content: '$t:standing.draft'
+    badgeVariant: secondary
+    visibility: { record: { field: standing, eq: draft } }
+  - type: badge
+    content: '$t:standing.to-pay'
+    badgeVariant: info
+    visibility: { record: { field: standing, eq: to pay } }
+  - type: badge
+    content: '$t:standing.late'
+    badgeVariant: destructive
+    visibility: { record: { field: standing, eq: late } }
+  - type: badge
+    content: '$t:standing.part-paid'
+    badgeVariant: warning
+    visibility: { record: { field: standing, eq: part paid } }
+  - type: badge
+    content: '$t:standing.paid'
+    badgeVariant: success
+    visibility: { record: { field: standing, eq: paid } }
+  - type: badge
+    content: '$t:standing.in-dispute'
+    badgeVariant: warning
+    visibility: { record: { field: standing, eq: in dispute } }
+  - type: badge
+    content: '$t:standing.corrected'
+    badgeVariant: outline
+    visibility: { record: { field: standing, eq: corrected } }
+  - type: badge
+    content: '$t:standing.credit-note'
+    badgeVariant: outline
+    visibility: { record: { field: standing, eq: credit note } }
+  - type: badge
+    content: '$t:standing.other-currency'
+    badgeVariant: outline
+    visibility: { record: { field: standing, eq: other currency } }

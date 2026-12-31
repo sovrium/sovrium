@@ -1,0 +1,1 @@
+ALTER TABLE `system_record_comments` ADD `posted_by_app` integer DEFAULT false NOT NULL;

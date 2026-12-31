@@ -1,0 +1,5 @@
+# Insurance cards, consent forms, signatures and the intake PDFs live here,
+# private to the app: a file is served only to someone signed in who may read
+# the record it belongs to.
+name: intake-files
+maxFileSize: 10485760

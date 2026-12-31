@@ -1,0 +1,44 @@
+# The top of a guest's sidebar, on every width (a phone gets it at the top of
+# the menu drawer): the workspace's name and the search. A guest is sent no
+# notification, so her header carries no bell.
+type: container
+props:
+  className: mb-2 flex flex-col gap-2
+children:
+  - type: container
+    props:
+      className: flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+    children:
+      - type: icon
+        props:
+          name: flower-2
+          size: 14
+          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+      - type: text
+        element: span
+        props:
+          className: flex-1
+        content: Larkspur Labs
+  # Search opens the command menu, which finds pages by name and records by
+  # their words. Control or Command and K opens it from anywhere.
+  - type: button
+    variant: outline
+    props:
+      type: button
+      aria-keyshortcuts: Meta+K
+      data-command-palette-trigger: 'true'
+      className: h-8 w-full justify-start gap-2 px-2 text-sm font-normal text-muted-foreground shadow-none
+    children:
+      - type: icon
+        props:
+          name: search
+          size: 14
+      - type: text
+        element: span
+        props:
+          className: flex-1 text-left
+        content: Search
+      - type: kbd
+        keys: ['⌘', 'K']
+        props:
+          aria-hidden: 'true'

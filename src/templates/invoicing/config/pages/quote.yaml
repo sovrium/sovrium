@@ -1,0 +1,185 @@
+# One quote: its lines, its total, and the one thing to do next. An accepted
+# quote is invoiced from here, whole, or as a deposit and then the balance.
+name: quote
+path: /quotes/:id
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+dataSource: { table: quotes, mode: single, param: id }
+meta:
+  title: '$t:quote.tab'
+  description: '$t:quotes.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:quote.heading' }
+    slots:
+      before:
+        - type: link
+          content: '$t:quotes.many'
+          props: { href: /quotes, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      # What can be done next, first on the page.
+      - type: container
+        props: { className: 'flex flex-wrap items-center gap-2 empty:hidden' }
+        children:
+          - type: button
+            content: '$t:action.quote-sent'
+            size: sm
+            visibility: { roles: [admin, member], record: { field: status, eq: draft } }
+            action:
+              type: automation
+              name: quote-sent
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.noted' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.quote-accepted'
+            size: sm
+            visibility: { roles: [admin, member], record: { field: status, eq: sent } }
+            action:
+              type: automation
+              name: quote-accepted
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.noted' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.quote-refused'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member], record: { field: status, eq: sent } }
+            action:
+              type: automation
+              name: quote-refused
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.noted' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.invoice-all'
+            size: sm
+            visibility: { roles: [admin, member], record: { field: status, eq: accepted } }
+            action:
+              type: automation
+              name: invoice-quote
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.draft-ready' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.invoice-deposit'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member], record: { field: status, eq: accepted } }
+            action:
+              type: automation
+              name: invoice-deposit
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.draft-ready' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.invoice-balance'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member], record: { field: status, eq: accepted } }
+            action:
+              type: automation
+              name: invoice-balance
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.draft-ready' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.see-paper'
+            size: sm
+            variant: outline
+            action: { type: navigate, path: /quotes/$record.id/paper }
+          - type: button
+            content: '$t:action.edit'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member] }
+            action:
+              { type: navigate, path: '/quotes/$record.id?record=$record.id&drawer=quotes-record' }
+      - type: container
+        props: { className: flex min-w-0 flex-col gap-8 }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-6 }
+            children:
+              - type: container
+                props: { className: flex flex-wrap items-center gap-2 }
+                children:
+                  - component: quote-standing
+                  - type: text
+                    element: span
+                    props: { className: text-sm text-muted-foreground }
+                    content: $record.subject
+              - component: quote-lines
+              # Reads the record again, so the sums follow each line as it is typed.
+              - type: container
+                dataSource:
+                  table: quotes
+                  filter: [{ field: id, operator: eq, value: $record.id }]
+                  limit: 1
+                children:
+                  - component: sums
+          - type: container
+            element: aside
+            props:
+              className: 'grid grid-cols-1 gap-8 border-t border-border pt-6 md:grid-cols-2'
+            children:
+              - type: description-list
+                items:
+                  - { term: '$t:clients.one', field: client }
+                  - { term: '$t:field.quoted-on', detail: $record.quoted_on, format: long-date }
+                  - { term: '$t:field.valid-until', detail: $record.valid_until, format: long-date }
+                  - { term: '$t:field.deposit-percent', detail: $record.deposit_percent % }
+                  - { term: '$t:field.sent-on', detail: $record.sent_on, format: long-date }
+                  - { term: '$t:field.answered-on', detail: $record.answered_on, format: long-date }
+                  - { term: '$t:field.signed-copy', field: signed_copy }
+                  - { term: '$t:field.note', field: note }
+              - type: container
+                element: section
+                props: { aria-labelledby: quote-invoices, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      { id: quote-invoices, className: text-base font-semibold text-foreground }
+                    content: '$t:quote.invoices'
+                  - type: list
+                    dataSource:
+                      table: invoices
+                      filter: [{ field: quote, operator: eq, value: $record.id }]
+                      sort: [{ field: id, direction: asc }]
+                      limit: 20
+                    onRowClick: { type: navigate, path: /invoices/$record.id }
+                    listDisplay: { emptyMessage: '$t:quote.no-invoice' }
+                    children:
+                      - component: invoice-row
+      # Last on the page, away from the buttons of every day.
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        visibility: { roles: [admin, member], record: { field: invoice_count, eq: 0 } }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm: { title: '$t:quotes.delete-title', message: '$t:quotes.delete-ask' }
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: quotes,
+                onSuccess: { type: navigate, navigate: /quotes },
+              }
+      - $ref: ./_quotes-record.yaml

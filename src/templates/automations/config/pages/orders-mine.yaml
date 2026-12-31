@@ -1,0 +1,63 @@
+# The orders the signed-in person follows up, and no one else's: the grid
+# reads the my_orders view, whose filter compares the order's owner with the
+# person reading the page. capture-order gives each order its owner from the
+# follow-up rules.
+name: orders-mine
+path: /orders/mine
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: My orders · Birch & Co
+  description: The orders you follow up.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: My orders
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: The orders you follow up, given to you by the follow-up rules on the Buyers page.
+              - type: table
+                props:
+                  aria-label: My orders
+                dataSource:
+                  table: orders
+                  view: my_orders
+                columns:
+                  - { field: order_ref, label: Order, frozen: true }
+                  - { field: company, label: Company }
+                  - { field: total, label: Total }
+                  - { field: channel, label: Channel }
+                  - { field: status, label: Status }
+                  - { field: received_at, label: Received }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: orders-record
+                emptyMessage: No order to follow up.
+                emptyDescription: An order of a channel the follow-up rules give you lands here as soon as it comes in.
+              - $ref: ./_orders-record.yaml

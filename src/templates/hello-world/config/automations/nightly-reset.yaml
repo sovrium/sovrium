@@ -1,0 +1,18 @@
+# Every night at 04:07, put a hosted demo back the way it shipped. The app has
+# no tables yet, so today a reset has nothing to empty; add tables and a seed/
+# folder and the same step brings them back to their seed each night. It does
+# nothing unless the host sets SOVRIUM_SELF_SEED=reset: without that variable
+# the automation is not scheduled at all, so your own app never wipes itself.
+name: nightly-reset
+label: Reset the demo every night
+trigger:
+  type: cron
+  expression: '7 4 * * *'
+  # Keep each night's status and timing, not the report.
+  history: minimal
+actions:
+  - name: reset
+    type: app
+    operator: seed
+    props:
+      mode: reset

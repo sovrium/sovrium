@@ -1,0 +1,56 @@
+# The projects an admin deleted, newest first, each with Restore: a project
+# comes back with its links, as it was. A member is answered 404, as only an
+# admin deletes a project.
+name: projects-trash
+path: /projects/trash
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Deleted projects · Larkspur Labs
+  description: The projects an admin deleted, ready to restore.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Deleted projects
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  system:
+                    endpoint: /api/tables/projects/trash
+                    rowsKey: records
+                columns:
+                  - { field: name, label: Project }
+                  - { field: status, label: Status }
+                  - { field: deleted_at, label: Deleted, format: relative-time }
+                  - type: actions
+                    label: Restore
+                    actions:
+                      - label: Restore
+                        icon: rotate-ccw
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/projects/records/$record.id/restore
+                emptyMessage: No deleted projects.
+                emptyDescription: A project an admin deletes waits here until someone restores it.

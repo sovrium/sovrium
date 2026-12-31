@@ -1,0 +1,60 @@
+# The orders an admin deleted. A deleted order is not gone: it waits here
+# until someone restores it, and Restore puts it back in Orders as it was.
+name: orders-trash
+path: /orders/trash
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Deleted orders · Birch & Co
+  description: The orders that were deleted, ready to be restored.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Deleted orders
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                props:
+                  id: orders-trash
+                  aria-label: Deleted orders
+                dataSource:
+                  system:
+                    endpoint: /api/tables/orders/trash
+                    rowsKey: records
+                columns:
+                  - { field: order_ref, label: Order }
+                  - { field: customer_email, label: Customer email }
+                  - { field: total, label: Total }
+                  - { field: deleted_at, label: Deleted, format: relative-time }
+                  - type: actions
+                    label: Restore
+                    actions:
+                      - label: Restore
+                        icon: rotate-ccw
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/orders/records/$record.id/restore
+                          onSuccess: { type: toast, message: Order restored }
+                emptyMessage: No deleted orders.
+                emptyDescription: An order an admin deletes waits here, with its lines, until someone restores it.

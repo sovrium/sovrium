@@ -1,0 +1,13 @@
+{
+  "name": "Sovrium",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  // Claude Code, and the Docker an E2E run starts its containers in.
+  "features": {
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {},
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+  "remoteEnv": { "PATH": "${containerEnv:HOME}/.bun/bin:${containerEnv:PATH}" },
+  // Bun at the version package.json pins, the browser's libraries, then `bun run setup`.
+  "onCreateCommand": "bash .devcontainer/on-create.sh"
+}

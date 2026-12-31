@@ -1,0 +1,99 @@
+{
+  "records": [
+    {
+      "id": "0b6f2c1e-4a8d-4c3e-9f21-7d5a1c0e9b11",
+      "data": {
+        "fCusName01a": "Acme Logistics",
+        "fCusEmail2b": "ops@acme.example.com",
+        "fCusTier03c": "Gold",
+        "fCusRate04d": 5,
+        "fCusOrds05e": [
+          "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c44",
+          "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e66"
+        ],
+        "fCusSrc06f": {
+          "type": "manual",
+          "userId": "usr_admin"
+        }
+      },
+      "fields": {
+        "Company": "Acme Logistics",
+        "Email": "ops@acme.example.com",
+        "Tier": "Gold",
+        "Satisfaction": 5,
+        "Orders": [
+          "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c44",
+          "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e66"
+        ],
+        "Source": {
+          "type": "manual",
+          "userId": "usr_admin"
+        }
+      },
+      "createdAt": "2026-09-02T09:00:00.000Z",
+      "updatedAt": "2026-09-02T09:00:00.000Z"
+    },
+    {
+      "id": "5e2d8a40-1f7b-4b6a-8c9d-2a3e4f5b6c22",
+      "data": {
+        "fCusName01a": "Blue Harbor",
+        "fCusEmail2b": "hello@blueharbor.example.com",
+        "fCusTier03c": "Silver",
+        "fCusRate04d": 3,
+        "fCusOrds05e": [
+          "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d55"
+        ],
+        "fCusSrc06f": {
+          "type": "public_api",
+          "apiKeyId": "key_import"
+        }
+      },
+      "fields": {
+        "Company": "Blue Harbor",
+        "Email": "hello@blueharbor.example.com",
+        "Tier": "Silver",
+        "Satisfaction": 3,
+        "Orders": [
+          "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d55"
+        ],
+        "Source": {
+          "type": "public_api",
+          "apiKeyId": "key_import"
+        }
+      },
+      "createdAt": "2026-09-03T09:00:00.000Z",
+      "updatedAt": "2026-09-03T09:00:00.000Z"
+    },
+    {
+      "id": "9c1a7e53-6d2f-4e8b-a1c0-3b4d5e6f7a33",
+      "data": {
+        "fCusName01a": "Cedar & Co",
+        "fCusEmail2b": "",
+        "fCusTier03c": null,
+        "fCusRate04d": null,
+        "fCusOrds05e": [],
+        "fCusSrc06f": {
+          "type": "form_submission",
+          "flowPublicId": "flow_signup",
+          "sessionId": "sess_42"
+        }
+      },
+      "fields": {
+        "Company": "Cedar & Co",
+        "Email": "",
+        "Tier": null,
+        "Satisfaction": null,
+        "Orders": [],
+        "Source": {
+          "type": "form_submission",
+          "flowPublicId": "flow_signup",
+          "sessionId": "sess_42"
+        }
+      },
+      "createdAt": "2026-09-04T09:00:00.000Z",
+      "updatedAt": "2026-09-04T09:00:00.000Z"
+    }
+  ],
+  "total": 3,
+  "hasMore": false
+}

@@ -1,0 +1,62 @@
+{
+  // Dedicated tsconfig for type-aware ESLint rules ONLY (eslint/functional.config.ts).
+  //
+  // Why this file exists (PRIMARY reason now: lint-surface CORRECTNESS):
+  //   typescript-eslint's type-aware FP rules (functional/prefer-immutable-types,
+  //   functional/immutable-data, etc.) need a TypeScript program covering exactly
+  //   the files ESLint lints. The root tsconfig.json `include` does NOT cover the
+  //   root config files (drizzle/eslint/knip/playwright.config.ts) or examples —
+  //   both of which the functional rules lint. Pinning the
+  //   program to this explicit include is what prevents typescript-eslint's
+  //   "file was not found by the project" errors. (Verified 2026-05-21: reverting
+  //   to the root tsconfig produced 6 such errors.) This correctness need is
+  //   permanent — keep this file unless functional.config.ts switches back to
+  //   `projectService: true`.
+  //
+  // Historical note on the OOM (corrected 2026-05-21):
+  //   This file also bounded the program to fix a cold-`eslint .` OOM. The original
+  //   comment credited the transitive Effect/React/Drizzle/Better-Auth type graph
+  //   ("OOM even at 12 GB"). A later bisect found the DOMINANT heap-buster was a
+  //   404 MB committed `src/infrastructure/css/generated-css-assets.generated.ts` (a generator
+  //   feedback-loop bug, since fixed to 372 KB) being pulled into the
+  //   program. With it gone, even the widest type surface peaks at ~4 GB — the
+  //   bounding here is a defense-in-depth bonus, but the reason to KEEP this file
+  //   is the lint-surface correctness above, not OOM avoidance.
+  //
+  // What this fixes:
+  //   We pin the type-aware-lint program to a SINGLE explicit project with a real
+  //   but minimal `include` covering EXACTLY the files ESLint lints (the "lint
+  //   surface"): the three source roots plus the root-level config files and the
+  //   examples file. Because the program is built once from this fixed include
+  //   (not re-discovered per file), and the include is no broader than the
+  //   `bun run typecheck` scope (which passes), the program stays bounded.
+  //
+  //   This include MUST cover every *.ts/.tsx that ESLint lints with the functional
+  //   rules — otherwise typescript-eslint reports "file not found by the project /
+  //   was not found by the project service". The root config files (drizzle.config.ts,
+  //   eslint.config.ts, knip.config.ts, playwright.config.ts, playwright.desktop-bundle.config.ts)
+  //   and examples/hello-world.ts
+  //   are linted, so they are listed explicitly here.
+  //
+  // NOT used for:
+  //   - `bun run typecheck` (`bun check` over the root tsconfig.json, ADR-044).
+  //   - eslint-import-resolver-typescript (uses tsconfig.eslint.json, the zero-file
+  //     program — see that file's header).
+  //
+  // Used by: eslint/functional.config.ts (parserOptions.project).
+  "extends": "./tsconfig.json",
+  "include": [
+    // MUST stay in lockstep with eslint/functional.config.ts `files` glob. The
+    // functional rules are disabled for tests/specs and scripts downstream, so
+    // those roots are intentionally OMITTED here: keeping them would only inflate
+    // the program (and the cold-lint memory peak) without adding coverage.
+    "src",
+    "examples/hello-world.ts",
+    "drizzle.config.ts",
+    "eslint.config.ts",
+    "knip.config.ts",
+    "playwright.config.ts",
+    "playwright.desktop-bundle.config.ts"
+  ],
+  "exclude": ["node_modules", "dist", "tmp", "vendor", "design-system", "docs"]
+}

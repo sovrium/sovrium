@@ -1,0 +1,78 @@
+# Tasks as lines to tick: what, who it is about, when, and two buttons. "Done"
+# ticks the task; "Done, log it" ticks it and opens the page where you note
+# what was said, already filled with the person and the deal.
+#
+# A page places it with the tasks to list, a name for the list and what to say
+# when there is none.
+name: task-list
+type: list
+render: transparent
+inputs:
+  id: { kind: text, required: true }
+  rows: { kind: json, required: true }
+  empty: { kind: text, required: true }
+props: { id: $id }
+dataSource: $rows
+listDisplay:
+  emptyMessage: $empty
+  loadMore: button
+children:
+  - type: container
+    props: { className: flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 }
+    children:
+      - type: container
+        props: { className: flex min-w-0 flex-1 basis-60 flex-col gap-0.5 }
+        children:
+          - type: link
+            content: $record.title
+            props:
+              href: /tasks?record=$record.id&drawer=tasks-record
+              className: text-sm font-medium text-foreground no-underline hover:underline
+          - type: container
+            props:
+              {
+                className: flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground,
+              }
+            children:
+              - type: link
+                content: $record.contact
+                visibility: { record: { field: contact, isNotEmpty: true } }
+                props:
+                  href: /contacts/$record.contact.raw
+                  className: text-muted-foreground underline-offset-4 hover:underline
+              - type: link
+                content: $record.company
+                visibility: { record: { field: company, isNotEmpty: true } }
+                props:
+                  href: /companies/$record.company.raw
+                  className: text-muted-foreground underline-offset-4 hover:underline
+              - type: record-field
+                props: { field: due_date, className: text-sm }
+                format: relative-date
+                visibility: { record: { field: due_date, isNotEmpty: true } }
+      - type: container
+        props: { className: flex flex-none items-center gap-2 }
+        children:
+          - type: button
+            content: '$t:task.tick'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member, assistant] }
+            action:
+              type: fetch
+              method: PATCH
+              url: /api/tables/tasks/records/$record.id
+              body: { fields: { status: Done } }
+          - type: button
+            content: '$t:task.tick-log'
+            size: sm
+            variant: ghost
+            visibility:
+              roles: [admin, member, assistant]
+              record: { field: contact, isNotEmpty: true }
+            action:
+              type: fetch
+              method: PATCH
+              url: /api/tables/tasks/records/$record.id
+              body: { fields: { status: Done } }
+              onSuccess: { navigate: /calls/new?contact=$record.contact.raw&deal=$record.deal.raw }

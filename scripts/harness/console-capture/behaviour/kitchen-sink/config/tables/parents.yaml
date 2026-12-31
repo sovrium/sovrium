@@ -1,0 +1,48 @@
+# The "one" side of a one-to-many pair. Each parent counts, sums and lists its
+# children, so the computed columns have something to compute.
+id: 2
+name: parents
+fields:
+  - id: 1
+    name: name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: children
+    type: relationship
+    relatedTable: children
+    relationType: one-to-many
+    reciprocalField: parent
+  - id: 3
+    name: child_count
+    type: count
+    relationshipField: children
+  - id: 4
+    name: children_total
+    type: rollup
+    relationshipField: children
+    relatedField: amount
+    aggregation: SUM
+  - id: 5
+    name: summary
+    type: formula
+    formula: "CONCAT(name, ' (', child_count, ')')"
+    resultType: text
+  # Offices nest: the tree component on the data page draws this hierarchy.
+  - id: 6
+    name: belongs_to
+    type: relationship
+    relatedTable: parents
+    relationType: many-to-one
+    displayField: name
+
+permissions:
+  read: authenticated
+  create:
+    - admin
+    - editor
+  update:
+    - admin
+    - editor
+  delete:
+    - admin

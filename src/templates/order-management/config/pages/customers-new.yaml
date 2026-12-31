@@ -1,0 +1,42 @@
+# "New customer", in three short steps: the company, its billing, its plan.
+# The form itself is config/forms/new-customer.yaml, placed here with
+# `formRef` so it sits inside the app's shell.
+name: customers-new
+path: /customers/new
+access:
+  require: [admin, finance, ops]
+  redirectTo: /sign-in
+meta:
+  title: New customer · Alder & Pine Supply
+  description: Add a customer in three short steps.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.new-customer'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: w-full max-w-xl
+                children:
+                  - type: form
+                    formRef: new-customer

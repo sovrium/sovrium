@@ -1,0 +1,98 @@
+{
+  "data": [
+    {
+      "id": "01JA00000000000000000000R1",
+      "data": {
+        "f1": "Ada Example",
+        "f2": "ada@example.com",
+        "f3": {
+          "value": "customer",
+          "label": "Customer"
+        },
+        "f4": 49.0,
+        "f5": "2024-10-16T09:30:00Z",
+        "f6": true,
+        "f7": [
+          {
+            "source": "01JA00000000000000000000C1",
+            "label": "Acme Example"
+          }
+        ],
+        "f8": {
+          "link": "https://acme.example.com",
+          "text": "acme.example.com"
+        },
+        "f9": "Met at the fair, follow up",
+        "f10": "98"
+      },
+      "created_at": "2024-10-16T09:30:00.000000Z",
+      "edited_at": "2024-10-16T09:31:00.000000Z",
+      "schema_revision_id": 7,
+      "errors": null,
+      "deleted_at": null
+    },
+    {
+      "id": "01JA00000000000000000000R2",
+      "data": {
+        "f1": "Grace Example",
+        "f2": "grace@example.com",
+        "f3": {
+          "value": "lead",
+          "label": "Lead"
+        },
+        "f4": 1234.5,
+        "f5": "2024-11-06T12:00:00Z",
+        "f6": false,
+        "f7": [
+          {
+            "source": "01JA00000000000000000000C1",
+            "label": "Acme Example"
+          },
+          {
+            "source": "01JA00000000000000000000C2",
+            "label": "Globex Example"
+          }
+        ],
+        "f8": null,
+        "f9": "Asked for \"enterprise\" pricing",
+        "f10": "12"
+      },
+      "created_at": "2024-11-06T12:00:00.000000Z",
+      "edited_at": "2024-11-06T12:00:00.000000Z",
+      "schema_revision_id": 7,
+      "errors": null,
+      "deleted_at": null
+    },
+    {
+      "id": "01JA00000000000000000000R3",
+      "data": {
+        "f1": "Linus Example",
+        "f2": "linus@example.com",
+        "f3": null,
+        "f4": 0,
+        "f5": null,
+        "f6": true,
+        "f7": [],
+        "f8": {
+          "link": "https://linus.example.com",
+          "text": "https://linus.example.com"
+        },
+        "f9": "two\nlines",
+        "f10": "0"
+      },
+      "created_at": "2024-11-07T08:00:00.000000Z",
+      "edited_at": "2024-11-07T08:00:00.000000Z",
+      "schema_revision_id": 7,
+      "errors": null,
+      "deleted_at": null
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "start_cursor": "c3ludGhldGljLXN0YXJ0",
+      "end_cursor": "c3ludGhldGljLWVuZA",
+      "has_more": false,
+      "has_less": false
+    }
+  }
+}

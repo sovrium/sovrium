@@ -1,0 +1,71 @@
+# One intake opened in place, for the admin and the practitioners: every
+# answer, the insurance card, the patient's signature, the intake PDF, the
+# review, and the consent once it is signed, with the team's comments in its
+# Comments tab. It reads, it does not edit: Approve, Ask for information and
+# Decline show only while the intake still waits, and Edit opens the same
+# record in the editing drawer to assign a practitioner, tag it or attach the
+# consent form. Reply by email writes to the patient. "Open full page" leads
+# to the intake's own page, which prints it alone.
+#
+# `?record=<id>` opens it directly, so every patient has an address to share
+# with a colleague. Declared before the editing drawer on purpose: when
+# several drawers show the same table, a `?record=` link opens the first one
+# declared. The fields are the table's own, in its order, so the sheet keeps
+# its tabs (comments included); the front desk opens another sheet
+# (_patient_intake_responses-frontdesk.yaml).
+type: sheet
+id: patient_intake_responses-record
+visibility: { roles: [admin, member] }
+drawerSide: right
+drawerSize: md
+canEdit: false
+dataSource:
+  table: patient_intake_responses
+navigation:
+  fullPage: /intakes/$record.id
+actions:
+  - label: Approve
+    variant: default
+    visibleWhen: { field: status, in: [Waiting for review, Needs information] }
+    action:
+      type: fetch
+      url: /api/tables/patient_intake_responses/records/$record.id
+      method: PATCH
+      body:
+        fields:
+          status: Approved
+      onSuccess:
+        type: toast
+        message: Intake approved and its first visit booked. If a consent form is attached, it goes to the patient to sign.
+        variant: success
+  - label: Ask for information
+    visibleWhen: { field: status, eq: Waiting for review }
+    action:
+      type: fetch
+      url: /api/tables/patient_intake_responses/records/$record.id
+      method: PATCH
+      body:
+        fields:
+          status: Needs information
+      onSuccess:
+        type: toast
+        message: Marked as needing information. Say what is missing in the review note.
+  - label: Decline
+    variant: ghost
+    visibleWhen: { field: status, in: [Waiting for review, Needs information] }
+    confirm: Decline this intake? The patient is not booked; you can still approve it later.
+    action:
+      type: fetch
+      url: /api/tables/patient_intake_responses/records/$record.id
+      method: PATCH
+      body:
+        fields:
+          status: Declined
+      onSuccess:
+        type: toast
+        message: Intake declined.
+  - label: Edit
+    variant: ghost
+    action:
+      action: openSheet
+      component: patient_intake_responses-edit

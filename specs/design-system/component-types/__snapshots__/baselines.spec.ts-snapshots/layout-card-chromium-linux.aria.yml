@@ -1,0 +1,6 @@
+- group:
+  - heading "card" [level=2]
+  - group:
+    - heading "Card title" [level=3]
+    - paragraph: First line of card body text painted with the v1 foreground token.
+    - paragraph: Second line shows the card primitive holds a vertical stack of children.

@@ -1,0 +1,16 @@
+# The files attached to notes. Private: a download needs a session or a
+# signed link, and a guessed key answers 404. Each file is downloaded only by
+# the person who uploaded it, and by the reviewer; anyone else gets 404.
+# Resized copies are asked for by name, `?preset=thumb`, from the sizes listed
+# in `STORAGE_TRANSFORM_PRESETS`.
+name: attachments
+public: false
+maxFileSize: 5242880
+allowedMimeTypes: [image/*, application/pdf]
+permissions:
+  upload: authenticated
+  download: authenticated
+  fileRules:
+    download:
+      when: { field: uploadedBy, operator: eq, value: $currentUser.id }
+      exemptRoles: [reviewer]

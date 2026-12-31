@@ -1,0 +1,3 @@
+- group:
+  - heading "switch" [level=2]
+  - switch

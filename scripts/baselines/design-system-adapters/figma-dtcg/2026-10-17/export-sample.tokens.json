@@ -1,0 +1,27 @@
+{
+  "green": {
+    "500": {
+      "100A": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1333,
+            0.5255,
+            0.3961
+          ],
+          "alpha": 1,
+          "hex": "#228665"
+        },
+        "$extensions": {
+          "com.figma.variableId": "VariableID:1:2",
+          "com.figma.hiddenFromPublishing": false,
+          "com.figma.scopes": [
+            "ALL_SCOPES"
+          ],
+          "com.figma.isOverride": true
+        }
+      }
+    }
+  }
+}

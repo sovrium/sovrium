@@ -1,0 +1,57 @@
+# What is late, what is due today, what comes next and what is done. The ones with no
+# owner show on everyone’s Today page.
+records:
+  - key: next-halden-barn
+    fields:
+      title: 'Ask what they think of the quote'
+      due_date: '{{today-3d}}'
+      status: 'To do'
+      kind: 'Call'
+      contact: '@contacts.ingrid'
+      company: '@companies.halden'
+      deal: '@deals.halden-barn'
+      owner: '@user:tom.marsh@quillmoor.example'
+  - key: then-halden-barn
+    fields:
+      title: 'Send the quote again with the battery'
+      due_date: '{{today+8d}}'
+      status: 'To do'
+      kind: 'Email'
+      contact: '@contacts.ingrid'
+      company: '@companies.halden'
+      deal: '@deals.halden-barn'
+      owner: '@user:tom.marsh@quillmoor.example'
+  - key: next-dunmore-store
+    fields:
+      title: 'Show the design'
+      due_date: '{{today+6d}}'
+      status: 'To do'
+      kind: 'Meeting'
+      contact: '@contacts.sam-dunmore'
+      company: '@companies.dunmore'
+      deal: '@deals.dunmore-store'
+      owner: '@user:lena.duval@quillmoor.example'
+  - key: done-10
+    fields:
+      title: 'Check the grid connection'
+      due_date: '{{today-62d}}'
+      status: 'Done'
+      kind: 'Other'
+      contact: '@contacts.hannah'
+      company: '@companies.quarry'
+      deal: '@deals.quarry-work'
+      owner: '@user:tom.marsh@quillmoor.example'
+  - key: enquiry-1
+    fields:
+      title: 'Bernard Sole · Sole Hatchery'
+      due_date: '{{today}}'
+      status: 'To do'
+      kind: 'Call'
+      notes: 'We have 800 square metres of roof on two poultry sheds. Can you come and look?'
+  - key: enquiry-2
+    fields:
+      title: 'Lucie Barrow'
+      due_date: '{{today}}'
+      status: 'To do'
+      kind: 'Call'
+      notes: 'A small house in the village, 40 square metres facing south.'

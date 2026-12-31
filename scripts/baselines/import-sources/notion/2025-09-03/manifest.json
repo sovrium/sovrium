@@ -1,0 +1,474 @@
+{
+  "tool": "notion",
+  "kinds": [
+    "tables"
+  ],
+  "version": "2025-09-03",
+  "retrieved": "2026-10-19",
+  "pins": "The Notion API 2025-09-03 read contract for databases as containers of data sources: schema with the 24 property types, formula expression and rollup function, query pagination with the per-query 10,000-result cap, 180 or 600 req/min with Retry-After on 429, 25-reference truncation and the page-property endpoint, and one-hour file URLs.",
+  "pageContract": "notion/2026-10-19",
+  "account": "A Notion internal connection token (read content and read user information including email) on a free sandbox workspace holding one database with two data sources, every property type, a relation with more than 25 links, a Notion-hosted file and a button; capture a database, a data source, two query pages, one page-property walk and a forced 429 to replace the synthetic samples and settle f4. Captured 2026-10-20: samples/*.real.json from the sovrium-fixture-projects and sovrium-fixture-clients databases (30 links, a hosted file, two data sources). Not captured: a button property (the API cannot create one) and a 429 (120 parallel reads all answered 200).",
+  "sources": [
+    {
+      "url": "https://developers.notion.com/reference/versioning",
+      "what": "Notion-Version header required, latest 2026-03-11, additive changes, opaque cursors"
+    },
+    {
+      "url": "https://developers.notion.com/reference/changes-by-version",
+      "what": "2025-09-03 data sources split, 2026-03-11 breaking changes"
+    },
+    {
+      "url": "https://developers.notion.com/reference/database",
+      "what": "database container object with data_sources"
+    },
+    {
+      "url": "https://developers.notion.com/reference/data-source",
+      "what": "data source object fields, schema size recommendation"
+    },
+    {
+      "url": "https://developers.notion.com/reference/retrieve-a-data-source",
+      "what": "GET /v1/data_sources/{id}"
+    },
+    {
+      "url": "https://developers.notion.com/reference/query-a-data-source",
+      "what": "POST /v1/data_sources/{id}/query, 10,000-result cap, request_status, OpenAPI envelope"
+    },
+    {
+      "url": "https://developers.notion.com/guides/data-apis/query-large-data-sources",
+      "what": "created_time windows to read past the cap"
+    },
+    {
+      "url": "https://developers.notion.com/reference/intro",
+      "what": "page_size default and max 100, start_cursor, next_cursor, has_more"
+    },
+    {
+      "url": "https://developers.notion.com/reference/request-limits",
+      "what": "per-connection and per-workspace limits, 429 and Retry-After, size limits"
+    },
+    {
+      "url": "https://developers.notion.com/reference/status-codes",
+      "what": "error envelope and codes"
+    },
+    {
+      "url": "https://developers.notion.com/reference/property-object",
+      "what": "property type vocabulary and schema settings"
+    },
+    {
+      "url": "https://developers.notion.com/reference/page-property-values",
+      "what": "page values, 25-reference truncation, button, files"
+    },
+    {
+      "url": "https://developers.notion.com/reference/retrieve-a-page-property",
+      "what": "GET /v1/pages/{page_id}/properties/{property_id}"
+    },
+    {
+      "url": "https://developers.notion.com/reference/property-item-object",
+      "what": "paginated property item envelope"
+    },
+    {
+      "url": "https://developers.notion.com/reference/file-object",
+      "what": "file URL valid one hour, expiry_time, host in examples"
+    },
+    {
+      "url": "https://developers.notion.com/reference/user",
+      "what": "user object, person.email under capability"
+    },
+    {
+      "url": "https://developers.notion.com/reference/parent-object",
+      "what": "data_source_id parent of rows"
+    },
+    {
+      "url": "https://developers.notion.com/guides/get-started/authorization",
+      "what": "connection tokens and OAuth"
+    },
+    {
+      "url": "https://developers.notion.com/guides/get-started/personal-access-tokens",
+      "what": "personal access tokens"
+    },
+    {
+      "url": "https://developers.notion.com/llms-full.txt",
+      "what": "full reference, grepped for file hosts"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, fetch surface, page-contract link",
+      "bytes": 1804,
+      "sha256": "ab1b2df4cbb657d63c22cf68a415271ea4ca3e99f883b77f9470a8508e7ba280"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "version, endpoint, pagination, rate-limit, property-type, truncation, file and export facts with verdicts",
+      "bytes": 16310,
+      "sha256": "428e6605478b9e8cae92a43793d010bc1d3c7f7d614256b6c3a0b0d56e3218d3"
+    },
+    {
+      "path": "samples/retrieve-database.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/database",
+      "what": "GET /v1/databases/{id} container with two data_sources, following the database object field table",
+      "bytes": 1271,
+      "sha256": "7e134c9de2d799d54483ebfb0c6a045d32539e578893eb644ca240f57d0b807a"
+    },
+    {
+      "path": "samples/retrieve-data-source.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/property-object",
+      "what": "GET /v1/data_sources/{id} with all 24 property types, assembled from the property reference's per-type Schema examples (status groups, dual relation, rollup function, formula expression, button, place, verification)",
+      "bytes": 5418,
+      "sha256": "7c58f03b6ca211bbfc49c6eea7d860676037c851e69fa098cf16c0197ae15b9e"
+    },
+    {
+      "path": "samples/query-data-source.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/query-a-data-source",
+      "what": "query response envelope (page_or_data_source) with three pages whose values follow the page-property-values examples: a relation truncated at 25 with has_more, a Notion-hosted file on s3.us-west-2.amazonaws.com/secure.notion-static.com, partial and full users, formula and rollup results; has_more true and a next_cursor",
+      "bytes": 19398,
+      "sha256": "67f3eaf4d3fc77ff7510a39f822233ee59d1b2dce5160a9d6b67e8287920d06c"
+    },
+    {
+      "path": "samples/query-data-source-capped.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/query-a-data-source",
+      "what": "a last query page at the 10,000-result cap: has_more false with request_status incomplete / query_result_limit_reached",
+      "bytes": 5067,
+      "sha256": "483e51a6673b691746bca8c18589c6e84b170f82781c65c8102594b98ced1fce"
+    },
+    {
+      "path": "samples/error-429.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/request-limits",
+      "what": "429 body in the documented error envelope: code rate_limited, the status-codes message, additional_data.rate_limit_reason and retry_after",
+      "bytes": 244,
+      "sha256": "d8e9aa49a10c1861b5a5f4300dc3f4ff4012d574c5907062a1b3d215fe90b353"
+    },
+    {
+      "path": "samples/retrieve-data-source-clients.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/query-a-data-source",
+      "what": "GET /v1/data_sources/{id} for Clients (data source 5555…, database 4444…): the target of Projects' Client relation, with the dual relation back (synced property proj) and the Budget number the rollup sums.",
+      "bytes": 1620,
+      "sha256": "1358f69231cadc38fe901893ecf9e1e387380371f741dd404f02d921648f994c"
+    },
+    {
+      "path": "samples/retrieve-data-source-archive.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/query-a-data-source",
+      "what": "GET /v1/data_sources/{id} for Archive 2025 (3333…), the database's second data source.",
+      "bytes": 1185,
+      "sha256": "60a82cf5449c31c6e97dbae67819f275909edcb90f3aa6b98de46df2da60418d"
+    },
+    {
+      "path": "samples/query-data-source-clients.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/query-a-data-source",
+      "what": "POST /v1/data_sources/{id}/query for Clients: 27 rows whose ids are the Projects row 1 relation targets, each relating back (dual property).",
+      "bytes": 42039,
+      "sha256": "d34912a8c0b45687f67edbceda130f2dacb15b79feb9b7d449c38aeda5509f42"
+    },
+    {
+      "path": "samples/query-data-source-archive.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/query-a-data-source",
+      "what": "POST /v1/data_sources/{id}/query for Archive 2025: 5 rows with distinct created_time, served under a 2-row cap so the fetcher's created_time windowing runs end to end.",
+      "bytes": 7248,
+      "sha256": "4b04d9f14a5fa805a1bd0321755bb3dfa5243636349c8f4611d3048e7cf36a0a"
+    },
+    {
+      "path": "samples/page-property-proj-p1.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/retrieve-a-page-property",
+      "what": "GET /v1/pages/{row 1}/properties/proj: the full 27-item relation the query truncated at 25.",
+      "bytes": 4893,
+      "sha256": "666fe6e8f4319fae3145b284ba9c43b179304d82bceb321974e142b8f38e63b9"
+    },
+    {
+      "path": "samples/page-property-roll-p1.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/retrieve-a-page-property",
+      "what": "GET /v1/pages/{row 1}/properties/roll: the rollup recomputed over the full relation (sum of the 27 budgets).",
+      "bytes": 293,
+      "sha256": "e05efb843950319990a994d53c38afaf2c6f40fb8c491b934838570c4e901b80"
+    },
+    {
+      "path": "samples/page-property-calc-p1.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/retrieve-a-page-property",
+      "what": "GET /v1/pages/{row 1}/properties/calc: a formula is one property_item object, not a list.",
+      "bytes": 128,
+      "sha256": "4841825848d50d1e90046d2ba4e2b999288ede6b0f1df7a0d9d9ace96d8d4f57"
+    },
+    {
+      "path": "samples/retrieve-database.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: GET /v1/databases/{id} on sovrium-fixture-projects",
+      "what": "The database container with two data_sources (the main one and Archive). Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 920,
+      "sha256": "f4f644f0d875d87e51e624c7dec3ed4f52c9dd42bdc6581a3b502f74e62372eb"
+    },
+    {
+      "path": "samples/retrieve-data-source.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: GET /v1/data_sources/{id} (Projects)",
+      "what": "The schema: title, rich_text, number, select, multi_select, date, people, files, checkbox, url, email, phone_number, dual relation, rollup (sum), formula, unique_id, created/edited time and by. Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 3742,
+      "sha256": "8380b82cac0fe968cc4a4a0c9027cd1356d25d383ae6bd2b54b831dd2aec080f"
+    },
+    {
+      "path": "samples/retrieve-data-source-archive.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: GET /v1/data_sources/{id} (Archive, the second data source)",
+      "what": "A second data source added to the same database with its own schema. Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 1139,
+      "sha256": "d5e7d9b884579ebc7118aba6ee767e4b17af5926c0a31e1d1115af839b598d90"
+    },
+    {
+      "path": "samples/query-page-1.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: POST /v1/data_sources/{id}/query page_size 2",
+      "what": "First page: Website redesign with 30 relation links truncated to 25 plus has_more, a hosted file with expiry_time, an external file, rollup, formula, unique_id. The phone number is from the range reserved for fiction. Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 7401,
+      "sha256": "8c65183c4d62784a75971c480c084b0967302c7fc346a3d025f3d84960a0fdee"
+    },
+    {
+      "path": "samples/query-page-2.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: POST /v1/data_sources/{id}/query with start_cursor",
+      "what": "Last page, next_cursor null. Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 2637,
+      "sha256": "cbe89300613cd9a9a098c03d5c7c3f9ff354805d21950e89210dadc4faa25d3e"
+    },
+    {
+      "path": "samples/page-property-relation-p1.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: GET /v1/pages/{id}/properties/{relation id}",
+      "what": "The relation walk: all 30 items in one list page, has_more false. Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 3638,
+      "sha256": "9fb350c35eec18ecc58fa5b3cc0252c8d622786a4fd9450b7d15dd9658c060a9"
+    },
+    {
+      "path": "samples/page-property-rollup.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: GET /v1/pages/{id}/properties/{rollup id}",
+      "what": "The rollup walk: the 30 relation items plus property_item.rollup with the recomputed sum. Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 3682,
+      "sha256": "0b092ff771e98523d94100d1bb5306c897f858e2ba0773a4043f015115953b72"
+    },
+    {
+      "path": "samples/page-property-formula.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: GET /v1/pages/{id}/properties/{formula id}",
+      "what": "One property_item object, type formula. Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 151,
+      "sha256": "4730cb05ef422ac58a0f1c4ac474614bbc5107af6212784dc10b1a365eddb368"
+    },
+    {
+      "path": "samples/page-property-title.real.json",
+      "origin": "captured",
+      "source": "Notion free workspace, sandbox page sovrium-fixture-notion, internal connection sovrium-fixture (read, insert, update), Notion-Version 2025-09-03, captured 2026-10-20: GET /v1/pages/{id}/properties/{title id}",
+      "what": "The title walk: a list of rich-text property items. Scrubbed: the workspace id in file URLs, the signed S3 query string (?SCRUBBED) and the one bot user id (00000000-0000-4000-8000-0000000000NN).",
+      "bytes": 501,
+      "sha256": "ed91d819b03b7a9b69c1523639a1254a3aa0dfe2111ff0d73d4b51e28fb1bdb1"
+    }
+  ],
+  "verified": [
+    "a1-a9 Notion-Version required, databases as containers, data source and query endpoints, bearer auth, row parent shape, latest version 2026-03-11",
+    "b1-b7 page_size max 100, cursor in the body, envelope, 10,000 results per query with request_status, created_time windows",
+    "c1-c5 180 or 600 req/min per connection, workspace limit, 429 rate_limited with Retry-After and additional_data.retry_after, error envelope",
+    "d1-d9 24 property types, formula expression, rollup function list, relation, status groups, button not exposed",
+    "e1-e4 25-reference truncation, page-property endpoint and envelope, formula and rollup value shapes",
+    "f1-f3 f5-f6 one-hour file URLs, external files never expire, example host, user object",
+    "g1-g2 g4 Markdown & CSV export exists, one view per database, usable at CSV fidelity",
+    "Live file host and expiry",
+    "Relation truncation at 25 in queries, full walk through page properties",
+    "Rollup and formula property walks"
+  ],
+  "unverified": [
+    "g3 whether the export CSV carries property types"
+  ],
+  "disproved": [],
+  "repull": "curl -sL each reference page as <url>.md (and https://developers.notion.com/llms-full.txt), compare them with facts.md; with the sandbox token capture GET /v1/databases/{id}, GET /v1/data_sources/{id}, two POST /v1/data_sources/{id}/query pages (page_size 2), one GET /v1/pages/{id}/properties/{relationId} walk and a forced 429, replacing the synthetic samples; then restamp bytes and sha256.",
+  "fake": {
+    "realBaseUrl": "https://api.notion.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "requiredHeaders": {
+      "Notion-Version": "2025-09-03"
+    },
+    "attachmentUrlPattern": "^https://(s3\\.us-west-2\\.amazonaws\\.com/secure\\.notion-static\\.com/|prod-files-secure\\.s3\\.us-west-2\\.amazonaws\\.com/|example\\.com/[^/?#]+\\.[a-z0-9]+$)",
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": true,
+      "body": {
+        "object": "error",
+        "status": 429,
+        "code": "rate_limited",
+        "message": "You have been rate limited. Please try again later.",
+        "additional_data": {
+          "rate_limit_reason": "public_api_request_rate_limit",
+          "retry_after": "30"
+        }
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v1/databases/{databaseId}",
+        "sample": "samples/retrieve-database.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/data_sources/{dataSourceId}",
+        "sample": "samples/retrieve-data-source.synthetic.json"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/data_sources/{dataSourceId}/query",
+        "sample": "samples/query-data-source.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "body",
+          "itemsKey": "results",
+          "sizeParam": "page_size",
+          "cursorParam": "start_cursor",
+          "nextKey": "next_cursor",
+          "doneValue": "null",
+          "hasMoreKey": "has_more"
+        },
+        "behaviour": {
+          "kind": "notion-created-time-window",
+          "limit": 10000
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/pages/{pageId}/properties/{propertyId}",
+        "sample": "samples/page-property-relation-p1.real.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "results",
+          "sizeParam": "page_size",
+          "cursorParam": "start_cursor",
+          "nextKey": "next_cursor",
+          "doneValue": "null",
+          "hasMoreKey": "has_more"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/data_sources/22222222-2222-4222-8222-222222222222",
+        "sample": "samples/retrieve-data-source.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/data_sources/33333333-3333-4333-8333-333333333333",
+        "sample": "samples/retrieve-data-source-archive.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/data_sources/55555555-5555-4555-8555-555555555555",
+        "sample": "samples/retrieve-data-source-clients.synthetic.json"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/data_sources/22222222-2222-4222-8222-222222222222/query",
+        "sample": "samples/query-data-source.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "body",
+          "itemsKey": "results",
+          "sizeParam": "page_size",
+          "cursorParam": "start_cursor",
+          "nextKey": "next_cursor",
+          "doneValue": "null",
+          "hasMoreKey": "has_more"
+        },
+        "behaviour": {
+          "kind": "notion-created-time-window",
+          "limit": 10000
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/data_sources/55555555-5555-4555-8555-555555555555/query",
+        "sample": "samples/query-data-source-clients.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "body",
+          "itemsKey": "results",
+          "sizeParam": "page_size",
+          "cursorParam": "start_cursor",
+          "nextKey": "next_cursor",
+          "doneValue": "null",
+          "hasMoreKey": "has_more"
+        },
+        "behaviour": {
+          "kind": "notion-created-time-window",
+          "limit": 10000
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/data_sources/33333333-3333-4333-8333-333333333333/query",
+        "sample": "samples/query-data-source-archive.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "body",
+          "itemsKey": "results",
+          "sizeParam": "page_size",
+          "cursorParam": "start_cursor",
+          "nextKey": "next_cursor",
+          "doneValue": "null",
+          "hasMoreKey": "has_more"
+        },
+        "behaviour": {
+          "kind": "notion-created-time-window",
+          "limit": 2
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/pages/61616161-0000-4000-8000-000000000001/properties/proj",
+        "sample": "samples/page-property-proj-p1.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "results",
+          "sizeParam": "page_size",
+          "cursorParam": "start_cursor",
+          "nextKey": "next_cursor",
+          "doneValue": "null",
+          "hasMoreKey": "has_more"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/pages/61616161-0000-4000-8000-000000000001/properties/roll",
+        "sample": "samples/page-property-roll-p1.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "results",
+          "sizeParam": "page_size",
+          "cursorParam": "start_cursor",
+          "nextKey": "next_cursor",
+          "doneValue": "null",
+          "hasMoreKey": "has_more"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/pages/61616161-0000-4000-8000-000000000001/properties/calc",
+        "sample": "samples/page-property-calc-p1.synthetic.json"
+      }
+    ]
+  }
+}

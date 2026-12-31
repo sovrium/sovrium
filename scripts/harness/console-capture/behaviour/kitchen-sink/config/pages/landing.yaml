@@ -1,0 +1,26 @@
+# The public home page: no account needed. It carries the contact form, so a
+# visitor's message becomes a submission, and links to every kit page.
+name: landing
+path: /
+meta:
+  title: $t:site.name
+  description: $t:landing.lead
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-3xl flex-col gap-6 px-5 py-12
+    children:
+      - type: text
+        element: h1
+        props:
+          className: text-3xl font-semibold tracking-tight
+        content: $t:landing.title
+      - type: text
+        element: p
+        props:
+          className: text-muted-foreground
+        content: $t:landing.lead
+      - type: language-switcher
+      - component: kit-index
+      - type: form
+        formRef: contact

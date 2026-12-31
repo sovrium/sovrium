@@ -1,0 +1,5 @@
+ID,Start time,Completion time,Email,Name,Your full name,Which track?,Which workshops interest you?,How would you rate last year's event?,Preferred date,How many guests?,Anything else?
+1,10/15/26 8:28:41,10/15/26 8:30:02,ada@example.com,Ada Example,Ada Example,Beginner,Design;Growth;,4,11/5/2026,2,"See you there, thanks!"
+2,10/16/26 14:01:09,10/16/26 14:05:40,bob@example.com,Bob Sample,Bob Sample,Advanced,Engineering;,5,11/6/2026,0,
+3,10/18/26 19:42:55,10/18/26 19:44:01,anonymous,,Chloe Demo,Just browsing,,3,,1,"Line one
+line two"

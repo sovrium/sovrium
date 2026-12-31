@@ -1,0 +1,319 @@
+# The front door. What the studio does, three featured case studies, the
+# latest posts, and one invitation to get in touch. Each section past the
+# hero reads a table, so publishing a post or ticking Featured on a case
+# study changes this page with no edit here.
+name: home
+path: /
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  analytics:
+    $ref: ./_site-analytics.yaml
+  title: '$t:home.meta.title'
+  description: '$t:home.meta.description'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - component: hero-split-image
+      # The featured case studies: the three the team ticked, newest first.
+      # A card opens the case study's own page.
+      - type: container
+        element: section
+        props:
+          aria-label: '$t:home.work'
+          className: flex w-full flex-col gap-6 px-5 py-14 sm:px-8 lg:px-16
+        children:
+          - type: container
+            props:
+              className: flex flex-wrap items-end justify-between gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-3xl font-semibold tracking-tight text-foreground sm:text-4xl
+                content: '$t:home.work'
+              - type: link
+                props:
+                  href: /work
+                  className: text-sm font-medium text-primary no-underline hover:underline
+                content: '$t:work.all'
+          # The English list. Hidden on the French pages, which list only what is
+          # translated.
+          - type: container
+            i18n:
+              fr: { hidden: true }
+            children:
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-6 !p-0'
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent !ring-0
+                    cover: rounded-lg border border-border bg-muted
+                    body: '!gap-1 !p-0 mt-3'
+                dataSource:
+                  table: case_studies
+                  filter:
+                    - field: featured
+                      operator: eq
+                      value: true
+                  sort:
+                    - field: year
+                      direction: desc
+                  limit: 3
+                gridColumns: { mobile: 1, md: 3 }
+                emptyMessage: '$t:home.work.empty'
+                galleryCard:
+                  coverImage: $record.cover
+                  aspectRatio: '4:3'
+                  onClick:
+                    type: navigate
+                    path: '$t:card.workHref'
+                  children:
+                    - type: text
+                      element: span
+                      props:
+                        className: text-xs font-medium uppercase tracking-wider text-muted-foreground
+                      content: '$t:card.workIndustry'
+                    - type: text
+                      element: h3
+                      props:
+                        className: text-lg font-semibold text-foreground group-hover:text-primary
+                      content: $record.client
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: $record.result
+                    # French only (hidden in English): a plain link to the English page,
+                    # named for what it opens.
+                    - type: link
+                      i18n:
+                        en: { hidden: true }
+                      props:
+                        href: '$t:card.workHref'
+                        className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                      content: '$t:card.workEnglish'
+          # The French list: only the items whose French version is written (ticked
+          # "Shown in French"), and a plain way to everything, in English.
+          - type: container
+            i18n:
+              en: { hidden: true }
+            props:
+              className: flex flex-col gap-6
+            children:
+              - type: link
+                props:
+                  href: /en/work
+                  className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: '$t:fr.work.all'
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-6 !p-0'
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent !ring-0
+                    cover: rounded-lg border border-border bg-muted
+                    body: '!gap-1 !p-0 mt-3'
+                dataSource:
+                  table: case_studies
+                  filter:
+                    - field: in_french
+                      operator: eq
+                      value: true
+                    - field: result_fr
+                      operator: isNotEmpty
+                    - field: summary_fr
+                      operator: isNotEmpty
+                    - field: featured
+                      operator: eq
+                      value: true
+                  sort:
+                    - field: year
+                      direction: desc
+                  limit: 3
+                gridColumns: { mobile: 1, md: 3 }
+                emptyMessage: '$t:fr.work.empty'
+                galleryCard:
+                  coverImage: $record.cover
+                  aspectRatio: '4:3'
+                  onClick:
+                    type: navigate
+                    path: '$t:card.workHref'
+                  children:
+                    - type: text
+                      element: span
+                      props:
+                        className: text-xs font-medium uppercase tracking-wider text-muted-foreground
+                      content: '$t:card.workIndustry'
+                    - type: text
+                      element: h3
+                      props:
+                        className: text-lg font-semibold text-foreground group-hover:text-primary
+                      content: $record.client
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: $record.result_fr
+                    # French only (hidden in English): a plain link to the English page,
+                    # named for what it opens.
+                    - type: link
+                      i18n:
+                        en: { hidden: true }
+                      props:
+                        href: '$t:card.workHref'
+                        className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                      content: '$t:card.workEnglish'
+      # The three newest posts. In French each card carries the post's French
+      # title and summary and says the post itself is in English.
+      - type: container
+        element: section
+        props:
+          aria-label: '$t:blogCards.headline'
+          className: flex w-full flex-col gap-6 px-5 py-14 sm:px-8 lg:px-16
+        children:
+          - type: container
+            props:
+              className: flex flex-wrap items-end justify-between gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-3xl font-semibold tracking-tight text-foreground sm:text-4xl
+                content: '$t:blogCards.headline'
+              - type: link
+                props:
+                  href: /blog
+                  className: text-sm font-medium text-primary no-underline hover:underline
+                content: '$t:blogCards.all'
+          # The English list. Hidden on the French pages, which list only what is
+          # translated.
+          - type: container
+            i18n:
+              fr: { hidden: true }
+            children:
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-6 !p-0'
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent !ring-0
+                    cover: rounded-lg border border-border bg-muted
+                    body: '!gap-1 !p-0 mt-3'
+                dataSource:
+                  table: posts
+                  filter:
+                    - field: status
+                      operator: eq
+                      value: Published
+                  sort:
+                    - field: published_at
+                      direction: desc
+                  limit: 3
+                gridColumns: { mobile: 1, md: 3 }
+                emptyMessage: '$t:blogCards.empty'
+                galleryCard:
+                  coverImage: $record.cover
+                  aspectRatio: '16:9'
+                  onClick:
+                    type: navigate
+                    path: '$t:card.postHref'
+                  children:
+                    - type: text
+                      element: h3
+                      props:
+                        className: text-lg font-semibold text-foreground group-hover:text-primary
+                      content: '$t:card.postTitle'
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: $record.summary
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: '$t:card.postByline'
+                    # French only (hidden in English): a plain link to the English page,
+                    # named for what it opens.
+                    - type: link
+                      i18n:
+                        en: { hidden: true }
+                      props:
+                        href: '$t:card.postHref'
+                        className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                      content: '$t:card.postEnglish'
+          # The French list: only the items whose French version is written (ticked
+          # "Shown in French"), and a plain way to everything, in English.
+          - type: container
+            i18n:
+              en: { hidden: true }
+            props:
+              className: flex flex-col gap-6
+            children:
+              - type: link
+                props:
+                  href: /en/blog
+                  className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: '$t:fr.blog.all'
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-6 !p-0'
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent !ring-0
+                    cover: rounded-lg border border-border bg-muted
+                    body: '!gap-1 !p-0 mt-3'
+                dataSource:
+                  table: posts
+                  filter:
+                    - field: in_french
+                      operator: eq
+                      value: true
+                    - field: summary_fr
+                      operator: isNotEmpty
+                    - field: title_fr
+                      operator: isNotEmpty
+                    - field: status
+                      operator: eq
+                      value: Published
+                  sort:
+                    - field: published_at
+                      direction: desc
+                  limit: 3
+                gridColumns: { mobile: 1, md: 3 }
+                emptyMessage: '$t:fr.blog.empty'
+                galleryCard:
+                  coverImage: $record.cover
+                  aspectRatio: '16:9'
+                  onClick:
+                    type: navigate
+                    path: '$t:card.postHref'
+                  children:
+                    - type: text
+                      element: h3
+                      props:
+                        className: text-lg font-semibold text-foreground group-hover:text-primary
+                      content: '$t:card.postTitle'
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: $record.summary_fr
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: '$t:card.postByline'
+                    # French only (hidden in English): a plain link to the English page,
+                    # named for what it opens.
+                    - type: link
+                      i18n:
+                        en: { hidden: true }
+                      props:
+                        href: '$t:card.postHref'
+                        className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                      content: '$t:card.postEnglish'
+      - component: cta-banner
+      - $ref: ./_site-footer.yaml

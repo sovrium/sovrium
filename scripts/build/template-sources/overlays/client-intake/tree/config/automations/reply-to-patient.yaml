@@ -1,0 +1,30 @@
+# The Reply by email button of an intake's drawer: a short, fixed reply to the
+# patient that the intake is read and the clinic will call to book. It repeats
+# nothing she wrote. Pressed by the admin or a practitioner; the button says
+# whether the mail went.
+name: reply-to-patient
+label: Reply to the patient
+description: Email the patient that her intake is read and the clinic will call to book.
+enabled: true
+trigger:
+  type: manual
+  requiredRole: member
+actions:
+  - name: intake
+    type: record
+    operator: read
+    props:
+      table: patient_intake_responses
+      id: '{{trigger.data.input.recordId}}'
+  - name: reply
+    type: email
+    operator: send
+    props:
+      from: 'Brightwell Clinic <intake@brightwell.example>'
+      to: '{{steps.intake.record.email}}'
+      subject: Your intake at Brightwell Clinic
+      body: |
+        <p>Hello,</p>
+        <p>We have read your intake. Someone from the clinic will call you at the number you gave
+        to book your first visit. Reply to this email if a time suits you better.</p>
+        <p>Brightwell Clinic</p>

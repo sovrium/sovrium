@@ -1,0 +1,21 @@
+# Line endings: none rewritten, anywhere, on any checkout.
+#
+# Several build and gate steps compare committed bytes with bytes rendered from
+# other committed files, or hash committed files into a recorded fingerprint —
+# `generate-embedded-licenses.ts --check` and `generate-embedded-changelog.ts
+# --check` inside `build:binary`, the desktop notices' input hashes, the
+# generated-asset drift checks. Git rewrites LF to CRLF on checkout wherever
+# `core.autocrlf` is on (the GitHub `windows-latest` default), and v0.32.0's
+# Windows binary build failed on exactly that, on bytes nobody changed.
+#
+# `-text`, not `text=auto eol=lf`, and the difference is the whole choice:
+#   - `-text` turns conversion OFF, so a checkout is byte-identical to the
+#     committed blob on every OS, and nothing is renormalised. An upstream font
+#     license is stored CRLF on purpose; a `text` rule would show it as modified
+#     in every checkout until someone rewrote it, and rewrite a license text.
+# A nested `.gitattributes` would override it for the attributes it names.
+#
+# The checks fold CRLF themselves too (`scripts/lib/line-endings.ts`), for bytes
+# that reach disk without a git checkout. Verify rather than assume:
+#   git check-attr text -- licenses/MPL-2.0-lightningcss.txt   # -> text: unset
+* -text

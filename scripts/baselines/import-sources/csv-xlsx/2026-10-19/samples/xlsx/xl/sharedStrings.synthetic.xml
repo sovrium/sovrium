@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="10" uniqueCount="9">
+  <si><t>Name</t></si>
+  <si><t>Signed up</t></si>
+  <si><t>Plan</t></si>
+  <si><t>Active</t></si>
+  <si><t>MRR</t></si>
+  <si><t>ARR</t></si>
+  <si><t>Ada Example</t></si>
+  <si><t>Pro</t></si>
+  <si><r><rPr><b/></rPr><t>Grace</t></r><r><t xml:space="preserve"> Example</t></r></si>
+</sst>

@@ -1,0 +1,67 @@
+# The farms and workshops Tables Base App sells to.
+records:
+  - key: halden
+    fields:
+      name: 'Halden Farm'
+      industry: 'Dairy'
+      status: 'Prospect'
+      city: 'Ballyfane'
+      phone: '+353 20 910 1037'
+      email: 'office@halden.example'
+      website: 'https://halden.example'
+      size: '1-9'
+      owner: '@user:nora.quill@tables-base-app.example'
+  - key: dunmore
+    fields:
+      name: 'Dunmore Joinery'
+      industry: 'Joinery'
+      status: 'Customer'
+      city: 'Rathmoy'
+      phone: '+353 20 910 1185'
+      email: 'office@dunmore.example'
+      size: '1-9'
+      owner: '@user:tom.marsh@tables-base-app.example'
+  - key: northgate
+    fields:
+      name: 'Northgate Garage'
+      industry: 'Garage'
+      status: 'Prospect'
+      city: 'Dunlace'
+      phone: '+353 20 910 1555'
+      email: 'office@northgate.example'
+      website: 'https://northgate.example'
+      size: '1-9'
+      owner: '@user:lena.duval@tables-base-app.example'
+  - key: quarry
+    fields:
+      name: 'Quarry Lane Workshops'
+      industry: 'Workshops'
+      status: 'Prospect'
+      city: 'Tullen'
+      phone: '+353 20 910 1666'
+      email: 'office@quarry.example'
+      website: 'https://quarry.example'
+      size: '10-19'
+      owner: '@user:lena.duval@tables-base-app.example'
+  - key: tarn
+    fields:
+      name: 'Tarn Valley Poultry'
+      industry: 'Poultry'
+      status: 'Prospect'
+      city: 'Dunlace'
+      phone: '+353 20 910 1777'
+      email: 'office@tarn.example'
+      website: 'https://tarn.example'
+      size: '1-9'
+      owner: '@user:lena.duval@tables-base-app.example'
+  - key: upland
+    fields:
+      name: 'Upland Wool'
+      industry: 'Sheep'
+      status: 'Prospect'
+      city: 'Kilbray'
+      phone: '+353 20 910 1814'
+      email: 'office@upland.example'
+      website: 'https://upland.example'
+      size: '10-19'
+      owner: '@user:nora.quill@tables-base-app.example'

@@ -1,0 +1,21 @@
+# What is still to do with a person, at a company or on a deal: the page that
+# places it says which.
+name: next-steps
+type: container
+element: section
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+props:
+  aria-labelledby: next-steps-title
+  className: flex min-w-0 flex-col gap-1
+children:
+  - type: text
+    element: h2
+    props: { id: next-steps-title, className: text-base font-semibold text-foreground }
+    content: '$t:section.next'
+  - component: task-list
+    vars:
+      id: next-steps
+      rows: $rows
+      empty: '$t:next.empty'

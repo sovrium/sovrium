@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dc0195c2-de72-4c6e-875c-85082176139b",
+  "prevIds": [
+    "dacecb8a-81d6-4261-99e1-345a25ba2496"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "started_as_guest"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.started_as_guest",
+        "n|col|system.automation_runs.started_as_guest",
+        "e|col|system.automation_runs.started_as_guest"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "started_as_guest",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "55bc4f49-76c7-4a43-99d1-f2b875ea1b47",
+  "prevIds": [
+    "ac08acfd-69da-4c59-9ccb-cee42455ff7a"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "connection_app_tokens",
+        "token_fields"
+      ],
+      "writes": [
+        "s|col|system.connection_app_tokens.token_fields",
+        "n|col|system.connection_app_tokens.token_fields",
+        "e|col|system.connection_app_tokens.token_fields"
+      ],
+      "reads": [
+        "n|tbl|system.connection_app_tokens",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "connection_app_tokens",
+        "grant_fingerprint"
+      ],
+      "writes": [
+        "s|col|system.connection_app_tokens.grant_fingerprint",
+        "n|col|system.connection_app_tokens.grant_fingerprint",
+        "e|col|system.connection_app_tokens.grant_fingerprint"
+      ],
+      "reads": [
+        "n|tbl|system.connection_app_tokens",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "connection_tokens",
+        "token_fields"
+      ],
+      "writes": [
+        "s|col|system.connection_tokens.token_fields",
+        "n|col|system.connection_tokens.token_fields",
+        "e|col|system.connection_tokens.token_fields"
+      ],
+      "reads": [
+        "n|tbl|system.connection_tokens",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "token_fields",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "grant_fingerprint",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_tokens",
+        "name": "token_fields",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

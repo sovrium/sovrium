@@ -1,0 +1,13 @@
+# The two people of the demo team, created as sign-in accounts before the rest.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD` from the
+# environment, so a password never lands in a file you might commit.
+users:
+  # Runs the workshop, and looks after the accounts.
+  - email: nell.ashdown@tables-base-app.example
+    name: Nell Ashdown
+    role: admin
+  # Writes to companies two mornings a week.
+  - email: tomas.reyl@tables-base-app.example
+    name: Tomas Reyl
+    role: member

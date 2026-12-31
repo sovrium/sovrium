@@ -1,0 +1,9 @@
+Client,Contact,Email,Téléphone,Ville,Mission,Honoraires annuels (€),Début,Statut
+Boulangerie Morel,Sophie Morel,sophie@boulangerie-morel.example,04 65 71 16 90,Lyon,Comptabilité et paie,4800,2021-09-01,Actif
+Garage Fabre & Fils,Thierry Fabre,contact@garage-fabre.example,04 65 71 58 07,Villeurbanne,Bilan annuel,2600,2019-01-15,Actif
+Atelier Lune,Camille Dubois,camille@atelier-lune.example,06 39 98 77 31,Lyon,Création d'entreprise,1200,2024-03-04,Actif
+Pharmacie des Trois Hiboux,Hélène Garnier,h.garnier@pharmacie-trois-hiboux.example,04 65 71 66 12,Lyon,Comptabilité et TVA,6400,2018-06-01,Actif
+Le Comptoir Gourmand,Julien Petit,julien@comptoir-gourmand.example,04 65 71 20 98,Caluire-et-Cuire,Paie,3100,2022-11-07,En pause
+Menuiserie Arnaud,Lucas Arnaud,lucas.arnaud@menuiserie-arnaud.example,06 39 98 03 56,Vénissieux,Bilan annuel,2200,2020-02-17,Actif
+Cabinet Leroy Architectes,Claire Leroy,claire@leroy-architectes.example,04 65 71 12 44,Lyon,Comptabilité et paie,5600,2017-10-02,Actif
+Fleurs de Saison,Inès Bertrand,ines@fleurs-de-saison.example,06 39 98 42 10,Écully,Création d'entreprise,950,2025-01-13,Prospect

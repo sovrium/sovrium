@@ -1,0 +1,6 @@
+- group:
+  - heading "text" [level=2]
+  - group:
+    - heading "The quick brown fox jumps over the lazy dog" [level=2]
+    - paragraph: Paragraph text rendered through the v1 typography scale — Geist body with theme-aware foreground tokens.
+    - text: inline span Email *

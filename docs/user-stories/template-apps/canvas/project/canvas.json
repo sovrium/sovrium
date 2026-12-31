@@ -1,0 +1,84 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "at": "2026-09-24T15:10:58Z",
+  "v": 1
+ },
+ "title": "Sovrium Templates",
+ "launch": {
+  "view": "canvas",
+  "page": "overview"
+ },
+ "pages": [
+  {
+   "id": "overview",
+   "name": "Overview"
+  },
+  {
+   "id": "hello-world",
+   "name": "Hello World"
+  }
+ ],
+ "boards": {
+  "hello-world/HelloWorldDesignSystem.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1736,
+   "h": 4958,
+   "title": "Hello World · DesignSystem",
+   "page": "hello-world"
+  },
+  "hello-world/HelloWorldHome.dc.html": {
+   "x": 1816,
+   "y": 0,
+   "w": 1376,
+   "h": 2179,
+   "title": "Hello World · Home · 1280",
+   "page": "hello-world"
+  },
+  "hello-world/HelloWorldHomeMobile.dc.html": {
+   "x": 3272,
+   "y": 0,
+   "w": 640,
+   "h": 1144,
+   "title": "Hello World · Home · 390",
+   "page": "hello-world"
+  },
+  "hello-world/HelloWorldHomeDark.dc.html": {
+   "x": 3992,
+   "y": 0,
+   "w": 1376,
+   "h": 1000,
+   "title": "Hello World · Home · dark",
+   "page": "hello-world"
+  },
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 3000,
+   "h": 487,
+   "title": "Overview",
+   "page": "overview"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "hello-world/HelloWorldDesignSystem.dc.html",
+  "hello-world/HelloWorldHome.dc.html",
+  "hello-world/HelloWorldHomeMobile.dc.html",
+  "hello-world/HelloWorldHomeDark.dc.html"
+ ],
+ "notes": {
+  "t-hello-world": {
+   "x": 0,
+   "y": -300,
+   "text": "Hello World",
+   "kind": "title1",
+   "maxW": 5824,
+   "page": "hello-world",
+   "w": 240
+  }
+ },
+ "designSystems": [],
+ "attachments": {}
+}

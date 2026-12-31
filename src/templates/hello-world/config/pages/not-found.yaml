@@ -1,0 +1,53 @@
+# Any address that answers nothing renders this page, with a 404 status.
+name: not-found
+path: /404
+meta:
+  title: Nothing here yet
+  description: No page answers this address yet.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center p-10 max-md:items-start max-md:px-[18px] max-md:py-6
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-[600px] flex-col gap-[18px]
+        children:
+          - type: text
+            element: p
+            props:
+              className: font-mono text-[12.5px] font-medium text-muted-foreground
+            content: '404'
+          - type: text
+            element: h1
+            props:
+              className: text-[40px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground max-md:text-[30px]
+            # `$app.path` is the address the visitor asked for, printed as text.
+            content: Nothing at $app.path yet.
+          - type: text
+            element: p
+            props:
+              format: markdown
+            classes:
+              parts:
+                paragraph: '!text-muted-foreground text-[17px] leading-[1.6]'
+                inlineCode: font-mono text-[1em]
+            content: Add a page in `config/pages/` with its `path:` set to this address and list it in `app.yaml`, or go back to the start.
+          - type: container
+            props:
+              className: flex
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-[14px] font-medium text-foreground hover:bg-muted
+                children:
+                  - type: icon
+                    props:
+                      name: house
+                      size: 14
+                  - type: text
+                    element: span
+                    content: Back to the start

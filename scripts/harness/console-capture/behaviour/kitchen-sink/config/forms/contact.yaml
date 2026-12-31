@@ -1,0 +1,38 @@
+# The public contact form, on the landing page. It needs no account, takes a
+# file, and writes to no table: each message is kept as a submission, which
+# is what the console's Submissions inbox lists, and a form-triggered
+# automation (config/automations/contact-received.yaml) logs it.
+id: 1
+name: contact
+title: $t:form.contact.title
+description: $t:form.contact.description
+path: /contact
+access:
+  require: all
+submitTo:
+  storeSubmission: true
+display:
+  submitLabel: $t:form.contact.submit
+onSuccess:
+  type: message
+  message: Thank you. We read every message.
+fields:
+  - kind: standalone
+    name: name
+    inputType: short-text
+    label: Your name
+    required: true
+  - kind: standalone
+    name: email
+    inputType: email
+    label: Email
+    required: true
+  - kind: standalone
+    name: message
+    inputType: long-text
+    label: Message
+    required: true
+  - kind: standalone
+    name: attachment
+    inputType: attachment
+    label: A file, if it helps

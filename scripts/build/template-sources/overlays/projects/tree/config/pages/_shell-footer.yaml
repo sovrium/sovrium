@@ -1,0 +1,36 @@
+# The foot of the sidebar, on every width (a phone gets it at the foot of the
+# menu drawer): your Account page, and Sign out.
+type: container
+props:
+  className: flex flex-col gap-0.5 border-t border-border pt-2
+children:
+  - type: link
+    props:
+      href: /account
+      className: flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+    children:
+      - type: icon
+        props:
+          name: user-round
+          size: 14
+      - type: text
+        element: span
+        content: Account
+  - type: button
+    variant: ghost
+    props:
+      type: button
+      className: h-8 w-full justify-start gap-2 px-2 text-sm font-normal text-muted-foreground
+    children:
+      - type: icon
+        props:
+          name: log-out
+          size: 14
+      - type: text
+        element: span
+        content: Sign out
+    action:
+      type: auth
+      method: logout
+      onSuccess:
+        navigate: /sign-in

@@ -1,0 +1,19 @@
+# “Make final”, for the owner. This only asks for the number: the next automation
+# gives it (number-invoice.yaml), one invoice at a time. Pressing again on an
+# invoice left waiting asks again.
+name: make-final
+label: Make an invoice final
+description: Ask for the next number for an invoice that has nothing missing.
+enabled: true
+trigger:
+  type: manual
+  label: Make an invoice final
+  requiredRole: admin
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: invoices
+      id: '{{trigger.input.recordId}}'
+      data: { status: finalising, requested_at: '{{now}}' }

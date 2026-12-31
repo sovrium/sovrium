@@ -1,0 +1,85 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A place to prepare posts: ideas, posts with a version for each network, the
+# weeks ahead, what is due today, and the figures you type afterwards. The app is
+# connected to no network and never publishes: you publish by hand, on each
+# network, and say here that it is out.
+name: marrowfern
+displayName: Marrowfern
+version: 1.0.0
+description: >-
+  Prepare the posts of a small business: ideas, one version for each network, the
+  weeks ahead, and what to publish by hand today.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Two languages, every word of both in one file.
+languages:
+  $ref: ./config/languages.yaml
+
+tables:
+  - $ref: ./config/tables/networks.yaml
+  - $ref: ./config/tables/campaigns.yaml
+  - $ref: ./config/tables/agreements.yaml
+  - $ref: ./config/tables/posts.yaml
+  - $ref: ./config/tables/versions.yaml
+
+assets:
+  $ref: ./config/assets.yaml
+
+# Automations run on the server, with their history kept in your own database.
+# None of them speaks to a network, and only the reminder leaves the app: an
+# email to whoever publishes.
+automations:
+  - $ref: ./config/automations/post-arrives.yaml
+  - $ref: ./config/automations/versions-follow.yaml
+  - $ref: ./config/automations/prepare-versions.yaml
+  - $ref: ./config/automations/five-answered.yaml
+  - $ref: ./config/automations/none-of-these.yaml
+  - $ref: ./config/automations/post-hold.yaml
+  - $ref: ./config/automations/post-cancel.yaml
+  - $ref: ./config/automations/post-again.yaml
+  - $ref: ./config/automations/version-out.yaml
+  - $ref: ./config/automations/version-not-out.yaml
+  - $ref: ./config/automations/version-skip.yaml
+  - $ref: ./config/automations/post-closes.yaml
+  - $ref: ./config/automations/evening-reminder.yaml
+  - $ref: ./config/automations/nightly-reset.yaml
+
+forms:
+  - $ref: ./config/forms/new-idea.yaml
+  - $ref: ./config/forms/new-post.yaml
+  - $ref: ./config/forms/new-network.yaml
+  - $ref: ./config/forms/new-agreement.yaml
+  - $ref: ./config/forms/new-campaign.yaml
+
+pages:
+  - $ref: ./config/pages/to-publish.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/publish.yaml
+  - $ref: ./config/pages/ideas.yaml
+  - $ref: ./config/pages/posts.yaml
+  - $ref: ./config/pages/new-post.yaml
+  - $ref: ./config/pages/post.yaml
+  - $ref: ./config/pages/calendar.yaml
+  - $ref: ./config/pages/results.yaml
+  - $ref: ./config/pages/agreements.yaml
+  - $ref: ./config/pages/agreement.yaml
+  - $ref: ./config/pages/networks.yaml
+  - $ref: ./config/pages/campaigns.yaml
+
+# No "Made with" mark in the corner.
+badge: false
+
+# The parts several pages share, each written once.
+components:
+  - $ref: ./config/components/shell.yaml
+  - $ref: ./config/components/by-hand.yaml
+  - $ref: ./config/components/first-steps.yaml
+  - $ref: ./config/components/due-list.yaml
+  - $ref: ./config/components/what-is-missing.yaml

@@ -1,0 +1,160 @@
+# One action of every family the engine runs, in one automation an operator
+# starts by hand. It is here so the Automations tab and a run's step list show
+# every family's name; the capture run never starts it, and several steps need
+# outside services (an AI provider, SMTP, a browser, a fleet) that a capture
+# host does not have.
+#
+# Two families cannot share an app. An `instance` step makes the app refuse
+# to boot unless SOVRIUM_HOST_ACTIONS=1 is set, and with that variable set
+# the app refuses any `code` step: a script could reach the host's process
+# supervisor through it. This app keeps `instance` and leaves `code` out, so
+# it boots with SOVRIUM_HOST_ACTIONS=1 (see README.md).
+name: action-families
+label: Every action family
+description: One step of each action family. Started by hand only.
+trigger:
+  type: manual
+  label: Run every family
+  requiredRole: admin
+actions:
+  - name: makePdf
+    type: document
+    operator: generatePdf
+    props:
+      template:
+        asset: templates/invoice.html
+      output:
+        filename: invoice.pdf
+      data:
+        title: Sample
+        quantity: 2
+        price: 10
+  - name: readPdf
+    type: pdf
+    operator: inspect
+    props:
+      file: '{{steps.makePdf.file}}'
+  - name: openPage
+    type: browser
+    operator: run
+    props:
+      allowedHosts:
+        - example.com
+      steps:
+        - do: goto
+          url: https://example.com/
+  - name: checkConfig
+    type: sovrium
+    operator: validateConfig
+    props:
+      config: '{"name":"tiny"}'
+  - name: health
+    type: instance
+    operator: status
+    props:
+      slug: kitchen-sink
+  - name: ask
+    type: ai
+    operator: agent
+    props:
+      agent: specimen-helper
+      task: Summarise the three newest specimens.
+  - name: approve
+    type: approval
+    operator: request
+    props:
+      message: Send the digest?
+      approvers: all-admins
+  - name: group
+    type: auth
+    operator: addToGroup
+    props:
+      userId: '{{trigger.userId}}'
+      group: ops
+  - name: sum
+    type: automation
+    operator: call
+    props:
+      name: sum-children
+      inputData:
+        amounts:
+          - amount: 1
+          - amount: 2
+  - name: wait
+    type: delay
+    operator: wait
+    props:
+      duration: 1s
+  - name: mail
+    type: email
+    operator: send
+    props:
+      to: admin@ks.local
+      subject: Every family ran
+      template:
+        asset: templates/welcome.html
+      data:
+        name: Ada
+  - name: export
+    type: file
+    operator: generateCsv
+    props:
+      data: '{{steps.sum.result}}'
+      filename: orders.csv
+  - name: onlyWhenSet
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: and
+        conditions:
+          - field: '{{now}}'
+            operator: isNotEmpty
+  - name: shortLink
+    type: link
+    operator: create
+    props:
+      slug: family-run
+      destination: https://example.com/family-run
+  - name: lookUp
+    type: connection
+    operator: call
+    props:
+      connection: crm-mock
+      operation: list-contacts
+  - name: each
+    type: loop
+    operator: each
+    props:
+      items: '{{steps.sum.result}}'
+      actions:
+        - name: remember
+          type: state
+          operator: set
+          props:
+            key: loop-item
+            value: '{{item}}'
+  - name: fork
+    type: path
+    operator: branch
+    props:
+      paths:
+        - name: empty
+          condition:
+            conditions:
+              - field: '{{steps.export.key}}'
+                operator: isEmpty
+          actions:
+            - name: stopHere
+              type: flow
+              operator: stop
+              props:
+                status: success
+                message: Nothing exported.
+        - name: exported
+          actions:
+            - name: note
+              type: data
+              operator: set
+              props:
+                value: exported

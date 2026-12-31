@@ -1,0 +1,16 @@
+# Every new comment on a specimen goes into a digest, so a comment trigger has
+# something to fire on.
+name: comment-digest
+label: New comment → digest
+description: Collects each new comment on a specimen.
+trigger:
+  type: comment
+  table: specimens
+  when: created
+actions:
+  - name: collect
+    type: digest
+    operator: collect
+    props:
+      digestKey: comments
+      item: '{{trigger.data.comment.id}}'

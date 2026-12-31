@@ -1,0 +1,26 @@
+# The day a deal is won or lost, it keeps that day and how far it had got,
+# however it was closed: dragged on the board, changed in its panel or over
+# the API.
+name: deal-closed
+label: Deal closed, keep the day
+description: Note the day a deal was won or lost, and the stage it had reached.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [update]
+  watchFields: [stage]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.stage}}', operator: in, value: [Won, Lost] }
+      - { field: '{{trigger.data.previousRecord.stage}}', operator: notIn, value: [Won, Lost] }
+actions:
+  - name: keepTheDay
+    type: record
+    operator: update
+    props:
+      table: deals
+      id: '{{trigger.data.record.id}}'
+      data:
+        closed_on: '{{today}}'
+        reached: '{{trigger.data.previousRecord.stage}}'

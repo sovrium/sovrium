@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=suppliers-filter&exportLabel=Export%20CSV&facetField=origin&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20supplier&newSheet=suppliers-record&searchLabel=&searchPlaceholder=Search%20suppliers&table=suppliers&toolbarLabel=Supplier%20controls
+name: suppliers-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Supplier controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search suppliers
+    props:
+      aria-label: Search suppliers
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: suppliers-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Origin
+      aria-label: Origin
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: suppliers
+      field: origin
+    publishes:
+      bindTo: suppliers-filter
+      field: origin
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: suppliers-filter
+    fieldsFrom:
+      table: suppliers
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: suppliers-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/suppliers/export?format=csv
+          filename: suppliers.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: suppliers-filter
+          state: failed
+        action:
+          action: openImport
+          table: suppliers
+      - type: button
+        label: New supplier
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: suppliers-filter
+          state: failed
+        action:
+          action: openSheet
+          component: suppliers-record

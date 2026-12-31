@@ -1,0 +1,59 @@
+# The five people of the studio, in the order the team page lists them. The
+# portraits in `seed/assets/` are drawn shapes, not photographs, so you can
+# replace them with your own without asking anyone.
+records:
+  - key: mina
+    fields:
+      in_french: true
+      name: Mina Sato
+      role: 'Studio lead'
+      role_fr: 'Directrice du studio'
+      office: Lyon
+      sort_order: 1
+      photo: '@asset:photo-mina.avif'
+      bio: 'Runs the studio and sits in the first meeting of every project. Spent nine years designing ticketing and booking flows before starting it.'
+      bio_fr: 'Dirige le studio et assiste au premier rendez-vous de chaque projet. A dessiné des parcours de billetterie et de réservation pendant neuf ans avant de le fonder.'
+  - key: jonah
+    fields:
+      in_french: true
+      name: Jonah Reyes
+      role: 'Design writer'
+      role_fr: 'Rédacteur design'
+      office: Leeds
+      sort_order: 2
+      photo: '@asset:photo-jonah.avif'
+      bio: 'Writes the words on the screens we design, and most of this blog. Believes a good error message is half of a good form.'
+      bio_fr: "Écrit les mots des écrans que nous dessinons, et la plupart de ce blog. Pense qu'un bon message d'erreur fait la moitié d'un bon formulaire."
+  - key: ines
+    fields:
+      in_french: true
+      name: Inès Morel
+      role: 'User researcher'
+      role_fr: 'Chercheuse utilisateurs'
+      office: Lyon
+      sort_order: 3
+      photo: '@asset:photo-ines.avif'
+      bio: 'Runs the interviews and the usability sessions, and turns six hours of recordings into the three things the team should change first.'
+      bio_fr: "Mène les entretiens et les tests d'usage, et tire de six heures d'enregistrements les trois choses que l'équipe doit changer d'abord."
+  - key: tobi
+    fields:
+      in_french: true
+      name: Tobi Adeyemi
+      role: 'Interface designer'
+      role_fr: "Designer d'interface"
+      office: Leeds
+      sort_order: 4
+      photo: '@asset:photo-tobi.avif'
+      bio: 'Draws the screens, then the states nobody asked for: empty, loading, too long, offline. Hands over components a developer can name.'
+      bio_fr: "Dessine les écrans, puis les états que personne n'a demandés : vide, en chargement, trop long, hors ligne. Livre des composants qu'un développeur sait nommer."
+  - key: ruth
+    fields:
+      in_french: true
+      name: Ruth Lindqvist
+      role: 'Design engineer'
+      role_fr: 'Ingénieure design'
+      office: Lyon
+      sort_order: 5
+      photo: '@asset:photo-ruth.avif'
+      bio: 'Builds the prototypes clients test with real users, and sits with their developers for the first week after the handover.'
+      bio_fr: "Construit les prototypes que les clients testent avec de vrais utilisateurs, et s'assoit avec leurs développeurs la première semaine après la passation."

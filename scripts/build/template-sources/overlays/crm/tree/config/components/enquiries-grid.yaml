@@ -1,0 +1,33 @@
+# The enquiries as rows, shared by the two tabs of their page.
+name: enquiries-grid
+type: table
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+  empty: { kind: text, required: true }
+dataSource: $rows
+viewSwitcher: false
+phoneLayout: rows
+columns:
+  - { field: name, frozen: true }
+  - { field: company_name }
+  - { field: message }
+  - { field: phone }
+  - { field: received, format: relative-date }
+  - { field: status }
+  - type: actions
+    label: '$t:ui.actions'
+    actions:
+      - label: '$t:enquiry.follow'
+        icon: arrow-right
+        visibleWhen: { field: status, in: [New, Answered] }
+        action:
+          type: fetch
+          method: POST
+          url: /api/automations/follow-enquiry/trigger
+          body: { recordId: $record.id }
+          onSuccess: { type: toast, message: '$t:enquiry.follow-done' }
+pagination: { pageSize: 50 }
+onRowClick: { action: openSheet, component: enquiries-record }
+emptyMessage: $empty
+noMatchMessage: '$t:enquiries.none'

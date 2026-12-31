@@ -1,0 +1,151 @@
+{
+  "tool": "google-forms",
+  "kinds": [
+    "forms"
+  ],
+  "version": "v1-2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The Google Forms API v1 read surface for a forms import: forms.get (items, sections, per-option branching, grading) and forms.responses.list (token pagination, answer value formats), the per-minute quotas and their 429, and Drive download of uploaded files.",
+  "pageContract": null,
+  "account": "A Google account (a free Gmail account is enough) owning one form with three sections, per-option go-to-section branching, one section-level 'after section go to', a quiz question, checkbox with Other, scale, date with year and time, time, rating, grid and file-upload questions, plus three responses; an OAuth client in a Google Cloud project with the Forms API and Drive API enabled, token scopes forms.body.readonly, forms.responses.readonly and drive.readonly. samples/form.real.json and samples/responses-empty.real.json come from an unpublished sandbox quiz form, on 2026-10-20; they hold no file upload question and no response.",
+  "sources": [
+    {
+      "url": "https://developers.google.com/workspace/forms/api/reference/rest/v1/forms",
+      "what": "Form, Item, Question, Option (goToAction, goToSectionId), Grading, QuestionGroupItem, PageBreakItem (no fields) definitions"
+    },
+    {
+      "url": "https://developers.google.com/workspace/forms/api/reference/rest/v1/forms/get",
+      "what": "forms.get request line and scopes"
+    },
+    {
+      "url": "https://developers.google.com/workspace/forms/api/reference/rest/v1/forms.responses/list",
+      "what": "responses.list params (filter, pageSize 5000, pageToken), response keys, scopes"
+    },
+    {
+      "url": "https://developers.google.com/workspace/forms/api/reference/rest/v1/forms.responses",
+      "what": "FormResponse, Answer, TextAnswer value formats, FileUploadAnswer, Grade"
+    },
+    {
+      "url": "https://developers.google.com/workspace/forms/api/limits",
+      "what": "per-minute read and expensive-read quotas, 429 and exponential backoff"
+    },
+    {
+      "url": "https://google.aip.dev/193",
+      "what": "Google error model: error.code, message, status RESOURCE_EXHAUSTED"
+    },
+    {
+      "url": "https://developers.google.com/workspace/drive/api/reference/rest/v3/files/get",
+      "what": "Drive files.get alt=media download and its scopes"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, the fetch surface and auth",
+      "bytes": 1133,
+      "sha256": "94ebe798c59f83e934e7de10733ea4a410d01d6bc8410addd69de2d8c83c98c8"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "endpoint, scope, form-structure, branching, grading, pagination, quota and file facts with verdicts, and the plan verdict",
+      "bytes": 12276,
+      "sha256": "0b3d121cdc8d4829587c314479a33c8fffd3c74b9793f33264e6d13a309f6ea9"
+    },
+    {
+      "path": "samples/form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.google.com/workspace/forms/api/reference/rest/v1/forms",
+      "what": "forms.get body following the Form resource reference: three pageBreakItem sections, RADIO options with goToSectionId and goToAction SUBMIT_FORM, CHECKBOX with isOther, DROP_DOWN, paragraph text, graded quiz question, scale, date, time, rating, a RADIO grid questionGroupItem, a fileUploadQuestion and a textItem",
+      "bytes": 5806,
+      "sha256": "9ac7cede2b34bb660fa4374ee81eae9938d9cc8a89c950a9808fb2fe52fa66e2"
+    },
+    {
+      "path": "samples/responses-list.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.google.com/workspace/forms/api/reference/rest/v1/forms.responses",
+      "what": "forms.responses.list body: three FormResponses with answers keyed by questionId, textAnswers in the documented value formats, a graded answer with totalScore, grid rows as separate answers, a fileUploadAnswer with a Drive fileId, and nextPageToken",
+      "bytes": 3584,
+      "sha256": "5e93f2601925560b0441794c37fd3cb8ccae286da14ab3b9d731786a841faede"
+    },
+    {
+      "path": "samples/form.real.json",
+      "origin": "captured",
+      "source": "Google Forms, sandbox form sovrium-fixture-google-form (unpublished, quiz mode), GET /v1/forms/{formId} with a forms.body.readonly OAuth Playground token, captured 2026-10-20",
+      "what": "A quiz form with a RADIO question whose options branch (goToAction NEXT_SECTION and SUBMIT_FORM), a pageBreakItem section and a second question; info.documentTitle differs from info.title; publishSettings.publishState is {} while unpublished. Scrubbed: formId (FORM_ID) and the responderUri id (RESPONDER_ID). No file-upload question: not built in time.",
+      "bytes": 1364,
+      "sha256": "92d63c930b6ed4e147ffd313cfe691a5e4e62a717f4c63ae64955a9a72e5dd8a"
+    },
+    {
+      "path": "samples/responses-empty.real.json",
+      "origin": "captured",
+      "source": "Same form, GET /v1/forms/{formId}/responses before any response, captured 2026-10-20",
+      "what": "Verbatim: an empty object {}, with no responses key at all.",
+      "bytes": 3,
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    }
+  ],
+  "verified": [
+    "forms.get and responses.list endpoints and scopes; drive.readonly not accepted by responses.list",
+    "Form, Item, Question kinds and every enum (ChoiceType, GoToAction, FileType, RatingIconType, EmailCollectionType)",
+    "branching is per option (goToSectionId or goToAction), not in grids",
+    "pageBreakItem has no fields",
+    "grading and totalScore shapes",
+    "pageSize up to 5000, pageToken / nextPageToken, timestamp filter",
+    "answer value formats for choice, scale, date, time, grid",
+    "quotas 975/390 reads and 450/180 expensive reads per minute; 429 with exponential backoff; RESOURCE_EXHAUSTED body",
+    "uploaded files are Drive fileIds downloaded via Drive files.get alt=media"
+  ],
+  "unverified": [
+    "Other-option answer representation (e7)",
+    "rating answer value (e8)",
+    "Retry-After on 429 (f5)",
+    "file upload requires respondent sign-in (g2)"
+  ],
+  "disproved": [
+    "section-level 'after section N go to section X' is readable through the API (c4)"
+  ],
+  "repull": "With an OAuth token for the sandbox account: curl -H \"Authorization: Bearer $TOKEN\" https://forms.googleapis.com/v1/forms/{formId} > samples/form.json and .../responses?pageSize=3 > samples/responses-list.json (drop the .synthetic. infix, origin upstream-verbatim); re-read the REST reference pages listed in sources and update facts.md and this manifest in the same commit.",
+  "fake": {
+    "realBaseUrl": "https://forms.googleapis.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": false,
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "Too many requests",
+          "status": "RESOURCE_EXHAUSTED"
+        }
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v1/forms/{formId}",
+        "sample": "samples/form.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/forms/{formId}/responses",
+        "sample": "samples/responses-list.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "responses",
+          "sizeParam": "pageSize",
+          "cursorParam": "pageToken",
+          "nextKey": "nextPageToken",
+          "doneValue": "omit"
+        }
+      }
+    ]
+  }
+}

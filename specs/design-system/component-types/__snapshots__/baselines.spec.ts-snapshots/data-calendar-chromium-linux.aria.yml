@@ -1,0 +1,6 @@
+- group:
+  - heading "calendar" [level=2]
+  - alert:
+    - text: Calendar is missing required
+    - code: dateField
+    - text: configuration. Add it to this component in your app config, then redeploy.

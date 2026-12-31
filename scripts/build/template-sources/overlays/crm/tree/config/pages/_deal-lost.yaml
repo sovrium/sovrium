@@ -1,0 +1,11 @@
+# Why the deal was lost, asked at the moment it is. Picking a reason is enough
+# to close it (config/automations/deal-lost-reason.yaml).
+type: sheet
+id: deal-lost
+drawerSide: right
+drawerSize: sm
+title: '$t:lost.title'
+dataSource: { table: deals }
+recordFields:
+  - { name: why_lost, type: single-select }
+  - { name: lost_note, type: long-text }

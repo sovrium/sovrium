@@ -1,0 +1,17 @@
+# “Paid” on a supplier bill: the day is kept, and the bill leaves what is to pay.
+name: bill-paid
+label: Note that a bill was paid
+description: Write today as the day a supplier bill was paid.
+enabled: true
+trigger:
+  type: manual
+  label: Note that a bill was paid
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: bills
+      id: '{{trigger.input.recordId}}'
+      data: { paid_on: '{{today}}' }

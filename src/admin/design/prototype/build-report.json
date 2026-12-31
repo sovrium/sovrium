@@ -1,0 +1,1171 @@
+{
+ "dashboard-overview": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 16,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-profile": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden",
+   "undeclared"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 7,
+  "actionButtons": 1,
+  "notes": []
+ },
+ "dashboard-gdpr": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 2,
+  "notes": []
+ },
+ "dashboard-api-keys": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-config-env": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 2,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-audit-log": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog",
+   "admin-audit-log-entry"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-report": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-decisions": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-decision": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-glossary": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-api-docs": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 1,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 6,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-mcp-docs": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 9,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-changelog": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": [
+   "gated node dashboard-changelog:/components/0/children/1/children/1 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/2/children/1 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/2/children/2 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/2/children/3 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/2/children/4 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/2/children/5 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/2/children/6 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/2/children/7 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/2/children/8 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/3 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/3/children/2/children/1/children/0/children/0 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/3/children/2/children/1/children/0/children/1 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/3/children/2/children/1/children/0/children/2 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/3/children/2/children/1/children/0/children/3 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/3/children/2/children/1/children/0/children/4 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/3/children/2/children/1/children/0/children/5 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/3/children/2/children/1/children/0/children/6 is not drawn",
+   "gated node dashboard-changelog:/components/0/children/1/children/1/children/4 is not drawn"
+  ]
+ },
+ "dashboard-changelog-release": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 6,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-organisation": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 1,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 2,
+  "gates": 11,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-users": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 1,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog",
+   "admin-invite-dialog"
+  ],
+  "grids": 2,
+  "gates": 0,
+  "actionButtons": 1,
+  "notes": []
+ },
+ "dashboard-data-user-account": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden",
+   "undeclared"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 1,
+  "actionButtons": 5,
+  "notes": []
+ },
+ "dashboard-data-organizations": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog",
+   "admin-open-organization-dialog"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 1,
+  "notes": []
+ },
+ "dashboard-data-organization": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 9,
+  "actionButtons": 2,
+  "notes": []
+ },
+ "dashboard-data-pages": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden",
+   "undeclared"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 7,
+  "gates": 5,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-footprint": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 2,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-automations": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden",
+   "undeclared"
+  ],
+  "collapsibles": 11,
+  "tabs": 1,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 2,
+  "gates": 2,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-automation-run": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden",
+   "undeclared"
+  ],
+  "collapsibles": 17,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 14,
+  "actionButtons": 3,
+  "notes": []
+ },
+ "dashboard-data-tables": {
+  "views": [
+   "empty",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-tables-table": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog",
+   "record-detail-drawer"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": [
+   "grid Records 1: sample columns"
+  ]
+ },
+ "dashboard-data-record": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 2,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-forms": {
+  "views": [
+   "empty",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-forms-form": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 1,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog",
+   "form-submission-detail"
+  ],
+  "grids": 1,
+  "gates": 1,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-buckets": {
+  "views": [
+   "empty",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-buckets-system": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 1,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 1,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-buckets-bucket": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 1,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 2,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-signatures": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-signature-request": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 2,
+  "gates": 9,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-templates": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 2,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-template-preview": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 6,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-agents": {
+  "views": [
+   "empty",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-agents-system": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-agents-agent": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 1,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-data-links": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden",
+   "undeclared"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog",
+   "admin-link-create-dialog"
+  ],
+  "grids": 1,
+  "gates": 5,
+  "actionButtons": 1,
+  "notes": []
+ },
+ "dashboard-data-link-detail": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden",
+   "undeclared"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog",
+   "admin-link-definition-drawer"
+  ],
+  "grids": 5,
+  "gates": 6,
+  "actionButtons": 3,
+  "notes": []
+ },
+ "dashboard-data-connections": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "design-system-overview": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden",
+   "undeclared"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 7,
+  "actionButtons": 1,
+  "notes": []
+ },
+ "design-system-foundations": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 1,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "design-system-brand": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 3,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "design-system-voice": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 1,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "design-system-components": {
+  "views": [
+   "loaded",
+   "loading",
+   "empty",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 6,
+  "actionButtons": 0,
+  "notes": [
+   "gated node design-system-components:/components/0/children/0/children/1/children/1/children/1 is not drawn",
+   "gated node design-system-components:/components/0/children/0/children/1/children/1/children/2 is not drawn",
+   "gated node design-system-components:/components/0/children/0/children/1/children/1/children/4 is not drawn"
+  ]
+ },
+ "design-system-component-detail": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 1,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-login": {
+  "views": [
+   "loaded",
+   "loading"
+  ],
+  "collapsibles": 0,
+  "tabs": 0,
+  "overlays": [],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": [
+   "gated node dashboard-login:/components/0/children/0 is not drawn"
+  ]
+ },
+ "dashboard-forgot-password": {
+  "views": [
+   "loaded",
+   "loading"
+  ],
+  "collapsibles": 0,
+  "tabs": 0,
+  "overlays": [],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-reset-password": {
+  "views": [
+   "loaded"
+  ],
+  "collapsibles": 0,
+  "tabs": 0,
+  "overlays": [],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": [
+   "gated node dashboard-reset-password:/components/0 is not drawn"
+  ]
+ },
+ "dashboard-two-factor": {
+  "views": [
+   "loaded",
+   "loading"
+  ],
+  "collapsibles": 0,
+  "tabs": 0,
+  "overlays": [],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-accept-invitation": {
+  "views": [
+   "loaded",
+   "loading",
+   "error"
+  ],
+  "collapsibles": 0,
+  "tabs": 0,
+  "overlays": [],
+  "grids": 0,
+  "gates": 6,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-not-found": {
+  "views": [
+   "loaded"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ },
+ "dashboard-internal-error": {
+  "views": [
+   "loaded",
+   "loading",
+   "error",
+   "offline",
+   "forbidden"
+  ],
+  "collapsibles": 11,
+  "tabs": 0,
+  "overlays": [
+   "nav",
+   "cmd",
+   "acct",
+   "admin-shortcuts-dialog"
+  ],
+  "grids": 0,
+  "gates": 0,
+  "actionButtons": 0,
+  "notes": []
+ }
+}

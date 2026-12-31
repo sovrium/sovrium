@@ -1,0 +1,193 @@
+- main:
+  - heading "Sovrium v1 — Foundations" [level=1]
+  - paragraph: "Rendered against canonical V1_TOKEN_LAYER (no app.theme override). Light and dark modes share these tokens via the @media (prefers-color-scheme: dark) cascade."
+  - group:
+    - heading "Colors" [level=2]
+    - heading "Neutral ramp" [level=3]
+    - group:
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+      - group: /neutral-\d+/
+    - heading "Surface and role colors" [level=3]
+    - group:
+      - group: background
+      - group: background-subtle
+      - group: background-raised
+      - group: background-overlay
+      - group: foreground
+      - group: primary
+      - group: /neutral-\d+/
+      - group: success-solid
+      - group: warning-solid
+      - group: error-solid
+      - group: info-solid
+    - heading "Semantic ramps" [level=3]
+    - group:
+      - text: success
+      - group:
+        - group: /success-\d+/
+        - group: /success-\d+/
+        - group: /success-\d+/
+        - group: /success-\d+/
+        - group: /success-\d+/
+      - text: warning
+      - group:
+        - group: /warning-\d+/
+        - group: /warning-\d+/
+        - group: /warning-\d+/
+        - group: /warning-\d+/
+        - group: /warning-\d+/
+      - text: error
+      - group:
+        - group: /error-\d+/
+        - group: /error-\d+/
+        - group: /error-\d+/
+        - group: /error-\d+/
+        - group: /error-\d+/
+      - text: info
+      - group:
+        - group: /info-\d+/
+        - group: /info-\d+/
+        - group: /info-\d+/
+        - group: /info-\d+/
+        - group: /info-\d+/
+  - separator
+  - group:
+    - heading "Typography" [level=2]
+    - heading "Font family" [level=3]
+    - group:
+      - paragraph: Geist — the workhorse. The quick brown fox jumps over the lazy dog.
+      - paragraph: Source Serif — the grace note. The quick brown fox jumps over the lazy dog.
+      - paragraph: On peut être rigoureux et avoir le sens de l'accueil.
+      - paragraph: /Geist Mono — code\. const x = \d+; \/\/ The quick brown fox/
+    - heading "Size scale" [level=3]
+    - group:
+      - group: text-2xs The quick brown fox
+      - group: text-xs The quick brown fox
+      - group: text-sm The quick brown fox
+      - group: text-base The quick brown fox
+      - group: text-md The quick brown fox
+      - group: text-lg The quick brown fox
+      - group: text-xl The quick brown fox
+      - group: text-2xl The quick brown fox
+      - group: text-3xl The quick brown fox
+      - group: text-4xl The quick brown fox
+      - group: text-5xl The quick brown fox
+      - group: text-6xl The quick brown fox
+    - heading "Weights" [level=3]
+    - group:
+      - group: font-regular The quick brown fox
+      - group: font-medium The quick brown fox
+      - group: font-semibold The quick brown fox
+      - group: font-bold The quick brown fox
+  - separator
+  - group:
+    - heading "Spacing" [level=2]
+    - group:
+      - group:
+        - group: spacing-0
+      - group:
+        - group: spacing-px
+      - group:
+        - group: spacing-0.5
+      - group:
+        - group: spacing-1
+      - group:
+        - group: spacing-1.5
+      - group:
+        - group: spacing-2
+      - group:
+        - group: spacing-2.5
+      - group:
+        - group: spacing-3
+      - group:
+        - group: spacing-4
+      - group:
+        - group: spacing-5
+      - group:
+        - group: spacing-6
+      - group:
+        - group: spacing-8
+      - group:
+        - group: /spacing-\d+/
+      - group:
+        - group: /spacing-\d+/
+      - group:
+        - group: /spacing-\d+/
+      - group:
+        - group: /spacing-\d+/
+      - group:
+        - group: /spacing-\d+/
+      - group:
+        - group: /spacing-\d+/
+  - separator
+  - group:
+    - heading "Radii" [level=2]
+    - group:
+      - group: radius-none
+      - group: radius-sm
+      - group: radius-base
+      - group: radius-md
+      - group: radius-lg
+      - group: radius-xl
+      - group: radius-full
+  - separator
+  - group:
+    - heading "Shadows" [level=2]
+    - group:
+      - group: shadow-none
+      - group: shadow-xs
+      - group: shadow-sm
+      - group: shadow-md
+      - group: shadow-lg
+      - group: shadow-xl
+  - separator
+  - group:
+    - heading "Motion" [level=2]
+    - group:
+      - group:
+        - group
+        - text: /duration-\d+/
+      - group:
+        - group
+        - text: /duration-\d+/
+      - group:
+        - group
+        - text: /duration-\d+/
+      - group:
+        - group
+        - text: /duration-\d+/
+  - separator
+  - group:
+    - heading "Breakpoints" [level=2]
+    - group:
+      - group: sm ≥ 640px
+      - group: md ≥ 768px
+      - group: lg ≥ 1024px
+      - group: xl ≥ 1280px
+  - separator
+  - group:
+    - heading "Voice patterns" [level=2]
+    - group:
+      - group:
+        - text: ○
+        - paragraph: Rien à voir pour l'instant.
+        - paragraph: On commence dès qu'il y a quelque chose à montrer.
+      - group:
+        - group
+        - paragraph: Ça travaille en arrière-plan.
+      - group:
+        - paragraph: Quelque chose a accroché.
+        - paragraph: Voici ce qui s'est passé — et ce qu'on peut faire.
+        - paragraph: On s'en occupe.
+      - group:
+        - paragraph: C'est validé.
+        - paragraph: Vous pouvez fermer cet onglet.

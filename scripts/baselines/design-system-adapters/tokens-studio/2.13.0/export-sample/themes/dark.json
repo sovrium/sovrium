@@ -1,0 +1,45 @@
+{
+  "theme": {
+    "background": {
+      "value": "{colors.gray.900}",
+      "description": "The page",
+      "type": "color"
+    },
+    "backgroundSubtle": {
+      "value": "rgba({colors.gray.900}, 0.5)",
+      "description": "A veil over the page",
+      "type": "color"
+    },
+    "backgroundDark": {
+      "value": "{colors.gray.500}",
+      "description": "A darker band",
+      "type": "color",
+      "$extensions": {
+        "modify": {
+          "type": "darken",
+          "amount": 0.4,
+          "space": "hsl"
+        }
+      }
+    },
+    "size": {
+      "default": {
+        "value": "{sizing.base}",
+        "description": "The height of a row",
+        "type": "sizing"
+      }
+    },
+    "components": {
+      "row": {
+        "default": {
+          "type": "composition",
+          "value": {
+            "borderRadius": "{sizing.base}",
+            "fill": "{theme.backgroundSubtle}",
+            "border": "{theme.background}"
+          }
+        }
+      }
+    }
+  }
+}

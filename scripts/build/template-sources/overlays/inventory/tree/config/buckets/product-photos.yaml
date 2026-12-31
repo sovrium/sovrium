@@ -1,0 +1,7 @@
+name: product-photos
+allowedMimeTypes: [image/avif, image/webp, image/png, image/jpeg]
+permissions:
+  upload: [admin, member]
+  download: authenticated
+  delete: [admin]
+  sign: [admin]

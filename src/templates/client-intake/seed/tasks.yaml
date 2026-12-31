@@ -1,0 +1,17 @@
+# The two open tasks before the next visits: the one approving an intake adds,
+# to prepare the patient's first visit, and one the team wrote itself.
+records:
+  - key: k01
+    fields:
+      title: 'Prepare the first visit of Lucas Moreau'
+      intake: '@patient_intake_responses.i04'
+      assignee: '@user:amara.osei@brightwell.example'
+      due: '{{today}}'
+      done: false
+  - key: k02
+    fields:
+      title: 'Ask Ruth Okonkwo again for the discharge letter'
+      intake: '@patient_intake_responses.i12'
+      assignee: '@user:ines.marchetti@brightwell.example'
+      due: '{{today+2d}}'
+      done: false

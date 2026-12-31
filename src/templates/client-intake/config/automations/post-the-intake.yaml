@@ -1,0 +1,35 @@
+# Each new intake posted as JSON to an address of your own (CLINIC_WEBHOOK_URL),
+# such as your patient-management system's import or a chat channel. Unset,
+# nothing is sent. Only who the patient is and why she comes travel: the
+# clinical answers stay in the app.
+name: post-the-intake
+label: 'New intake: post it to your own system'
+description: Post each new intake to CLINIC_WEBHOOK_URL as JSON, when it is set.
+enabled: true
+trigger:
+  type: record
+  table: patient_intake_responses
+  events:
+    - create
+actions:
+  - name: onlyWhenSet
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.CLINIC_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: post
+    type: http
+    operator: post
+    props:
+      url: $env.CLINIC_WEBHOOK_URL
+      body:
+        id: '{{trigger.data.record.id}}'
+        full_name: '{{trigger.data.record.full_name}}'
+        email: '{{trigger.data.record.email}}'
+        phone: '{{trigger.data.record.phone}}'
+        reason: '{{trigger.data.record.reason}}'
+        referral: '{{trigger.data.record.referral}}'

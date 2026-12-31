@@ -1,0 +1,989 @@
+{
+  "note": "A set of design boards of the console, drawn screens given to a run by folder (`--boards`) and not part of this repository, against the live console of the parity host (scripts/harness/console-capture/behaviour/parity/), one entry per board and three for board 10. Run with `bun run parity:console -- --date <day> --boards <dir>`. Every board draws ONE screen under a 24 px annotation strip; `export-board-fonts --console-frames` makes that `.screen` frame 0, so each viewport is the screen: 1440x876 desktop, 1024x876 tablet (02c), 390x820 mobile. Clock 2026-10-15T10:00:00Z, seed --today 2026-10-15. Datasets: `seeded` = the seed, the host's setup blocks and parity-runtime.json (teams, the ban); `seed-only` (S5, All clear) = the seed alone; `empty` (R3) = unseeded. One run boots the host once per dataset its pairs name and writes one record; `--datasets` narrows it. signIn admin = Camille Martin, viewer = Sarah Lemaire (admin-viewer). `state` walks the live page with the behaviour scenarios' step vocabulary; DV-2026-0142 is reached by its number, searched or picked on the grid's first page, never by id (quotes is a scope table, ids change per seed). U2 pairs the member drawer with Thomas Leroy's /users/:email page. `live-only` entries are not captured and say why; 08b, 08c and 08d are measured: clicks and page views are stamped at the pinned clock, and the setup records both. `mask` entries of the form `rect:x,y,w,h` paint the same box, in CSS px from the frame's corner, on both sides, over a region no config can produce; `maskReason` says which. A pair's `clock` pins its browser's \"now\" alone; no pair needs one (A2 marks Oct 15, the run's clock). Everything else stays in the scores, the host's 'boards disagree with the engine' list included.",
+  "dpr": 2,
+  "pairs": {
+    "main": {
+      "board": "Main.dc.html",
+      "frame": 0,
+      "route": "/_admin",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "02-records-grid": {
+      "board": "02-records-grid.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "[data-island=filter-bar] button:has-text('Add filter'):visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-filter-field-option=status]"
+            }
+          }
+        },
+        {
+          "select": {
+            "target": {
+              "css": "select[data-filter-value-input]"
+            },
+            "value": "Sent"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-island=filter-bar] button:has-text('Apply'):visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-island=filter-bar] button:has-text('Add filter'):visible"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-filter-field-option=amount]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-filter-operator-option=gte]"
+            }
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[data-filter-value-input]"
+            },
+            "value": "2000"
+          }
+        }
+      ]
+    },
+    "02b-records-selection": {
+      "board": "02b-records-selection.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "[data-slot=data-table-view-switcher] button:has-text('Open')"
+            }
+          }
+        },
+        {
+          "check": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]:nth-child(1) input[type=checkbox]"
+            }
+          }
+        },
+        {
+          "check": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]:nth-child(2) input[type=checkbox]"
+            }
+          }
+        },
+        {
+          "check": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]:nth-child(3) input[type=checkbox]"
+            }
+          }
+        }
+      ]
+    },
+    "02c-records-1024": {
+      "board": "02c-records-1024.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes",
+      "viewport": [1024, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "03-records-other-table": {
+      "board": "03-records-other-table.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/clients",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "04-record-drawer": {
+      "board": "04-record-drawer.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "waitFor": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]:has-text('DV-2026-0142')"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]:has-text('DV-2026-0142') td:nth-child(2):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-slot=sheet-content]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-slot=sheet-content] button:has-text('More actions'):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=menu]:visible"
+            }
+          }
+        }
+      ],
+      "stateReason": "The board draws the drawer over the unfiltered grid (‘Quote · 1 of 142’). The state clicks DV-2026-0142 on the grid's first page, where the seed puts it first, rather than searching the grid down to one row (which read ‘1 of 1’) or opening `?record=<id>` (which shows no position at all). The live sheet reads ‘1 of 25’: it counts the rows the grid has loaded, a page of 25, not the table's 142. The board also draws the sheet's more-actions menu open, so the state opens it last."
+    },
+    "04b-record-access-tab": {
+      "board": "04b-record-access-tab.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "fill": {
+            "target": {
+              "css": "input[aria-label='Search rows']"
+            },
+            "value": "DV-2026-0142"
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]:has-text('DV-2026-0142')"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row] td:nth-child(2):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-slot=sheet-content]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "tab",
+              "name": "Access"
+            }
+          }
+        }
+      ]
+    },
+    "05-runs": {
+      "board": "05-runs.dc.html",
+      "frame": 0,
+      "route": "/_admin/runs",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "mask": ["rect:273,200,1150,540"],
+      "maskReason": "The past cron runs drawn in the history table: no config produces a past run, and a cron automation cannot be started on demand."
+    },
+    "05b-run-detail": {
+      "board": "05b-run-detail.dc.html",
+      "route": "/_admin/runs",
+      "live-only": true,
+      "reason": "Run #4312 is a past failed run of the cron automation quote-follow-up: no config produces a past run and a cron automation cannot be started on demand (host README, 'The engine records it')."
+    },
+    "05c-runs-automations": {
+      "board": "05c-runs-automations.dc.html",
+      "frame": 0,
+      "route": "/_admin/runs?tab=automations",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "05d-pause-failed": {
+      "board": "05d-pause-failed.dc.html",
+      "route": "/_admin/runs?tab=automations",
+      "live-only": true,
+      "reason": "A destructive toast after a failed pause: the harness cannot stage the failure deterministically and a toast times out under the settle."
+    },
+    "06-submissions": {
+      "board": "06-submissions.dc.html",
+      "frame": 0,
+      "route": "/_admin/submissions/quote-request",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "[role=switch][aria-label='Reveal answers']:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "th:has-text('Email')"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "tbody tr[data-slot=table-row]:has-text('Garnier, Sophie') td:nth-child(3):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-slot=sheet-content]:has-text('Garnier, Sophie')"
+            }
+          }
+        }
+      ],
+      "stateReason": "The board draws the inbox with the answers revealed and the newest request, Garnier's, open in the drawer. The state reveals the answers, then clicks the Received cell of Garnier's row: the first cell is the row's checkbox, which selects the row and leaves the drawer shut. The live drawer is a modal sheet over a blurred inbox, where the board docks it beside an inbox that stays readable: that difference, not the state, is what the pair's score now measures."
+    },
+    "06b-submissions-insights": {
+      "board": "06b-submissions-insights.dc.html",
+      "frame": 0,
+      "route": "/_admin/submissions/quote-request?tab=insights",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "07-files": {
+      "board": "07-files.dc.html",
+      "frame": 0,
+      "route": "/_admin/files/quote-documents",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "[role=tab]:has-text('Grid'):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=tabpanel]:visible [data-island=gallery] :text-is('DV-2026-0142.pdf')"
+            }
+          }
+        }
+      ],
+      "stateReason": "The board defaults to the Grid layout with a file's preview open. The state picks the Grid tab (the console opens on List); no preview is staged, because the console offers none: a card in the grid opens nothing, and a file row's actions are Download and Delete."
+    },
+    "07b-conversations": {
+      "board": "07b-conversations.dc.html",
+      "frame": 0,
+      "route": "/_admin/conversations/quote-assistant",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "button[data-testid^='agent-conversation-']"
+            }
+          }
+        }
+      ]
+    },
+    "07d-upload-failed": {
+      "board": "07d-upload-failed.dc.html",
+      "route": "/_admin/files/quote-documents",
+      "live-only": true,
+      "reason": "One upload failed mid-transfer: a client-side failure state the harness cannot stage deterministically."
+    },
+    "08-users": {
+      "board": "08-users.dc.html",
+      "frame": 0,
+      "route": "/_admin/users",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "08b-links": {
+      "board": "08b-links.dc.html",
+      "frame": 0,
+      "route": "/_admin/links",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "08c-analytics": {
+      "board": "08c-analytics.dc.html",
+      "frame": 0,
+      "route": "/_admin/analytics",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "08d-link-detail": {
+      "board": "08d-link-detail.dc.html",
+      "frame": 0,
+      "route": "/_admin/links/salon-habitat",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "08e-analytics-footprint": {
+      "board": "08e-analytics-footprint.dc.html",
+      "route": "/_admin/analytics?tab=footprint",
+      "live-only": true,
+      "reason": "The Footprint tiles (database and file sizes, uptime, requests) are measured on the running host, never declared: no config or seed can produce the board's figures (host README, \"The engine records it, not the config\")."
+    },
+    "09-design-system": {
+      "board": "09-design-system.dc.html",
+      "frame": 0,
+      "route": "/_admin/design-system",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "10-sidebar-kitchen-sink": {
+      "board": "10-sidebar-three-hosts.dc.html",
+      "route": "/_admin/records/orders",
+      "live-only": true,
+      "reason": "Column 1 draws the kitchen-sink's sidebar (another host); the parity host has one shape, Atelier Nord."
+    },
+    "10-sidebar-api-only": {
+      "board": "10-sidebar-three-hosts.dc.html",
+      "route": "/_admin",
+      "live-only": true,
+      "reason": "Column 2 draws api-only's sidebar ('Task API', another host); the parity host cannot take that shape."
+    },
+    "10-sidebar-viewer": {
+      "board": "10-sidebar-three-hosts.dc.html",
+      "frame": 0,
+      "route": "/_admin/runs",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "viewer",
+      "crop": {
+        "live": "[data-slot=sidebar]",
+        "board": ".row > div:nth-child(3) aside.sb"
+      }
+    },
+    "11-overview-mobile": {
+      "board": "11-overview-mobile.dc.html",
+      "frame": 0,
+      "route": "/_admin",
+      "viewport": [390, 820],
+      "scheme": "light",
+      "signIn": "admin",
+      "mask": ["rect:17,167,356,99"],
+      "maskReason": "The attention item \"2 runs failed since 06:00 · quote-follow-up\" is a past cron failure; the live host reads its own setup failures (invoice-to-pennylane ×3). The box covers the board's item and the live one, which sits one row lower."
+    },
+    "12-records-mobile": {
+      "board": "12-records-mobile.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes",
+      "viewport": [390, 820],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "13-overview-dark": {
+      "board": "13-overview-dark.dc.html",
+      "frame": 0,
+      "route": "/_admin",
+      "viewport": [1440, 876],
+      "scheme": "dark",
+      "signIn": "admin"
+    },
+    "14-records-grid-dark": {
+      "board": "14-records-grid-dark.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes",
+      "viewport": [1440, 876],
+      "scheme": "dark",
+      "signIn": "admin"
+    },
+    "a1-app-pipeline": {
+      "board": "A1-app-pipeline.dc.html",
+      "frame": 0,
+      "route": "/pipeline",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "a2-app-visits": {
+      "board": "A2-app-visits.dc.html",
+      "frame": 0,
+      "route": "/visits",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "c1-connections": {
+      "board": "C1-connections.dc.html",
+      "frame": 0,
+      "route": "/_admin/connections",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "d1-api": {
+      "board": "D1-api.dc.html",
+      "frame": 0,
+      "route": "/_admin/api",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "d2-mcp": {
+      "board": "D2-mcp.dc.html",
+      "frame": 0,
+      "route": "/_admin/mcp",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "d3-api-keys": {
+      "board": "D3-api-keys.dc.html",
+      "frame": 0,
+      "route": "/_admin/api-keys",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "d4-environment": {
+      "board": "D4-environment.dc.html",
+      "frame": 0,
+      "route": "/_admin/env",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "d5-changelog": {
+      "board": "D5-changelog.dc.html",
+      "frame": 0,
+      "route": "/_admin/changelog",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "d6-changelog-release": {
+      "board": "D6-changelog-release.dc.html",
+      "frame": 0,
+      "route": "/_admin/changelog",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "[data-testid=changelog-release-row]:visible"
+            }
+          }
+        },
+        {
+          "waitForUrl": {
+            "match": "**/changelog/*"
+          }
+        }
+      ]
+    },
+    "d7-decisions": {
+      "board": "D7-decisions.dc.html",
+      "frame": 0,
+      "route": "/_admin/decisions",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "d8-decision-detail": {
+      "board": "D8-decision-detail.dc.html",
+      "frame": 0,
+      "route": "/_admin/decisions/ADR-007",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "ds1-foundations": {
+      "board": "DS1-foundations.dc.html",
+      "frame": 0,
+      "route": "/_admin/design-system/foundations",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "ds1-foundations-dark": {
+      "board": "DS1-foundations-dark.dc.html",
+      "frame": 0,
+      "route": "/_admin/design-system/foundations",
+      "viewport": [1440, 876],
+      "scheme": "dark",
+      "signIn": "admin"
+    },
+    "ds2-brand": {
+      "board": "DS2-brand.dc.html",
+      "frame": 0,
+      "route": "/_admin/design-system/brand",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "ds3-voice": {
+      "board": "DS3-voice.dc.html",
+      "frame": 0,
+      "route": "/_admin/design-system/voice",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "ds4-components-gallery": {
+      "board": "DS4-components-gallery.dc.html",
+      "frame": 0,
+      "route": "/_admin/design-system/components",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "ds5-component-detail": {
+      "board": "DS5-component-detail.dc.html",
+      "frame": 0,
+      "route": "/_admin/design-system/components/stat-card",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "fr1-overview-fr": {
+      "board": "FR1-overview-fr.dc.html",
+      "frame": 0,
+      "route": "/_admin",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "language": "fr"
+    },
+    "l1-login": {
+      "board": "L1-login.dc.html",
+      "frame": 0,
+      "route": "/_admin/login",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "none"
+    },
+    "l2-forgot-password": {
+      "board": "L2-forgot-password.dc.html",
+      "frame": 0,
+      "route": "/_admin/forgot-password",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "none"
+    },
+    "l3-reset-password": {
+      "board": "L3-reset-password.dc.html",
+      "frame": 0,
+      "route": "/_admin/reset-password?token=parity-board-link",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "none"
+    },
+    "l4-accept-invitation": {
+      "board": "L4-accept-invitation.dc.html",
+      "route": "/_admin/accept-invitation",
+      "live-only": true,
+      "reason": "The invitation link carries a token the seed prints once per boot; the pair map cannot name it.",
+      "signIn": "none"
+    },
+    "m3-runs-mobile": {
+      "board": "M3-runs-mobile.dc.html",
+      "frame": 0,
+      "route": "/_admin/runs",
+      "viewport": [390, 820],
+      "scheme": "light",
+      "signIn": "admin",
+      "mask": ["rect:13,110,364,518"],
+      "maskReason": "The past cron runs drawn in the run list: no config produces a past run."
+    },
+    "m4-users-mobile": {
+      "board": "M4-users-mobile.dc.html",
+      "frame": 0,
+      "route": "/_admin/users",
+      "viewport": [390, 820],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "m5-conversations-mobile": {
+      "board": "M5-conversations-mobile.dc.html",
+      "frame": 0,
+      "route": "/_admin/conversations/quote-assistant",
+      "viewport": [390, 820],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "o1-organisation-map": {
+      "board": "O1-organisation-map.dc.html",
+      "frame": 0,
+      "route": "/_admin/organisation",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "role": "tab",
+              "name": "Map"
+            }
+          }
+        }
+      ]
+    },
+    "o2-organisation-matrix": {
+      "board": "O2-organisation-matrix.dc.html",
+      "frame": 0,
+      "route": "/_admin/organisation",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "role": "tab",
+              "name": "Matrix"
+            }
+          }
+        }
+      ]
+    },
+    "o3-organisation-reach": {
+      "board": "O3-organisation-reach.dc.html",
+      "frame": 0,
+      "route": "/_admin/organisation",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "role": "tab",
+              "name": "Reach"
+            }
+          }
+        }
+      ]
+    },
+    "o4-organisation-processes": {
+      "board": "O4-organisation-processes.dc.html",
+      "frame": 0,
+      "route": "/_admin/organisation",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "role": "tab",
+              "name": "Processes"
+            }
+          }
+        }
+      ]
+    },
+    "o5-organisation-agents": {
+      "board": "O5-organisation-agents.dc.html",
+      "route": "/_admin/organisation",
+      "live-only": true,
+      "reason": "Drawn as a proposal: the console has no Agents tab in today's config (the board says 'NOT in today's config')."
+    },
+    "p1-profile": {
+      "board": "P1-profile.dc.html",
+      "frame": 0,
+      "route": "/_admin/profile",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "p2-my-data": {
+      "board": "P2-my-data.dc.html",
+      "frame": 0,
+      "route": "/_admin/gdpr",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "#gdpr-erase-btn:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog]"
+            }
+          }
+        }
+      ]
+    },
+    "p2b-export-failed": {
+      "board": "P2b-export-failed.dc.html",
+      "route": "/_admin/gdpr",
+      "live-only": true,
+      "reason": "The export failed: a server failure the harness cannot stage deterministically on a healthy host."
+    },
+    "r1-records-new": {
+      "board": "R1-records-new.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes?record=new",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-slot=sheet-content]"
+            }
+          }
+        }
+      ]
+    },
+    "r2-records-import": {
+      "board": "R2-records-import.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/quotes",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "[role=toolbar] button:has-text('Import'):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "upload": {
+            "target": {
+              "css": "[role=dialog] input[type=file]"
+            },
+            "file": {
+              "name": "devis-2025.csv",
+              "fixture": "parity/seed/imports/devis-2025.csv"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=dialog] button:has-text('Next'):visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog] [data-column]"
+            }
+          }
+        },
+        {
+          "select": {
+            "target": {
+              "css": "[role=dialog] select[aria-label='Signé']"
+            },
+            "value": "Signed"
+          }
+        },
+        {
+          "select": {
+            "target": {
+              "css": "[role=dialog] select[aria-label='Envoyé']"
+            },
+            "value": "Sent"
+          }
+        },
+        {
+          "hover": {
+            "target": {
+              "css": "[role=dialog] h2"
+            }
+          }
+        }
+      ],
+      "stateReason": "The board draws step 2 of 3 (Columns): devis-2025.csv uploaded, its columns mapped to the Quotes fields. The state uploads the parity host's fixture (behaviour/parity/seed/imports/devis-2025.csv, the board's eight columns and first row) and presses Next past the preview, so both sides show the mapping step; it then maps Signé to Signed and Envoyé to Sent, as the board draws them, since the engine leaves a value with no option of the same spelling on 'Leave empty'; the last step rests the pointer on the dialog title, since Next re-lays the dialog under it and a mapping row's hover opens its sample-values tooltip, which the board does not draw."
+    },
+    "r3-records-empty": {
+      "board": "R3-records-empty.dc.html",
+      "frame": 0,
+      "route": "/_admin/records/suppliers",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "dataset": "empty"
+    },
+    "s1-command-palette": {
+      "board": "S1-command-palette.dc.html",
+      "frame": 0,
+      "route": "/_admin",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "use": "openPalette"
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[data-slot=command-input]"
+            },
+            "value": "quo"
+          }
+        },
+        {
+          "waitForResponse": {
+            "match": "**/api/admin/search?*q=quo",
+            "status": 200
+          }
+        }
+      ]
+    },
+    "s2-404-in-shell": {
+      "board": "S2-404-in-shell.dc.html",
+      "frame": 0,
+      "route": "/_admin/this-page-does-not-exist",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "expectStatus": 404
+    },
+    "s3-offline-state": {
+      "board": "S3-offline-state.dc.html",
+      "route": "/_admin/records/quotes",
+      "live-only": true,
+      "reason": "Offline is a browser fault (network off) that the pixel harness does not inject; the behaviour corpus records it."
+    },
+    "s4-overview-viewer": {
+      "board": "S4-overview-viewer.dc.html",
+      "frame": 0,
+      "route": "/_admin",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "viewer",
+      "mask": ["rect:281,177,560,104"],
+      "maskReason": "The attention item \"2 runs failed since 06:00 · quote-follow-up\" is a past cron failure; the live host reads its own setup failures (invoice-to-pennylane ×3). The box covers the board's item and the live one, which sits one row lower."
+    },
+    "s5-overview-attention-empty": {
+      "board": "S5-overview-attention-empty.dc.html",
+      "frame": 0,
+      "route": "/_admin",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "dataset": "seed-only"
+    },
+    "s6-read-failed": {
+      "board": "S6-read-failed.dc.html",
+      "route": "/_admin/records/quotes",
+      "live-only": true,
+      "reason": "The read failed: a server fault the pixel harness does not inject; the behaviour corpus records it (faults-every-source)."
+    },
+    "t1-templates": {
+      "board": "T1-templates.dc.html",
+      "frame": 0,
+      "route": "/_admin/templates",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin",
+      "state": [
+        {
+          "click": {
+            "target": {
+              "css": "#admin-surface-content a[href$='/templates/quote.html']:visible"
+            }
+          }
+        }
+      ]
+    },
+    "u1-users-invitations": {
+      "board": "U1-users-invitations.dc.html",
+      "frame": 0,
+      "route": "/_admin/users?tab=invitations",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    },
+    "u2-user-drawer": {
+      "board": "U2-user-drawer.dc.html",
+      "frame": 0,
+      "route": "/_admin/users/basile@atelier-nord.example",
+      "viewport": [1440, 876],
+      "scheme": "light",
+      "signIn": "admin"
+    }
+  }
+}

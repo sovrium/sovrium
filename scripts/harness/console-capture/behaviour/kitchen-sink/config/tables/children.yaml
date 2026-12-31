@@ -1,0 +1,32 @@
+# The "many" side: each child points at one parent, which the record drawer
+# shows as a linked chip. The lookup lives on `audit` rather than here: two
+# tables whose computed columns read each other would form a cycle, which the
+# validator refuses.
+id: 3
+name: children
+fields:
+  - id: 1
+    name: label
+    type: single-line-text
+    required: true
+  - id: 2
+    name: parent
+    type: relationship
+    relatedTable: parents
+    relationType: many-to-one
+    displayField: name
+  - id: 4
+    name: amount
+    type: currency
+    currency: EUR
+
+permissions:
+  read: authenticated
+  create:
+    - admin
+    - editor
+  update:
+    - admin
+    - editor
+  delete:
+    - admin

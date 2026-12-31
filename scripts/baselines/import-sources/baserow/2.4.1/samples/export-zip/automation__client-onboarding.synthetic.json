@@ -1,0 +1,63 @@
+{
+  "id": 102,
+  "name": "Client onboarding",
+  "order": 2,
+  "type": "automation",
+  "workflows": [
+    {
+      "id": 501,
+      "name": "New client row",
+      "order": 1,
+      "state": "live",
+      "graph": {
+        "0": 9001,
+        "9001": { "next": { "": [9002] } },
+        "9002": { "next": { "4c1d2e3f-0000-4000-8000-000000000001": [9003], "": [9004] } },
+        "9003": {},
+        "9004": {}
+      },
+      "notification_recipient_emails": [],
+      "nodes": [
+        {
+          "id": 9001,
+          "type": "local_baserow_rows_created",
+          "label": "When a client is created",
+          "workflow_id": 501,
+          "service": { "id": 7001, "type": "local_baserow_rows_created", "integration_id": 801, "table_id": 1002 }
+        },
+        {
+          "id": 9002,
+          "type": "router",
+          "label": "Has an email?",
+          "workflow_id": 501,
+          "service": {
+            "id": 7002,
+            "type": "router",
+            "default_edge_label": "No email",
+            "edges": [
+              { "uid": "4c1d2e3f-0000-4000-8000-000000000001", "label": "Has email", "condition": "get('previous_node.9001.0.Email') != ''" }
+            ]
+          }
+        },
+        {
+          "id": 9003,
+          "type": "smtp_email",
+          "label": "Send welcome email",
+          "workflow_id": 501,
+          "service": { "id": 7003, "type": "smtp_email", "integration_id": 802, "to_emails": "get('previous_node.9001.0.Email')", "subject": "'Welcome'", "body": "'Hello'" }
+        },
+        {
+          "id": 9004,
+          "type": "local_baserow_update_row",
+          "label": "Flag missing email",
+          "workflow_id": 501,
+          "service": { "id": 7004, "type": "local_baserow_upsert_row", "integration_id": 801, "table_id": 1002, "row_id": "get('previous_node.9001.0.id')", "field_mappings": [] }
+        }
+      ]
+    }
+  ],
+  "integrations": [
+    { "id": 801, "type": "local_baserow", "name": "Local Baserow", "order": "1.00000000000000000000", "authorized_user": "user@example.com" },
+    { "id": 802, "type": "smtp", "name": "Mail relay", "order": "2.00000000000000000000" }
+  ]
+}

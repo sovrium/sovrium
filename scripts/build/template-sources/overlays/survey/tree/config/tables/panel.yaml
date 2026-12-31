@@ -1,0 +1,88 @@
+# The people who said yes to a follow-up interview, one record each, linked to
+# the response they gave. An automation (config/automations/add-to-panel.yaml)
+# adds them as Invited; the volunteer books her own time on the booking form
+# (or a member books it by hand), and the interview shows on the calendar.
+id: 2
+name: panel
+label: Panelist
+labelPlural: Panel
+fields:
+  - id: 1
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 2
+    name: response
+    label: Response
+    type: relationship
+    relatedTable: research_survey_responses
+    relationType: many-to-one
+    # Shown by the role she answered with: everyone who reads the panel,
+    # a viewer included, can read it, and the email is already its own column.
+    displayField: role
+  - id: 3
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    # Each status has a colour, so the Interviews calendar tells a booked
+    # interview from one already done at a glance.
+    options:
+      - { value: Invited, color: '#64748b' }
+      - { value: Scheduled, color: '#2563eb' }
+      - { value: Done, color: '#16a34a' }
+      - { value: Declined, color: '#dc2626' }
+    default: Invited
+  - id: 4
+    name: interview_slot
+    label: Interview slot
+    type: datetime
+    # Read in each reader's own time zone, on the 24-hour clock.
+    timeZone: local
+    timeFormat: 24-hour
+  - id: 5
+    name: interviewer
+    label: Interviewer
+    type: user
+  - id: 7
+    name: name
+    label: Name
+    type: single-line-text
+  # Ticked when the volunteer booked her own time on the booking form
+  # (config/automations/book-from-the-form.yaml): the form has already mailed
+  # her the confirmation, so the "interview booked" email is not sent twice.
+  - id: 8
+    name: self_booked
+    label: Booked through the form
+    type: checkbox
+  - id: 6
+    name: notes
+    label: Notes
+    type: long-text
+
+views:
+  - id: all_panelists
+    name: All panelists
+    isDefault: true
+    sorts:
+      - { field: interview_slot, direction: asc }
+  - id: by_status
+    name: By status
+    sorts:
+      - { field: interview_slot, direction: asc }
+    groupBy:
+      field: status
+
+# Every member books and notes interviews; only an admin removes someone.
+# A viewer (a stakeholder) reads where each panelist stands, but not who she
+# is (name, email) nor the interviewers' notes, which stay with the team.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: name, read: [admin, member] }
+    - { field: email, read: [admin, member] }
+    - { field: notes, read: [admin, member] }

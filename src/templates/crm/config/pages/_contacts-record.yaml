@@ -1,0 +1,26 @@
+# A contact to add or to change. Only the name is asked for; a company the list
+# does not have is added from what you type, and so is a tag.
+type: sheet
+id: contacts-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: contacts }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: phone, type: phone-number }
+  - { name: email, type: email }
+  - { name: company, type: relationship }
+  - { name: role, type: single-line-text }
+  - { name: status, type: single-select }
+  - { name: owner, type: user }
+  - { name: tags, type: relationship }
+  - { name: notes, type: long-text }
+  - { name: source, type: single-line-text }
+  - { name: other_companies, type: relationship }
+  - { name: other_phones, type: single-line-text }
+  - { name: other_emails, type: single-line-text }
+  - { name: address, type: long-text }
+  - { name: link, type: url }
+  - { name: known_since, type: date }
+  - { name: earlier_contact, type: date }
+  - { name: opted_out, type: checkbox }

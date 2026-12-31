@@ -1,0 +1,57 @@
+# A form over the stock movements table, for the person at the loading bay:
+# one short page with only the fields a delivery needs, rather than the whole
+# grid. It answers at /forms/record-delivery, for signed-in members only, and
+# each submission is a new movement on the ledger, so the product's stock on
+# hand moves at once. The kind starts on Received and the date on today, so a
+# delivery needs only the product, the quantity and the warehouse; a return
+# or a correction found on arrival can still pick another kind.
+
+id: 1
+name: record-delivery
+title: Record a delivery
+description: Log what arrived. The product's stock on hand updates as soon as you send it.
+access:
+  require: authenticated
+  redirectTo: /sign-in
+submitTo:
+  table: movements
+prefill:
+  kind: Received
+  moved_at: $now
+display:
+  submitLabel: Record delivery
+# Back to the ledger, where the new delivery is the first record.
+onSuccess:
+  type: redirect
+  url: /movements
+fields:
+  - kind: table-field
+    column: product
+    label: Product
+    required: true
+  - kind: table-field
+    column: kind
+    label: Kind
+    helpText: Received for a delivery. Pick Adjustment for a correction found on arrival.
+  - kind: table-field
+    column: quantity
+    label: Quantity
+    required: true
+    helpText: Units received.
+  - kind: table-field
+    column: warehouse
+    label: Warehouse
+    required: true
+  - kind: table-field
+    column: moved_at
+    label: Date
+    required: true
+  # Only a delivery comes with a supplier's delivery note to quote.
+  - kind: table-field
+    column: delivery_note_number
+    label: Delivery note number
+    visibleWhen: { field: kind, operator: eq, value: Received }
+  - kind: table-field
+    column: note
+    label: Note
+    helpText: The carrier, or anything worth knowing about this delivery.

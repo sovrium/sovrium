@@ -1,0 +1,55 @@
+# The meeting notes as a stream, the most recent first, each with its notes
+# written out: the way to catch up on a week of meetings in one read.
+name: meetings-feed
+path: /meetings/feed
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Meeting feed · Larkspur Labs
+  description: Every meeting note with its notes, the most recent first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Meeting feed
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: list
+                dataSource:
+                  table: meeting_notes
+                  sort:
+                    - { field: meeting_at, direction: desc }
+                  limit: 20
+                onRowClick:
+                  action: openSheet
+                  component: meeting_notes-record
+                listDisplay:
+                  itemLayout: stacked
+                  emptyMessage: No meeting notes yet. Write the first one after your next meeting.
+                  itemTemplate:
+                    title: $record.title
+                    body: $record.notes
+                    metadata:
+                      - { field: meeting_at, format: datetime }
+                      - { field: kind }
+                  loadMore: button
+              - $ref: ./_meeting_notes-record.yaml

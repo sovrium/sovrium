@@ -1,0 +1,94 @@
+# Category "data": 15 types, each reading the kitchen-sink's own tables or a
+# read-only system source.
+name: kit-data
+path: /kit/data
+meta:
+  title: Data · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Data }
+      - type: kpi
+        label: Specimens in total
+        dataSource: { table: specimens }
+        kpiAggregate: { function: count }
+      - type: chart
+        chartType: bar
+        dataSource: { table: children }
+        chartAggregate: { function: sum, field: amount, groupBy: parent }
+        xAxis: { field: parent, label: Office }
+        yAxis: { field: amount, label: Spend, format: currency }
+        series: [{ field: amount, label: Spend, color: primary }]
+      # The grid's search box, composed on the page on the grid's own channel.
+      - type: search-input
+        placeholder: Search specimens
+        props: { aria-label: Search specimens }
+        publishes: { bindTo: specimen-filter, param: q }
+      - type: filter-bar
+        publishes: { bindTo: specimen-filter }
+        fields:
+          - { name: title, label: Title, kind: text }
+      - type: table
+        dataSource: { table: specimens, bindTo: specimen-filter, sharedFilter: {} }
+        columns:
+          - { field: title, label: Title }
+          - { field: stage }
+          - { field: price }
+      - type: list
+        dataSource: { table: children, sort: [{ field: amount, direction: desc }], limit: 5 }
+        listDisplay:
+          itemTemplate: { title: '$record.label' }
+      - type: kanban
+        dataSource: { table: specimens }
+        kanbanGroupBy: { field: stage }
+      - type: event-calendar
+        dataSource: { table: specimens }
+        dateField: due_on
+        labelField: title
+        defaultView: month
+      - type: gallery
+        dataSource: { table: specimens }
+        galleryCard:
+          {
+            coverImage: '$record.cover',
+            children: [{ type: text, element: h3, content: '$record.title' }],
+          }
+      - type: carousel
+        dataSource: { table: specimens }
+        galleryCard:
+          {
+            coverImage: '$record.cover',
+            children: [{ type: text, element: h3, content: '$record.title' }],
+          }
+        emptyMessage: No specimens yet
+      - { type: map, dataSource: { table: specimens }, locationField: location, labelField: title }
+      - { type: tree, dataSource: { table: parents }, parentField: belongs_to, labelField: name }
+      - type: graph
+        dataSource: { system: { endpoint: /api/admin/organisation/graph } }
+        layout: lanes
+        lanes:
+          kinds: [automation]
+          label: Mechanism
+          stations: { kinds: [table, form], label: Touches }
+      - type: matrix
+        dataSource: { system: { endpoint: /api/admin/organisation/graph } }
+        rows: { kinds: [table, page, form], groupBy: family }
+        columns: { kinds: [role, team, open], sortBy: level, sortDirection: desc }
+        cell: { kind: grant, glyph: quadrant, opsField: ops }
+        label: Who can do what to what
+        emptyMessage: No grants declared.
+      - { type: form, formRef: signup }
+      - type: questionnaire
+        formRef: signup
+        submitLabel: Finish
+        items:
+          - name: frequency
+            prompt: How often should we write?
+            choices:
+              - { value: weekly, label: Weekly }
+              - { value: monthly, label: Monthly }

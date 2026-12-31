@@ -1,0 +1,34 @@
+# “Do not write again”, on a person's page: one press, nothing to fill in. The
+# line it writes is found by her address; a person with no address is found by
+# her phone number, and failing that the line keeps her name.
+name: note-refusal
+label: Do not write again
+description: Note that a person asked not to be written to, and stop what was under way.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Do not write again
+  requiredRole: member
+actions:
+  - name: person
+    type: record
+    operator: read
+    props: { table: contacts, id: '{{trigger.input.recordId}}' }
+  - name: mark
+    type: record
+    operator: update
+    props:
+      table: contacts
+      id: '{{trigger.input.recordId}}'
+      data: { refused: true, state: Not interested, put_in: null }
+  - name: line
+    type: record
+    operator: create
+    props:
+      table: do_not_contact
+      data:
+        address: '{{#if person.record.email}}{{person.record.email}}{{else if person.record.phone}}{{person.record.phone}}{{else}}{{person.record.name}}{{/if}}'
+        who_asked: '{{person.record.name}}'
+        asked_on: '{{today}}'
+        how: Other

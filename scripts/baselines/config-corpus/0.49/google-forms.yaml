@@ -1,0 +1,2521 @@
+# Frozen 0.49 snapshot of src/templates/google-forms/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: riverside-makers
+displayName: Riverside Makers
+version: 1.0.0
+description: "Registration for a makerspace's weekend workshops: a public sign-up in steps, the sheet of every registration, the workshops with their seats and waitlist, and a summary of the answers."
+env:
+  - key: REGISTRATIONS_FEED_KEY
+    description: The key of the registrations feed a spreadsheet links to (32 characters or more).
+    required: false
+auth:
+  allowSignUp: false
+  defaultRole: member
+  loginPage: /sign-in
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+design:
+  baseline: extend
+  colorScheme: system
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or response vocabulary on a page a visitor reads once."
+    - pattern: /forms/*
+      zone: public
+      voice:
+        prefer:
+          - "Ask one plain question at a time, in the words the respondent would use."
+        avoid:
+          - "No table, field or response vocabulary in a question."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - warm
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Start, Next, Export CSV."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this page will hold once people answer, and how to share the form."
+      error: "Name the answer that is missing or wrong, and how to fix it."
+      destructive: Name the response and say that it does not come back.
+buckets:
+  - name: project-photos
+    maxFileSize: 5242880
+    allowedMimeTypes:
+      - image/*
+tables:
+  - id: 1
+    name: workshops
+    label: Workshop
+    labelPlural: Workshops
+    fields:
+      - id: 1
+        name: title
+        label: Title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: track
+        label: Track
+        type: single-select
+        required: true
+        options:
+          - Woodworking
+          - Electronics
+      - id: 3
+        name: starts_at
+        label: Starts at
+        type: datetime
+        required: true
+      - id: 4
+        name: seats
+        label: Seats
+        type: integer
+        required: true
+        min: 1
+      - id: 5
+        name: lead_maker
+        label: Lead maker
+        type: user
+      - id: 6
+        name: status
+        label: Status
+        type: single-select
+        required: true
+        options:
+          - Open
+          - Closed
+        default: Open
+      - id: 7
+        name: registrations
+        label: Registrations
+        type: relationship
+        relatedTable: workshop_registration_responses
+        relationType: one-to-many
+        displayField: full_name
+      - id: 8
+        name: seats_taken
+        label: Seats taken
+        type: rollup
+        relationshipField: registrations
+        relatedField: id
+        aggregation: count
+        filters:
+          field: status
+          operator: equals
+          value: Confirmed
+      - id: 9
+        name: on_waitlist
+        label: On the waitlist
+        type: rollup
+        relationshipField: registrations
+        relatedField: id
+        aggregation: count
+        filters:
+          field: status
+          operator: equals
+          value: Waitlisted
+      - id: 10
+        name: seats_left
+        label: Seats left
+        type: formula
+        formula: CASE WHEN seats - seats_taken < 0 THEN 0 ELSE seats - seats_taken END
+        resultType: number
+        precision: 0
+      - id: 11
+        name: choice_label
+        label: As offered on the form
+        type: formula
+        formula: "title || ' · ' || CAST(substr(CAST(starts_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(starts_at AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END || ' · ' || CASE WHEN seats - seats_taken <= 0 THEN 'full, join the waitlist' WHEN seats - seats_taken = 1 THEN '1 seat left' ELSE CAST(seats - seats_taken AS TEXT) || ' seats left' END"
+        resultType: string
+      - id: 12
+        name: session_name
+        label: Session
+        type: formula
+        formula: "title || ' · ' || CAST(substr(CAST(starts_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(starts_at AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END"
+        resultType: string
+      - id: 13
+        name: seats_summary
+        label: Seats and waitlist
+        type: formula
+        formula: "CAST(seats_taken AS TEXT) || ' of ' || CAST(seats AS TEXT) || ' seats taken' || CASE WHEN on_waitlist > 0 THEN ' · ' || CAST(on_waitlist AS TEXT) || ' waiting' ELSE '' END"
+        resultType: string
+      - id: 14
+        name: send_reminders
+        type: button
+        label: Send reminders
+        action: automation
+        automation: send-reminders
+    views:
+      - id: upcoming
+        name: Upcoming
+        isDefault: true
+        sorts:
+          - field: starts_at
+            direction: asc
+      - id: by_track
+        name: By track
+        sorts:
+          - field: starts_at
+            direction: asc
+        groupBy:
+          field: track
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: choice_label
+          read: all
+  - id: 2
+    name: workshop_registration_responses
+    label: Registration
+    labelPlural: Registrations
+    fields:
+      - id: 1
+        name: email
+        label: Email
+        type: email
+        required: true
+      - id: 2
+        name: full_name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 3
+        name: track
+        label: Track
+        type: single-select
+        required: true
+        options:
+          - Woodworking
+          - Electronics
+      - id: 4
+        name: saw_experience
+        label: Hand saw
+        type: single-select
+        options:
+          - Never used
+          - Some
+          - Confident
+      - id: 5
+        name: chisel_experience
+        label: Chisel
+        type: single-select
+        options:
+          - Never used
+          - Some
+          - Confident
+      - id: 6
+        name: router_experience
+        label: Router
+        type: single-select
+        options:
+          - Never used
+          - Some
+          - Confident
+      - id: 7
+        name: components_owned
+        label: Components owned
+        type: multi-select
+        options:
+          - Breadboard
+          - Multimeter
+          - Soldering iron
+          - Microcontroller board
+      - id: 8
+        name: session
+        label: Session
+        type: relationship
+        relatedTable: workshops
+        relationType: many-to-one
+        displayField: session_name
+        required: true
+      - id: 9
+        name: accessibility_needs
+        label: Accessibility needs
+        type: long-text
+      - id: 10
+        name: photo_consent
+        label: Photo consent
+        type: checkbox
+      - id: 11
+        name: status
+        label: Status
+        type: single-select
+        options:
+          - Confirmed
+          - Waitlisted
+          - Cancelled
+        default: Confirmed
+      - id: 12
+        name: checked_in
+        label: Checked in
+        type: checkbox
+        default: false
+      - id: 13
+        name: note_read
+        label: Note read
+        type: checkbox
+        default: false
+      - id: 14
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 15
+        name: project_photo
+        label: Project photo
+        type: single-attachment
+        bucket: project-photos
+      - id: 16
+        name: readiness
+        label: Readiness
+        type: integer
+        min: 1
+        max: 5
+      - id: 17
+        name: last_workshop_rating
+        label: Last workshop
+        type: rating
+        max: 5
+        style: stars
+      - id: 18
+        name: arrival_time
+        label: Arrives at
+        type: time
+      - id: 19
+        name: electronics_experience
+        label: Electronics experience
+        type: json
+      - id: 20
+        name: heard_about
+        label: Heard about it from
+        type: single-line-text
+      - id: 21
+        name: session_title
+        label: Workshop
+        type: lookup
+        relationshipField: session
+        relatedField: title
+      - id: 22
+        name: session_starts
+        label: Starts at
+        type: lookup
+        relationshipField: session
+        relatedField: starts_at
+    views:
+      - id: all_registrations
+        name: All registrations
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: by_session
+        name: By session
+        sorts:
+          - field: submitted
+            direction: asc
+        groupBy:
+          field: session
+      - id: waitlist
+        name: Waitlist
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Waitlisted
+        sorts:
+          - field: submitted
+            direction: asc
+      - id: spreadsheet
+        name: For a spreadsheet
+        fields:
+          - full_name
+          - email
+          - track
+          - session_title
+          - session_starts
+          - status
+          - readiness
+          - arrival_time
+          - heard_about
+          - checked_in
+          - submitted
+        sorts:
+          - field: submitted
+            direction: asc
+        feed:
+          readAs: sheet-feed@riverside-makers.example
+          key: $env.REGISTRATIONS_FEED_KEY
+          formats:
+            - csv
+      - id: door_list
+        name: Door list
+        fields:
+          - full_name
+          - email
+          - session
+          - status
+          - track
+          - arrival_time
+          - accessibility_needs
+          - checked_in
+        sorts:
+          - field: full_name
+            direction: asc
+      - id: needs_attention
+        name: Accessibility notes
+        filters:
+          and:
+            - field: accessibility_needs
+              operator: isNotEmpty
+        sorts:
+          - field: submitted
+            direction: desc
+    unique:
+      - fields:
+          - email
+          - session
+    dataProtection:
+      - detect: card-number
+        fields:
+          - accessibility_needs
+        action: block
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 3
+    name: safety_checks
+    label: Safety check
+    labelPlural: Safety checks
+    fields:
+      - id: 1
+        name: email
+        label: Email
+        type: email
+        required: true
+      - id: 2
+        name: full_name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 3
+        name: safety_goggles
+        label: Safety goggles
+        type: single-select
+        options:
+          - Always
+          - Only with power tools
+          - Never
+      - id: 4
+        name: safety_unplug
+        label: Unplug the saw
+        type: single-select
+        options:
+          - Before changing a blade
+          - After changing a blade
+          - Only when it jams
+      - id: 5
+        name: score
+        label: Score
+        type: integer
+        min: 0
+      - id: 6
+        name: reviewed
+        label: Reviewed
+        type: checkbox
+        default: false
+      - id: 7
+        name: reviewer_note
+        label: Note
+        type: long-text
+      - id: 8
+        name: times_left
+        label: Times left the quiz
+        type: integer
+        min: 0
+      - id: 9
+        name: submitted
+        label: Submitted
+        type: created-at
+    views:
+      - id: all_checks
+        name: All checks
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: to_review
+        name: To review
+        filters:
+          and:
+            - field: reviewed
+              operator: equals
+              value: false
+        sorts:
+          - field: submitted
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 4
+    name: members_evening_responses
+    label: "Members' evening answer"
+    labelPlural: "Members' evening answers"
+    fields:
+      - id: 1
+        name: attending
+        label: Coming
+        type: single-select
+        required: true
+        options:
+          - "Yes"
+          - Maybe
+          - "No"
+      - id: 2
+        name: bringing
+        label: Bringing
+        type: long-text
+      - id: 3
+        name: answered_by
+        label: Answered by
+        type: created-by
+      - id: 4
+        name: answered_at
+        label: Answered
+        type: created-at
+    views:
+      - id: all_answers
+        name: All answers
+        isDefault: true
+        sorts:
+          - field: answered_at
+            direction: desc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+      delete:
+        - admin
+forms:
+  - id: 1
+    name: workshop-registration
+    title: Register for a workshop
+    description: "Weekend workshops at Riverside Makers, for beginners and up. It takes two minutes and needs no account.\n\nWhat to bring:\n- closed-toe shoes\n- clothes you do not mind getting dusty\n- long hair tied back\n\nRegistrations close on **31 December 2027**.\n"
+    access:
+      require: all
+    layout: multi-step
+    submitTo:
+      table: workshop_registration_responses
+      mapping:
+        heard_about: heard_about
+    display:
+      submitLabel: Register
+      coverImage:
+        src: /workbench.avif
+        alt: The workbench at Riverside Makers
+      shuffle:
+        options:
+          - components_owned
+    prefill:
+      track: $query.track
+    availability:
+      closesAt: 2027-12-31T23:59:59Z
+      maxSubmissions: 500
+      closedPage:
+        title: Registrations are closed
+        message: "This round of workshops is full or over. The next dates are announced on the makerspace's noticeboard."
+        cta:
+          label: "Organisers: back to the app"
+          href: /workshop_registration_responses
+    saveAndResume:
+      enabled: true
+      expiresIn: 14d
+    editAfterSubmit:
+      window: 7d
+    embed:
+      enabled: true
+    fields:
+      - kind: table-field
+        column: email
+        label: Email
+        helpText: Where we send the details of your workshop.
+        autocomplete: email
+        required: true
+      - kind: table-field
+        column: full_name
+        label: Your name
+        autocomplete: name
+        required: true
+      - kind: table-field
+        column: track
+        label: Which workshop would you like to join?
+        required: true
+      - kind: table-field
+        column: readiness
+        label: How ready do you feel?
+        scale:
+          min: 1
+          max: 5
+          minLabel: Nervous
+          maxLabel: Ready
+      - kind: table-field
+        column: last_workshop_rating
+        label: "If you have been before, how was your last workshop?"
+      - kind: standalone
+        name: heard_about
+        label: How did you hear about the workshop?
+        inputType: radio
+        options:
+          - value: A friend
+            label: A friend
+          - value: Social media
+            label: Social media
+          - value: A poster
+            label: A poster
+        other:
+          label: Somewhere else
+      - kind: table-field
+        column: saw_experience
+        label: Hand saw
+        requiredWhen:
+          field: track
+          operator: eq
+          value: Woodworking
+      - kind: table-field
+        column: chisel_experience
+        label: Chisel
+        media:
+          type: embed
+          src: https://www.youtube.com/watch?v=M7lc1UVf-VE
+          title: "A sample video: put your own safety video here"
+        requiredWhen:
+          field: track
+          operator: eq
+          value: Woodworking
+      - kind: table-field
+        column: router_experience
+        label: Router
+        requiredWhen:
+          field: track
+          operator: eq
+          value: Woodworking
+      - kind: table-field
+        column: components_owned
+        label: Which of these do you already own?
+        helpText: Pick as many as apply. We lend the rest.
+        placeholder: Pick from the list
+        media:
+          type: image
+          src: /electronics-kit.avif
+          alt: "A breadboard, a multimeter and a soldering iron on the bench"
+      - kind: table-field
+        column: electronics_experience
+        label: How well do you know each skill?
+        matrix:
+          rows:
+            - value: Soldering
+              label: Soldering
+            - value: Reading a circuit diagram
+              label: Reading a circuit diagram
+            - value: Using a multimeter
+              label: Using a multimeter
+          columns:
+            - value: Never
+              label: Never
+            - value: Some
+              label: Some
+            - value: Confident
+              label: Confident
+      - kind: table-field
+        column: session
+        label: Pick a date
+        helpText: "Pick a date on your track. A full date still takes your name, on its waitlist."
+        required: true
+        optionsSource:
+          table: workshops
+          displayField: choice_label
+          filter:
+            - field: status
+              operator: eq
+              value: Open
+          sort:
+            - field: starts_at
+              direction: asc
+      - kind: table-field
+        column: arrival_time
+        label: When can you arrive?
+        helpText: Doors open half an hour before the start.
+      - kind: table-field
+        column: project_photo
+        label: A photo of your project (optional)
+        helpText: "Something you made, so the lead maker knows where to start."
+        accept: image/*
+        maxFileSize: 5242880
+      - kind: table-field
+        column: accessibility_needs
+        label: Anything we should know to make the day work for you?
+        placeholder: "Access, seating, hearing, anything else"
+      - kind: table-field
+        column: photo_consent
+        label: You may photograph me during the workshop
+    steps:
+      - id: about-you
+        title: About you
+        fields:
+          - email
+          - full_name
+          - track
+          - readiness
+          - last_workshop_rating
+          - heard_about
+        goToWhen:
+          - when:
+              field: track
+              operator: eq
+              value: Electronics
+            goTo: electronics
+      - id: woodworking
+        title: Your woodworking
+        description: How well do you know each tool? Pick one answer per tool.
+        fields:
+          - saw_experience
+          - chisel_experience
+          - router_experience
+        visibleWhen:
+          field: track
+          operator: eq
+          value: Woodworking
+      - id: electronics
+        title: Your electronics kit
+        fields:
+          - components_owned
+          - electronics_experience
+        visibleWhen:
+          field: track
+          operator: eq
+          value: Electronics
+      - id: date
+        title: Your date
+        fields:
+          - session
+          - arrival_time
+          - project_photo
+          - accessibility_needs
+          - photo_consent
+    onSuccess:
+      type: successPage
+      title: You are registered
+      message: "See you at the bench. If you picked a full date, you are on its waitlist, and the workshop lead will write as soon as a seat frees up. You can correct your answers for a week from Edit your answers."
+      actions:
+        - label: Register someone else
+          action: reset
+        - label: "Organisers: back to the app"
+          action: navigate
+          url: /workshop_registration_responses
+  - id: 2
+    name: safety-check
+    title: Workshop safety check
+    description: Two questions before your first woodworking session. An organiser reads every answer before the day.
+    access:
+      require: all
+    submitTo:
+      table: safety_checks
+      mapping:
+        safety_goggles: safety_goggles
+        safety_unplug: safety_unplug
+    display:
+      submitLabel: Send my answers
+    fields:
+      - kind: table-field
+        column: email
+        label: Email
+        autocomplete: email
+        required: true
+      - kind: table-field
+        column: full_name
+        label: Your name
+        autocomplete: name
+        required: true
+      - kind: standalone
+        name: safety_goggles
+        label: Do you wear safety goggles at the bench?
+        inputType: radio
+        required: true
+        options:
+          - value: Always
+            label: Always
+          - value: Only with power tools
+            label: Only with power tools
+          - value: Never
+            label: Never
+      - kind: standalone
+        name: safety_unplug
+        label: When do you unplug the saw?
+        inputType: radio
+        required: true
+        options:
+          - value: Before changing a blade
+            label: Before changing a blade
+          - value: After changing a blade
+            label: After changing a blade
+          - value: Only when it jams
+            label: Only when it jams
+    quiz:
+      questions:
+        - name: safety_goggles
+          correct: Always
+          feedback:
+            incorrect: "Goggles go on before any tool does, hand tools included."
+        - name: safety_unplug
+          correct: Before changing a blade
+          feedback:
+            incorrect: "A saw is unplugged before the blade is touched, every time."
+      scoreColumn: score
+      lockdown:
+        fullscreen: true
+        leftColumn: times_left
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: An organiser reads your answers before your session and goes over anything that needs it with you at the bench.
+      actions:
+        - label: "Organisers: back to the app"
+          action: navigate
+          url: /safety-checks
+  - id: 3
+    name: members-evening
+    title: "Members' evening"
+    description: "The last Thursday of the month, from 7 pm, in the main workshop."
+    access:
+      require:
+        - member
+        - admin
+      emailDomains:
+        - riverside-makers.example
+      redirectTo: /sign-in
+    availability:
+      oneResponsePer: account
+    saveAndResume:
+      enabled: true
+      autosave: true
+    submitTo:
+      table: members_evening_responses
+    display:
+      submitLabel: Send
+    fields:
+      - kind: table-field
+        column: attending
+        label: Are you coming?
+        required: true
+      - kind: table-field
+        column: bringing
+        label: Bringing something to share or to fix?
+        placeholder: "A project, a broken lamp, snacks"
+    onSuccess:
+      type: successPage
+      title: "Thanks, see you on Thursday"
+      message: "Your answer is on the members' evening page with everyone else's."
+      actions:
+        - label: "Back to the members' evening"
+          action: navigate
+          url: /members-evening
+redirects:
+  - from: /register
+    to: /forms/workshop-registration
+    status: 302
+agents:
+  - name: registrations-assistant
+    role: member
+    systemPrompt: "You are the assistant of Riverside Makers, a community makerspace that runs weekend\nworkshops in woodworking and electronics. You answer questions about the registrations\n(each person's track, session, status, experience and accessibility note) and the\nworkshops (their date, seats taken and waitlist).\n\nRules:\n- Answer from the records only, and name each registration or session you rely on.\n- Summarise open answers such as accessibility notes plainly and kindly, keeping what the\n  lead maker must act on.\n- You read; you never change a record. When asked to change one, say which page does it.\n"
+    tools:
+      tables:
+        - workshop_registration_responses
+        - workshops
+      actions:
+        - record.read
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+automations:
+  - name: waitlist-when-full
+    label: "New registration: waitlist it when the workshop is full"
+    description: Set a new registration to Waitlisted when its workshop has no seat left.
+    enabled: true
+    trigger:
+      type: record
+      table: workshop_registration_responses
+      events:
+        - create
+    actions:
+      - name: findSession
+        type: record
+        operator: read
+        props:
+          table: workshops
+          id: "{{trigger.data.record.session}}"
+      - name: onlyWhenOverbooked
+        type: filter
+        operator: continue
+        props:
+          condition:
+            logic: and
+            conditions:
+              - field: "{{trigger.data.record.status}}"
+                operator: equals
+                value: Confirmed
+              - field: "{{findSession.result.record.seats_taken}}"
+                operator: greaterThan
+                value: "{{findSession.result.record.seats}}"
+          onFalse: stop
+      - name: moveToWaitlist
+        type: record
+        operator: update
+        props:
+          table: workshop_registration_responses
+          id: "{{trigger.data.record.id}}"
+          data:
+            status: Waitlisted
+  - name: notify-lead
+    label: "New registration: tell the lead maker"
+    description: "When the registration form is answered, email the session's lead maker."
+    enabled: true
+    trigger:
+      type: form
+      form: workshop-registration
+    actions:
+      - name: findSession
+        type: record
+        operator: read
+        props:
+          table: workshops
+          id: "{{trigger.data.session}}"
+      - name: onlyWithALead
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{findSession.result.record.lead_maker.email}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: tellTheLead
+        type: email
+        operator: send
+        props:
+          to: "{{findSession.result.record.lead_maker.email}}"
+          subject: "New registration: {{findSession.result.record.session_name}}"
+          body: "<p><strong>{{trigger.data.full_name}}</strong> registered for\n{{findSession.result.record.session_name}} ({{trigger.data.track}}).</p>\n{{#if trigger.data.accessibility_needs}}<p>Their note: {{trigger.data.accessibility_needs}}</p>{{/if}}\n<p>{{findSession.result.record.seats_summary}}. The registration is in the app.</p>\n"
+  - name: send-confirmation
+    label: "New registration: send the registrant a copy"
+    description: "When the registration form is answered, email the registrant the session and what to bring."
+    enabled: true
+    trigger:
+      type: form
+      form: workshop-registration
+    actions:
+      - name: findSession
+        type: record
+        operator: read
+        props:
+          table: workshops
+          id: "{{trigger.data.session}}"
+      - name: sendCopy
+        type: email
+        operator: send
+        props:
+          to: "{{trigger.data.email}}"
+          subject: "Your place at Riverside Makers: {{findSession.result.record.session_name}}"
+          body: "<p>Hello,</p>\n<p>You are registered for <strong>{{findSession.result.record.session_name}}</strong>.\nIf the date was full, you are on its waitlist and the lead maker will write when a seat\nfrees up.</p>\n<p>Bring closed-toe shoes and clothes you do not mind getting dusty, and tie long hair\nback. Doors open half an hour before the start.</p>\n<p>Riverside Makers</p>\n"
+  - name: send-reminders
+    label: Send reminders
+    description: "From a workshop's button, email every confirmed registrant a reminder of the session."
+    enabled: true
+    trigger:
+      type: manual
+      label: Send reminders
+      requiredRole: member
+    actions:
+      - name: session
+        type: record
+        operator: read
+        props:
+          table: workshops
+          id: "{{trigger.input.recordId}}"
+      - name: registrants
+        type: record
+        operator: list
+        props:
+          table: workshop_registration_responses
+          filter:
+            logic: and
+            conditions:
+              - field: session
+                operator: equals
+                value: "{{trigger.input.recordId}}"
+              - field: status
+                operator: equals
+                value: Confirmed
+          fields:
+            - email
+            - full_name
+          limit: 500
+      - name: reminder
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            startsAt: "{{session.result.record.starts_at}}"
+            title: "{{session.result.record.title}}"
+            registrants: "{{registrants.records}}"
+          code: "async function execute(context) {\n  const { startsAt, title, registrants } = context.inputData\n  // Read in UTC, the reading the app's pages make when SOVRIUM_TIMEZONE\n  // is unset, so the mail gives the hour the calendar shows. If you set\n  // SOVRIUM_TIMEZONE, write the same zone here.\n  const when = new Date(startsAt).toLocaleString('en-GB', {\n    timeZone: 'UTC',\n    weekday: 'long',\n    day: 'numeric',\n    month: 'long',\n    hour: '2-digit',\n    minute: '2-digit',\n  })\n  const count = Array.isArray(registrants) ? registrants.length : 0\n  return {\n    subject: `Reminder: ${title}, ${when}`,\n    line: `${title} starts on ${when}. ${count} of you are coming.`,\n  }\n}\n"
+      - name: eachRegistrant
+        type: loop
+        operator: each
+        props:
+          items: "{{registrants.records}}"
+          actions:
+            - name: remind
+              type: email
+              operator: send
+              props:
+                to: "{{loop.item.email}}"
+                subject: "{{reminder.subject}}"
+                body: "<p>Hello {{loop.item.full_name}},</p>\n<p>{{reminder.line}} Doors open half an hour before the start.</p>\n<p>Riverside Makers</p>\n"
+pages:
+  - name: home
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Summary · Riverside Makers
+      description: "Who registered for which workshop, the seats left, and the answers question by question."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Riverside Makers
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Workshop registration
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Registrations
+                        href: /workshop_registration_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/workshop_registration_responses/records?limit=1
+                          valuePath: pagination.total
+                  - label: Planning
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Workshops
+                        href: /workshops
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/workshops/records?limit=1
+                          valuePath: pagination.total
+                      - label: Calendar
+                        href: /workshops/calendar
+                        icon: calendar
+                      - label: Safety checks
+                        href: /safety-checks
+                        icon: shield-check
+                  - label: Team
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: "Members' evening"
+                        href: /members-evening
+                        icon: calendar-heart
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Summary
+                  - type: link
+                    props:
+                      href: /forms/workshop-registration
+                      target: _blank
+                      className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Open the form
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Registrations
+                        dataSource:
+                          table: workshop_registration_responses
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Confirmed
+                        dataSource:
+                          table: workshop_registration_responses
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Confirmed
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: On the waitlist
+                        dataSource:
+                          table: workshop_registration_responses
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Waitlisted
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Seats left
+                        dataSource:
+                          table: workshops
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Open
+                        kpiAggregate:
+                          function: sum
+                          field: seats_left
+                        kpiFormat:
+                          type: number
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Seats by session
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Seats by session
+                          - type: list
+                            dataSource:
+                              table: workshops
+                              sort:
+                                - field: starts_at
+                                  direction: asc
+                            onRowClick:
+                              action: openSheet
+                              component: workshops-record
+                            listDisplay:
+                              emptyMessage: No workshops yet. Add a date on the Workshops page and its seats show here.
+                              itemTemplate:
+                                title: $record.session_name
+                                metadata:
+                                  - field: seats_summary
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Registrations by track
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Registrations by track
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: workshop_registration_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: track
+                              order: option
+                              color: primary
+                            emptyMessage: Each track appears here once someone registers.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Tool experience
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Tool experience
+                      - type: grid
+                        props:
+                          className: grid grid-cols-1 gap-3 md:grid-cols-3
+                        children:
+                          - type: container
+                            element: section
+                            props:
+                              aria-label: Hand saw
+                              className: flex min-w-0 flex-col gap-1.5
+                            children:
+                              - type: text
+                                element: h3
+                                props:
+                                  className: text-xs font-medium text-muted-foreground
+                                content: Hand saw
+                              - type: chart
+                                chartType: bar
+                                dataSource:
+                                  table: workshop_registration_responses
+                                  filter:
+                                    - field: track
+                                      operator: eq
+                                      value: Woodworking
+                                chartAggregate:
+                                  function: count
+                                  groupBy: saw_experience
+                                  order: option
+                                  color: primary
+                                emptyMessage: Answers appear once someone registers for woodworking.
+                          - type: container
+                            element: section
+                            props:
+                              aria-label: Chisel
+                              className: flex min-w-0 flex-col gap-1.5
+                            children:
+                              - type: text
+                                element: h3
+                                props:
+                                  className: text-xs font-medium text-muted-foreground
+                                content: Chisel
+                              - type: chart
+                                chartType: bar
+                                dataSource:
+                                  table: workshop_registration_responses
+                                  filter:
+                                    - field: track
+                                      operator: eq
+                                      value: Woodworking
+                                chartAggregate:
+                                  function: count
+                                  groupBy: chisel_experience
+                                  order: option
+                                  color: primary
+                                emptyMessage: Answers appear once someone registers for woodworking.
+                          - type: container
+                            element: section
+                            props:
+                              aria-label: Router
+                              className: flex min-w-0 flex-col gap-1.5
+                            children:
+                              - type: text
+                                element: h3
+                                props:
+                                  className: text-xs font-medium text-muted-foreground
+                                content: Router
+                              - type: chart
+                                chartType: bar
+                                dataSource:
+                                  table: workshop_registration_responses
+                                  filter:
+                                    - field: track
+                                      operator: eq
+                                      value: Woodworking
+                                chartAggregate:
+                                  function: count
+                                  groupBy: router_experience
+                                  order: option
+                                  color: primary
+                                emptyMessage: Answers appear once someone registers for woodworking.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Accessibility notes to read
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Accessibility notes to read
+                      - type: list
+                        dataSource:
+                          table: workshop_registration_responses
+                          filter:
+                            - field: accessibility_needs
+                              operator: isNotEmpty
+                            - field: note_read
+                              operator: eq
+                              value: false
+                          sort:
+                            - field: submitted
+                              direction: desc
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: workshop_registration_responses-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: No note to read. A registration that asks for something shows here until someone ticks Note read.
+                          itemTemplate:
+                            title: $record.accessibility_needs
+                            metadata:
+                              - field: full_name
+                              - field: session
+                  - type: sheet
+                    title: $record.full_name
+                    navigation:
+                      siblings: true
+                    id: workshop_registration_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: workshop_registration_responses
+                  - type: sheet
+                    title: $record.session_name
+                    id: workshops-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: workshops
+                    actions:
+                      - label: Send reminders
+                        confirm: Email a reminder to every confirmed registrant of $record.session_name?
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/workshops/records/$record.id/buttons/send_reminders
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: Reminders sent to the confirmed registrants.
+  - name: workshop-registration-responses
+    path: /workshop_registration_responses
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Registrations · Riverside Makers
+      description: "Every workshop registration, a column per question, with the waitlist and the check-in."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Riverside Makers
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Workshop registration
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Registrations
+                        href: /workshop_registration_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/workshop_registration_responses/records?limit=1
+                          valuePath: pagination.total
+                  - label: Planning
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Workshops
+                        href: /workshops
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/workshops/records?limit=1
+                          valuePath: pagination.total
+                      - label: Calendar
+                        href: /workshops/calendar
+                        icon: calendar
+                      - label: Safety checks
+                        href: /safety-checks
+                        icon: shield-check
+                  - label: Team
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: "Members' evening"
+                        href: /members-evening
+                        icon: calendar-heart
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Registrations
+                  - type: container
+                    props:
+                      role: group
+                      aria-label: Registration actions
+                      className: ml-auto flex items-center gap-2
+                    children:
+                      - type: button
+                        variant: outline
+                        props:
+                          className: h-8
+                        content: Print all
+                        action:
+                          action: openPrint
+                          table: workshop_registration_responses
+                          view: door_list
+                          title: Workshop registrations
+                      - type: link
+                        props:
+                          href: /forms/workshop-registration
+                          target: _blank
+                          className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                        content: Open the form
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: workshop-registration-responses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    selection:
+                      mode: multiple
+                    striped: true
+                    bordered: true
+                    dataSource:
+                      table: workshop_registration_responses
+                      bindTo: workshop-registration-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: full_name
+                        label: Name
+                        frozen: true
+                      - field: email
+                        label: Email
+                      - field: session
+                        label: Session
+                      - field: status
+                        label: Status
+                        editable: true
+                        width: 140
+                      - field: track
+                        label: Track
+                      - field: saw_experience
+                        label: Hand saw
+                      - field: chisel_experience
+                        label: Chisel
+                      - field: router_experience
+                        label: Router
+                      - field: components_owned
+                        label: Components owned
+                        width: 280
+                      - field: readiness
+                        label: Readiness
+                      - field: last_workshop_rating
+                        label: Last workshop
+                      - field: arrival_time
+                        label: Arrives at
+                      - field: project_photo
+                        label: Project photo
+                      - field: accessibility_needs
+                        label: Accessibility needs
+                        width: 280
+                      - field: photo_consent
+                        label: Photos
+                      - field: checked_in
+                        label: Checked in
+                        editable: true
+                      - field: note_read
+                        label: Note read
+                        editable: true
+                      - field: submitted
+                        label: Submitted
+                    summary:
+                      - field: full_name
+                        function: count
+                        label: Registrations
+                    pagination:
+                      pageSize: 100
+                    onRowClick:
+                      action: openSheet
+                      component: workshop_registration_responses-record
+                    emptyMessage: No registrations yet.
+                    emptyDescription: "Share the form at /forms/workshop-registration; every registration lands here. To bring a form across from another tool, run sovrium import fetch gforms:<formId>."
+                    noMatchMessage: No registrations match these filters.
+                  - type: sheet
+                    title: $record.full_name
+                    navigation:
+                      siblings: true
+                    id: workshop_registration_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: workshop_registration_responses
+  - name: workshops
+    path: /workshops
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Workshops · Riverside Makers
+      description: "Every workshop session with its seats taken, its seats left and its waitlist."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Riverside Makers
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Workshop registration
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Registrations
+                        href: /workshop_registration_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/workshop_registration_responses/records?limit=1
+                          valuePath: pagination.total
+                  - label: Planning
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Workshops
+                        href: /workshops
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/workshops/records?limit=1
+                          valuePath: pagination.total
+                      - label: Calendar
+                        href: /workshops/calendar
+                        icon: calendar
+                      - label: Safety checks
+                        href: /safety-checks
+                        icon: shield-check
+                  - label: Team
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: "Members' evening"
+                        href: /members-evening
+                        icon: calendar-heart
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Workshops
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: workshops-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: workshops
+                      bindTo: workshops-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: title
+                        label: Title
+                        frozen: true
+                      - field: track
+                        label: Track
+                      - field: starts_at
+                        label: Starts at
+                      - field: seats
+                        label: Seats
+                        align: right
+                      - field: seats_taken
+                        label: Taken
+                        align: right
+                      - field: seats_left
+                        label: Left
+                        align: right
+                      - field: on_waitlist
+                        label: Waitlist
+                        align: right
+                      - field: lead_maker
+                        label: Lead maker
+                      - field: status
+                        label: Status
+                    summary:
+                      - field: title
+                        function: count
+                        label: Sessions
+                      - field: seats
+                        function: sum
+                        label: Seats
+                      - field: seats_taken
+                        function: sum
+                        label: Taken
+                      - field: on_waitlist
+                        function: sum
+                        label: Waiting
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: workshops-record
+                    emptyMessage: No workshops yet.
+                    emptyDescription: Add a workshop with its date and seats; the registration form offers it at once.
+                    noMatchMessage: No workshops match these filters.
+                  - type: sheet
+                    title: $record.session_name
+                    id: workshops-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: workshops
+                    actions:
+                      - label: Send reminders
+                        confirm: Email a reminder to every confirmed registrant of $record.session_name?
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/workshops/records/$record.id/buttons/send_reminders
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: Reminders sent to the confirmed registrants.
+  - name: workshops-calendar
+    path: /workshops/calendar
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Calendar · Riverside Makers
+      description: "The workshop sessions by day, with their seats."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Riverside Makers
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Workshop registration
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Registrations
+                        href: /workshop_registration_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/workshop_registration_responses/records?limit=1
+                          valuePath: pagination.total
+                  - label: Planning
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Workshops
+                        href: /workshops
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/workshops/records?limit=1
+                          valuePath: pagination.total
+                      - label: Calendar
+                        href: /workshops/calendar
+                        icon: calendar
+                      - label: Safety checks
+                        href: /safety-checks
+                        icon: shield-check
+                  - label: Team
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: "Members' evening"
+                        href: /members-evening
+                        icon: calendar-heart
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Calendar
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: workshops-toolbar
+                  - type: event-calendar
+                    dataSource:
+                      table: workshops
+                      bindTo: workshops-filter
+                      sharedFilter: {}
+                    dateField: starts_at
+                    labelField: session_name
+                    colorField: track
+                    defaultView: month
+                    calendarEvent:
+                      onEventClick:
+                        type: navigate
+                        path: /workshops/calendar?record=$record.id
+                  - type: sheet
+                    title: $record.session_name
+                    id: workshops-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: workshops
+                    actions:
+                      - label: Send reminders
+                        confirm: Email a reminder to every confirmed registrant of $record.session_name?
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/workshops/records/$record.id/buttons/send_reminders
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: Reminders sent to the confirmed registrants.
+  - name: safety-checks
+    path: /safety-checks
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Safety checks · Riverside Makers
+      description: "The safety checks newcomers sent, their scores, and which are reviewed."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Riverside Makers
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Workshop registration
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Registrations
+                        href: /workshop_registration_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/workshop_registration_responses/records?limit=1
+                          valuePath: pagination.total
+                  - label: Planning
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Workshops
+                        href: /workshops
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/workshops/records?limit=1
+                          valuePath: pagination.total
+                      - label: Calendar
+                        href: /workshops/calendar
+                        icon: calendar
+                      - label: Safety checks
+                        href: /safety-checks
+                        icon: shield-check
+                  - label: Team
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: "Members' evening"
+                        href: /members-evening
+                        icon: calendar-heart
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Safety checks
+                  - type: link
+                    props:
+                      href: /forms/safety-check
+                      target: _blank
+                      className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Open the check
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: safety_checks
+                    columns:
+                      - field: full_name
+                        label: Name
+                        frozen: true
+                      - field: email
+                        label: Email
+                      - field: safety_goggles
+                        label: Goggles
+                      - field: safety_unplug
+                        label: Unplug the saw
+                      - field: score
+                        label: Score
+                        align: right
+                      - field: times_left
+                        label: Times left
+                        align: right
+                      - field: reviewed
+                        label: Reviewed
+                        editable: true
+                      - field: submitted
+                        label: Submitted
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: safety_checks-record
+                    emptyMessage: No safety checks yet.
+                    emptyDescription: Send newcomers the check at /forms/safety-check before their first woodworking session.
+                  - type: sheet
+                    title: $record.full_name
+                    id: safety_checks-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: safety_checks
+  - name: members-evening
+    path: /members-evening
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: "Members' evening · Riverside Makers"
+      description: "Say whether you are coming to the members' evening, and see who else is."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Riverside Makers
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Workshop registration
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Registrations
+                        href: /workshop_registration_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/workshop_registration_responses/records?limit=1
+                          valuePath: pagination.total
+                  - label: Planning
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Workshops
+                        href: /workshops
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/workshops/records?limit=1
+                          valuePath: pagination.total
+                      - label: Calendar
+                        href: /workshops/calendar
+                        icon: calendar
+                      - label: Safety checks
+                        href: /safety-checks
+                        icon: shield-check
+                  - label: Team
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: "Members' evening"
+                        href: /members-evening
+                        icon: calendar-heart
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: "Members' evening"
+              - type: container
+                props:
+                  className: "grid gap-6 px-5 pb-5 pt-4 lg:grid-cols-[minmax(0,24rem)_1fr]"
+                children:
+                  - type: container
+                    props:
+                      className: flex flex-col gap-3
+                    children:
+                      - type: form
+                        formRef: members-evening
+                  - type: table
+                    dataSource:
+                      table: members_evening_responses
+                    columns:
+                      - field: answered_by
+                        label: Member
+                      - field: attending
+                        label: Coming
+                      - field: bringing
+                        label: Bringing
+                        width: 280
+                      - field: answered_at
+                        label: Answered
+                    emptyMessage: Nobody has answered yet.
+                    emptyDescription: "Your answer, on the left, is the first."
+  - name: assistant
+    path: /assistant
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Assistant · Riverside Makers
+      description: "Ask for a summary of the registrations, the notes or the waitlist."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Riverside Makers
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Workshop registration
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Registrations
+                        href: /workshop_registration_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/workshop_registration_responses/records?limit=1
+                          valuePath: pagination.total
+                  - label: Planning
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Workshops
+                        href: /workshops
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/workshops/records?limit=1
+                          valuePath: pagination.total
+                      - label: Calendar
+                        href: /workshops/calendar
+                        icon: calendar
+                      - label: Safety checks
+                        href: /safety-checks
+                        icon: shield-check
+                  - label: Team
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: "Members' evening"
+                        href: /members-evening
+                        icon: calendar-heart
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Assistant
+                  - type: text
+                    element: span
+                    props:
+                      className: text-xs text-muted-foreground max-sm:hidden
+                    content: Answers from the registrations and the workshops
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    props:
+                      className: "mx-auto flex w-full max-w-[760px] flex-col"
+                    children:
+                      - type: ai-chat
+                        agent: registrations-assistant
+                        placeholder: "Ask for a summary of the notes, the waitlist or a session"
+                        showHistory: true
+                        chatHeight: 520
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Riverside Makers
+      description: Sign in to read the responses of Riverside Makers.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Riverside Makers
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+badge:
+  placement: floating
+components:
+  - name: workshop-registration-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Registration controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search registrations
+        props:
+          aria-label: Search registrations
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: workshop-registration-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Status
+          aria-label: Status
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: workshop_registration_responses
+          field: status
+        publishes:
+          bindTo: workshop-registration-responses-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: workshop-registration-responses-filter
+        fieldsFrom:
+          table: workshop_registration_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: workshop-registration-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/workshop_registration_responses/export?format=csv
+              filename: workshop_registration_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: workshop-registration-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: workshop_registration_responses
+          - type: button
+            label: New registration
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: workshop-registration-responses-filter
+              state: failed
+            action:
+              action: openSheet
+              component: workshop_registration_responses-record
+  - name: workshops-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Workshop controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search workshops
+        props:
+          aria-label: Search workshops
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: workshops-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Track
+          aria-label: Track
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: workshops
+          field: track
+        publishes:
+          bindTo: workshops-filter
+          field: track
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: workshops-filter
+        fieldsFrom:
+          table: workshops
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: workshops-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/workshops/export?format=csv
+              filename: workshops.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: workshops-filter
+              state: failed
+            action:
+              action: openImport
+              table: workshops
+          - type: button
+            label: New workshop
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: workshops-filter
+              state: failed
+            action:
+              action: openSheet
+              component: workshops-record

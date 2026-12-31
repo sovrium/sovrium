@@ -1,0 +1,40 @@
+# Every new loan and every change, posted to the studio's chat channel as it
+# happens, so the cage knows what is coming and going without opening the app.
+# The address is the channel's incoming webhook, STUDIO_CHAT_WEBHOOK_URL; until
+# it is set the run stops at its first step, as a success, and nothing leaves
+# the server.
+#
+# A delivery to a private or loopback address is refused unless
+# SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS names it, so a chat server on your own
+# network must be listed there first.
+name: loan-to-chat
+label: Loan changed — post it to the studio chat
+description: POST each new or changed loan to STUDIO_CHAT_WEBHOOK_URL, once it is set.
+enabled: true
+trigger:
+  type: record
+  table: loans
+  events: [create, update]
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.STUDIO_CHAT_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: post
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.STUDIO_CHAT_WEBHOOK_URL
+      body:
+        ref: '{{trigger.data.record.ref}}'
+        status: '{{trigger.data.record.status}}'
+        due_back: '{{trigger.data.record.due_back}}'
+        note: '{{trigger.data.record.note}}'

@@ -1,0 +1,29 @@
+{
+  "spreadsheetId": "1SyntheticSpreadsheetId0000000000000000000000",
+  "valueRanges": [
+    {
+      "range": "Stock!B1:B1000",
+      "majorDimension": "COLUMNS",
+      "values": [
+        [
+          "Price",
+          3.2,
+          5,
+          8.2
+        ]
+      ]
+    },
+    {
+      "range": "Stock!D1:D1000",
+      "majorDimension": "COLUMNS",
+      "values": [
+        [
+          "Due",
+          46272,
+          46286,
+          46286
+        ]
+      ]
+    }
+  ]
+}

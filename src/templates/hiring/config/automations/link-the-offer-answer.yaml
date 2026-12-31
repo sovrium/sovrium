@@ -1,0 +1,121 @@
+# A candidate answers her offer from the link mailed to her. Its key is the id
+# of the candidate_links row made when the email was sent, not her record: she
+# is not signed in and may not read candidates, so the form cannot link the
+# answer itself. This automation does it, with the app's own authority: it
+# finds the row holding the answer's key, sent for the offer form, links the
+# answer to that row's candidate and moves her on: Hired when she accepts,
+# Declined when she does not.
+#
+# An answer whose key is no such row (empty, made up, or sent for the
+# reference form) is removed, and moves nobody. The candidate sees the same
+# thank-you page either way. Until this runs (a moment after she sends it),
+# the answer sits unlinked, readable by the hiring team alone.
+name: link-the-offer-answer
+label: Offer answered — link it and move the candidate
+description: Link each offer answer to the candidate its mailed link was sent for and move her to Hired or Declined, or remove it when its key is no offer link.
+enabled: true
+trigger:
+  type: record
+  table: offer_acceptance_responses
+  events:
+    - create
+actions:
+  # A key is the id the server drew for a mailed link: a lowercase uuid. An
+  # answer whose key has any other shape (empty, edited, made up) is removed
+  # before the lookup, which compares it with a uuid column.
+  - name: keyShape
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: A key
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.link_token}}'
+                operator: matches
+                value: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          actions: []
+        - name: Not a key
+          actions:
+            - name: removeMalformed
+              type: record
+              operator: delete
+              props:
+                table: offer_acceptance_responses
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{trigger.data.record.id}}'
+            - name: stopHere
+              type: flow
+              operator: stop
+              props:
+                status: success
+                message: Removed an answer whose key is not a mailed link's.
+  # The link mailed with this key, for this form: a key sent for the other
+  # form matches nothing here.
+  - name: linkSent
+    type: record
+    operator: list
+    props:
+      table: candidate_links
+      limit: 1
+      filter:
+        logic: and
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.link_token}}'
+          - field: form
+            operator: equals
+            value: offer-acceptance
+  - name: linkOrRemove
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: A link mailed for this form
+          condition:
+            conditions:
+              - field: '{{linkSent.records}}'
+                operator: isNotEmpty
+          actions:
+            - name: linkIt
+              type: record
+              operator: update
+              props:
+                table: offer_acceptance_responses
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{trigger.data.record.id}}'
+                data:
+                  candidate: '{{linkSent.records.0.candidate}}'
+            - name: moveCandidate
+              type: record
+              operator: update
+              props:
+                table: candidates
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{linkSent.records.0.candidate}}'
+                data:
+                  stage: '{{ifValue (eq trigger.data.record.decision "Accept") "Hired" "Declined"}}'
+        - name: No such link
+          actions:
+            - name: removeIt
+              type: record
+              operator: delete
+              props:
+                table: offer_acceptance_responses
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{trigger.data.record.id}}'

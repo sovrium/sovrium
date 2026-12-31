@@ -1,0 +1,106 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "40f9c43c-563a-4518-9dcb-4a0b2f2f51e9",
+  "prevIds": [
+    "7b81dcef-1609-45be-96bd-cc2430a39eb9",
+    "a9ec8655-ac61-4500-8ae8-7e51d88b97bd",
+    "23f7edce-70a2-4478-b73b-4fd83ecb2f2c",
+    "3c38c485-8012-4599-bcf7-508b5bae759b"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "ai_agent_daily_usage"
+      ],
+      "writes": [
+        "s|tbl|system.ai_agent_daily_usage",
+        "n|tbl|system.ai_agent_daily_usage",
+        "e|tbl|system.ai_agent_daily_usage",
+        "n|rel|system.ai_agent_daily_usage",
+        "n|type|system.ai_agent_daily_usage",
+        "n|rel|system.ai_agent_daily_usage_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "ai_agent_daily_usage",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_agent_daily_usage",
+        "name": "agent",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_agent_daily_usage",
+        "name": "day",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_agent_daily_usage",
+        "name": "tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_agent_daily_usage",
+        "name": "ai_agent_daily_usage_pkey",
+        "columns": [
+          "agent",
+          "day"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

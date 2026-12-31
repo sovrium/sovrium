@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "name"
+  ],
+  "additionalProperties": false,
+  "title": "Application Configuration",
+  "description": "Complete application configuration including name, version, description, and data tables. This is the root schema for Sovrium applications.",
+  "examples": [
+    {
+      "name": "todo-app",
+      "version": "1.0.0",
+      "description": "A simple todo list application",
+      "tables": [
+        {
+          "id": 1,
+          "name": "tasks",
+          "fields": [
+            {
+              "id": 1,
+              "name": "title",
+              "type": "single-line-text",
+              "required": true
+            },
+            {
+              "id": 2,
+              "name": "completed",
+              "type": "checkbox",
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@myorg/dashboard",
+      "version": "2.0.0-beta.1",
+      "description": "Admin dashboard for analytics and reporting"
+    },
+    {
+      "name": "blog-system"
+    }
+  ],
+  "properties": {
+    "name": {
+      "$ref": "app/name.json"
+    },
+    "displayName": {
+      "$ref": "app/displayName.json"
+    },
+    "version": {
+      "$ref": "app/version.json"
+    },
+    "description": {
+      "$ref": "app/description.json"
+    },
+    "badge": {
+      "$ref": "app/badge.json"
+    },
+    "tables": {
+      "$ref": "app/tables.json"
+    },
+    "design": {
+      "$ref": "app/design.json"
+    },
+    "languages": {
+      "$ref": "app/languages.json"
+    },
+    "auth": {
+      "$ref": "app/auth.json"
+    },
+    "analytics": {
+      "$ref": "app/analytics.json"
+    },
+    "consent": {
+      "$ref": "app/consent.json"
+    },
+    "components": {
+      "$ref": "app/components.json"
+    },
+    "pages": {
+      "$ref": "app/pages.json"
+    },
+    "redirects": {
+      "$ref": "app/redirects.json"
+    },
+    "links": {
+      "$ref": "app/links.json"
+    },
+    "assets": {
+      "$ref": "app/assets.json"
+    },
+    "sharedFolders": {
+      "$ref": "app/sharedFolders.json"
+    },
+    "forms": {
+      "$ref": "app/forms.json"
+    },
+    "connections": {
+      "$ref": "app/connections.json"
+    },
+    "env": {
+      "$ref": "app/env.json"
+    },
+    "actions": {
+      "$ref": "app/actions.json"
+    },
+    "automations": {
+      "$ref": "app/automations.json"
+    },
+    "notifications": {
+      "$ref": "app/notifications.json"
+    },
+    "signatures": {
+      "$ref": "app/signatures.json"
+    },
+    "agents": {
+      "$ref": "app/agents.json"
+    },
+    "decisions": {
+      "$ref": "app/decisions.json"
+    },
+    "glossary": {
+      "$ref": "app/glossary.json"
+    },
+    "buckets": {
+      "$ref": "app/buckets.json"
+    },
+    "llms": {
+      "$ref": "app/llms.json"
+    },
+    "install": {
+      "$ref": "app/install.json"
+    },
+    "palette": {
+      "$ref": "app/palette.json"
+    },
+    "postgres": {
+      "$ref": "app/postgres.json"
+    },
+    "systemSources": {
+      "$ref": "app/systemSources.json"
+    },
+    "readModels": {
+      "$ref": "app/readModels.json"
+    },
+    "admin": {
+      "$ref": "app/admin.json"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+# Everyone you write to, or may write to. The second tab holds those who are
+# interested, ready to hand to the app that follows your clients.
+name: people
+path: /people
+access: { require: [member], redirectTo: /sign-in }
+query:
+  tab: { default: everyone, enum: [everyone, interested] }
+meta:
+  title: '$t:people.tab'
+  description: '$t:people.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:people.many' }
+    slots:
+      actions:
+        # Here and not above the list: the list is drawn again when people come
+        # in, and what the import did must stay on screen to be read.
+        - type: button
+          content: '$t:action.import'
+          size: sm
+          variant: outline
+          action: { action: openImport, table: contacts }
+        - type: button
+          content: '$t:action.add-person'
+          size: sm
+          action: { type: navigate, path: /people/new }
+    children:
+      - type: tabs
+        tabsVariant: line
+        classes: { parts: { list: overflow-x-auto whitespace-nowrap } }
+        defaultTab: $query.tab
+        panels:
+          - { id: everyone, label: '$t:people.everyone' }
+          - { id: interested, label: '$t:state.interested' }
+        children:
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - component: people-tools
+              - component: people-grid
+                vars:
+                  rows: { table: contacts, view: everyone, bindTo: people-filter, sharedFilter: {} }
+                  empty: '$t:people.empty'
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - type: container
+                props: { className: flex flex-wrap items-center gap-x-4 gap-y-2 }
+                children:
+                  - type: text
+                    element: p
+                    props: { className: max-w-prose flex-1 basis-72 text-sm text-muted-foreground }
+                    content: '$t:people.hand-over'
+                  - type: button
+                    content: '$t:action.save-file'
+                    size: sm
+                    variant: outline
+                    action:
+                      type: fetch
+                      mode: download
+                      url: /api/tables/contacts/export?format=csv&fields=name,email,phone,company,role,source,known_since,earlier_contact,opted_out,notes&filterField=state&filterValue=Interested
+                      filename: contacts.csv
+              - component: people-grid
+                vars:
+                  rows: { table: contacts, view: interested }
+                  empty: '$t:people.interested-empty'

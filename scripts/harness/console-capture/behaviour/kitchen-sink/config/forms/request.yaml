@@ -1,0 +1,28 @@
+# A signed-in request, opened in a dialog on the member area. Each answer
+# becomes a `specimens` row, so submitting it also runs the record-created
+# automation — the one that always fails.
+id: 2
+name: request
+title: $t:form.request.title
+access:
+  require: authenticated
+  redirectTo: /sign-in
+submitTo:
+  table: specimens
+  storeSubmission: true
+display:
+  submitLabel: $t:form.request.submit
+onSuccess:
+  type: message
+  message: Request received.
+fields:
+  - kind: table-field
+    column: title
+    label: What should change?
+    required: true
+  - kind: table-field
+    column: priority
+    label: How urgent is it?
+  - kind: table-field
+    column: notes
+    label: Anything else

@@ -1,0 +1,371 @@
+{
+  "id": "wMd2pX",
+  "name": "Event registration",
+  "workspaceId": "kwob3J",
+  "status": "PUBLISHED",
+  "numberOfSubmissions": 3,
+  "isClosed": false,
+  "payments": [],
+  "createdAt": "2026-09-02T08:00:00.000Z",
+  "updatedAt": "2026-10-01T10:15:00.000Z",
+  "settings": {
+    "language": "en",
+    "isClosed": false,
+    "submissionsLimit": null,
+    "hasSelfEmailNotifications": false,
+    "hasRespondentEmailNotifications": false
+  },
+  "blocks": [
+    {
+      "uuid": "00000000-0000-4000-8000-000000000001",
+      "type": "FORM_TITLE",
+      "groupUuid": "00000000-0000-4000-8000-000000000001",
+      "groupType": "FORM_TITLE",
+      "payload": {
+        "title": "Event registration",
+        "html": "Event registration"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000002",
+      "type": "TITLE",
+      "groupUuid": "00000000-0000-4000-8000-000000000002",
+      "groupType": "QUESTION",
+      "payload": {
+        "html": "Your name"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000003",
+      "type": "INPUT_TEXT",
+      "groupUuid": "00000000-0000-4000-8000-000000000003",
+      "groupType": "INPUT_TEXT",
+      "payload": {
+        "isRequired": true,
+        "placeholder": "Jane Doe",
+        "hasMaxCharacters": true,
+        "maxCharacters": 80
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000004",
+      "type": "TITLE",
+      "groupUuid": "00000000-0000-4000-8000-000000000004",
+      "groupType": "QUESTION",
+      "payload": {
+        "html": "Email"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000005",
+      "type": "INPUT_EMAIL",
+      "groupUuid": "00000000-0000-4000-8000-000000000005",
+      "groupType": "INPUT_EMAIL",
+      "payload": {
+        "isRequired": true,
+        "placeholder": "jane@example.com"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000006",
+      "type": "TITLE",
+      "groupUuid": "00000000-0000-4000-8000-000000000006",
+      "groupType": "QUESTION",
+      "payload": {
+        "html": "Which session will you attend?"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000007",
+      "type": "MULTIPLE_CHOICE_OPTION",
+      "groupUuid": "00000000-0000-4000-8000-000000000007",
+      "groupType": "MULTIPLE_CHOICE",
+      "payload": {
+        "isRequired": true,
+        "index": 0,
+        "isFirst": true,
+        "isLast": false,
+        "text": "Workshop"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000008",
+      "type": "MULTIPLE_CHOICE_OPTION",
+      "groupUuid": "00000000-0000-4000-8000-000000000007",
+      "groupType": "MULTIPLE_CHOICE",
+      "payload": {
+        "isRequired": true,
+        "index": 1,
+        "isFirst": false,
+        "isLast": false,
+        "text": "Talk"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000009",
+      "type": "MULTIPLE_CHOICE_OPTION",
+      "groupUuid": "00000000-0000-4000-8000-000000000007",
+      "groupType": "MULTIPLE_CHOICE",
+      "payload": {
+        "isRequired": true,
+        "index": 2,
+        "isFirst": false,
+        "isLast": true,
+        "text": "Both"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000010",
+      "type": "PAGE_BREAK",
+      "groupUuid": "00000000-0000-4000-8000-000000000010",
+      "groupType": "PAGE_BREAK",
+      "payload": {
+        "index": 0,
+        "isFirst": true,
+        "isLast": false
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000011",
+      "type": "TITLE",
+      "groupUuid": "00000000-0000-4000-8000-000000000011",
+      "groupType": "QUESTION",
+      "payload": {
+        "html": "How many guests are you bringing?"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000012",
+      "type": "INPUT_NUMBER",
+      "groupUuid": "00000000-0000-4000-8000-000000000012",
+      "groupType": "INPUT_NUMBER",
+      "payload": {
+        "isRequired": false,
+        "hasMinNumber": true,
+        "minNumber": 0,
+        "hasMaxNumber": true,
+        "maxNumber": 5
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000013",
+      "type": "PAGE_BREAK",
+      "groupUuid": "00000000-0000-4000-8000-000000000013",
+      "groupType": "PAGE_BREAK",
+      "payload": {
+        "index": 1,
+        "isFirst": false,
+        "isLast": true
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000015",
+      "type": "TITLE",
+      "groupUuid": "00000000-0000-4000-8000-000000000015",
+      "groupType": "QUESTION",
+      "payload": {
+        "html": "Upload your workshop slides"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000016",
+      "type": "FILE_UPLOAD",
+      "groupUuid": "00000000-0000-4000-8000-000000000016",
+      "groupType": "FILE_UPLOAD",
+      "payload": {
+        "isRequired": false,
+        "isHidden": true,
+        "hasMultipleFiles": false,
+        "hasMaxFileSize": true,
+        "maxFileSize": 10,
+        "maxFileSizeUnit": "MB"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000020",
+      "type": "HIDDEN_FIELDS",
+      "groupUuid": "00000000-0000-4000-8000-000000000020",
+      "groupType": "HIDDEN_FIELDS",
+      "payload": {
+        "hiddenFields": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000022",
+            "name": "utm_source"
+          },
+          {
+            "uuid": "00000000-0000-4000-8000-000000000023",
+            "name": "ref"
+          }
+        ]
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000021",
+      "type": "CALCULATED_FIELDS",
+      "groupUuid": "00000000-0000-4000-8000-000000000021",
+      "groupType": "CALCULATED_FIELDS",
+      "payload": {
+        "calculatedFields": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000024",
+            "name": "price",
+            "type": "NUMBER",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000030",
+      "type": "CONDITIONAL_LOGIC",
+      "groupUuid": "00000000-0000-4000-8000-000000000030",
+      "groupType": "CONDITIONAL_LOGIC",
+      "payload": {
+        "logicalOperator": "OR",
+        "conditionals": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000031",
+            "type": "SINGLE",
+            "payload": {
+              "field": {
+                "uuid": "00000000-0000-4000-8000-000000000007",
+                "type": "INPUT_FIELD",
+                "questionType": "MULTIPLE_CHOICE_OPTION",
+                "blockGroupUuid": "00000000-0000-4000-8000-000000000007",
+                "title": "Which session will you attend?"
+              },
+              "comparison": "IS",
+              "value": "00000000-0000-4000-8000-000000000007"
+            }
+          },
+          {
+            "uuid": "00000000-0000-4000-8000-000000000032",
+            "type": "SINGLE",
+            "payload": {
+              "field": {
+                "uuid": "00000000-0000-4000-8000-000000000007",
+                "type": "INPUT_FIELD",
+                "questionType": "MULTIPLE_CHOICE_OPTION",
+                "blockGroupUuid": "00000000-0000-4000-8000-000000000007",
+                "title": "Which session will you attend?"
+              },
+              "comparison": "IS",
+              "value": "00000000-0000-4000-8000-000000000009"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000033",
+            "type": "SHOW_BLOCKS",
+            "payload": {
+              "showBlocks": [
+                "00000000-0000-4000-8000-000000000015",
+                "00000000-0000-4000-8000-000000000016"
+              ]
+            }
+          },
+          {
+            "uuid": "00000000-0000-4000-8000-000000000034",
+            "type": "CALCULATE",
+            "payload": {
+              "calculate": {
+                "field": {
+                  "uuid": "00000000-0000-4000-8000-000000000024",
+                  "type": "CALCULATED_FIELD",
+                  "questionType": "CALCULATED_FIELDS",
+                  "blockGroupUuid": "00000000-0000-4000-8000-000000000021",
+                  "title": "price",
+                  "calculatedFieldType": "NUMBER"
+                },
+                "operator": "ADDITION",
+                "value": 20
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000035",
+      "type": "CONDITIONAL_LOGIC",
+      "groupUuid": "00000000-0000-4000-8000-000000000035",
+      "groupType": "CONDITIONAL_LOGIC",
+      "payload": {
+        "logicalOperator": "AND",
+        "conditionals": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000036",
+            "type": "GROUP",
+            "payload": {
+              "logicalOperator": "OR",
+              "conditionals": [
+                {
+                  "uuid": "00000000-0000-4000-8000-000000000037",
+                  "type": "SINGLE",
+                  "payload": {
+                    "field": {
+                      "uuid": "00000000-0000-4000-8000-000000000012",
+                      "type": "INPUT_FIELD",
+                      "questionType": "INPUT_NUMBER",
+                      "blockGroupUuid": "00000000-0000-4000-8000-000000000012",
+                      "title": "How many guests are you bringing?"
+                    },
+                    "comparison": "GREATER_THAN",
+                    "value": 2
+                  }
+                },
+                {
+                  "uuid": "00000000-0000-4000-8000-000000000038",
+                  "type": "SINGLE",
+                  "payload": {
+                    "field": {
+                      "uuid": "00000000-0000-4000-8000-000000000022",
+                      "type": "HIDDEN_FIELD",
+                      "questionType": "HIDDEN_FIELDS",
+                      "blockGroupUuid": "00000000-0000-4000-8000-000000000020",
+                      "title": "utm_source"
+                    },
+                    "comparison": "IS",
+                    "value": "partner"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "uuid": "00000000-0000-4000-8000-000000000039",
+            "type": "SINGLE",
+            "payload": {
+              "field": {
+                "uuid": "00000000-0000-4000-8000-000000000007",
+                "type": "INPUT_FIELD",
+                "questionType": "MULTIPLE_CHOICE_OPTION",
+                "blockGroupUuid": "00000000-0000-4000-8000-000000000007",
+                "title": "Which session will you attend?"
+              },
+              "comparison": "IS_NOT",
+              "value": "00000000-0000-4000-8000-000000000008"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000040",
+            "type": "REQUIRE_ANSWER",
+            "payload": {
+              "requireAnswer": "00000000-0000-4000-8000-000000000016"
+            }
+          },
+          {
+            "uuid": "00000000-0000-4000-8000-000000000041",
+            "type": "JUMP_TO_PAGE",
+            "payload": {
+              "jumpToPage": 2
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

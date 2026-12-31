@@ -1,0 +1,67 @@
+# Every supplier with its contact details and lead time. Open one to see the
+# products it supplies; the Views switcher puts the slowest first. The
+# suppliers are the operations lead's: the page opens for an admin only, and a
+# member is answered as if it did not exist. The products sheets still name
+# each product's supplier.
+name: suppliers
+path: /suppliers
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Suppliers · Copperleaf Tea Co.
+  description: Who supplies each product, how to reach them and how long they take.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Suppliers
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: suppliers-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: suppliers
+                  bindTo: suppliers-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: name, label: Name, frozen: true }
+                  - { field: origin, label: Origin }
+                  - { field: contact_email, label: Contact email }
+                  - { field: phone, label: Phone }
+                  # A button per supplier that opens its website, for checking a
+                  # price list or an order form without leaving the grid behind.
+                  - { field: open_website, label: Website }
+                  - { field: lead_time_days, label: Lead time (days), align: right }
+                  - { field: rating, label: Rating }
+                  - { field: product_count, label: Products supplied, align: right }
+                summary:
+                  - { field: name, function: count, label: Suppliers }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: suppliers-record
+                emptyMessage: No suppliers yet.
+                emptyDescription: Add the first supplier with New supplier, then pick it on each product it supplies.
+                noMatchMessage: No suppliers match these filters.
+              - $ref: ./_suppliers-record.yaml

@@ -1,0 +1,2932 @@
+# Frozen 0.49 snapshot of src/templates/tally/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: lumen-labs
+displayName: Lumen Labs
+version: 1.0.0
+description: "The waitlist of a team-reporting tool before its launch: who signed up, where they came from, how much each one matters, and who has been invited."
+env:
+  - key: PARTNER_WAITLIST_PASSWORD
+    description: "The password the partner waitlist asks for. Unset, the form stays locked."
+    required: false
+  - key: WAITLIST_WEBHOOK_URL
+    description: "An address each new signup is posted to, for a tool of your own. Unset, nothing is sent."
+    required: false
+auth:
+  allowSignUp: false
+  defaultRole: member
+  loginPage: /sign-in
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+    - type: magicLink
+  roles:
+    - name: tester
+      description: A beta tester. Signs in with a mailed link to give feedback; reads no signup.
+      level: 10
+  twoFactor:
+    issuer: Lumen Labs
+    backupCodes: true
+design:
+  baseline: extend
+  colorScheme: system
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or response vocabulary on a page a visitor reads once."
+    - pattern: /forms/*
+      zone: public
+      voice:
+        prefer:
+          - "Ask one plain question at a time, in the words the respondent would use."
+        avoid:
+          - "No table, field or response vocabulary in a question."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - warm
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Start, Next, Export CSV."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this page will hold once people answer, and how to share the form."
+      error: "Name the answer that is missing or wrong, and how to fix it."
+      destructive: Name the response and say that it does not come back.
+languages:
+  default: en
+  supported:
+    - code: en
+      locale: en-GB
+      label: English
+    - code: de
+      locale: de-DE
+      label: Deutsch
+  translations:
+    en:
+      sovrium.form.saveForLater: Save and finish later
+      waitlist.title: Join the Lumen Labs waitlist
+      waitlist.description: "Lumen Labs turns your team's numbers into a weekly report. Tell us a little about your team and we will invite you as seats open up."
+      waitlist.submit: Join the waitlist
+      waitlist.name: Your name
+      waitlist.workEmail: Work email
+      waitlist.company: Company
+      waitlist.website: Company website
+      waitlist.phone: Phone (optional)
+      waitlist.phoneHelp: "Country code first, as in +44 20 7946 0958."
+      waitlist.teamSize: "How many people work at {{company|your company}}?"
+      waitlist.rollout: When would you roll it out to the whole team?
+      waitlist.useCases: What will you use it for?
+      waitlist.pickAny: Pick as many as apply.
+      waitlist.seats: How many seats would you need?
+      waitlist.firstWave: Seats in your first wave
+      waitlist.startDate: When would you like to start?
+      waitlist.toolsToday: What does your team use today?
+      waitlist.gridPlanning: Planning releases
+      waitlist.gridBugs: Tracking bugs
+      waitlist.gridRoadmap: Sharing the roadmap
+      waitlist.gridSpreadsheet: A spreadsheet
+      waitlist.gridOtherTool: Another tool
+      waitlist.gridNothing: Nothing yet
+      waitlist.videoTitle: "A short look at a Lumen Labs weekly report, its figures filling in week by week"
+      waitlist.ranking: "Rank the launch features, the one you want most on top"
+      waitlist.rankingHelp: "Move them with the arrows, or tick Keep this order."
+      waitlist.sampleReport: A sample of the report you send today (optional)
+      waitlist.sampleReportHelp: "A PDF or a picture, 10 MB at most. We use it to set up your first report."
+      waitlist.heardFrom: How did you hear about us?
+      waitlist.nps: How likely are you to recommend Lumen Labs to a friend?
+      waitlist.notes: Anything we should know about your team?
+      waitlist.signLabel: Sign the beta terms (optional)
+      waitlist.signStatement: "I agree to try Lumen Labs as a beta, knowing features may change and data may be reset before launch."
+      waitlist.consent: You may email me about the launch and my invite
+      waitlist.doneTitle: You are on the list
+      waitlist.doneButton: Read the launch note
+      waitlist.doneMessage: We open seats in waves and invite the teams that fit each one first. Watch your inbox for your invite.
+    de:
+      sovrium.form.saveForLater: Speichern und später fortsetzen
+      waitlist.title: Auf die Warteliste von Lumen Labs
+      waitlist.description: "Lumen Labs macht aus den Zahlen deines Teams jede Woche einen Bericht. Erzähl uns kurz von deinem Team, und wir laden dich ein, sobald Plätze frei sind."
+      waitlist.submit: Auf die Warteliste
+      waitlist.name: Dein Name
+      waitlist.workEmail: Geschäftliche E-Mail
+      waitlist.company: Firma
+      waitlist.website: Website der Firma
+      waitlist.phone: Telefon (optional)
+      waitlist.phoneHelp: "Mit Ländervorwahl, etwa +49 30 23125820."
+      waitlist.teamSize: "Wie viele Menschen arbeiten bei {{company|deiner Firma}}?"
+      waitlist.rollout: Wann würdet ihr es im ganzen Team einführen?
+      waitlist.useCases: Wofür wirst du es nutzen?
+      waitlist.pickAny: "Wähle alles, was passt."
+      waitlist.seats: Wie viele Plätze bräuchtest du?
+      waitlist.firstWave: Plätze in deiner ersten Welle
+      waitlist.startDate: Wann möchtest du anfangen?
+      waitlist.toolsToday: Was nutzt dein Team heute?
+      waitlist.gridPlanning: Releases planen
+      waitlist.gridBugs: Fehler verfolgen
+      waitlist.gridRoadmap: Die Roadmap teilen
+      waitlist.gridSpreadsheet: Eine Tabelle
+      waitlist.gridOtherTool: Ein anderes Tool
+      waitlist.gridNothing: Noch nichts
+      waitlist.videoTitle: "Ein kurzer Blick auf einen Wochenbericht von Lumen Labs, dessen Zahlen sich Woche für Woche füllen"
+      waitlist.ranking: "Sortiere die Funktionen zum Start, die wichtigste oben"
+      waitlist.rankingHelp: Verschiebe sie mit den Pfeilen oder behalte die Reihenfolge.
+      waitlist.sampleReport: "Ein Beispiel des Berichts, den du heute verschickst (optional)"
+      waitlist.sampleReportHelp: "Ein PDF oder ein Bild, höchstens 10 MB. Wir richten damit deinen ersten Bericht ein."
+      waitlist.heardFrom: Wie hast du von uns erfahren?
+      waitlist.nps: Wie wahrscheinlich empfiehlst du Lumen Labs weiter?
+      waitlist.notes: Sollten wir noch etwas über dein Team wissen?
+      waitlist.signLabel: Die Beta-Bedingungen unterschreiben (optional)
+      waitlist.signStatement: "Ich teste Lumen Labs als Beta und weiß, dass sich Funktionen ändern und Daten vor dem Start zurückgesetzt werden können."
+      waitlist.consent: Ihr dürft mir zum Start und zu meiner Einladung schreiben
+      waitlist.doneTitle: Du stehst auf der Liste
+      waitlist.doneButton: Zur Startnotiz
+      waitlist.doneMessage: "Wir vergeben Plätze in Wellen und laden zuerst die Teams ein, die zur jeweiligen Welle passen. Achte auf dein Postfach."
+buckets:
+  - name: sample-reports
+    maxFileSize: 10485760
+    allowedMimeTypes:
+      - application/pdf
+      - image/*
+tables:
+  - id: 1
+    name: waitlist_responses
+    label: Signup
+    labelPlural: Signups
+    fields:
+      - id: 1
+        name: full_name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: work_email
+        label: Work email
+        type: email
+        required: true
+        unique: true
+      - id: 3
+        name: company
+        label: Company
+        type: single-line-text
+      - id: 4
+        name: team_size
+        label: Team size
+        type: single-select
+        required: true
+        options:
+          - 1–10
+          - 11–50
+          - 51–200
+          - More than 200
+      - id: 5
+        name: rollout
+        label: Roll-out
+        type: single-select
+        options:
+          - This month
+          - This quarter
+          - Later this year
+      - id: 6
+        name: use_cases
+        label: Use cases
+        type: multi-select
+        options:
+          - Reporting
+          - Alerts
+          - Dashboards
+          - Client updates
+      - id: 7
+        name: seats
+        label: Seats
+        type: integer
+        required: true
+        min: 1
+        max: 1000
+      - id: 8
+        name: heard_from
+        label: Heard from
+        type: single-select
+        options:
+          - A friend
+          - Newsletter
+          - Search
+          - Social media
+          - A podcast
+      - id: 9
+        name: consent
+        label: Agreed to be emailed
+        type: checkbox
+      - id: 10
+        name: utm_source
+        label: Source
+        type: single-line-text
+      - id: 11
+        name: ref
+        label: Referred by
+        type: single-line-text
+      - id: 12
+        name: priority_score
+        label: Priority score
+        type: formula
+        formula: "CASE WHEN seats > 50 THEN 50 ELSE seats END + CASE team_size WHEN '11–50' THEN 10 WHEN '51–200' THEN 20 WHEN 'More than 200' THEN 30 ELSE 0 END + CASE WHEN ref IS NULL OR ref = '' THEN 0 ELSE 10 END"
+        resultType: number
+        precision: 0
+      - id: 13
+        name: status
+        label: Status
+        type: single-select
+        required: true
+        options:
+          - Waiting
+          - Invited
+        default: Waiting
+      - id: 14
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 15
+        name: phone
+        label: Phone
+        type: phone-number
+      - id: 16
+        name: website
+        label: Company website
+        type: url
+      - id: 17
+        name: start_date
+        label: Start date
+        type: date
+      - id: 18
+        name: sample_report
+        label: Sample report
+        type: single-attachment
+        bucket: sample-reports
+      - id: 19
+        name: tools_today
+        label: Tools today
+        type: json
+      - id: 20
+        name: feature_ranking
+        label: "Launch features, ranked"
+        type: multi-select
+        options:
+          - Roadmaps
+          - Release notes
+          - Bug triage
+          - Integrations
+      - id: 21
+        name: nps
+        label: Likely to recommend
+        type: integer
+        min: 0
+        max: 10
+      - id: 22
+        name: beta_terms_signature
+        label: Beta terms signature
+        type: signature
+      - id: 23
+        name: notes
+        label: Note from the signup
+        type: long-text
+      - id: 24
+        name: first_wave_seats
+        label: First-wave seats
+        type: integer
+    views:
+      - id: all_signups
+        name: All signups
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: to_invite
+        name: To invite
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Waiting
+        sorts:
+          - field: priority_score
+            direction: desc
+      - id: by_team_size
+        name: By team size
+        sorts:
+          - field: priority_score
+            direction: desc
+        groupBy:
+          field: team_size
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+    retention:
+      field: submitted
+      days: 730
+  - id: 2
+    name: invites
+    label: Invite
+    labelPlural: Invites
+    fields:
+      - id: 1
+        name: signup
+        label: Signup
+        type: relationship
+        relatedTable: waitlist_responses
+        relationType: many-to-one
+        displayField: full_name
+        required: true
+      - id: 2
+        name: wave
+        label: Wave
+        type: single-select
+        required: true
+        options:
+          - Wave 1
+          - Wave 2
+          - Wave 3
+      - id: 3
+        name: status
+        label: Status
+        type: single-select
+        required: true
+        options:
+          - To send
+          - Sent
+          - Joined
+        default: To send
+      - id: 4
+        name: invited_on
+        label: Invited on
+        type: date
+      - id: 5
+        name: owner
+        label: Owner
+        type: user
+      - id: 6
+        name: notes
+        label: Notes
+        type: long-text
+    views:
+      - id: all_invites
+        name: All invites
+        isDefault: true
+        sorts:
+          - field: invited_on
+            direction: desc
+      - id: by_wave
+        name: By wave
+        sorts:
+          - field: invited_on
+            direction: desc
+        groupBy:
+          field: wave
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 3
+    name: partner_responses
+    label: Partner request
+    labelPlural: Partner requests
+    fields:
+      - id: 1
+        name: agency
+        label: Agency
+        type: single-line-text
+        required: true
+      - id: 2
+        name: contact_name
+        label: Contact
+        type: single-line-text
+        required: true
+      - id: 3
+        name: email
+        label: Email
+        type: email
+        required: true
+      - id: 4
+        name: clients
+        label: Clients
+        type: integer
+        min: 0
+        max: 10000
+      - id: 5
+        name: regions
+        label: Regions
+        type: multi-select
+        options:
+          - United Kingdom
+          - Europe
+          - North America
+          - Elsewhere
+      - id: 6
+        name: notes
+        label: Notes
+        type: long-text
+      - id: 8
+        name: partner_type
+        label: Partnership
+        type: single-select
+        options:
+          - Resell and set up
+          - Refer clients only
+      - id: 7
+        name: submitted
+        label: Submitted
+        type: created-at
+    views:
+      - id: all_partners
+        name: All partner requests
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 4
+    name: beta_feedback_responses
+    label: Beta feedback
+    labelPlural: Beta feedback
+    fields:
+      - id: 1
+        name: used_report
+        label: Read the report
+        type: single-select
+        required: true
+        options:
+          - Every week
+          - Once or twice
+          - Not yet
+      - id: 2
+        name: most_useful
+        label: Used most
+        type: single-select
+        options:
+          - The summary
+          - The charts
+          - The alerts
+      - id: 3
+        name: report_rating
+        label: Usefulness
+        type: rating
+        max: 5
+      - id: 4
+        name: anything_else
+        label: Anything else
+        type: long-text
+      - id: 5
+        name: submitted_by
+        label: From
+        type: created-by
+      - id: 6
+        name: submitted
+        label: Submitted
+        type: created-at
+    views:
+      - id: all_feedback
+        name: All feedback
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+        - tester
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+forms:
+  - id: 1
+    name: waitlist
+    title: $t:waitlist.title
+    description: $t:waitlist.description
+    access:
+      require: all
+    layout: multi-step
+    submitTo:
+      table: waitlist_responses
+      mapping:
+        first_wave_seats: first_wave_seats
+    prefill:
+      utm_source: $query.utm_source
+      ref: $query.ref
+      work_email: $query.email
+    display:
+      submitLabel: $t:waitlist.submit
+      coverImage:
+        src: /weekly-report-cover.avif
+        alt: A Lumen Labs weekly report
+    classes:
+      parts:
+        navigation: "*:rounded-full"
+        submit: rounded-full
+        input: rounded-none
+    meta:
+      description: "Join the Lumen Labs waitlist and get a weekly report of your team's numbers."
+      image: /waitlist-card.png
+      imageAlt: A Lumen Labs weekly report beside the words Join the waitlist
+    embed:
+      enabled: true
+    fields:
+      - kind: section
+        media:
+          type: video
+          src: /lumen-tour.mp4
+          title: $t:waitlist.videoTitle
+      - kind: table-field
+        column: full_name
+        label: $t:waitlist.name
+        placeholder: Maya Okafor
+        width: half
+        required: true
+      - kind: table-field
+        column: work_email
+        label: $t:waitlist.workEmail
+        placeholder: maya@company.example
+        width: half
+        required: true
+      - kind: table-field
+        column: company
+        label: $t:waitlist.company
+      - kind: table-field
+        column: website
+        label: $t:waitlist.website
+        placeholder: https://company.com
+      - kind: table-field
+        column: phone
+        label: $t:waitlist.phone
+        helpText: $t:waitlist.phoneHelp
+      - kind: table-field
+        column: team_size
+        label: $t:waitlist.teamSize
+        required: true
+      - kind: table-field
+        column: rollout
+        label: $t:waitlist.rollout
+        visibleWhen:
+          field: team_size
+          operator: in
+          value:
+            - 51–200
+            - More than 200
+        requiredWhen:
+          field: team_size
+          operator: in
+          value:
+            - 51–200
+            - More than 200
+      - kind: table-field
+        column: use_cases
+        label: $t:waitlist.useCases
+        helpText: $t:waitlist.pickAny
+      - kind: table-field
+        column: seats
+        label: $t:waitlist.seats
+        required: true
+      - kind: calculation
+        name: first_wave_seats
+        label: $t:waitlist.firstWave
+        formula: "{{seats}}"
+        cases:
+          - when:
+              field: team_size
+              operator: in
+              value:
+                - 51–200
+                - More than 200
+            formula: "{{min seats 50}}"
+      - kind: table-field
+        column: start_date
+        label: $t:waitlist.startDate
+      - kind: table-field
+        column: tools_today
+        label: $t:waitlist.toolsToday
+        matrix:
+          rows:
+            - value: Planning releases
+              label: $t:waitlist.gridPlanning
+            - value: Tracking bugs
+              label: $t:waitlist.gridBugs
+            - value: Sharing the roadmap
+              label: $t:waitlist.gridRoadmap
+          columns:
+            - value: A spreadsheet
+              label: $t:waitlist.gridSpreadsheet
+            - value: Another tool
+              label: $t:waitlist.gridOtherTool
+            - value: Nothing yet
+              label: $t:waitlist.gridNothing
+      - kind: table-field
+        column: feature_ranking
+        label: $t:waitlist.ranking
+        helpText: $t:waitlist.rankingHelp
+        ranking: true
+      - kind: table-field
+        column: sample_report
+        label: $t:waitlist.sampleReport
+        helpText: $t:waitlist.sampleReportHelp
+        accept: "application/pdf,image/*"
+        maxFileSize: 10485760
+      - kind: table-field
+        column: heard_from
+        label: $t:waitlist.heardFrom
+      - kind: table-field
+        column: nps
+        label: $t:waitlist.nps
+        scale:
+          preset: nps
+      - kind: table-field
+        column: notes
+        label: $t:waitlist.notes
+      - kind: signature
+        name: beta_terms_signature
+        label: $t:waitlist.signLabel
+        statement: $t:waitlist.signStatement
+        bind:
+          column: beta_terms_signature
+      - kind: table-field
+        column: consent
+        label: $t:waitlist.consent
+        required: true
+      - kind: table-field
+        column: utm_source
+        hidden: true
+      - kind: table-field
+        column: ref
+        hidden: true
+    steps:
+      - id: about-you
+        title: About you
+        fields:
+          - full_name
+          - work_email
+          - company
+          - website
+          - phone
+      - id: your-team
+        title: About your team
+        fields:
+          - team_size
+          - rollout
+          - use_cases
+          - seats
+          - first_wave_seats
+          - start_date
+          - tools_today
+          - feature_ranking
+          - sample_report
+      - id: last-step
+        title: One last step
+        fields:
+          - heard_from
+          - nps
+          - notes
+          - beta_terms_signature
+          - consent
+          - utm_source
+          - ref
+    endings:
+      - when:
+          field: utm_source
+          operator: eq
+          value: podcast
+        onSuccess:
+          type: redirect
+          url: /launch
+    onSuccess:
+      type: successPage
+      title: $t:waitlist.doneTitle
+      message: $t:waitlist.doneMessage
+      actions:
+        - label: $t:waitlist.doneButton
+          action: navigate
+          url: /launch
+  - id: 2
+    name: partners
+    title: Partner waitlist
+    description: For agencies that would set Lumen Labs up for their clients. A few short steps; you can save them and finish later.
+    access:
+      require: all
+      password: $env.PARTNER_WAITLIST_PASSWORD
+    layout: multi-step
+    submitTo:
+      table: partner_responses
+    saveAndResume:
+      enabled: true
+      expiresIn: 14d
+    display:
+      submitLabel: Send the request
+    fields:
+      - kind: table-field
+        column: agency
+        label: Agency
+        required: true
+      - kind: table-field
+        column: contact_name
+        label: Your name
+        width: half
+        required: true
+      - kind: table-field
+        column: email
+        label: Work email
+        width: half
+        required: true
+      - kind: table-field
+        column: partner_type
+        label: How would you work with us?
+        required: true
+      - kind: table-field
+        column: clients
+        label: How many client teams would use Lumen Labs?
+      - kind: table-field
+        column: regions
+        label: Where are your clients?
+        helpText: Pick as many as apply.
+      - kind: table-field
+        column: notes
+        label: Anything we should know?
+    steps:
+      - id: agency
+        title: Your agency
+        fields:
+          - agency
+          - contact_name
+          - email
+          - partner_type
+        goToWhen:
+          - when:
+              field: partner_type
+              operator: eq
+              value: Refer clients only
+            goTo: anything-else
+      - id: clients
+        title: Your clients
+        fields:
+          - clients
+          - regions
+        visibleWhen:
+          field: partner_type
+          operator: eq
+          value: Resell and set up
+      - id: anything-else
+        title: Anything else
+        fields:
+          - notes
+    onSuccess:
+      type: successPage
+      title: "Thanks, we will be in touch"
+      message: The partnerships team reads each request and replies within a week.
+      actions:
+        - label: Read the launch note
+          action: navigate
+          url: /launch
+  - id: 3
+    name: beta-feedback
+    title: Beta feedback
+    description: Four quick questions about the weekly report. It takes a minute.
+    access:
+      require:
+        - tester
+        - member
+        - admin
+      redirectTo: /sign-in/link
+    availability:
+      oneResponsePer: account
+    layout: one-question
+    submitTo:
+      table: beta_feedback_responses
+    fields:
+      - kind: table-field
+        column: used_report
+        label: How often did your team read the weekly report?
+        required: true
+      - kind: table-field
+        column: most_useful
+        label: Which part did you use most?
+      - kind: table-field
+        column: report_rating
+        label: How useful is the report so far?
+      - kind: table-field
+        column: anything_else
+        label: Anything else we should hear?
+    steps:
+      - id: used-report
+        fields:
+          - used_report
+      - id: most-useful
+        fields:
+          - most_useful
+      - id: report-rating
+        fields:
+          - report_rating
+      - id: anything-else
+        fields:
+          - anything_else
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: The team reads every answer before the next beta release.
+      actions:
+        - label: Back to the start
+          action: navigate
+          url: /
+  - id: 4
+    name: pilot
+    title: Pilot in the UK and France
+    description: "A guided pilot for teams based in the United Kingdom or France, with onboarding calls in your own working hours."
+    access:
+      require: all
+      countries:
+        allow:
+          - GB
+          - FR
+    submitTo:
+      table: waitlist_responses
+    display:
+      submitLabel: Apply for the pilot
+    fields:
+      - kind: table-field
+        column: full_name
+        label: Your name
+        width: half
+        required: true
+      - kind: table-field
+        column: work_email
+        label: Work email
+        width: half
+        required: true
+      - kind: table-field
+        column: company
+        label: Company
+      - kind: table-field
+        column: team_size
+        label: How many people are on your team?
+        required: true
+      - kind: table-field
+        column: seats
+        label: How many seats would the pilot need?
+        required: true
+      - kind: table-field
+        column: consent
+        label: You may email me about the pilot
+        required: true
+    onSuccess:
+      type: successPage
+      title: Your application is in
+      message: We pick the pilot teams each month and write to every applicant.
+      actions:
+        - label: Read the launch note
+          action: navigate
+          url: /launch
+  - id: 5
+    name: private-beta
+    title: Join the private beta
+    description: The first fifty teams to try Lumen Labs before the public waitlist.
+    access:
+      require: all
+    submitTo:
+      table: waitlist_responses
+    availability:
+      closesAt: 2026-06-30T23:59:59Z
+      closedPage:
+        title: The private beta is full
+        message: All fifty places were taken by the end of June 2026. Join the waitlist instead and we will invite you as seats open up.
+        cta:
+          label: Join the waitlist
+          href: /forms/waitlist
+    fields:
+      - kind: table-field
+        column: full_name
+        label: Your name
+        required: true
+      - kind: table-field
+        column: work_email
+        label: Work email
+        required: true
+      - kind: table-field
+        column: team_size
+        label: How many people are on your team?
+        required: true
+      - kind: table-field
+        column: seats
+        label: How many seats would you need?
+        required: true
+      - kind: table-field
+        column: consent
+        label: You may email me about the beta
+        required: true
+    onSuccess:
+      type: successPage
+      title: You are in the private beta
+      message: We will write with your access in the next few days.
+      actions:
+        - label: Read the launch note
+          action: navigate
+          url: /launch
+  - id: 6
+    name: enterprise
+    title: Lumen Labs for larger teams
+    description: "For teams of more than two hundred people who need single sign-on, a data agreement and a named contact."
+    access:
+      require: all
+    availability:
+      draft: true
+    submitTo:
+      table: waitlist_responses
+    display:
+      submitLabel: Ask for a call
+    fields:
+      - kind: table-field
+        column: full_name
+        label: Your name
+        width: half
+        required: true
+      - kind: table-field
+        column: work_email
+        label: Work email
+        width: half
+        required: true
+      - kind: table-field
+        column: company
+        label: Company
+      - kind: table-field
+        column: team_size
+        label: How many people are on your team?
+        required: true
+      - kind: table-field
+        column: seats
+        label: How many seats would you need?
+        required: true
+      - kind: table-field
+        column: notes
+        label: What would you need from us?
+      - kind: table-field
+        column: consent
+        label: You may email me about Lumen Labs
+        required: true
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: Someone from the team will write to set up a call.
+      actions:
+        - label: Read the launch note
+          action: navigate
+          url: /launch
+automations:
+  - name: mark-invited
+    label: "New invite: mark the signup as invited"
+    description: "Set a signup's status to Invited as soon as an invite is created for it."
+    enabled: true
+    trigger:
+      type: record
+      table: invites
+      events:
+        - create
+    actions:
+      - name: markSignup
+        type: record
+        operator: update
+        props:
+          table: waitlist_responses
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.signup}}"
+          data:
+            status: Invited
+  - name: notify-team
+    label: "New signup: tell the team"
+    description: "Email the team's inbox when someone joins the waitlist."
+    enabled: true
+    trigger:
+      type: record
+      table: waitlist_responses
+      events:
+        - create
+    actions:
+      - name: mailTeam
+        type: email
+        operator: send
+        props:
+          from: Lumen Labs <hello@lumenlabs.example>
+          to: hello@lumenlabs.example
+          subject: "New signup{{#if trigger.data.record.company}}: {{trigger.data.record.company}}{{else}}: {{trigger.data.record.full_name}}{{/if}}"
+          body: "<p><strong>{{trigger.data.record.full_name}}</strong> from {{trigger.data.record.company}} joined the waitlist.</p>\n<p>Seats wanted: {{trigger.data.record.seats}}. Team size: {{trigger.data.record.team_size}}.{{#if trigger.data.record.utm_source}} Source: {{trigger.data.record.utm_source}}.{{/if}}</p>\n<p>Open Signups in Lumen Labs to read the whole answer.</p>\n"
+  - name: confirm-signup
+    label: "New signup: confirm to the visitor"
+    description: Email the visitor that she is on the waitlist.
+    enabled: true
+    trigger:
+      type: record
+      table: waitlist_responses
+      events:
+        - create
+    actions:
+      - name: mailVisitor
+        type: email
+        operator: send
+        props:
+          from: Lumen Labs <hello@lumenlabs.example>
+          to: "{{trigger.data.record.work_email}}"
+          subject: You are on the Lumen Labs waitlist
+          body: "<p>Thank you for joining the Lumen Labs waitlist.</p>\n<p>We open seats in waves and invite the teams that fit each one first. Your invite will come from this address.</p>\n<p>If you did not sign up, ignore this message: nothing more will be sent.</p>\n"
+  - name: post-signup
+    label: "New signup: post it to your own tool"
+    description: Send each new signup to WAITLIST_WEBHOOK_URL when it is set.
+    enabled: true
+    trigger:
+      type: record
+      table: waitlist_responses
+      events:
+        - create
+    actions:
+      - name: onlyWithAnAddress
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.WAITLIST_WEBHOOK_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: postSignup
+        type: http
+        operator: post
+        props:
+          url: $env.WAITLIST_WEBHOOK_URL
+          body:
+            name: "{{trigger.data.record.full_name}}"
+            work_email: "{{trigger.data.record.work_email}}"
+            company: "{{trigger.data.record.company}}"
+            team_size: "{{trigger.data.record.team_size}}"
+            seats: "{{trigger.data.record.seats}}"
+            source: "{{trigger.data.record.utm_source}}"
+pages:
+  - name: home
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Results · Lumen Labs
+      description: "What the waitlist holds so far, answer by answer."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col items-center justify-center gap-5 bg-muted px-5 py-12 text-foreground
+          visibility:
+            roles:
+              - tester
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Thanks for testing Lumen Labs
+              - type: form
+                formRef: beta-feedback
+              - type: button
+                variant: ghost
+                props:
+                  className: h-9 w-fit px-3 text-sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /sign-in
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+          visibility:
+            roles:
+              - admin
+              - member
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Lumen Labs
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Results
+                        href: /
+                        icon: chart-column
+                  - label: Waitlist
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Signups
+                        href: /waitlist_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/waitlist_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: Open the form
+                        href: /forms/waitlist
+                        icon: external-link
+                  - label: Invites
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All invites
+                        href: /invites
+                        icon: mail
+                        badge:
+                          endpoint: /api/tables/invites/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /invites/board
+                        icon: columns-3
+                  - label: Other forms
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: layout-list
+                      - label: Partners
+                        href: /partner_responses
+                        icon: handshake
+                      - label: Beta feedback
+                        href: /beta_feedback_responses
+                        icon: message-square
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Results
+                  - type: link
+                    props:
+                      href: /forms/waitlist
+                      target: _blank
+                      className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Open the form
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Signups
+                        dataSource:
+                          table: waitlist_responses
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: This week
+                        dataSource:
+                          table: waitlist_responses
+                          filter:
+                            - field: submitted
+                              operator: gte
+                              value: $today-7d
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Seats wanted
+                        dataSource:
+                          table: waitlist_responses
+                        kpiAggregate:
+                          function: sum
+                          field: seats
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Referred
+                        dataSource:
+                          table: waitlist_responses
+                          filter:
+                            - field: ref
+                              operator: isNotEmpty
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Signups by team size
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Signups by team size
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: waitlist_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: team_size
+                              order: option
+                            emptyMessage: Each team size appears here once someone signs up.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Where signups came from
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Where signups came from
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: waitlist_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: utm_source
+                            emptyMessage: Add ?utm_source=newsletter to a waitlist link to see where signups come from.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: How signups heard about you
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: How signups heard about you
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: waitlist_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: heard_from
+                              order: option
+                            emptyMessage: Each answer appears here once someone signs up.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Invites by status
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Invites by status
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: invites
+                            chartAggregate:
+                              function: count
+                              groupBy: status
+                              order: option
+                            emptyMessage: Invites appear here once you send the first wave.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Next to invite
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Next to invite
+                      - type: text
+                        element: p
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: "The signups still waiting, highest priority score first."
+                      - type: list
+                        dataSource:
+                          table: waitlist_responses
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Waiting
+                          sort:
+                            - field: priority_score
+                              direction: desc
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: waitlist_responses-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: Nobody is waiting. Share the waitlist at /forms/waitlist to fill the next wave.
+                          itemTemplate:
+                            title: $record.full_name
+                            subtitle: $record.company
+                            metadata:
+                              - field: team_size
+                              - field: priority_score
+                                className: font-medium tabular-nums text-foreground
+                  - type: sheet
+                    id: waitlist_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: waitlist_responses
+  - name: waitlist-responses
+    path: /waitlist_responses
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Signups · Lumen Labs
+      description: "Every waitlist signup, a column per question, with its priority score."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Lumen Labs
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Results
+                        href: /
+                        icon: chart-column
+                  - label: Waitlist
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Signups
+                        href: /waitlist_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/waitlist_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: Open the form
+                        href: /forms/waitlist
+                        icon: external-link
+                  - label: Invites
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All invites
+                        href: /invites
+                        icon: mail
+                        badge:
+                          endpoint: /api/tables/invites/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /invites/board
+                        icon: columns-3
+                  - label: Other forms
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: layout-list
+                      - label: Partners
+                        href: /partner_responses
+                        icon: handshake
+                      - label: Beta feedback
+                        href: /beta_feedback_responses
+                        icon: message-square
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Signups
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: waitlist-responses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: waitlist_responses
+                      bindTo: waitlist-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: full_name
+                        label: Name
+                        frozen: true
+                      - field: company
+                        label: Company
+                      - field: team_size
+                        label: Team size
+                      - field: seats
+                        label: Seats
+                      - field: priority_score
+                        label: Score
+                        align: right
+                      - field: status
+                        label: Status
+                      - field: utm_source
+                        label: Source
+                      - field: ref
+                        label: Referred by
+                      - field: submitted
+                        label: Submitted
+                    summary:
+                      - field: full_name
+                        function: count
+                        label: Signups
+                      - field: seats
+                        function: sum
+                        label: Total
+                      - field: priority_score
+                        function: avg
+                        label: Average
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: waitlist_responses-record
+                    emptyMessage: No signups yet.
+                    emptyDescription: Share the waitlist at /forms/waitlist; every signup lands here.
+                    noMatchMessage: No signups match these filters.
+                  - type: sheet
+                    id: waitlist_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: waitlist_responses
+  - name: invites
+    path: /invites
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Invites · Lumen Labs
+      description: "The invites sent from the waitlist, wave by wave."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Lumen Labs
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Results
+                        href: /
+                        icon: chart-column
+                  - label: Waitlist
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Signups
+                        href: /waitlist_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/waitlist_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: Open the form
+                        href: /forms/waitlist
+                        icon: external-link
+                  - label: Invites
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All invites
+                        href: /invites
+                        icon: mail
+                        badge:
+                          endpoint: /api/tables/invites/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /invites/board
+                        icon: columns-3
+                  - label: Other forms
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: layout-list
+                      - label: Partners
+                        href: /partner_responses
+                        icon: handshake
+                      - label: Beta feedback
+                        href: /beta_feedback_responses
+                        icon: message-square
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Invites
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: invites-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: invites
+                      bindTo: invites-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: signup
+                        label: Signup
+                        frozen: true
+                      - field: wave
+                        label: Wave
+                      - field: status
+                        label: Status
+                      - field: invited_on
+                        label: Invited on
+                      - field: owner
+                        label: Owner
+                    summary:
+                      - field: signup
+                        function: count
+                        label: Invites
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: invites-record
+                    emptyMessage: No invites yet.
+                    emptyDescription: "Open Signups, pick the To invite view, and add an invite for the first one."
+                    noMatchMessage: No invites match these filters.
+                  - type: sheet
+                    id: invites-record
+                    title: Invite in $record.wave
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: invites
+  - name: invites-board
+    path: /invites/board
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Invites board · Lumen Labs
+      description: The invites by status; drag a card to move an invite on.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Lumen Labs
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Results
+                        href: /
+                        icon: chart-column
+                  - label: Waitlist
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Signups
+                        href: /waitlist_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/waitlist_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: Open the form
+                        href: /forms/waitlist
+                        icon: external-link
+                  - label: Invites
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All invites
+                        href: /invites
+                        icon: mail
+                        badge:
+                          endpoint: /api/tables/invites/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /invites/board
+                        icon: columns-3
+                  - label: Other forms
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: layout-list
+                      - label: Partners
+                        href: /partner_responses
+                        icon: handshake
+                      - label: Beta feedback
+                        href: /beta_feedback_responses
+                        icon: message-square
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Invites board
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: invites-toolbar
+                  - type: kanban
+                    dataSource:
+                      table: invites
+                      bindTo: invites-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: invited_on
+                          direction: desc
+                    kanbanGroupBy:
+                      field: status
+                      columnSizing: fill
+                    drag:
+                      enabled: true
+                    emptyColumnMessage: No invites here.
+                    card:
+                      children:
+                        - type: text
+                          element: h2
+                          props:
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.signup
+                      footer:
+                        - field: wave
+                        - field: invited_on
+                          format: short-date
+                        - field: owner
+                          format: avatar
+                      onClick:
+                        action: openSheet
+                        component: invites-record
+                  - type: sheet
+                    id: invites-record
+                    title: Invite in $record.wave
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: invites
+  - name: all-forms
+    path: /all-forms
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Forms · Lumen Labs
+      description: "Every form of Lumen Labs, its address and its answers."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Lumen Labs
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Results
+                        href: /
+                        icon: chart-column
+                  - label: Waitlist
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Signups
+                        href: /waitlist_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/waitlist_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: Open the form
+                        href: /forms/waitlist
+                        icon: external-link
+                  - label: Invites
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All invites
+                        href: /invites
+                        icon: mail
+                        badge:
+                          endpoint: /api/tables/invites/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /invites/board
+                        icon: columns-3
+                  - label: Other forms
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: layout-list
+                      - label: Partners
+                        href: /partner_responses
+                        icon: handshake
+                      - label: Beta feedback
+                        href: /beta_feedback_responses
+                        icon: message-square
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Forms
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Waitlist
+                          className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: container
+                            props:
+                              className: flex items-baseline justify-between gap-3
+                            children:
+                              - type: text
+                                element: h2
+                                props:
+                                  className: text-sm font-semibold text-foreground
+                                content: Waitlist
+                              - type: text
+                                element: span
+                                props:
+                                  className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                                content: Public
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: "Anyone can join, no account needed. Each signup lands in Signups."
+                          - type: kpi
+                            label: Signups
+                            dataSource:
+                              table: waitlist_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: link
+                            props:
+                              href: /forms/waitlist
+                              target: _blank
+                              className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: /forms/waitlist
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Partner waitlist
+                          className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: container
+                            props:
+                              className: flex items-baseline justify-between gap-3
+                            children:
+                              - type: text
+                                element: h2
+                                props:
+                                  className: text-sm font-semibold text-foreground
+                                content: Partner waitlist
+                              - type: text
+                                element: span
+                                props:
+                                  className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                                content: Password
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: For agencies the team gave the shared password to. Requests land in Partners.
+                          - type: kpi
+                            label: Requests
+                            dataSource:
+                              table: partner_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: link
+                            props:
+                              href: /forms/partners
+                              target: _blank
+                              className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: /forms/partners
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Beta feedback
+                          className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: container
+                            props:
+                              className: flex items-baseline justify-between gap-3
+                            children:
+                              - type: text
+                                element: h2
+                                props:
+                                  className: text-sm font-semibold text-foreground
+                                content: Beta feedback
+                              - type: text
+                                element: span
+                                props:
+                                  className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                                content: Sign-in
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: Beta testers answer after signing in with a mailed link.
+                          - type: kpi
+                            label: Answers
+                            dataSource:
+                              table: beta_feedback_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: link
+                            props:
+                              href: /forms/beta-feedback
+                              target: _blank
+                              className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: /forms/beta-feedback
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Pilot in the UK and France
+                          className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: container
+                            props:
+                              className: flex items-baseline justify-between gap-3
+                            children:
+                              - type: text
+                                element: h2
+                                props:
+                                  className: text-sm font-semibold text-foreground
+                                content: Pilot in the UK and France
+                              - type: text
+                                element: span
+                                props:
+                                  className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                                content: Two countries
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: Open to visitors from the United Kingdom and France once a country database is set. Applications land in Signups.
+                          - type: link
+                            props:
+                              href: /forms/pilot
+                              target: _blank
+                              className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: /forms/pilot
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Private beta
+                          className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: container
+                            props:
+                              className: flex items-baseline justify-between gap-3
+                            children:
+                              - type: text
+                                element: h2
+                                props:
+                                  className: text-sm font-semibold text-foreground
+                                content: Private beta
+                              - type: text
+                                element: span
+                                props:
+                                  className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                                content: Closed
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: Closed since 30 June 2026. Old links show that it is full and point to the waitlist.
+                          - type: link
+                            props:
+                              href: /forms/private-beta
+                              target: _blank
+                              className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: /forms/private-beta
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: For larger teams
+                          className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: container
+                            props:
+                              className: flex items-baseline justify-between gap-3
+                            children:
+                              - type: text
+                                element: h2
+                                props:
+                                  className: text-sm font-semibold text-foreground
+                                content: For larger teams
+                              - type: text
+                                element: span
+                                props:
+                                  className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                                content: Draft
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: "Not published. Only an admin sees it, and nothing sent from it is kept."
+                          - type: link
+                            props:
+                              href: /forms/enterprise
+                              target: _blank
+                              className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: /forms/enterprise
+  - name: partner-responses
+    path: /partner_responses
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Partners · Lumen Labs
+      description: The agencies that asked to resell Lumen Labs.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Lumen Labs
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Results
+                        href: /
+                        icon: chart-column
+                  - label: Waitlist
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Signups
+                        href: /waitlist_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/waitlist_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: Open the form
+                        href: /forms/waitlist
+                        icon: external-link
+                  - label: Invites
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All invites
+                        href: /invites
+                        icon: mail
+                        badge:
+                          endpoint: /api/tables/invites/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /invites/board
+                        icon: columns-3
+                  - label: Other forms
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: layout-list
+                      - label: Partners
+                        href: /partner_responses
+                        icon: handshake
+                      - label: Beta feedback
+                        href: /beta_feedback_responses
+                        icon: message-square
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Partners
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: partner_responses
+                    columns:
+                      - field: agency
+                        label: Agency
+                      - field: contact_name
+                        label: Contact
+                      - field: email
+                        label: Email
+                      - field: partner_type
+                        label: Partnership
+                      - field: clients
+                        label: Clients
+                      - field: regions
+                        label: Regions
+                      - field: submitted
+                        label: Submitted
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: partner_responses-record
+                    emptyMessage: No partner requests yet.
+                    emptyDescription: Give an agency the address /forms/partners and the shared password; its request lands here.
+                  - type: sheet
+                    id: partner_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: partner_responses
+  - name: beta-feedback-responses
+    path: /beta_feedback_responses
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Beta feedback · Lumen Labs
+      description: What the beta testers said about the weekly report.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Lumen Labs
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Results
+                        href: /
+                        icon: chart-column
+                  - label: Waitlist
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Signups
+                        href: /waitlist_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/waitlist_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: Open the form
+                        href: /forms/waitlist
+                        icon: external-link
+                  - label: Invites
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All invites
+                        href: /invites
+                        icon: mail
+                        badge:
+                          endpoint: /api/tables/invites/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /invites/board
+                        icon: columns-3
+                  - label: Other forms
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: layout-list
+                      - label: Partners
+                        href: /partner_responses
+                        icon: handshake
+                      - label: Beta feedback
+                        href: /beta_feedback_responses
+                        icon: message-square
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Beta feedback
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: beta_feedback_responses
+                    columns:
+                      - field: submitted_by
+                        label: From
+                      - field: used_report
+                        label: Read the report
+                      - field: most_useful
+                        label: Used most
+                      - field: report_rating
+                        label: Usefulness
+                      - field: anything_else
+                        label: Anything else
+                      - field: submitted
+                        label: Submitted
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: beta_feedback_responses-record
+                    emptyMessage: No feedback yet.
+                    emptyDescription: Testers answer at /forms/beta-feedback after signing in with a mailed link.
+                  - type: sheet
+                    id: beta_feedback_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: beta_feedback_responses
+  - name: privacy
+    path: /privacy
+    access: all
+    meta:
+      title: Privacy · Lumen Labs
+      description: "What the Lumen Labs waitlist keeps, for how long, and which trackers ask first."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-lg flex-col gap-8 bg-background px-5 py-12 text-foreground
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight"
+                content: Privacy at Lumen Labs
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: This page covers the waitlist at /forms/waitlist and the other forms of this site.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold
+                content: What we keep
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed
+                content: "The answers you send, the campaign and the person who referred you if your link named them, and the moment you joined. They stay in our own database for two years, then they are deleted."
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold
+                content: Who reads it
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed
+                content: "Only the Lumen Labs team, to send invites in waves. We write to you about the launch and your invite, and stop when you ask."
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold
+                content: Trackers
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed
+                content: "The waitlist loads no tracker. If we ever measure a campaign, a banner will ask you first, and refusing will change nothing about your place on the list."
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold
+                content: Your rights
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed
+                content: "Write to hello@lumenlabs.example to read, correct or delete what we hold about you."
+          - type: link
+            props:
+              href: /forms/waitlist
+              className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+            content: Back to the waitlist
+  - name: launch
+    path: /launch
+    access: all
+    meta:
+      title: Lumen Labs is opening · Lumen Labs
+      description: Lumen Labs opens to its first teams in waves this winter.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-lg flex-col gap-8 bg-background px-5 py-12 text-foreground
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight"
+                content: Lumen Labs is opening
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: "A weekly report of your team's numbers, written for you every Monday."
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold
+                content: How the waves work
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed
+                content: "We open seats a few teams at a time, so each one gets a first report set up by hand. The teams that fit a wave best are invited first, and everyone on the waitlist hears from us before the next one."
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-2
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold
+                content: What the first report holds
+              - type: text
+                element: p
+                props:
+                  className: text-sm leading-relaxed
+                content: "Four figures you pick, a chart of the week against the last one, and a short note on what changed. It arrives by email and stays in your workspace."
+          - type: link
+            props:
+              href: /forms/waitlist
+              className: inline-flex h-9 w-fit items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90
+            content: Join the waitlist
+          - type: link
+            props:
+              href: /
+              className: w-fit text-sm text-muted-foreground underline underline-offset-4
+              visibility:
+                when: authenticated
+            content: Back to Lumen Labs
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Lumen Labs
+      description: Sign in to Lumen Labs.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Lumen Labs
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+              - type: container
+                props:
+                  className: flex flex-col gap-2 border-t border-border pt-5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Testing the beta?
+                  - type: link
+                    props:
+                      href: /sign-in/link
+                      className: w-fit text-sm font-medium text-foreground underline underline-offset-4
+                    content: Get a sign-in link by email
+  - name: sign-in-link
+    path: /sign-in/link
+    meta:
+      title: Get a sign-in link · Lumen Labs
+      description: Sign in to Lumen Labs with a link sent to your email.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Get a sign-in link
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Type the address your invite went to.
+              - type: form
+                props:
+                  id: sign-in-link-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: magicLink
+                  onSuccess:
+                    type: successPage
+                    title: Check your inbox
+                    message: "If $form.email has an account, a sign-in link is on its way. It works for 30 minutes."
+              - type: link
+                props:
+                  href: /sign-in
+                  className: w-fit text-sm text-muted-foreground underline underline-offset-4
+                content: Sign in with a password instead
+badge: false
+components:
+  - name: waitlist-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Signup controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search signups
+        props:
+          aria-label: Search signups
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: waitlist-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Team size
+          aria-label: Team size
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: waitlist_responses
+          field: team_size
+        publishes:
+          bindTo: waitlist-responses-filter
+          field: team_size
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: waitlist-responses-filter
+        fieldsFrom:
+          table: waitlist_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: waitlist-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/waitlist_responses/export?format=csv
+              filename: waitlist_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: waitlist-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: waitlist_responses
+          - type: button
+            label: New signup
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: waitlist-responses-filter
+              state: failed
+            action:
+              action: openSheet
+              component: waitlist_responses-record
+  - name: invites-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Invite controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search invites
+        props:
+          aria-label: Search invites
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: invites-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Wave
+          aria-label: Wave
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: invites
+          field: wave
+        publishes:
+          bindTo: invites-filter
+          field: wave
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: invites-filter
+        fieldsFrom:
+          table: invites
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: invites-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/invites/export?format=csv
+              filename: invites.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: invites-filter
+              state: failed
+            action:
+              action: openImport
+              table: invites
+          - type: button
+            label: New invite
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: invites-filter
+              state: failed
+            action:
+              action: openSheet
+              component: invites-record

@@ -1,0 +1,125 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * Pure, cross-layer facts about the operator CONSOLE: which app is it, and
+ * where do its design-system pages live.
+ *
+ * ─── WHAT THIS MODULE IS NOT ───────────────────────────────────────────────
+ *
+ * It holds no Data-tab TAXONOMY. The console sidebar is the generic `sidebar`
+ * component driven by `src/admin/config/components/console-shell-frame.ts`, where the
+ * destinations are AUTHORED alongside the testids and endpoints that belong to
+ * them rather than projected from a second list in `src/`. A taxonomy in `src/`
+ * could only ever be a nav the console renders and no operator's app can, and a
+ * second source of truth besides.
+ *
+ * ─── WHAT IS HERE ──────────────────────────────────────────────────────────
+ *
+ * Two facts live here because they have readers OUTSIDE the nav:
+ *
+ *  - {@link isOperatorConsoleApp} — the console's identity, asked by the CSS
+ *    path builder and by two renderers to keep end-user chrome off it;
+ *  - {@link DESIGN_SYSTEM_NAV_CHILDREN} — the console's own addresses, which
+ *    the GLOBAL SEARCH indexes.
+ *
+ * It lives in the `admin` slug because that is the feature it describes, and
+ * it is pure data + string predicates (no React, no presentation types, no
+ * App-config dependency, no I/O), which is what lets a client-side island
+ * import it.
+ *
+ * NOTE ON THE FILE NAME: `admin-data-nav.ts` does not describe its contents.
+ * Renaming it touches five importers plus its test. It is a live follow-up,
+ * not a considered choice.
+ */
+
+/**
+ * One child row of a console section: a KNOWN, fixed destination declared here
+ * rather than fetched.
+ *
+ * @see DESIGN_SYSTEM_NAV_CHILDREN — the only remaining instance.
+ */
+export interface DataNavChild {
+  /** Stable key — the row testid suffix under `data-nav-{parent}-{key}`. */
+  readonly key: string
+  /** English sidebar label for the child row. */
+  readonly label: string
+  /** The absolute dashboard path the child links to. */
+  readonly href: string
+}
+
+/**
+ * The pages of the Design-system console section, in reading order.
+ *
+ * Tokens, then the components made of them, then the app's own reusable
+ * compositions, then the identity and the writing rules that govern both — and
+ * finally the exports that hand the whole thing to an agent. The Overview
+ * child points at the section root, which IS the Overview page.
+ *
+ * ─── THE SIDEBAR DOES NOT READ THIS, AND SEARCH DOES ───────────────────────
+ *
+ * These rows are AUTHORED a second time, in
+ * `src/admin/config/components/console-shell-frame.ts`, where they are written
+ * mount-relative like every other console link. Two spellings of one fact is a
+ * real cost, and the alternative is worse: deriving the search rows FROM the
+ * preset's sidebar would make an application-layer use case read a particular
+ * app's authored component tree, and would break the next time the sidebar is
+ * restructured for a reason that has nothing to do with search.
+ *
+ * A five-row constant that search owns is the smaller coupling. What keeps the
+ * two honest is the admin design system specs (the sidebar rows) and the
+ * `-SEARCH-` block of `global-search.spec.ts` (these), both of which enumerate
+ * the same five destinations against a live console.
+ *
+ * Five rows: there is no UI-kit page, and the agent exports live in the
+ * Overview's own `Share and export` section, not on a page of their own.
+ * Indexing a page the console does not serve would put a dead result in front of
+ * a reader.
+ *
+ * The `href`s here are ABSOLUTE on the default mount, because that is what the
+ * search index stores; `rewriteConsoleRootPath` moves them onto whichever mount
+ * is serving a given document.
+ */
+export const DESIGN_SYSTEM_NAV_CHILDREN: ReadonlyArray<DataNavChild> = [
+  { key: 'overview', label: 'Overview', href: '/_admin/design-system' },
+  { key: 'foundations', label: 'Foundations', href: '/_admin/design-system/foundations' },
+  { key: 'components', label: 'Components', href: '/_admin/design-system/components' },
+  { key: 'brand', label: 'Brand', href: '/_admin/design-system/brand' },
+  { key: 'voice', label: 'Voice', href: '/_admin/design-system/voice' },
+]
+
+/**
+ * Reserved `name` of the embedded operator-console config. It is authored in
+ * `src/admin/app.ts` and frozen into
+ * `src/infrastructure/assets/embedded-admin-preset.generated.ts` at build time.
+ * It travels
+ * with the binary, never with the operator's app, so it is a stable identity
+ * marker — and `src/admin/app.ts` says in as many words that the string must
+ * not change, because this predicate is what keys on it.
+ */
+export const OPERATOR_CONSOLE_APP_NAME = 'sovrium-admin-dashboard'
+
+/**
+ * Whether `app` is the `/_admin` operator console rather than a generated app
+ * surface.
+ *
+ * The console is rendered through the SAME page pipeline as any config-driven
+ * page — it IS a config-driven app (`src/admin/`, compiled into the binary as a
+ * preset) — so keeping end-user chrome off it is NOT structural; it has to be
+ * deliberate. The "Built with Sovrium" badge achieves that with `badge: false`
+ * in the console's own config; chrome gated on ENV rather than on app config
+ * (the dev-mode notice) has no such config seam and asks this predicate.
+ *
+ * Identity is matched on the app NAME, not the request path: a mounted console
+ * page is `/_admin`-stripped before it renders, so its pages carry
+ * ordinary-looking paths (`/`, `/tables/contacts`) indistinguishable from an
+ * operator's own. The name travels with the preset onto every console render,
+ * including `/login`.
+ */
+export function isOperatorConsoleApp(app: { readonly name?: string }): boolean {
+  return app.name === OPERATOR_CONSOLE_APP_NAME
+}

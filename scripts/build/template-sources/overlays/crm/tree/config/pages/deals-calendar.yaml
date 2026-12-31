@@ -1,0 +1,29 @@
+# The deals on the day you expect them to close. Your own calendar app can
+# follow the same days (`calendarFeed` in config/tables/deals.yaml).
+name: deals-calendar
+path: /deals/calendar
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+meta:
+  title: '$t:calendar.tab'
+  description: '$t:calendar.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:nav.calendar' }
+    children:
+      # Until the first deal is there, a month of empty days does not say how to start.
+      - type: text
+        element: p
+        props: { className: text-sm text-muted-foreground }
+        visibility:
+          roles: [admin, member, assistant]
+          data: { table: deals, exists: false }
+        content: '$t:deals.empty'
+      - type: event-calendar
+        dataSource: { table: deals, view: open_deals }
+        dateField: close_date
+        labelField: name
+        colorField: stage
+        defaultView: month
+        calendarEvent:
+          onEventClick: { type: navigate, path: /deals/$record.id }

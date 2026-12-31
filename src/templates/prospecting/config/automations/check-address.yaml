@@ -1,0 +1,74 @@
+# The one place that compares a person with the “Do not contact” list. It is
+# called for everyone who comes in, whichever way she came, and for everyone a
+# new line of the list covers.
+#
+# Somebody can also arrive with the refusal on her own line of a file (“Do not
+# contact: yes”). It is written on the list then, so that it still holds when
+# she is deleted and brought in again.
+#
+# It only ever adds a refusal. Taking one off is asked for by name (`lift`), by
+# the automation that watches the list, once no line covers her any more.
+name: check-address
+label: Compare a person with the Do not contact list
+description: Mark a person who asked not to be written to, by her address, her company's or her phone number.
+enabled: true
+# Its runs keep what was done, never the names or the words.
+confidential: true
+trigger:
+  type: automation-call
+  inputSchema:
+    contact: { type: string }
+    lift: { type: string }
+actions:
+  - name: compare
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        contact: '{{trigger.input.contact}}'
+        lift: '{{trigger.input.lift}}'
+        language: '{{default trigger.user.language "en"}}'
+        today: '{{today}}'
+      code: |
+        const plain = (text: any): string => String(text ?? '').trim().toLowerCase().replace(/^@/, '')
+
+        async function execute(context: CodeContext) {
+          const { contact, lift, language, today } = context.inputData as any
+          const record = context.actions.record as any
+          const one = { logic: 'and', conditions: [{ field: 'id', operator: 'equals', value: contact }] }
+          const person = (await record.list({ table: 'contacts', filter: one, limit: 1 })).records[0]
+          if (!person) return { refused: false }
+
+          // A line covers her address, every address of her company, or her phone number.
+          const email = plain(person.email)
+          const company = email.split('@')[1] ?? ''
+          const keys = [email, company, plain(person.phone)].filter((key) => key !== '')
+          const covers = async (key: string) => {
+            const conditions = [{ field: 'address', operator: 'contains', value: key }]
+            const { records } = await record.list({ table: 'do_not_contact', filter: { logic: 'and', conditions }, limit: 1000 })
+            return records.some((line: any) => !line.lifted && plain(line.address) === key)
+          }
+          const covered = (await Promise.all(keys.map(covers))).includes(true)
+
+          const arrivedRefused = !covered && person.refused && lift !== 'yes'
+          if (arrivedRefused) {
+            const address = person.email || person.phone || person.name
+            const line = { address, who_asked: person.name, asked_on: today, how: 'Previous tool' }
+            await record.create({ table: 'do_not_contact', data: line })
+          }
+          if (arrivedRefused || (covered && !person.refused)) {
+            const not_started = String(language).startsWith('fr')
+              ? 'A demandé à ne plus recevoir de message.'
+              : 'Asked not to be written to.'
+            await record.update({
+              table: 'contacts',
+              id: contact,
+              data: { refused: true, state: 'Not interested', put_in: null, not_started },
+            })
+          }
+          if (!covered && person.refused && lift === 'yes') {
+            const state = person.state === 'Not interested' ? 'To contact' : person.state
+            await record.update({ table: 'contacts', id: contact, data: { refused: false, state, not_started: '' } })
+          }
+          return { refused: covered || arrivedRefused }
+        }

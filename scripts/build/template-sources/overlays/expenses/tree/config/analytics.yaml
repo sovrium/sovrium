@@ -1,0 +1,3 @@
+# Counts the visits to each page, for the admin to read in the console.
+excludedPaths:
+  - /api/*

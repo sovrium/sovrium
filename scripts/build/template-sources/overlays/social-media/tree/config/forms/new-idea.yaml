@@ -1,0 +1,15 @@
+# One line is enough: an idea has no day and no network until you give it one.
+id: 1
+name: new-idea
+title: '$t:ideas.new'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: posts
+display:
+  submitLabel: '$t:action.keep-idea'
+fields:
+  - { kind: table-field, column: title, label: '$t:ideas.yours', required: true }
+  - { kind: table-field, column: state, label: '$t:field.state', hidden: true, defaultValue: Idea }
+onSuccess: { type: toast, message: '$t:toast.kept' }

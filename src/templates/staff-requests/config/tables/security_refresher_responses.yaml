@@ -1,0 +1,45 @@
+# The security refresher's attempts (config/forms/security-refresher.yaml).
+# Each person reads their own result on a private page linked from their
+# confirmation, and that page reads the attempt's row, so every signed-in
+# reader may read this table. It therefore keeps NO answers: the answers
+# stay on the form's own submission list, which only an admin reads, and
+# this table holds a score and an optional comment, with no name. A member
+# who has not taken the refresher learns nothing of its answer key here.
+id: 5
+name: security_refresher_responses
+label: Refresher attempt
+labelPlural: Refresher attempts
+fields:
+  - id: 1
+    name: submitted
+    label: Submitted
+    type: created-at
+  # Written by the server from the answer key: one point per right answer.
+  - id: 6
+    name: score
+    label: Score
+    type: integer
+  - id: 7
+    name: unclear
+    label: What to explain better
+    type: long-text
+permissions:
+  # The staff, not the workbook feed's account.
+  read: [admin, member, reviewer]
+  # Only through the form: the form keeps one attempt per account and the
+  # server writes the score, so nobody adds a row to the table directly.
+  create: [admin]
+  update: [admin]
+  delete: [admin]
+  fields:
+    # The result page shows the score to whoever sent it, so every signed-in
+    # reader may read it (declared because Sovrium keeps a number such as a
+    # score from the built-in viewer role by default).
+    - field: score
+      read: [admin, member, reviewer]
+    # A comment names nobody, like the score. It must be readable by whoever
+    # answers: a question whose column its respondent may not read is not
+    # drawn on the form. The managers and reviewers read the newest ones on
+    # the refresher's results page.
+    - field: unclear
+      read: [admin, member, reviewer]

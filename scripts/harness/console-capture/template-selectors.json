@@ -1,0 +1,20 @@
+{
+  "section": { "board": ".f [data-kit]", "live": "[data-component-type]" },
+  "name": { "board": "data-kit", "live": "data-component-type" },
+  "unstamped": {
+    "live": "[data-island]:not([data-component-type]), [data-component]:not([data-component-type])",
+    "names": ["data-component", "data-island"],
+    "hooks": {
+      "data-component": [
+        "alert",
+        "code-block",
+        "cta",
+        "docs-article-header",
+        "docs-contribution-footer",
+        "docs-last-updated",
+        "icon",
+        "markdown"
+      ]
+    }
+  }
+}

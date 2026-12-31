@@ -1,0 +1,20 @@
+# .docs-cli-ignore — documented `sovrium <command>` invocations that name a
+# command the CLI does not dispatch, and are nonetheless correct as written.
+#
+# Enforced by scripts/drift/check-docs-cli-commands.ts (the Docs CLI Command
+# Drift check inside scripts/quality/check-drift.ts). Format, mirroring .docs-links-ignore:
+#
+#   source|command
+#
+# one pair per line, each preceded by a `#` justification. Keep this file as
+# close to empty as possible. An entry here is a deliberate mention of a
+# non-existent command — NOT a silenced doc bug. If the docs tell a reader to
+# RUN something that does not exist, fix the docs instead; that is the whole
+# point of the gate.
+#
+# Not needed for: usage-synopsis placeholders (`sovrium [command] …`), config
+# positionals (`sovrium app.yaml` resolves to the implicit `start`), or lines
+# where `sovrium` is an argument rather than the command
+# (`scoop bucket add sovrium …`). Those are handled structurally.
+
+# No entry today.

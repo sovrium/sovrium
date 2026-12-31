@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ca19b8ea-8ad2-48ce-90db-e9073f64e2af",
+  "prevIds": [
+    "a714bc9a-ba64-485d-8725-ec4ebe394427"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "file_storage_bytea",
+        "write_count"
+      ],
+      "writes": [
+        "s|col|system.file_storage_bytea.write_count",
+        "n|col|system.file_storage_bytea.write_count",
+        "e|col|system.file_storage_bytea.write_count"
+      ],
+      "reads": [
+        "n|tbl|system.file_storage_bytea",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "file_storage_bytea",
+        "name": "write_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

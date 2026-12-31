@@ -1,0 +1,121 @@
+# The quotes table every records board draws: a numbered quote for a client
+# and a project, an amount, a status, two dates, an owner, the documents and
+# the deposit. Its first text field is the quote number, so the number is the
+# record's title everywhere. Site visits point here, which gives the record
+# drawer its "linked from" section.
+id: 3
+name: quotes
+label: $t:table.quotes.one
+labelPlural: $t:table.quotes.many
+fields:
+  - id: 1
+    name: quote
+    label: $t:field.quotes.quote
+    type: single-line-text
+    required: true
+    unique: true
+  - id: 2
+    name: client
+    label: Client
+    type: relationship
+    relatedTable: clients
+    relationType: many-to-one
+    displayField: name
+    required: true
+  - id: 3
+    name: project
+    label: Project
+    type: relationship
+    relatedTable: projects
+    relationType: many-to-one
+    displayField: project
+  - id: 4
+    name: amount
+    label: $t:field.quotes.amount
+    type: currency
+    currency: EUR
+    required: true
+  - id: 5
+    name: status
+    label: $t:field.quotes.status
+    type: single-select
+    options:
+      - { value: Draft, label: '$t:option.quotes.status.draft' }
+      - { value: Sent, label: '$t:option.quotes.status.sent' }
+      - { value: Signed, label: '$t:option.quotes.status.signed' }
+      - { value: Declined, label: '$t:option.quotes.status.declined' }
+      - { value: Expired, label: '$t:option.quotes.status.expired' }
+    default: Draft
+  - id: 6
+    name: sent
+    label: $t:field.quotes.sent
+    type: date
+  - id: 7
+    name: valid_until
+    label: Valid until
+    type: date
+  - id: 8
+    name: owner
+    label: $t:field.quotes.owner
+    type: user
+    allowMultiple: false
+  - id: 9
+    name: files
+    label: $t:field.quotes.files
+    type: multiple-attachments
+    bucket: quote-documents
+  - id: 10
+    name: deposit_paid
+    label: Deposit paid
+    type: checkbox
+  - id: 11
+    name: notes
+    label: $t:field.quotes.notes
+    type: long-text
+  - id: 12
+    name: site_visits
+    label: Site visits
+    type: relationship
+    relatedTable: site_visits
+    relationType: one-to-many
+    reciprocalField: quote
+
+views:
+  - id: all_quotes
+    name: All quotes
+    isDefault: true
+    fields: [quote, client, project, amount, status, sent, valid_until, owner, files, deposit_paid]
+    sorts:
+      - field: quote
+        direction: desc
+  - id: open_quotes
+    name: Open
+    fields: [quote, client, project, amount, status, sent, valid_until, owner, files, deposit_paid]
+    filters:
+      field: status
+      operator: in
+      value: [Draft, Sent]
+    sorts:
+      - field: quote
+        direction: desc
+  - id: quotes_this_month
+    name: This month
+    filters:
+      field: sent
+      operator: greaterThanOrEqual
+      value: '2026-10-01'
+    sorts:
+      - field: quote
+        direction: desc
+
+comments:
+  threading: true
+
+# Members write every quote; the scope grants below give named people a quote
+# each, which is what the record's Access tab lists.
+permissions:
+  read: [admin, member, viewer]
+  comment: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

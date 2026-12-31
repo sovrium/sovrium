@@ -1,0 +1,53 @@
+# The "Send payment link" button in a hire's drawer, for an admin. A press
+# asks the payment provider for a checkout page of the hire's fee and files
+# nothing: the provider emails its own receipt. It needs STRIPE_SECRET_KEY in
+# `.env`. Without it the run fails at its first step with the reason, so the
+# button says payments are not set up instead of claiming a page was made.
+name: hire-checkout
+label: Send payment link
+description: Open a checkout page for a hire's fee.
+enabled: true
+trigger:
+  type: manual
+  label: Send payment link
+  requiredRole: admin
+actions:
+  - name: hire
+    type: record
+    operator: read
+    props: { table: loans, id: '{{trigger.input.recordId}}' }
+  - name: setUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Payments not set up
+          condition:
+            conditions:
+              - field: $env.STRIPE_SECRET_KEY
+                operator: isEmpty
+          actions:
+            - name: notSetUp
+              type: code
+              operator: runTypescript
+              props:
+                code: |
+                  async function execute() {
+                    throw new Error('Payments are not set up: STRIPE_SECRET_KEY is not set.')
+                  }
+        - name: Payments set up
+          actions:
+            - name: checkout
+              type: connection
+              operator: call
+              props:
+                connection: stripe
+                operation: create-checkout
+                params:
+                  mode: payment
+                  success_url: '{{app.origin}}/hire/mine'
+                  'line_items[0][quantity]': '1'
+                  'line_items[0][price_data][currency]': eur
+                  'line_items[0][price_data][unit_amount]': '{{hire.record.hire_fee}}00'
+                  'line_items[0][price_data][product_data][name]': 'Hire of {{hire.record.item_name}}'

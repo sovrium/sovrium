@@ -1,0 +1,95 @@
+# One person who agreed to be seen: for what, until when, and the posts where
+# they are seen.
+name: agreement
+path: /agreements/:id
+access: { require: [admin, member], redirectTo: /sign-in }
+dataSource: { table: agreements, mode: single, param: id }
+meta:
+  title: $record.who · Tables Base App
+  description: '$t:agreements.help'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.who }
+    slots:
+      before:
+        - type: link
+          content: '$t:agreements.many'
+          props:
+            { href: /agreements, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      - type: grid
+        props:
+          className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]'
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-8 }
+            children:
+              - type: description-list
+                items:
+                  - { term: '$t:field.for-what', field: for_what }
+                  - { term: '$t:field.until', detail: $record.ends_on, format: long-date }
+                  - { term: '$t:field.parent', field: parent }
+                  - { term: '$t:field.paper', field: paper }
+              - type: container
+                element: section
+                props: { aria-labelledby: seen-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props: { id: seen-title, className: text-base font-semibold text-foreground }
+                    content: '$t:agreements.seen-in'
+                  - type: table
+                    dataSource:
+                      table: posts
+                      filter: [{ field: agreement, operator: eq, value: $record.id }]
+                      sort: [{ field: planned_for, direction: desc }]
+                    viewSwitcher: false
+                    readOnly: true
+                    phoneLayout: rows
+                    columns:
+                      - { field: title, frozen: true }
+                      - { field: state }
+                      - { field: planned_for, format: short-date }
+                    pagination: { pageSize: 50 }
+                    onRowClick: { type: navigate, path: /posts/$record.id }
+                    emptyMessage: '$t:agreements.in-no-post'
+                    noMatchMessage: '$t:posts.none'
+          - type: container
+            element: aside
+            props: { className: min-w-0 }
+            children:
+              - type: form
+                dataSource: { table: agreements, mode: single, param: id }
+                showHeader: false
+                classes: { parts: { submit: self-start } }
+                fields:
+                  - { field: who }
+                  - { field: for_what }
+                  - { field: ends_on }
+                  - { field: under_18 }
+                  - { field: parent }
+                  - { field: paper }
+                action:
+                  type: crud
+                  operation: update
+                  table: agreements
+                  submitLabel: '$t:action.save'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.saved' } }
+      - type: container
+        props: { className: border-t border-border pt-4 }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            # Its question is read whole on a phone.
+            props: { className: h-auto min-h-7 max-w-full shrink whitespace-normal }
+            size: sm
+            variant: ghost
+            confirm: { title: '$t:agreements.delete-title', message: '$t:agreements.delete-ask' }
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: agreements,
+                onSuccess: { type: navigate, navigate: /agreements },
+              }

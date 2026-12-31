@@ -1,0 +1,42 @@
+# Each morning at eight (in the operator's zone, SOVRIUM_TIMEZONE), the panelists interviewed in the next day are
+# emailed a reminder. It reads the panel, so a slot booked or moved by hand is
+# reminded too.
+name: interview-reminders
+label: Each morning — remind tomorrow's panelists
+description: Email each Scheduled panelist whose interview is within the next day.
+enabled: true
+trigger:
+  type: cron
+  expression: '0 8 * * *'
+actions:
+  - name: tomorrow
+    type: record
+    operator: list
+    props:
+      table: panel
+      filter:
+        logic: and
+        conditions:
+          - { field: status, operator: equals, value: Scheduled }
+          - { field: interview_slot, operator: greaterThanOrEqual, value: '{{now}}' }
+          - { field: interview_slot, operator: lessThan, value: '{{addDays (now) 1}}' }
+      fields: [email, interview_slot]
+      limit: 200
+  - name: eachPanelist
+    type: loop
+    operator: each
+    props:
+      items: '{{tomorrow.records}}'
+      actions:
+        - name: remind
+          type: email
+          operator: send
+          props:
+            from: 'Northlight research <research@northlight.example>'
+            to: '{{loop.item.email}}'
+            subject: Your interview with Northlight is tomorrow
+            body: |
+              <p>Hello,</p>
+              <p>A reminder: your 30-minute interview with the Northlight research team is
+              at {{formatDate loop.item.interview_slot "HH:mm"}}. Reply to this email if the time no longer suits you.</p>
+              <p>Northlight research</p>

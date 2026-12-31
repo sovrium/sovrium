@@ -1,0 +1,46 @@
+# What the business sells often. Picked on a line, a product fills it.
+records:
+  - key: visit
+    fields:
+      name: 'Visite d’entretien'
+      kind: 'service'
+      description: 'Arrosage, taille, nettoyage des feuilles'
+      unit: 'visite'
+      price: 120
+      vat_rate: '20'
+  - key: check
+    fields:
+      name: 'Contrôle après les congés'
+      kind: 'service'
+      unit: 'visite'
+      price: 60
+      vat_rate: '20'
+  - key: placing
+    fields:
+      name: 'Livraison et installation'
+      kind: 'service'
+      unit: 'heure'
+      price: 40
+      vat_rate: '20'
+  - key: large
+    fields:
+      name: 'Grande plante, 150 cm'
+      kind: 'goods'
+      description: 'Kentia, ficus ou strelitzia, en pot'
+      unit: 'plante'
+      price: 85
+      vat_rate: '10'
+  - key: medium
+    fields:
+      name: 'Plante moyenne, 80 cm'
+      kind: 'goods'
+      unit: 'plante'
+      price: 45
+      vat_rate: '10'
+  - key: pot
+    fields:
+      name: 'Pot à réserve d’eau'
+      kind: 'goods'
+      unit: 'pot'
+      price: 32
+      vat_rate: '20'

@@ -1,0 +1,1355 @@
+{
+ "_source": "https://developers.tally.so/api-reference/openapi.json (MIT), retrieved 2026-10-19; selected components.schemas entries and the GET paths the import reads, copied unchanged; only this _source key is added",
+ "paths": {
+  "/forms": {
+   "get": {
+    "summary": "Retrieve a list of forms",
+    "description": "Returns a paginated array of form objects.",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "Page number for pagination (default: 1)",
+      "schema": {
+       "type": "number"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "Number of forms per page (default: 50, max: 500)",
+      "schema": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 500
+      }
+     },
+     {
+      "name": "workspaceIds",
+      "in": "query",
+      "required": false,
+      "description": "Filter forms by specific workspace IDs (encoded strings)",
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "style": "form",
+      "explode": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "A paginated list of forms",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Form"
+           }
+          },
+          "page": {
+           "type": "number",
+           "description": "Current page number"
+          },
+          "limit": {
+           "type": "number",
+           "description": "Number of items per page"
+          },
+          "total": {
+           "type": "number",
+           "description": "Total number of items"
+          },
+          "hasMore": {
+           "type": "boolean",
+           "description": "Whether there are more pages available"
+          }
+         },
+         "required": [
+          "items",
+          "page",
+          "limit",
+          "total",
+          "hasMore"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/forms/{formId}": {
+   "get": {
+    "summary": "Retrieve a form",
+    "description": "Returns a single form by its ID with all its blocks and settings.",
+    "parameters": [
+     {
+      "name": "formId",
+      "in": "path",
+      "required": true,
+      "description": "The ID of the form to retrieve",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Form retrieved successfully",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/Form"
+          },
+          {
+           "type": "object",
+           "properties": {
+            "settings": {
+             "$ref": "#/components/schemas/FormSettings"
+            },
+            "blocks": {
+             "type": "array",
+             "items": {
+              "$ref": "#/components/schemas/Block"
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized"
+     },
+     "404": {
+      "description": "Form not found"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/forms/{formId}/questions": {
+   "get": {
+    "summary": "List form questions",
+    "description": "Returns a list of all questions in a form.",
+    "tags": [
+     "Forms"
+    ],
+    "parameters": [
+     {
+      "name": "formId",
+      "in": "path",
+      "required": true,
+      "description": "The ID of the form",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "List of questions",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "questions": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Question"
+           }
+          },
+          "hasResponses": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized"
+     },
+     "403": {
+      "description": "Forbidden"
+     },
+     "404": {
+      "description": "Not Found - Form not found"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/forms/{formId}/submissions": {
+   "get": {
+    "summary": "List form submissions",
+    "description": "Returns a paginated list of form submissions with their responses.",
+    "tags": [
+     "Forms"
+    ],
+    "parameters": [
+     {
+      "name": "formId",
+      "in": "path",
+      "required": true,
+      "description": "The ID of the form",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "Page number for pagination (default: 1)",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "name": "filter",
+      "in": "query",
+      "required": false,
+      "description": "Filter submissions by status",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "all",
+        "completed",
+        "partial"
+       ]
+      }
+     },
+     {
+      "name": "startDate",
+      "in": "query",
+      "required": false,
+      "description": "Filter submissions submitted on or after this date (ISO 8601 format)",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "endDate",
+      "in": "query",
+      "required": false,
+      "description": "Filter submissions submitted on or before this date (ISO 8601 format)",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "afterId",
+      "in": "query",
+      "required": false,
+      "description": "Get submissions that came after a specific submission ID",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "Number of submissions to return per page (default: 50, max: 500)",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 500,
+       "default": 50
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "List of form submissions",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "page": {
+           "type": "number",
+           "description": "Current page number"
+          },
+          "limit": {
+           "type": "number",
+           "description": "Number of submissions per page"
+          },
+          "hasMore": {
+           "type": "boolean",
+           "description": "Whether there are more pages available"
+          },
+          "totalNumberOfSubmissionsPerFilter": {
+           "type": "object",
+           "properties": {
+            "all": {
+             "type": "number",
+             "description": "Total number of all submissions"
+            },
+            "completed": {
+             "type": "number",
+             "description": "Total number of completed submissions"
+            },
+            "partial": {
+             "type": "number",
+             "description": "Total number of partial submissions"
+            }
+           }
+          },
+          "questions": {
+           "type": "array",
+           "description": "List of form questions",
+           "items": {
+            "$ref": "#/components/schemas/Question"
+           }
+          },
+          "submissions": {
+           "type": "array",
+           "description": "List of form submissions",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "description": "Submission ID"
+             },
+             "formId": {
+              "type": "string",
+              "description": "Form ID"
+             },
+             "isCompleted": {
+              "type": "boolean",
+              "description": "Whether the submission is completed"
+             },
+             "submittedAt": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the submission was submitted"
+             },
+             "previewUrl": {
+              "type": "string",
+              "format": "uri",
+              "description": "Signed URL to view the submission in a browser. Includes an access token, no expiry."
+             },
+             "pdfUrl": {
+              "type": "string",
+              "format": "uri",
+              "description": "Signed URL to download the submission as a PDF. Includes an access token, no expiry."
+             },
+             "responses": {
+              "type": "array",
+              "description": "List of responses to form questions. Note: Only questions that have been answered will appear in this array.",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "description": "Response ID"
+                },
+                "formId": {
+                 "type": "string",
+                 "description": "Form ID"
+                },
+                "questionId": {
+                 "type": "string",
+                 "description": "Question ID"
+                },
+                "respondentId": {
+                 "type": "string",
+                 "description": "Respondent ID"
+                },
+                "submissionId": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "Submission ID"
+                },
+                "sessionUuid": {
+                 "type": "string",
+                 "format": "uuid",
+                 "description": "Session UUID"
+                },
+                "answer": {
+                 "description": "The answer value for this question. Type varies based on question type.",
+                 "nullable": true,
+                 "oneOf": [
+                  {
+                   "type": "string"
+                  },
+                  {
+                   "type": "number"
+                  },
+                  {
+                   "type": "boolean"
+                  },
+                  {
+                   "type": "array",
+                   "items": {}
+                  },
+                  {
+                   "type": "object"
+                  }
+                 ]
+                },
+                "formattedAnswer": {
+                 "type": "string",
+                 "description": "Formatted answer (e.g., for number inputs with custom formatting)"
+                },
+                "createdAt": {
+                 "type": "string",
+                 "format": "date-time",
+                 "description": "When the response was created"
+                },
+                "updatedAt": {
+                 "type": "string",
+                 "format": "date-time",
+                 "description": "When the response was last updated"
+                }
+               },
+               "required": [
+                "id",
+                "formId",
+                "questionId",
+                "respondentId",
+                "sessionUuid",
+                "answer",
+                "createdAt",
+                "updatedAt"
+               ]
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized"
+     },
+     "403": {
+      "description": "Forbidden"
+     },
+     "404": {
+      "description": "Form not found"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Form": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "workspaceId": {
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/FormStatus"
+     },
+     "numberOfSubmissions": {
+      "type": "number"
+     },
+     "isClosed": {
+      "type": "boolean"
+     },
+     "payments": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "currency": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "workspaceId",
+     "status",
+     "numberOfSubmissions",
+     "isClosed",
+     "createdAt",
+     "updatedAt"
+    ]
+   },
+   "FormStatus": {
+    "type": "string",
+    "enum": [
+     "BLANK",
+     "DRAFT",
+     "PUBLISHED"
+    ],
+    "description": "Deleting a form is done through DELETE /forms/{formId}, which moves it to the trash so it can be restored."
+   },
+   "BlockType": {
+    "type": "string",
+    "enum": [
+     "FORM_TITLE",
+     "TEXT",
+     "LABEL",
+     "TITLE",
+     "HEADING_1",
+     "HEADING_2",
+     "HEADING_3",
+     "DIVIDER",
+     "PAGE_BREAK",
+     "IMAGE",
+     "EMBED",
+     "EMBED_VIDEO",
+     "EMBED_AUDIO",
+     "QUESTION",
+     "MATRIX",
+     "INPUT_TEXT",
+     "INPUT_NUMBER",
+     "INPUT_EMAIL",
+     "INPUT_LINK",
+     "INPUT_PHONE_NUMBER",
+     "INPUT_DATE",
+     "INPUT_TIME",
+     "TEXTAREA",
+     "FILE_UPLOAD",
+     "LINEAR_SCALE",
+     "RATING",
+     "HIDDEN_FIELDS",
+     "MULTIPLE_CHOICE_OPTION",
+     "CHECKBOX",
+     "DROPDOWN_OPTION",
+     "RANKING_OPTION",
+     "MULTI_SELECT_OPTION",
+     "PAYMENT",
+     "SIGNATURE",
+     "MATRIX_ROW",
+     "MATRIX_COLUMN",
+     "CONDITIONAL_LOGIC",
+     "CALCULATED_FIELDS",
+     "CAPTCHA",
+     "RESPONDENT_COUNTRY"
+    ]
+   },
+   "FieldType": {
+    "type": "string",
+    "description": "The category of a field reference.",
+    "enum": [
+     "INPUT_FIELD",
+     "CALCULATED_FIELD",
+     "HIDDEN_FIELD",
+     "UTILITY",
+     "PLACEHOLDER",
+     "METADATA"
+    ]
+   },
+   "FieldQuestionType": {
+    "type": "string",
+    "description": "Block types that produce answer values and can be referenced as field sources.",
+    "enum": [
+     "INPUT_TEXT",
+     "INPUT_NUMBER",
+     "INPUT_EMAIL",
+     "INPUT_LINK",
+     "INPUT_PHONE_NUMBER",
+     "INPUT_DATE",
+     "INPUT_TIME",
+     "TEXTAREA",
+     "RATING",
+     "LINEAR_SCALE",
+     "CHECKBOX",
+     "MULTIPLE_CHOICE_OPTION",
+     "DROPDOWN_OPTION",
+     "RANKING_OPTION",
+     "MULTI_SELECT_OPTION",
+     "HIDDEN_FIELDS",
+     "CALCULATED_FIELDS"
+    ]
+   },
+   "Field": {
+    "type": "object",
+    "description": "A reference to a form field, used to dynamically access another field's value (e.g., for default answers or mentions).",
+    "properties": {
+     "uuid": {
+      "oneOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "$ref": "#/components/schemas/UtilityUuid"
+       }
+      ],
+      "description": "Unique identifier of the referenced field. A UUID for regular fields, or a UtilityUuid value when type is UTILITY."
+     },
+     "type": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/FieldType"
+       }
+      ],
+      "description": "The category of field being referenced."
+     },
+     "questionType": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/FieldQuestionType"
+       }
+      ],
+      "description": "The block type of the referenced field."
+     },
+     "blockGroupUuid": {
+      "oneOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "$ref": "#/components/schemas/UtilityUuid"
+       }
+      ],
+      "description": "Identifier of the block group containing the referenced field. A UUID for regular fields, or a UtilityUuid value when type is UTILITY."
+     },
+     "title": {
+      "type": "string",
+      "description": "Display title of the referenced field."
+     },
+     "calculatedFieldType": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/CalculatedFieldType"
+       }
+      ],
+      "description": "For calculated fields, specifies whether the result is NUMBER or TEXT."
+     },
+     "payload": {
+      "type": "object",
+      "description": "Additional configuration for utility fields. Only present when type is UTILITY."
+     }
+    },
+    "required": [
+     "uuid",
+     "type",
+     "questionType",
+     "blockGroupUuid",
+     "title"
+    ]
+   },
+   "UtilityUuid": {
+    "type": "string",
+    "description": "Identifier used as uuid and blockGroupUuid for utility field references.",
+    "enum": [
+     "utility::today()"
+    ]
+   },
+   "Question": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/BlockType"
+     },
+     "title": {
+      "type": "string"
+     },
+     "isTitleModifiedByUser": {
+      "type": "boolean"
+     },
+     "formId": {
+      "type": "string"
+     },
+     "isDeleted": {
+      "type": "boolean"
+     },
+     "numberOfResponses": {
+      "type": "integer"
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/QuestionField"
+      }
+     }
+    }
+   },
+   "QuestionField": {
+    "type": "object",
+    "properties": {
+     "uuid": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "type": {
+      "$ref": "#/components/schemas/BlockType"
+     },
+     "blockGroupUuid": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "title": {
+      "type": "string"
+     }
+    }
+   },
+   "SingleConditional": {
+    "type": "object",
+    "required": [
+     "uuid",
+     "type",
+     "payload"
+    ],
+    "properties": {
+     "uuid": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "SINGLE"
+      ]
+     },
+     "payload": {
+      "type": "object",
+      "description": "Single condition comparing one field to a value.",
+      "properties": {
+       "field": {
+        "$ref": "#/components/schemas/Field"
+       },
+       "comparison": {
+        "type": "string",
+        "enum": [
+         "IS",
+         "IS_NOT",
+         "IS_ANY_OF",
+         "IS_NOT_ANY_OF",
+         "IS_EVERY_OF",
+         "CONTAINS",
+         "DOES_NOT_CONTAIN",
+         "STARTS_WITH",
+         "DOES_NOT_START_WITH",
+         "ENDS_WITH",
+         "DOES_NOT_END_WITH",
+         "IS_EMPTY",
+         "IS_NOT_EMPTY",
+         "EQUAL",
+         "NOT_EQUAL",
+         "GREATER_THAN",
+         "LESS_THAN",
+         "GREATER_OR_EQUAL_THAN",
+         "LESS_OR_EQUAL_THAN",
+         "IS_BEFORE",
+         "IS_AFTER"
+        ],
+        "description": "Comparison operator for the condition."
+       },
+       "value": {
+        "oneOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         {
+          "$ref": "#/components/schemas/Field"
+         }
+        ],
+        "nullable": true,
+        "description": "Comparison value or field reference. Nullable for empty checks."
+       }
+      },
+      "required": [
+       "field",
+       "comparison",
+       "value"
+      ]
+     }
+    }
+   },
+   "GroupConditional": {
+    "type": "object",
+    "required": [
+     "uuid",
+     "type",
+     "payload"
+    ],
+    "properties": {
+     "uuid": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "GROUP"
+      ]
+     },
+     "payload": {
+      "type": "object",
+      "description": "Group of conditions combined with AND/OR.",
+      "properties": {
+       "logicalOperator": {
+        "type": "string",
+        "enum": [
+         "AND",
+         "OR"
+        ],
+        "description": "How to combine child conditions (AND/OR)."
+       },
+       "conditionals": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Conditional"
+        },
+        "description": "Child conditions in this group."
+       }
+      },
+      "required": [
+       "logicalOperator",
+       "conditionals"
+      ]
+     }
+    }
+   },
+   "Conditional": {
+    "description": "Union of single and group conditionals.",
+    "oneOf": [
+     {
+      "$ref": "#/components/schemas/SingleConditional"
+     },
+     {
+      "$ref": "#/components/schemas/GroupConditional"
+     }
+    ],
+    "discriminator": {
+     "propertyName": "type",
+     "mapping": {
+      "SINGLE": "#/components/schemas/SingleConditional",
+      "GROUP": "#/components/schemas/GroupConditional"
+     }
+    }
+   },
+   "ConditionalAction": {
+    "type": "object",
+    "description": "Conditional action wrapper.",
+    "required": [
+     "uuid",
+     "type"
+    ],
+    "properties": {
+     "uuid": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "JUMP_TO_PAGE",
+       "CALCULATE",
+       "REQUIRE_ANSWER",
+       "SHOW_BLOCKS",
+       "HIDE_BLOCKS",
+       "HIDE_BUTTON_TO_DISABLE_COMPLETION"
+      ],
+      "description": "Action type; determines which payload fields are relevant."
+     },
+     "payload": {
+      "type": "object",
+      "description": "Action details executed when conditions match.",
+      "properties": {
+       "jumpToPage": {
+        "oneOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         }
+        ],
+        "description": "Target page number or page UUID to jump to."
+       },
+       "showBlocks": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "description": "Block UUIDs to show when condition matches."
+       },
+       "hideBlocks": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "description": "Block UUIDs to hide when condition matches."
+       },
+       "requireAnswer": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Block UUID to mark as required when condition matches."
+       },
+       "calculate": {
+        "type": "object",
+        "properties": {
+         "field": {
+          "$ref": "#/components/schemas/Field"
+         },
+         "operator": {
+          "type": "string",
+          "enum": [
+           "ADDITION",
+           "SUBTRACTION",
+           "MULTIPLICATION",
+           "DIVISION",
+           "ASSIGNMENT"
+          ],
+          "description": "Math or assignment operator."
+         },
+         "value": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "number"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           },
+           {
+            "$ref": "#/components/schemas/Field"
+           }
+          ],
+          "description": "Value or field reference used in the calculation."
+         }
+        },
+        "required": [
+         "field",
+         "operator",
+         "value"
+        ],
+        "description": "Calculation to apply when condition matches."
+       }
+      }
+     }
+    }
+   },
+   "ConditionalLogicPayload": {
+    "type": "object",
+    "title": "ConditionalLogicPayload",
+    "description": "Payload for CONDITIONAL_LOGIC block type. Used for form logic and branching.",
+    "properties": {
+     "conditionals": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Conditional"
+      },
+      "description": "Conditions that must be satisfied before actions run."
+     },
+     "actions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ConditionalAction"
+      },
+      "description": "Actions executed when conditions are satisfied."
+     },
+     "logicalOperator": {
+      "type": "string",
+      "enum": [
+       "AND",
+       "OR"
+      ],
+      "description": "How to combine top-level conditions (AND/OR)."
+     },
+     "updateUuid": {
+      "type": "string",
+      "format": "uuid",
+      "nullable": true,
+      "description": "UUID of the logic block being updated; null when creating."
+     }
+    },
+    "required": [
+     "actions",
+     "conditionals",
+     "logicalOperator"
+    ]
+   },
+   "CalculatedFieldsPayload": {
+    "type": "object",
+    "title": "CalculatedFieldsPayload",
+    "description": "Payload for CALCULATED_FIELDS block type. Used for computed/calculated values.",
+    "properties": {
+     "calculatedFields": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/CalculatedField"
+      }
+     }
+    },
+    "required": [
+     "calculatedFields"
+    ]
+   },
+   "CalculatedField": {
+    "type": "object",
+    "properties": {
+     "uuid": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "$ref": "#/components/schemas/Name",
+      "description": "Name your calculated field to easily retrieve it in calculations later on."
+     },
+     "type": {
+      "$ref": "#/components/schemas/CalculatedFieldType"
+     },
+     "value": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "description": "An initial value as a starting point of your calculation. This can be zero (for numbers) or left blank (for text)."
+     }
+    },
+    "required": [
+     "uuid"
+    ]
+   },
+   "CalculatedFieldType": {
+    "type": "string",
+    "enum": [
+     "NUMBER",
+     "TEXT"
+    ],
+    "description": "Choose whether the value will be text or a numeric value (number)."
+   },
+   "HiddenFieldsPayload": {
+    "type": "object",
+    "title": "HiddenFieldsPayload",
+    "description": "Payload for HIDDEN_FIELDS block type. Used for hidden form fields.",
+    "required": [
+     "hiddenFields"
+    ],
+    "properties": {
+     "hiddenFields": {
+      "type": "array",
+      "description": "Array of hidden fields. Each hidden field captures a value from URL query parameters matching the field name.",
+      "items": {
+       "$ref": "#/components/schemas/HiddenField"
+      }
+     }
+    }
+   },
+   "HiddenField": {
+    "type": "object",
+    "properties": {
+     "uuid": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "$ref": "#/components/schemas/Name"
+     }
+    },
+    "required": [
+     "uuid"
+    ]
+   },
+   "FileUploadPayload": {
+    "type": "object",
+    "title": "FileUploadPayload",
+    "description": "Payload for FILE_UPLOAD block type. Used for file upload fields.",
+    "properties": {
+     "isHidden": {
+      "$ref": "#/components/schemas/IsHidden"
+     },
+     "isRequired": {
+      "$ref": "#/components/schemas/IsRequired"
+     },
+     "hasMultipleFiles": {
+      "type": "boolean",
+      "description": "When true, allows uploading multiple files."
+     },
+     "hasMinFiles": {
+      "type": "boolean",
+      "description": "Set to true to enable minFiles validation. When true, minFiles must be provided."
+     },
+     "minFiles": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Minimum number of files required. Required when hasMinFiles is true."
+     },
+     "hasMaxFiles": {
+      "type": "boolean",
+      "description": "Set to true to enable maxFiles validation. When true, maxFiles must be provided."
+     },
+     "maxFiles": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Maximum number of files allowed. Required when hasMaxFiles is true."
+     },
+     "hasMaxFileSize": {
+      "type": "boolean",
+      "description": "Set to true to enable maxFileSize validation. When true, maxFileSize and maxFileSizeUnit must be provided."
+     },
+     "maxFileSize": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Maximum file size. Required when hasMaxFileSize is true."
+     },
+     "maxFileSizeUnit": {
+      "type": "string",
+      "enum": [
+       "KB",
+       "MB",
+       "GB"
+      ],
+      "description": "Unit for maxFileSize. Required when hasMaxFileSize is true."
+     },
+     "allowedFiles": {
+      "$ref": "#/components/schemas/AllowedFiles"
+     },
+     "columnListUuid": {
+      "$ref": "#/components/schemas/ColumnListUuid"
+     },
+     "columnUuid": {
+      "$ref": "#/components/schemas/ColumnUuid"
+     },
+     "columnRatio": {
+      "$ref": "#/components/schemas/ColumnRatio"
+     },
+     "name": {
+      "$ref": "#/components/schemas/Name"
+     }
+    }
+   },
+   "PageBreakPayload": {
+    "type": "object",
+    "title": "PageBreakPayload",
+    "description": "Payload for PAGE_BREAK block type. Used for multi-page form navigation.",
+    "properties": {
+     "index": {
+      "type": "number",
+      "description": "Sequential position of this page break within the form, starting from 0."
+     },
+     "isFirst": {
+      "type": "boolean",
+      "description": "When true, indicates this is the first page break in the form."
+     },
+     "isLast": {
+      "type": "boolean",
+      "description": "When true, indicates this is the last page break in the form."
+     },
+     "name": {
+      "$ref": "#/components/schemas/Name"
+     },
+     "isThankYouPage": {
+      "type": "boolean",
+      "description": "When true, indicates this page break represents a custom thank-you page shown after form submission."
+     },
+     "isFolded": {
+      "type": "boolean",
+      "description": "When true, indicates this page is collapsed in the form builder."
+     },
+     "isQualifiedForThankYouPage": {
+      "type": "boolean",
+      "description": "When true, this page qualifies as the thank-you page target."
+     },
+     "button": {
+      "type": "object",
+      "description": "Customizes the button text for form navigation. When provided, label is required.",
+      "properties": {
+       "label": {
+        "type": "string",
+        "description": "The text displayed on the button (e.g., \"Start\", \"Next\", \"Submit\")."
+       }
+      },
+      "required": [
+       "label"
+      ]
+     }
+    }
+   },
+   "MultipleChoiceOptionPayload": {
+    "type": "object",
+    "title": "MultipleChoiceOptionPayload",
+    "description": "Payload for MULTIPLE_CHOICE_OPTION block type. Used for single-select radio questions.",
+    "required": [
+     "index",
+     "isFirst",
+     "isLast"
+    ],
+    "properties": {
+     "isHidden": {
+      "$ref": "#/components/schemas/IsHidden"
+     },
+     "isRequired": {
+      "$ref": "#/components/schemas/IsRequired"
+     },
+     "hasDefaultAnswer": {
+      "$ref": "#/components/schemas/HasDefaultAnswer"
+     },
+     "defaultAnswer": {
+      "$ref": "#/components/schemas/DefaultAnswerString"
+     },
+     "index": {
+      "$ref": "#/components/schemas/OptionIndex"
+     },
+     "isFirst": {
+      "$ref": "#/components/schemas/IsFirstOption"
+     },
+     "isLast": {
+      "$ref": "#/components/schemas/IsLastOption"
+     },
+     "allowMultiple": {
+      "$ref": "#/components/schemas/AllowMultiple"
+     },
+     "hasMinChoices": {
+      "$ref": "#/components/schemas/HasMinChoices"
+     },
+     "minChoices": {
+      "$ref": "#/components/schemas/MinChoices"
+     },
+     "hasMaxChoices": {
+      "$ref": "#/components/schemas/HasMaxChoices"
+     },
+     "maxChoices": {
+      "$ref": "#/components/schemas/MaxChoices"
+     },
+     "colorCodeOptions": {
+      "$ref": "#/components/schemas/ColorCodeOptions"
+     },
+     "color": {
+      "$ref": "#/components/schemas/OptionColor"
+     },
+     "hasBadge": {
+      "type": "boolean",
+      "description": "Enable option badges (numbers or letters). Only needs to be set on the first option in the group."
+     },
+     "badgeType": {
+      "type": "string",
+      "enum": [
+       "OFF",
+       "NUMBERS",
+       "LETTERS"
+      ],
+      "description": "Badge display type. Only needs to be set on the first option in the group."
+     },
+     "hasOtherOption": {
+      "type": "boolean",
+      "description": "True if the question group has an 'Other' option enabled."
+     },
+     "isOtherOption": {
+      "type": "boolean",
+      "description": "True if this specific option is the 'Other' free-text field."
+     },
+     "randomize": {
+      "type": "boolean",
+      "description": "Randomize option order. Only needs to be set on the first option in the group."
+     },
+     "lockInPlace": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Array of option UUIDs that should stay in their original position when randomize is enabled. Only needs to be set on the first option in the group."
+     },
+     "image": {
+      "type": "string",
+      "description": "URL of an image to display alongside the option."
+     },
+     "name": {
+      "$ref": "#/components/schemas/Name"
+     },
+     "text": {
+      "type": "string",
+      "description": "The display text of the option."
+     },
+     "columnListUuid": {
+      "$ref": "#/components/schemas/ColumnListUuid"
+     },
+     "columnUuid": {
+      "$ref": "#/components/schemas/ColumnUuid"
+     },
+     "columnRatio": {
+      "$ref": "#/components/schemas/ColumnRatio"
+     }
+    }
+   }
+  }
+ }
+}

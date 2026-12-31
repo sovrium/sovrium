@@ -1,0 +1,38 @@
+# Les entreprises des personnes ci-dessous. Toutes sont inventées.
+records:
+  - key: haldenprint
+    fields:
+      name: 'Imprimerie Haldon'
+      sector: 'Imprimerie'
+      place: 'Brindelle'
+      website: 'https://imprimeriehaldon.example'
+  - key: orrinfoods
+    fields:
+      name: 'Épicerie Orrin'
+      sector: 'Épicerie'
+      place: 'Lodève-la-Neuve'
+      website: 'https://epicerieorrin.example'
+  - key: fenwrightlabs
+    fields:
+      name: 'Laboratoire Fenouillard'
+      sector: 'Laboratoire'
+      place: 'Brindelle'
+      website: 'https://laboratoirefenouillard.example'
+  - key: dunmeretextiles
+    fields:
+      name: 'Tissages Dunemare'
+      sector: 'Textile'
+      place: 'Brindelle'
+      website: 'https://tissagesdunemare.example'
+  - key: hollinbridgeschool
+    fields:
+      name: 'École du Pont-au-Houx'
+      sector: 'École'
+      place: 'Lodève-la-Neuve'
+      website: 'https://ecoledupontauhoux.example'
+  - key: stonebeckbrewery
+    fields:
+      name: 'Brasserie Pierrebec'
+      sector: 'Brasserie'
+      place: 'Lodève-la-Neuve'
+      website: 'https://brasseriepierrebec.example'

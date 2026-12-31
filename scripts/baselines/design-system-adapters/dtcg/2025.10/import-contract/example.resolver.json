@@ -1,0 +1,42 @@
+{
+  "name": "Example design system",
+  "version": "2025.10",
+  "sets": {
+    "base": {
+      "sources": [
+        {
+          "$ref": "base.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "mode": {
+      "description": "Colour scheme",
+      "contexts": {
+        "light": [
+          {
+            "$ref": "base.tokens.json"
+          }
+        ],
+        "dark": [
+          {
+            "$ref": "base.tokens.json"
+          },
+          {
+            "$ref": "dark.tokens.json"
+          }
+        ]
+      },
+      "default": "light"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/base"
+    },
+    {
+      "$ref": "#/modifiers/mode"
+    }
+  ]
+}

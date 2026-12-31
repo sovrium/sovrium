@@ -1,0 +1,180 @@
+# Ce qui est parti, et ce qui attend. Trois messages sont prévus le jour du chargement, dont un en retard.
+records:
+  - key: marenholt-1
+    fields:
+      contact: '@contacts.marenholt'
+      follow_up: '@follow_ups.marenholt'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today}}'
+      state: 'To do'
+      subject: 'Les vélos chez Imprimerie Haldon'
+      words: |-
+        Bonjour Marine,
+
+        Nous passons une journée dans une entreprise, et le soir tous les vélos du garage ont des freins et des lumières qui marchent.
+
+        Combien êtes-vous à venir à vélo chez Imprimerie Haldon ?
+      foot: |-
+        Nell Ashdown, Tables Base App
+        J’ai trouvé votre adresse sur le site de votre entreprise.
+        Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.
+  - key: jossvane-1
+    fields:
+      contact: '@contacts.jossvane'
+      follow_up: '@follow_ups.jossvane'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-4d}}'
+      state: 'Done'
+      subject: 'Les vélos chez Épicerie Orrin'
+      words: |-
+        Bonjour Josse,
+
+        Nous passons une journée dans une entreprise, et le soir tous les vélos du garage ont des freins et des lumières qui marchent.
+
+        Combien êtes-vous à venir à vélo chez Épicerie Orrin ?
+      foot: |-
+        Nell Ashdown, Tables Base App
+        Une personne que nous connaissons tous les deux m’a donné votre adresse.
+        Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.
+      done_on: '{{today-4d}}'
+      answer_checked: true
+  - key: jossvane-2
+    fields:
+      contact: '@contacts.jossvane'
+      follow_up: '@follow_ups.jossvane'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-2'
+      position: 2
+      kind: 'Email'
+      due_on: '{{today}}'
+      state: 'To do'
+      subject: 'Une journée, une vingtaine de vélos'
+      words: |-
+        Bonjour Josse,
+
+        En une journée, nous voyons une vingtaine de vélos. Nous apportons le pied, les outils et les pièces.
+
+        Une date ce mois-ci vous irait-elle ?
+      foot: |-
+        Nell Ashdown, Tables Base App
+        Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.
+  - key: owenfairley-1
+    fields:
+      contact: '@contacts.owenfairley'
+      follow_up: '@follow_ups.owenfairley'
+      sequence: '@sequences.fair'
+      step: '@steps.fair-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-1d}}'
+      state: 'To do'
+      subject: 'Les vélos dont nous avons parlé'
+      words: |-
+        Bonjour {prénom},
+
+        Merci de votre visite sur notre stand. Vous m’avez parlé des vélos chez Laboratoire Fenouillard.
+
+        Voulez-vous que je vienne les voir ?
+      foot: |-
+        Nell Ashdown, Tables Base App
+        J’ai trouvé votre adresse sur le site de votre entreprise.
+        Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.
+      missing: 'prénom'
+  - key: milosorrel-1
+    fields:
+      contact: '@contacts.milosorrel'
+      follow_up: '@follow_ups.milosorrel'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-12d}}'
+      state: 'Done'
+      subject: 'Les vélos chez Tissages Dunemare'
+      words: |-
+        Bonjour Milo,
+
+        Nous passons une journée dans une entreprise, et le soir tous les vélos du garage ont des freins et des lumières qui marchent.
+
+        Combien êtes-vous à venir à vélo chez Tissages Dunemare ?
+      foot: |-
+        Nell Ashdown, Tables Base App
+        J’ai trouvé votre adresse dans un annuaire professionnel.
+        Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.
+      done_on: '{{today-12d}}'
+      answer_checked: true
+  - key: quinnastley-1
+    fields:
+      contact: '@contacts.quinnastley'
+      follow_up: '@follow_ups.quinnastley'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-12d}}'
+      state: 'Done'
+      subject: 'Les vélos chez Brasserie Pierrebec'
+      words: |-
+        Bonjour Quentin,
+
+        Nous passons une journée dans une entreprise, et le soir tous les vélos du garage ont des freins et des lumières qui marchent.
+
+        Combien êtes-vous à venir à vélo chez Brasserie Pierrebec ?
+      foot: |-
+        Nell Ashdown, Tables Base App
+        Une personne que nous connaissons tous les deux m’a donné votre adresse.
+        Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.
+      done_on: '{{today-12d}}'
+      answer_checked: true
+  - key: thealang-1
+    fields:
+      contact: '@contacts.thealang'
+      follow_up: '@follow_ups.thealang'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-12d}}'
+      state: 'Done'
+      subject: 'Les vélos chez École du Pont-au-Houx'
+      words: |-
+        Bonjour Théa,
+
+        Nous passons une journée dans une entreprise, et le soir tous les vélos du garage ont des freins et des lumières qui marchent.
+
+        Combien êtes-vous à venir à vélo chez École du Pont-au-Houx ?
+      foot: |-
+        Nell Ashdown, Tables Base App
+        Nous nous sommes rencontrés, et vous m’avez donné votre adresse.
+        Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.
+      done_on: '{{today-12d}}'
+      answer_checked: true
+  - key: willacroft-1
+    fields:
+      contact: '@contacts.willacroft'
+      follow_up: '@follow_ups.willacroft'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-12d}}'
+      state: 'Done'
+      subject: 'Les vélos chez Brasserie Pierrebec'
+      words: |-
+        Bonjour Willa,
+
+        Nous passons une journée dans une entreprise, et le soir tous les vélos du garage ont des freins et des lumières qui marchent.
+
+        Combien êtes-vous à venir à vélo chez Brasserie Pierrebec ?
+      foot: |-
+        Nell Ashdown, Tables Base App
+        Une personne que nous connaissons tous les deux m’a donné votre adresse.
+        Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.
+      done_on: '{{today-12d}}'
+      answer_checked: true

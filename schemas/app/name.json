@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "title": "Application Name",
+  "description": "The name of the application (follows npm package naming conventions)",
+  "examples": [
+    "my-app",
+    "todo-app",
+    "@myorg/my-app",
+    "blog-system",
+    "dashboard-admin"
+  ],
+  "minLength": 1,
+  "maxLength": 214,
+  "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$"
+}

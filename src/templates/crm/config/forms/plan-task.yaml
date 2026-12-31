@@ -1,0 +1,26 @@
+# The next step with someone: what, when, and who does it.
+id: 3
+name: plan-task
+title: '$t:action.plan'
+access:
+  require: [admin, member, assistant]
+  redirectTo: /sign-in
+submitTo:
+  table: tasks
+prefill:
+  owner: $user.id
+  contact: $query.contact
+  deal: $query.deal
+display:
+  submitLabel: '$t:plan.submit'
+fields:
+  - { kind: table-field, column: title, required: true }
+  - { kind: table-field, column: due_date, required: true, width: half }
+  - { kind: table-field, column: kind, width: half }
+  - { kind: table-field, column: contact }
+  - { kind: table-field, column: company, hidden: true }
+  - { kind: table-field, column: deal }
+  - { kind: table-field, column: owner }
+onSuccess:
+  type: toast
+  message: '$t:plan.done'

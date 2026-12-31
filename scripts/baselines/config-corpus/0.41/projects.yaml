@@ -1,0 +1,1562 @@
+# Frozen 0.41 snapshot of templates/projects/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: fernhill-projects
+version: 2.0.0
+description: "A project workspace for a small team: a dashboard of what needs attention this week, a board of open tasks by status, a timeline of every task grouped by project with what it waits on, and a calendar of deadlines beside your own tasks."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.16 255)
+    primary-hover: oklch(0.46 0.15 255)
+    primary-active: oklch(0.42 0.14 255)
+    primary-foreground: oklch(0.985 0.003 255)
+    primary-subtle: oklch(0.95 0.03 255)
+    primary-subtle-foreground: oklch(0.38 0.12 255)
+    ring: oklch(0.6 0.16 255)
+    background: oklch(0.985 0.003 255)
+    background-subtle: oklch(0.967 0.005 255)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 255)
+    foreground: oklch(0.21 0.008 255)
+    foreground-muted: oklch(0.45 0.012 255)
+    foreground-subtle: oklch(0.51 0.012 255)
+    foreground-disabled: oklch(0.71 0.012 255)
+    foreground-inverse: oklch(0.985 0.003 255)
+    border: oklch(0.925 0.008 255)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.55 0.12 70)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 255)
+  darkColors:
+    primary: oklch(0.78 0.12 255)
+    primary-hover: oklch(0.83 0.09 255)
+    primary-active: oklch(0.87 0.07 255)
+    primary-foreground: oklch(0.16 0.006 255)
+    primary-subtle: oklch(0.28 0.06 255)
+    primary-subtle-foreground: oklch(0.9 0.06 255)
+    ring: oklch(0.72 0.13 255)
+    background: oklch(0.16 0.006 255)
+    background-subtle: oklch(0.19 0.007 255)
+    background-raised: oklch(0.21 0.008 255)
+    background-overlay: oklch(0.23 0.008 255)
+    background-inset: oklch(0.13 0.005 255)
+    foreground: oklch(0.95 0.005 255)
+    foreground-muted: oklch(0.75 0.01 255)
+    foreground-subtle: oklch(0.68 0.012 255)
+    foreground-disabled: oklch(0.45 0.01 255)
+    foreground-inverse: oklch(0.16 0.006 255)
+    border: oklch(0.3 0.01 255)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 255)
+  colorRoles:
+    primary:
+      usage: "The one accent. Primary action fill, active nav item, focus ring, the today line on the timeline. Never a status, never a bar colour."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: "Selected and current states on quiet surfaces — the current page, the column a card is dragged over, the week that holds today."
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "A task or milestone marked Done, and nothing else."
+      pairsWith: foreground
+    warning:
+      usage: A project at risk — behind its planned progress — and a task due today.
+      pairsWith: foreground
+    error:
+      usage: "A Blocked task, an overdue task, a failed save, a destructive action."
+      pairsWith: foreground
+  typeScale:
+    steps:
+      display:
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1:
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2:
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3:
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 0.9375rem
+        lineHeight: 1.5
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+  radius:
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px rgb(20 30 56 / 0.06)
+    md: 0 4px 12px rgb(20 30 56 / 0.08)
+    lg: 0 12px 32px rgb(20 30 56 / 0.14)
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice:
+    personality:
+      - calm
+      - plain
+      - "on the team's side"
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Add task, Move to Done, Plan project."
+      - "Name the date and the person: a task is who does it and when it is due."
+      - Every empty state names the one next action.
+    avoid:
+      - "No exclamation marks, no celebration copy on a finished project."
+      - "No productivity jargon (no \"velocity\", no \"synergy\", no \"crush it\")."
+      - Never blame a person for a blocked task; name what it waits on.
+    tone:
+      empty: "Say what this view will hold, then the one action that fills it."
+      loading: "Name what is loading — tasks, the timeline — never a bare spinner."
+      error: State what did not save and the one thing that fixes it.
+      success: "Confirm the fact in past tense, with the task or project name."
+      destructive: Name the task or project and whether it comes back from the trash.
+  principles:
+    - "Every task has a person and a date, and the screen shows both."
+    - "Colour means an outcome — done, at risk, blocked, overdue — or it is not used."
+    - Today is always visible on a time surface.
+    - "The dashboard answers \"what needs me this week\" before \"how are we doing\"."
+env:
+  - key: MICROSOFT_CLIENT_ID
+    description: "Client id of your Microsoft Entra app, for the Teams connection."
+    required: false
+    secret: false
+  - key: MICROSOFT_CLIENT_SECRET
+    description: "Client secret of your Microsoft Entra app, for the Teams connection."
+    required: false
+  - key: TEAMS_TEAM_ID
+    description: Id of the Microsoft Teams team whose channel hears about new projects.
+    required: false
+    secret: false
+  - key: TEAMS_CHANNEL_ID
+    description: Id of the Teams channel each new project is posted to.
+    required: false
+    secret: false
+tables:
+  - id: 1
+    name: projects
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: status
+        type: status
+        options:
+          - value: Planned
+          - value: Active
+          - value: On hold
+          - value: Done
+            color: "#15803D"
+        default: Planned
+      - id: 3
+        name: start_date
+        type: date
+      - id: 4
+        name: end_date
+        type: date
+      - id: 5
+        name: owner
+        type: user
+        allowMultiple: false
+      - id: 6
+        name: progress
+        type: progress
+      - id: 7
+        name: budget
+        type: currency
+        currency: EUR
+        thousandsSeparator: space
+        precision: 0
+      - id: 8
+        name: created_at
+        type: created-at
+    views:
+      - id: portfolio
+        name: Portfolio
+        sorts:
+          - field: start_date
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 2
+    name: tasks
+    fields:
+      - id: 1
+        name: title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: project
+        type: relationship
+        relatedTable: projects
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: status
+        type: status
+        options:
+          - value: To do
+            color: "#8A93A3"
+          - value: In progress
+            color: "#8A93A3"
+          - value: Blocked
+            color: "#B91C1C"
+          - value: Done
+            color: "#15803D"
+        default: To do
+      - id: 4
+        name: priority
+        type: single-select
+        options:
+          - Low
+          - Medium
+          - High
+        default: Medium
+      - id: 5
+        name: assignee
+        type: user
+        allowMultiple: false
+      - id: 6
+        name: due_date
+        type: date
+      - id: 7
+        name: estimate
+        type: duration
+        displayFormat: h:mm
+      - id: 8
+        name: created_at
+        type: created-at
+      - id: 9
+        name: start_date
+        type: date
+      - id: 10
+        name: predecessor
+        type: relationship
+        relatedTable: tasks
+        relationType: many-to-one
+        displayField: title
+      - id: 11
+        name: is_milestone
+        type: checkbox
+        default: false
+      - id: 12
+        name: description
+        type: long-text
+      - id: 13
+        name: project_name
+        type: lookup
+        relationshipField: project
+        relatedField: name
+      - id: 14
+        name: schedule
+        type: formula
+        formula: "CASE WHEN status <> 'Done' AND due_date < CURRENT_DATE THEN 'Overdue' ELSE '' END"
+        resultType: string
+    views:
+      - id: open_tasks
+        name: Open tasks
+        filters:
+          and:
+            - field: status
+              operator: notEquals
+              value: Done
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+automations:
+  - name: notify-assignee-on-blocked
+    label: Task blocked — notify the assignee
+    description: Email the task assignee whenever a task status changes to Blocked.
+    enabled: true
+    trigger:
+      type: record
+      table: tasks
+      events:
+        - update
+      watchFields:
+        - status
+    actions:
+      - name: onlyWhenBlocked
+        type: filter
+        operator: continue
+        props:
+          condition:
+            logic: and
+            conditions:
+              - field: "{{trigger.data.record.status}}"
+                operator: equals
+                value: Blocked
+          onFalse: stop
+      - name: emailAssignee
+        type: email
+        operator: send
+        props:
+          to: "{{trigger.data.record.assignee.email}}"
+          subject: "Blocked: {{trigger.data.record.title}}"
+          body: "<p><strong>{{trigger.data.record.title}}</strong> was marked Blocked.</p>\n<p>Open the board to see what it needs.</p>\n"
+  - name: chase-blocked-tasks
+    label: Check blockers tomorrow — tell the lead what is still blocked
+    description: "Note today's Blocked tasks, wait a day, then email the team lead how many are still blocked."
+    enabled: true
+    trigger:
+      type: manual
+      label: Check blockers tomorrow
+      requiredRole: member
+    actions:
+      - name: blockedToday
+        type: record
+        operator: list
+        props:
+          table: tasks
+          filter:
+            conditions:
+              - field: status
+                operator: equals
+                value: Blocked
+          limit: 100
+      - name: onlyWhenBlocked
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{blockedToday.records}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: waitADay
+        type: delay
+        operator: wait
+        props:
+          duration: 1d
+      - name: blockedTomorrow
+        type: record
+        operator: list
+        props:
+          table: tasks
+          filter:
+            conditions:
+              - field: status
+                operator: equals
+                value: Blocked
+          limit: 100
+      - name: stillBlocked
+        type: data
+        operator: compare
+        props:
+          left: "{{blockedToday.records}}"
+          right: "{{blockedTomorrow.records}}"
+          key: id
+      - name: onlyWhenStillBlocked
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{stillBlocked.result.unchanged}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: tellTheLead
+        type: email
+        operator: send
+        props:
+          to: lead@example.com
+          subject: "{{count stillBlocked.result.unchanged}} tasks still blocked since yesterday"
+          body: "<p>{{count stillBlocked.result.unchanged}} of the\n{{count blockedToday.records}} tasks that were Blocked yesterday are\nstill Blocked today.</p>\n<p>Open the board and filter on Blocked to clear them with the team.</p>\n"
+  - name: record-to-teams-channel
+    trigger:
+      type: record
+      table: projects
+      events:
+        - create
+    actions:
+      - name: announce
+        type: connection
+        operator: call
+        props:
+          connection: microsoft-365
+          operation: post-channel-message
+          params:
+            team_id: $env.TEAMS_TEAM_ID
+            channel_id: $env.TEAMS_CHANNEL_ID
+            body:
+              contentType: text
+              content: "New in projects: {{trigger.data.record.name}}"
+forms:
+  - id: 1
+    name: add-task
+    title: Add task
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: tasks
+    display:
+      submitLabel: Add task
+    onSuccess:
+      type: redirect
+      url: /board
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: title
+        label: Title
+      - kind: table-field
+        column: project
+        label: Project
+      - kind: table-field
+        column: assignee
+        label: Assignee
+      - kind: table-field
+        column: start_date
+        label: Start date
+      - kind: table-field
+        column: due_date
+        label: Due date
+      - kind: table-field
+        column: priority
+        label: Priority
+  - id: 2
+    name: new-project
+    title: New project
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: projects
+    display:
+      submitLabel: Create project
+    onSuccess:
+      type: redirect
+      url: /
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: name
+        label: Name
+      - kind: table-field
+        column: owner
+        label: Owner
+      - kind: table-field
+        column: start_date
+        label: Start date
+      - kind: table-field
+        column: end_date
+        label: End date
+      - kind: table-field
+        column: budget
+        label: Budget
+pages:
+  - name: dashboard
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Dashboard · Fernhill Projects
+      description: "What needs the team this week, and how every project is doing."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fernhill Projects
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: house
+                      - label: Board
+                        href: /board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tasks/records?limit=1&view=open_tasks
+                          valuePath: pagination.total
+                      - label: Timeline
+                        href: /timeline
+                        icon: chart-gantt
+                      - label: Calendar
+                        href: /calendar
+                        icon: calendar
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Dashboard
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Check blockers tomorrow
+                    variant: outline
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                    action:
+                      type: automation
+                      name: chase-blocked-tasks
+                      await: false
+                      onSuccess:
+                        toast:
+                          message: Noted. Tomorrow the lead is told which tasks are still blocked.
+                          variant: info
+                  - type: button
+                    content: Add task
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: add-task-dialog
+              - type: dialog
+                props:
+                  id: add-task-dialog
+                  title: Add task
+                  description: Give it a person and a date so it shows on the timeline and the calendar.
+                formRef: add-task
+              - type: dialog
+                props:
+                  id: new-project-dialog
+                  title: New project
+                  description: It starts as Planned. Give it an owner and its dates.
+                formRef: new-project
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Active projects
+                        dataSource:
+                          table: projects
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Active
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Open tasks
+                        dataSource:
+                          table: tasks
+                          filter:
+                            - field: status
+                              operator: neq
+                              value: Done
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Overdue
+                        dataSource:
+                          table: tasks
+                          filter:
+                            - field: schedule
+                              operator: eq
+                              value: Overdue
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Budget committed
+                        dataSource:
+                          table: projects
+                        kpiAggregate:
+                          function: sum
+                          field: budget
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                  - type: grid
+                    props:
+                      className: "grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.25fr)]"
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Open tasks by status
+                          - type: text
+                            element: p
+                            props:
+                              className: "-mt-2 text-xs text-muted-foreground"
+                            content: In the order work moves
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: tasks
+                              filter:
+                                - field: status
+                                  operator: neq
+                                  value: Done
+                            chartAggregate:
+                              function: count
+                              groupBy: status
+                              order: option
+                            emptyMessage: Open tasks appear here by status. Add a task to start.
+                      - type: container
+                        element: section
+                        props:
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Open tasks per person
+                          - type: text
+                            element: p
+                            props:
+                              className: "-mt-2 text-xs text-muted-foreground"
+                            content: Who carries the work
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: tasks
+                              filter:
+                                - field: status
+                                  operator: neq
+                                  value: Done
+                            chartAggregate:
+                              function: count
+                              groupBy: assignee
+                              order: value-desc
+                            emptyMessage: "Each person's open tasks appear here once tasks have an assignee."
+                      - type: container
+                        element: section
+                        props:
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Needs attention
+                          - type: text
+                            element: p
+                            props:
+                              className: "-mt-2 text-xs text-muted-foreground"
+                            content: "Open tasks past their due date, oldest first"
+                          - type: list
+                            dataSource:
+                              table: tasks
+                              filter:
+                                - field: schedule
+                                  operator: eq
+                                  value: Overdue
+                              sort:
+                                - field: due_date
+                                  direction: asc
+                              limit: 5
+                            listDisplay:
+                              emptyMessage: Nothing is late. Tasks past their due date appear here first.
+                              itemTemplate:
+                                title: $record.title
+                                subtitle: $record.project_name
+                                metadata:
+                                  - field: assignee
+                                    format: text
+                                  - field: due_date
+                                    format: short-date
+                  - type: container
+                    props:
+                      className: flex items-center gap-3 pt-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "grow text-[17px] font-semibold text-foreground"
+                        content: Projects
+                      - type: button
+                        variant: outline
+                        content: New project
+                        props:
+                          className: "h-7 px-3 text-[13px]"
+                          interactions:
+                            click:
+                              modal: new-project-dialog
+                  - type: table
+                    readOnly: true
+                    dataSource:
+                      table: projects
+                      view: portfolio
+                    columns:
+                      - field: name
+                        label: Project
+                        sortable: true
+                      - field: status
+                        label: Status
+                        sortable: true
+                      - field: owner
+                        label: Owner
+                      - field: start_date
+                        label: Start
+                        format: short-date
+                        sortable: true
+                      - field: end_date
+                        label: End
+                        format: short-date
+                        sortable: true
+                      - field: progress
+                        label: Progress
+                      - field: budget
+                        label: Budget
+                        format: currency
+                    emptyMessage: "Your projects appear here with their dates, progress and budget. Create the first one to start."
+  - name: board
+    path: /board
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Board · Fernhill Projects
+      description: "Open tasks by status, each with its project, due date and assignee."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fernhill Projects
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: house
+                      - label: Board
+                        href: /board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tasks/records?limit=1&view=open_tasks
+                          valuePath: pagination.total
+                      - label: Timeline
+                        href: /timeline
+                        icon: chart-gantt
+                      - label: Calendar
+                        href: /calendar
+                        icon: calendar
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Board
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Add task
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: add-task-dialog
+              - type: dialog
+                props:
+                  id: add-task-dialog
+                  title: Add task
+                  description: Give it a person and a date so it shows on the timeline and the calendar.
+                formRef: add-task
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: board-filter
+                    fields:
+                      - name: title
+                        label: Task
+                        kind: text
+                      - name: priority
+                        label: Priority
+                        kind: select
+                        options:
+                          - value: High
+                            label: High
+                          - value: Medium
+                            label: Medium
+                          - value: Low
+                            label: Low
+                      - name: due_date
+                        label: Due date
+                        kind: date
+                  - type: kanban
+                    dataSource:
+                      table: tasks
+                      bindTo: board-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: due_date
+                          direction: asc
+                    kanbanGroupBy:
+                      field: status
+                      collapsed:
+                        - Done
+                      columnSizing: fill
+                      columnWidths:
+                        Done: 13.75rem
+                    drag:
+                      enabled: true
+                      persistAction:
+                        type: crud
+                        operation: update
+                        table: tasks
+                    emptyColumnMessage: No task in this status. Drag one here as the work moves.
+                    card:
+                      children:
+                        - type: text
+                          element: h3
+                          props:
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.title
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-muted-foreground
+                          content: $record.project
+                      footer:
+                        - field: due_date
+                          format: short-date
+                        - field: priority
+                          format: badge
+                        - field: assignee
+                          format: avatar
+                      onClick:
+                        action: openSheet
+                        component: task-detail
+                  - type: sheet
+                    id: task-detail
+                    drawerSide: right
+                    drawerSize: md
+                    canEdit: false
+                    dataSource:
+                      table: tasks
+                    props:
+                      title: $record.title
+                    recordFields:
+                      - name: title
+                        type: single-line-text
+                        label: Task
+                      - name: project
+                        type: relationship
+                        label: Project
+                      - name: status
+                        type: single-select
+                        label: Status
+                      - name: assignee
+                        type: user
+                        label: Assignee
+                      - name: due_date
+                        type: date
+                        label: Due
+                      - name: priority
+                        type: single-select
+                        label: Priority
+                      - name: predecessor
+                        type: relationship
+                        label: Waits on
+                      - name: description
+                        type: long-text
+                        label: Notes
+                    related:
+                      - label: Waiting on this task
+                        table: tasks
+                        field: predecessor
+                        columns:
+                          - field: title
+                            label: Task
+                          - field: due_date
+                            label: Due
+                          - field: status
+                            label: Status
+                        sort:
+                          - field: due_date
+                            direction: asc
+                        emptyMessage: No task waits on this one.
+  - name: timeline
+    path: /timeline
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Timeline · Fernhill Projects
+      description: "Every task on a time axis, grouped by project, with what it waits on."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fernhill Projects
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: house
+                      - label: Board
+                        href: /board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tasks/records?limit=1&view=open_tasks
+                          valuePath: pagination.total
+                      - label: Timeline
+                        href: /timeline
+                        icon: chart-gantt
+                      - label: Calendar
+                        href: /calendar
+                        icon: calendar
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Timeline
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Add task
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: add-task-dialog
+              - type: dialog
+                props:
+                  id: add-task-dialog
+                  title: Add task
+                  description: Give it a person and a date so it shows on the timeline and the calendar.
+                formRef: add-task
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: timeline-filter
+                    fields:
+                      - name: title
+                        label: Task
+                        kind: text
+                      - name: start_date
+                        label: Start date
+                        kind: date
+                      - name: due_date
+                        label: Due date
+                        kind: date
+                  - type: timeline
+                    dataSource:
+                      table: tasks
+                      bindTo: timeline-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: start_date
+                          direction: asc
+                    props:
+                      startField: start_date
+                      endField: due_date
+                      labelField: title
+                      groupBy: project_name
+                      colorField: status
+                      dependencyField: predecessor
+                      showDependencies: true
+                      showToday: true
+                      defaultZoom: month
+                      emptyMessage: "Tasks with a start and a due date appear here as bars, grouped by project. Give a task its dates to place it."
+  - name: calendar
+    path: /calendar
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Calendar · Fernhill Projects
+      description: "The month's deadlines, and your own open tasks beside them."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fernhill Projects
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Dashboard
+                        href: /
+                        icon: house
+                      - label: Board
+                        href: /board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tasks/records?limit=1&view=open_tasks
+                          valuePath: pagination.total
+                      - label: Timeline
+                        href: /timeline
+                        icon: chart-gantt
+                      - label: Calendar
+                        href: /calendar
+                        icon: calendar
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Calendar
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Add task
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: add-task-dialog
+              - type: dialog
+                props:
+                  id: add-task-dialog
+                  title: Add task
+                  description: Give it a person and a date so it shows on the timeline and the calendar.
+                formRef: add-task
+              - type: container
+                props:
+                  className: flex items-start gap-4 px-5 pb-5 pt-4 max-lg:flex-col
+                children:
+                  - type: container
+                    props:
+                      className: min-w-0 grow
+                    children:
+                      - type: event-calendar
+                        dataSource:
+                          table: tasks
+                        dateField: due_date
+                        labelField: title
+                        colorField: status
+                        defaultView: month
+                  - type: container
+                    element: section
+                    props:
+                      className: "flex w-[300px] flex-none flex-col gap-2 max-lg:w-full"
+                      aria-label: My tasks
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                        content: My tasks
+                      - type: list
+                        dataSource:
+                          table: tasks
+                          filter:
+                            - field: assignee
+                              operator: eq
+                              value: $currentUser.id
+                            - field: status
+                              operator: neq
+                              value: Done
+                          sort:
+                            - field: due_date
+                              direction: asc
+                          limit: 10
+                        listDisplay:
+                          emptyMessage: Nothing assigned to you is open. Tasks given to you appear here by due date.
+                          itemTemplate:
+                            title: $record.title
+                            subtitle: $record.project_name
+                            metadata:
+                              - field: due_date
+                                format: short-date
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Fernhill Projects
+      description: Sign in to Fernhill Projects.
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fernhill Projects
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+badge:
+  placement: footer
+connections:
+  - name: microsoft-365
+    type: oauth2
+    label: Microsoft 365
+    description: "Microsoft Graph, connected with OAuth"
+    props:
+      provider: microsoft
+      clientId: $env.MICROSOFT_CLIENT_ID
+      clientSecret: $env.MICROSOFT_CLIENT_SECRET
+      scopes:
+        - offline_access
+        - User.Read
+        - Mail.Send
+        - Mail.Read
+        - Calendars.ReadWrite
+        - Files.Read
+        - User.Read.All
+        - Team.ReadBasic.All
+        - Channel.ReadBasic.All
+        - ChannelMessage.Send
+        - ChatMessage.Send
+      pkce: S256
+    baseUrl: https://graph.microsoft.com/v1.0
+    operations:
+      - name: get-me
+        method: GET
+        path: /me
+        summary: Retrieve the profile of the connected user
+      - name: send-mail
+        method: POST
+        path: /me/sendMail
+        summary: Send an email from the connected mailbox
+        params:
+          message:
+            in: body
+            type: object
+            required: true
+            description: "{ subject, body: { contentType, content }, toRecipients }"
+          saveToSentItems:
+            in: body
+            type: boolean
+      - name: list-messages
+        method: GET
+        path: /me/messages
+        summary: List the messages of the connected mailbox
+        params:
+          $top:
+            in: query
+            type: integer
+          $filter:
+            in: query
+            type: string
+          $select:
+            in: query
+            type: string
+      - name: list-events
+        method: GET
+        path: /me/events
+        summary: List the events of the connected calendar
+        params:
+          $top:
+            in: query
+            type: integer
+          $filter:
+            in: query
+            type: string
+      - name: create-event
+        method: POST
+        path: /me/events
+        summary: Create an event in the connected calendar
+        params:
+          subject:
+            in: body
+            type: string
+            required: true
+          body:
+            in: body
+            type: object
+          start:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          end:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          attendees:
+            in: body
+            type: array
+      - name: list-drive-items
+        method: GET
+        path: /me/drive/root/children
+        summary: List the files at the root of the connected OneDrive
+      - name: list-users
+        method: GET
+        path: /users
+        summary: List the users of the organization
+        params:
+          $top:
+            in: query
+            type: integer
+          $filter:
+            in: query
+            type: string
+      - name: post-channel-message
+        method: POST
+        path: "/teams/{team_id}/channels/{channel_id}/messages"
+        summary: Post a message to a Teams channel
+        params:
+          team_id:
+            in: path
+            type: string
+            required: true
+          channel_id:
+            in: path
+            type: string
+            required: true
+          body:
+            in: body
+            type: object
+            required: true
+            description: "{ contentType: text or html, content }"
+      - name: list-joined-teams
+        method: GET
+        path: /me/joinedTeams
+        summary: List the Teams teams the connected user is a member of
+      - name: list-channels
+        method: GET
+        path: "/teams/{team_id}/channels"
+        summary: List the channels of a Teams team
+        params:
+          team_id:
+            in: path
+            type: string
+            required: true
+          $filter:
+            in: query
+            type: string
+      - name: post-chat-message
+        method: POST
+        path: "/chats/{chat_id}/messages"
+        summary: "Send a message in a Teams chat, one-to-one or group"
+        params:
+          chat_id:
+            in: path
+            type: string
+            required: true
+          body:
+            in: body
+            type: object
+            required: true
+            description: "{ contentType: text or html, content }"

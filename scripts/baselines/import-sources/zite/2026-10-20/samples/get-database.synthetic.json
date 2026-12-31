@@ -1,0 +1,220 @@
+{
+  "id": "db_northwind_ops",
+  "name": "Northwind Ops",
+  "tables": [
+    {
+      "id": "tCusN7wq2Lp",
+      "name": "Customers",
+      "order": 0,
+      "primaryFieldId": "fCusName01a",
+      "fields": [
+        {
+          "id": "fCusName01a",
+          "name": "Company",
+          "type": "single_line_text",
+          "template": {},
+          "order": 0
+        },
+        {
+          "id": "fCusEmail2b",
+          "name": "Email",
+          "type": "email",
+          "template": {},
+          "order": 1
+        },
+        {
+          "id": "fCusTier03c",
+          "name": "Tier",
+          "type": "single_select",
+          "template": {
+            "options": [
+              {
+                "label": "Gold",
+                "color": "yellow",
+                "value": "opt_gold"
+              },
+              {
+                "label": "Silver",
+                "color": "gray",
+                "value": "opt_silver"
+              }
+            ]
+          },
+          "order": 2
+        },
+        {
+          "id": "fCusRate04d",
+          "name": "Satisfaction",
+          "type": "rating",
+          "template": {
+            "maxRating": 5
+          },
+          "order": 3
+        },
+        {
+          "id": "fCusOrds05e",
+          "name": "Orders",
+          "type": "linked_record",
+          "template": {
+            "tableId": "tOrdK4vz8Rm",
+            "allowMultiple": true,
+            "inverseFieldId": "fOrdCust03c",
+            "isInverse": true
+          },
+          "order": 4
+        },
+        {
+          "id": "fCusSrc06f",
+          "name": "Source",
+          "type": "source",
+          "template": {},
+          "order": 5
+        }
+      ],
+      "views": [
+        {
+          "id": "vCusGrid01",
+          "name": "Grid view",
+          "type": "grid",
+          "config": {
+            "sorts": [],
+            "hiddenFieldIds": [],
+            "fieldWidths": {},
+            "orderedFieldIds": [
+              "fCusName01a",
+              "fCusEmail2b",
+              "fCusTier03c",
+              "fCusRate04d",
+              "fCusOrds05e",
+              "fCusSrc06f"
+            ]
+          }
+        }
+      ],
+      "url": "https://app.zite.com/database/db_northwind_ops/tCusN7wq2Lp"
+    },
+    {
+      "id": "tOrdK4vz8Rm",
+      "name": "Orders",
+      "order": 1,
+      "primaryFieldId": "fOrdNum01a",
+      "fields": [
+        {
+          "id": "fOrdNum01a",
+          "name": "Order",
+          "type": "autonumber",
+          "template": {},
+          "order": 0
+        },
+        {
+          "id": "fOrdAmt02b",
+          "name": "Amount",
+          "type": "currency",
+          "template": {
+            "currencySymbol": "\u20ac",
+            "decimalPlaces": 2,
+            "numberFormat": "space_comma"
+          },
+          "order": 1
+        },
+        {
+          "id": "fOrdCust03c",
+          "name": "Customer",
+          "type": "linked_record",
+          "template": {
+            "tableId": "tCusN7wq2Lp",
+            "allowMultiple": false,
+            "inverseFieldId": "fCusOrds05e"
+          },
+          "order": 2
+        },
+        {
+          "id": "fOrdCoNm04d",
+          "name": "Customer company",
+          "type": "lookup",
+          "template": {
+            "linkedRecordFieldId": "fOrdCust03c",
+            "lookupFieldId": "fCusName01a"
+          },
+          "order": 3
+        },
+        {
+          "id": "fOrdTax05e",
+          "name": "Amount with tax",
+          "type": "formula",
+          "template": {
+            "expression": "{Amount} * 1.2",
+            "resultType": "number",
+            "formatting": {
+              "numberDisplayType": "currency",
+              "decimalPlaces": 2
+            }
+          },
+          "order": 4
+        },
+        {
+          "id": "fOrdDue06f",
+          "name": "Due",
+          "type": "date",
+          "template": {
+            "dateFormat": "iso"
+          },
+          "order": 5
+        },
+        {
+          "id": "fOrdTime07g",
+          "name": "Handling time",
+          "type": "duration",
+          "template": {
+            "format": "h:mm"
+          },
+          "order": 6
+        },
+        {
+          "id": "fOrdFile08h",
+          "name": "Invoice",
+          "type": "attachments",
+          "template": {},
+          "order": 7
+        },
+        {
+          "id": "fOrdPaid09i",
+          "name": "Paid",
+          "type": "checkbox",
+          "template": {
+            "color": "#a8a4ac"
+          },
+          "order": 8
+        }
+      ],
+      "views": [
+        {
+          "id": "vOrdGrid01",
+          "name": "Grid view",
+          "type": "grid",
+          "config": {
+            "sorts": [],
+            "hiddenFieldIds": [],
+            "fieldWidths": {},
+            "orderedFieldIds": [
+              "fOrdNum01a",
+              "fOrdAmt02b",
+              "fOrdCust03c",
+              "fOrdCoNm04d",
+              "fOrdTax05e",
+              "fOrdDue06f",
+              "fOrdTime07g",
+              "fOrdFile08h",
+              "fOrdPaid09i"
+            ]
+          }
+        }
+      ],
+      "url": "https://app.zite.com/database/db_northwind_ops/tOrdK4vz8Rm"
+    }
+  ],
+  "createdAt": "2026-09-01T08:00:00.000Z",
+  "updatedAt": "2026-10-15T16:30:00.000Z",
+  "workspaceId": "ws_northwind",
+  "url": "https://app.zite.com/database/db_northwind_ops"
+}

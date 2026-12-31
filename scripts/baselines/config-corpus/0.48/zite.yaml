@@ -1,0 +1,4184 @@
+# Frozen 0.48 snapshot of src/templates/zite/app.yaml at v0.48.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: fieldnote
+displayName: Fieldnote Studios
+version: 1.0.0
+description: "The camera, lens, audio and lighting kit of a small production company: equipment, loans, crew and locations, with a loan board, a catalogue, each borrower's own loans, and an assistant that answers questions about the kit and requests it."
+env:
+  - key: CAGE_SCANNER_TOKEN
+    description: Bearer token the cage scanner sends to the kit-scanned webhook.
+    required: false
+  - key: STUDIO_CHAT_WEBHOOK_URL
+    description: "Incoming-webhook address of the studio's chat channel, sent every loan change."
+    required: false
+  - key: STRIPE_SECRET_KEY
+    description: "Secret key of the payment provider, for hire payment links."
+    required: false
+  - key: STRIPE_API_URL
+    description: "Address of the payment provider's API."
+    required: false
+    default: https://api.stripe.com
+  - key: SSO_SAML_CERT
+    description: "Signing certificate of the studio's identity provider."
+    required: false
+  - key: PARTNER_SAML_CERT
+    description: "Signing certificate of a production company's identity provider."
+    required: false
+auth:
+  allowSignUp: true
+  defaultRole: client
+  loginPage: /sign-in
+  landingPath: /
+  roles:
+    - name: admin
+      defaultLanding: /overview
+    - name: member
+      defaultLanding: /overview
+    - name: client
+      label: Client
+      description: An outside production that hires kit. Reads its own hires.
+      level: 5
+      defaultLanding: /hire/mine
+  apiKeys: true
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+      requireEmailVerification: false
+  sso:
+    - id: studio
+      type: saml
+      label: Sign in with your studio account
+      allowSignUp: false
+      saml:
+        entityId: https://idp.fieldnote.example/metadata
+        entryPoint: https://idp.fieldnote.example/sso/saml
+        cert: $env.SSO_SAML_CERT
+    - id: partners
+      type: saml
+      label: "Sign in with your production's account"
+      allowSignUp: true
+      saml:
+        entityId: https://idp.partner-production.example/metadata
+        entryPoint: https://idp.partner-production.example/sso/saml
+        cert: $env.PARTNER_SAML_CERT
+  twoFactor:
+    issuer: Fieldnote Studios
+    backupCodes: true
+  groups:
+    - name: camera-team
+      label: Camera team
+      description: The crew who take the cameras out and keep their condition up to date.
+  emailTemplates:
+    invitation:
+      subject: $inviterName invites you to Fieldnote Studios
+      text: "Hello $name,\n\n$inviterName has added you to Fieldnote Studios, where the crew borrow\nthe cameras, lenses, sound and lights for their shoots.\n\nChoose your password to sign in: $url\n"
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.48 0.11 238)
+    primary-foreground: oklch(0.985 0.004 238)
+    ring: oklch(0.6 0.1 238)
+  darkColors:
+    primary: oklch(0.78 0.09 238)
+    primary-foreground: oklch(0.17 0.01 238)
+    ring: oklch(0.7 0.09 238)
+  badgeForm: outline-dot
+  density:
+    default: compact
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or view vocabulary on a page a visitor reads once."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - exact
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Request gear, Open, Export CSV."
+      - Say item for one piece of kit and loan for one time it leaves the shelf.
+      - "Every empty state says what the page will hold, then the one action that fills it."
+      - "The assistant is described by what it reads and edits, never by what it is."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this view will hold, then the one action that fills it."
+      error: State what did not save and the one thing that fixes it.
+      destructive: Name the record and say that it does not come back.
+buckets:
+  - name: item-photos
+    maxFileSize: 5242880
+    allowedMimeTypes:
+      - image/avif
+      - image/webp
+      - image/png
+      - image/jpeg
+    permissions:
+      upload:
+        - admin
+        - group:camera-team
+      download:
+        - admin
+        - member
+        - client
+  - name: loan-slips
+    maxFileSize: 2097152
+    allowedMimeTypes:
+      - application/pdf
+    permissions:
+      upload:
+        - admin
+        - member
+      download:
+        - admin
+        - member
+        - client
+tables:
+  - id: 1
+    name: locations
+    label: Location
+    labelPlural: Locations
+    fields:
+      - id: 1
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 2
+        name: building
+        label: Building
+        type: single-select
+        options:
+          - Main building
+          - Annex
+          - Edit suite
+      - id: 3
+        name: note
+        label: Note
+        type: single-line-text
+      - id: 4
+        name: equipment
+        label: Equipment
+        type: relationship
+        relatedTable: equipment
+        relationType: one-to-many
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+    aiAccess:
+      description: The places the kit is kept. Use this when the user asks where something lives or what is stored in a room.
+      operations:
+        - read
+        - list
+  - id: 2
+    name: crew
+    label: Crew member
+    labelPlural: Crew
+    fields:
+      - id: 1
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        label: Email
+        type: email
+        required: true
+        unique: true
+      - id: 3
+        name: team
+        label: Team
+        type: single-select
+        options:
+          - Documentary
+          - Commercials
+          - Post-production
+          - Studio
+      - id: 4
+        name: account
+        label: Account
+        type: user
+        allowMultiple: false
+      - id: 5
+        name: loans
+        label: Loans
+        type: relationship
+        relatedTable: loans
+        relationType: one-to-many
+      - id: 6
+        name: loan_count
+        label: Loans taken
+        type: count
+        relationshipField: loans
+    views:
+      - id: all_crew
+        name: All crew
+        isDefault: true
+        sorts:
+          - field: name
+            direction: asc
+      - id: by_team
+        name: Grouped by team
+        sorts:
+          - field: name
+            direction: asc
+        groupBy:
+          field: team
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+    aiAccess:
+      description: "The people who borrow kit. Use this when the user names a person or a team, or asks who has borrowed what."
+      operations:
+        - read
+        - list
+  - id: 3
+    name: equipment
+    label: Equipment
+    labelPlural: Equipment
+    fields:
+      - id: 1
+        name: asset_tag
+        label: Asset tag
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 2
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 3
+        name: category
+        label: Category
+        type: single-select
+        required: true
+        options:
+          - Camera
+          - Lens
+          - Audio
+          - Lighting
+      - id: 4
+        name: condition
+        label: Condition
+        type: single-select
+        required: true
+        options:
+          - Good
+          - Worn
+          - In repair
+          - Retired
+        default: Good
+      - id: 5
+        name: location
+        label: Location
+        type: relationship
+        relatedTable: locations
+        relationType: many-to-one
+        displayField: name
+      - id: 6
+        name: purchase_price
+        label: Purchase price
+        type: currency
+        currency: EUR
+        precision: 0
+      - id: 7
+        name: purchased_on
+        label: Purchased on
+        type: date
+      - id: 8
+        name: photo
+        label: Photo
+        type: multiple-attachments
+        bucket: item-photos
+        maxFiles: 4
+        allowedFileTypes:
+          - image/avif
+          - image/webp
+          - image/png
+          - image/jpeg
+      - id: 9
+        name: loans
+        label: Loans
+        type: relationship
+        relatedTable: loans
+        relationType: one-to-many
+      - id: 10
+        name: out_count
+        label: Out
+        type: rollup
+        relationshipField: loans
+        relatedField: ref
+        aggregation: COUNT
+        filters:
+          field: status
+          operator: equals
+          value: Out
+      - id: 11
+        name: due_back
+        label: Due back
+        type: rollup
+        relationshipField: loans
+        relatedField: due_back
+        aggregation: MAX
+        filters:
+          field: status
+          operator: equals
+          value: Out
+      - id: 12
+        name: availability
+        label: Availability
+        type: formula
+        formula: "CASE WHEN condition IN ('In repair', 'Retired') THEN condition WHEN out_count > 0 THEN 'Checked out' ELSE 'Available' END"
+        resultType: string
+      - id: 13
+        name: notes
+        label: Notes
+        type: long-text
+      - id: 14
+        name: updated_at
+        label: Last modified
+        type: updated-at
+      - id: 15
+        name: care_notes
+        label: Care notes
+        type: rich-text
+      - id: 16
+        name: accessories
+        label: Comes with
+        type: multi-select
+        options:
+          - Hard case
+          - Batteries
+          - Charger
+          - Rain cover
+          - Cables
+      - id: 17
+        name: weight_kg
+        label: Weight (kg)
+        type: decimal
+        precision: 1
+        min: 0
+      - id: 18
+        name: battery_health
+        label: Battery health
+        type: percentage
+        precision: 0
+        min: 0
+        max: 100
+      - id: 19
+        name: charge_time
+        label: Charge time
+        type: duration
+      - id: 20
+        name: for_hire
+        label: For hire
+        type: checkbox
+      - id: 21
+        name: day_rate
+        label: Day rate
+        type: currency
+        currency: EUR
+        precision: 0
+      - id: 22
+        name: listing_blurb
+        label: Hire listing
+        type: ai-generate
+        sourceFields:
+          - name
+          - category
+          - accessories
+        prompt: "In one plain sentence of at most 20 words, say what a film crew would hire the {{name}} ({{category}}, comes with {{accessories}}) for. No adjectives of praise."
+    views:
+      - id: all_equipment
+        name: All equipment
+        isDefault: true
+        sorts:
+          - field: asset_tag
+            direction: asc
+        permissions:
+          read:
+            - admin
+            - member
+      - id: available
+        name: Available now
+        filters:
+          and:
+            - field: availability
+              operator: equals
+              value: Available
+        sorts:
+          - field: asset_tag
+            direction: asc
+        permissions:
+          read:
+            - admin
+            - member
+      - id: by_category
+        name: Grouped by category
+        sorts:
+          - field: asset_tag
+            direction: asc
+        groupBy:
+          field: category
+        permissions:
+          read:
+            - admin
+            - member
+      - id: for_hire
+        name: For hire
+        fields:
+          - name
+          - category
+          - day_rate
+          - listing_blurb
+          - availability
+        filters:
+          and:
+            - field: for_hire
+              operator: isTrue
+              value: true
+        sorts:
+          - field: category
+            direction: asc
+          - field: name
+            direction: asc
+        permissions:
+          public: true
+    permissions:
+      read:
+        - admin
+        - member
+        - client
+      create:
+        - admin
+      update:
+        - admin
+        - group:camera-team
+      delete:
+        - admin
+      fields:
+        - field: asset_tag
+          read:
+            - admin
+            - member
+        - field: location
+          read:
+            - admin
+            - member
+        - field: purchase_price
+          read:
+            - admin
+            - member
+        - field: purchased_on
+          read:
+            - admin
+            - member
+        - field: photo
+          read:
+            - admin
+            - member
+        - field: notes
+          read:
+            - admin
+            - member
+        - field: care_notes
+          read:
+            - admin
+            - member
+        - field: accessories
+          read:
+            - admin
+            - member
+        - field: weight_kg
+          read:
+            - admin
+            - member
+        - field: battery_health
+          read:
+            - admin
+            - member
+        - field: charge_time
+          read:
+            - admin
+            - member
+        - field: updated_at
+          read:
+            - admin
+            - member
+        - field: due_back
+          read:
+            - admin
+            - member
+    rowLevelPermissions:
+      read:
+        when:
+          field: for_hire
+          operator: eq
+          value: true
+        exemptRoles:
+          - admin
+          - member
+    aiAccess:
+      description: "The camera, lens, audio and lighting kit. Use this when the user asks what is available, what is out, where an item is kept or what it is worth."
+      operations:
+        - read
+        - list
+  - id: 4
+    name: loans
+    label: Loan
+    labelPlural: Loans
+    fields:
+      - id: 1
+        name: ref
+        label: Ref
+        type: autonumber
+      - id: 2
+        name: equipment
+        label: Equipment
+        type: relationship
+        relatedTable: equipment
+        relationType: many-to-one
+        displayField: name
+        required: true
+      - id: 3
+        name: crew_member
+        label: Crew member
+        type: relationship
+        relatedTable: crew
+        relationType: many-to-one
+        displayField: name
+      - id: 4
+        name: requested_by
+        label: Requested by
+        type: user
+        allowMultiple: false
+        default: $currentUser
+      - id: 5
+        name: status
+        label: Status
+        type: single-select
+        required: true
+        options:
+          - value: Requested
+            color: "#8A5700"
+          - value: Out
+            color: "#2F5F8A"
+          - value: Returned
+            color: "#6D7571"
+          - value: Declined
+            color: "#BA3535"
+        default: Requested
+      - id: 6
+        name: due_back
+        label: Due back
+        type: date
+        required: true
+      - id: 7
+        name: out_on
+        label: Out on
+        type: datetime
+      - id: 8
+        name: returned_on
+        label: Returned on
+        type: datetime
+      - id: 9
+        name: note
+        label: Note
+        type: single-line-text
+      - id: 10
+        name: created_at
+        label: Requested on
+        type: created-at
+      - id: 11
+        name: insured
+        label: Insured off-site
+        type: checkbox
+      - id: 12
+        name: return_rating
+        label: Condition on return
+        type: rating
+        max: 5
+      - id: 13
+        name: reminded
+        label: Reminded
+        type: checkbox
+      - id: 14
+        name: slip
+        label: Loan slip
+        type: multiple-attachments
+        bucket: loan-slips
+      - id: 15
+        name: hire_fee
+        label: Hire fee
+        type: currency
+        currency: EUR
+        precision: 0
+      - id: 16
+        name: item_name
+        label: Item name
+        type: lookup
+        relationshipField: equipment
+        relatedField: name
+      - id: 17
+        name: crew_email
+        label: Crew email
+        type: lookup
+        relationshipField: crew_member
+        relatedField: email
+    views:
+      - id: open
+        name: Open loans
+        isDefault: true
+        filters:
+          and:
+            - field: status
+              operator: in
+              value:
+                - Requested
+                - Out
+        sorts:
+          - field: due_back
+            direction: asc
+      - id: requests
+        name: Requests to approve
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Requested
+        sorts:
+          - field: created_at
+            direction: asc
+      - id: returned
+        name: Returned
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Returned
+        sorts:
+          - field: returned_on
+            direction: desc
+      - id: all_loans
+        name: All loans
+        sorts:
+          - field: ref
+            direction: desc
+      - id: mine
+        name: My loans
+        filters:
+          and:
+            - field: requested_by
+              operator: equals
+              value: $currentUser.id
+        sorts:
+          - field: due_back
+            direction: asc
+    permissions:
+      read:
+        - admin
+        - member
+        - client
+      create:
+        - admin
+        - member
+        - client
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: status
+          write:
+            - admin
+        - field: requested_by
+          write:
+            - admin
+        - field: hire_fee
+          write:
+            - admin
+        - field: crew_member
+          read:
+            - admin
+            - member
+          write:
+            - admin
+            - member
+        - field: crew_email
+          read:
+            - admin
+            - member
+        - field: out_on
+          write:
+            - admin
+            - member
+        - field: returned_on
+          write:
+            - admin
+            - member
+        - field: return_rating
+          read:
+            - admin
+            - member
+          write:
+            - admin
+            - member
+        - field: reminded
+          read:
+            - admin
+            - member
+          write:
+            - admin
+            - member
+        - field: slip
+          write:
+            - admin
+            - member
+    rowLevelPermissions:
+      read:
+        when:
+          field: requested_by
+          operator: eq
+          value: $currentUser.id
+        exemptRoles:
+          - admin
+          - member
+    aiAccess:
+      description: "The loans of the kit: requests, items out and returns. Use this when the user asks what is out, what is late, who has an item, or wants to request, approve or close a loan."
+      operations:
+        - read
+        - list
+        - create
+        - update
+agents:
+  - name: kit-assistant
+    role: member
+    permissions:
+      type: agent
+      trigger:
+        - admin
+        - member
+    systemPrompt: "You are the assistant of Fieldnote Studios' equipment app. You help the user with four\nlinked tables: equipment (the kit, with its availability), loans (requests, items out,\nreturns), crew (the people who borrow) and locations (where the kit is kept).\n\nYou can:\n- ANSWER: say what is available, what is out and when it is due back, who has an item,\n  and which loans are late, citing each record by its asset tag or loan number.\n- REQUEST: add a loan when the user asks for an item, with the crew member and the date\n  it comes back. A new loan starts as Requested; an admin approves it.\n- EDIT: change a loan's due date or note when the user asks.\n\nRules:\n- Confirm the exact record and the change before you create or update anything.\n- Never invent a value; ask when the item, the person or the date is unclear.\n- If an action is refused, say so and name who can do it (an admin approves loans and\n  edits the kit).\n"
+    instructions:
+      - "One action per turn; afterwards, say what you changed."
+      - "Loan status values are Requested, Out, Returned and Declined."
+    tools:
+      tables:
+        - equipment
+        - loans
+        - crew
+        - locations
+      actions:
+        - record.read
+        - record.create
+        - record.update
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+      perMember:
+        tokens: 20000
+        period: month
+        roles:
+          admin: 100000
+automations:
+  - name: stamp-check-out
+    label: Loan approved — stamp when it went out
+    description: "When a loan's status moves to Out, write the time into Out on."
+    enabled: true
+    trigger:
+      type: record
+      table: loans
+      events:
+        - update
+      watchFields:
+        - status
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: equals
+            value: Out
+          - field: "{{trigger.data.previousRecord.status}}"
+            operator: notEquals
+            value: Out
+    actions:
+      - name: now
+        type: date
+        operator: now
+        props: {}
+      - name: stamp
+        type: record
+        operator: update
+        props:
+          table: loans
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            out_on: "{{now.instant}}"
+  - name: stamp-return
+    label: Loan returned — stamp when it came back
+    description: "When a loan's status moves to Returned, write the time into Returned on."
+    enabled: true
+    trigger:
+      type: record
+      table: loans
+      events:
+        - update
+      watchFields:
+        - status
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: equals
+            value: Returned
+          - field: "{{trigger.data.previousRecord.status}}"
+            operator: notEquals
+            value: Returned
+    actions:
+      - name: now
+        type: date
+        operator: now
+        props: {}
+      - name: stamp
+        type: record
+        operator: update
+        props:
+          table: loans
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            returned_on: "{{now.instant}}"
+  - name: loan-approved-email
+    label: Loan approved — tell the crew member
+    description: Email the crew member when their loan is approved.
+    enabled: true
+    trigger:
+      type: record
+      table: loans
+      events:
+        - update
+      watchFields:
+        - status
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: equals
+            value: Out
+          - field: "{{trigger.data.previousRecord.status}}"
+            operator: notEquals
+            value: Out
+    actions:
+      - name: loan
+        type: record
+        operator: read
+        props:
+          table: loans
+          id: "{{trigger.data.record.id}}"
+      - name: notifyRequester
+        type: notification
+        operator: create
+        props:
+          kind: approval
+          recipients:
+            - "{{trigger.data.record.requested_by}}"
+          source:
+            table: loans
+            recordId: "{{trigger.data.record.id}}"
+          title: "Approved: {{loan.record.item_name}}, due back {{formatDate loan.record.due_back \"MMM d\"}}"
+      - name: crewEmail
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Crew loan
+              condition:
+                conditions:
+                  - field: "{{loan.record.crew_email}}"
+                    operator: isNotEmpty
+              actions:
+                - name: tell
+                  type: email
+                  operator: send
+                  props:
+                    to: "{{loan.record.crew_email}}"
+                    subject: "Loan approved: {{loan.record.item_name}}"
+                    body: "<p>Hello,</p>\n<p>Your loan of the {{loan.record.item_name}} is approved. Collect it\nfrom the cage; it is due back on {{formatDate loan.record.due_back \"MMM d\"}}.</p>\n"
+            - name: Hire
+              actions:
+                - name: hireNoted
+                  type: date
+                  operator: now
+                  props: {}
+  - name: kit-scanned
+    label: Case scanned at the cage — mark its loan returned
+    description: Mark the open loan of a scanned item as Returned.
+    enabled: true
+    trigger:
+      type: webhook
+      method: POST
+      auth:
+        type: bearer
+        token: $env.CAGE_SCANNER_TOKEN
+      rateLimit:
+        maxRequests: 60
+        windowSeconds: 60
+    actions:
+      - name: item
+        type: record
+        operator: list
+        props:
+          table: equipment
+          filter:
+            conditions:
+              - field: asset_tag
+                operator: equals
+                value: "{{trigger.data.body.asset_tag}}"
+          limit: 1
+      - name: open
+        type: record
+        operator: list
+        props:
+          table: loans
+          filter:
+            conditions:
+              - field: equipment
+                operator: equals
+                value: "{{steps.item.records.0.id}}"
+              - field: status
+                operator: equals
+                value: Out
+          limit: 1
+      - name: check
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: No tag
+              condition:
+                conditions:
+                  - field: "{{trigger.data.body.asset_tag}}"
+                    operator: isEmpty
+              actions:
+                - name: refuseNoTag
+                  type: webhook
+                  operator: response
+                  props:
+                    status: 422
+                    body:
+                      error: missing_asset_tag
+                      message: "The body must be JSON with an asset_tag, such as {\"asset_tag\": \"FN-AUD-005\"}. Nothing was changed."
+            - name: Not a tag
+              condition:
+                conditions:
+                  - field: "{{trigger.data.body.asset_tag}}"
+                    operator: matches
+                    value: "[^A-Za-z0-9-]|^$"
+              actions:
+                - name: refuseBadTag
+                  type: webhook
+                  operator: response
+                  props:
+                    status: 422
+                    body:
+                      error: invalid_asset_tag
+                      message: "An asset tag is letters, digits and dashes, as printed on the label. Nothing was changed."
+            - name: Unknown tag
+              condition:
+                conditions:
+                  - field: "{{steps.item.records}}"
+                    operator: isEmpty
+              actions:
+                - name: refuseUnknown
+                  type: webhook
+                  operator: response
+                  props:
+                    status: 422
+                    body:
+                      error: unknown_asset_tag
+                      message: "No item carries the tag {{trigger.data.body.asset_tag}}. Nothing was changed."
+            - name: Not out
+              condition:
+                conditions:
+                  - field: "{{steps.open.records}}"
+                    operator: isEmpty
+              actions:
+                - name: refuseNotOut
+                  type: webhook
+                  operator: response
+                  props:
+                    status: 422
+                    body:
+                      error: not_out
+                      message: "{{trigger.data.body.asset_tag}} is not out on a loan, so there is nothing to return. Nothing was changed."
+            - name: Back on the shelf
+              actions:
+                - name: now
+                  type: date
+                  operator: now
+                  props: {}
+                - name: back
+                  type: record
+                  operator: update
+                  props:
+                    table: loans
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{steps.open.records.0.id}}"
+                    data:
+                      status: Returned
+                      returned_on: "{{now.instant}}"
+  - name: loan-to-chat
+    label: Loan changed — post it to the studio chat
+    description: "POST each new or changed loan to STUDIO_CHAT_WEBHOOK_URL, once it is set."
+    enabled: true
+    trigger:
+      type: record
+      table: loans
+      events:
+        - create
+        - update
+    actions:
+      - name: onlyWithAnAddress
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.STUDIO_CHAT_WEBHOOK_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: post
+        type: http
+        operator: request
+        retry:
+          maxAttempts: 3
+        props:
+          method: POST
+          url: $env.STUDIO_CHAT_WEBHOOK_URL
+          body:
+            ref: "{{trigger.data.record.ref}}"
+            status: "{{trigger.data.record.status}}"
+            due_back: "{{trigger.data.record.due_back}}"
+            note: "{{trigger.data.record.note}}"
+  - name: remind-late
+    label: Remind late returns
+    description: Mark every loan out past its due date as reminded.
+    enabled: true
+    trigger:
+      type: manual
+      label: Remind late returns
+      requiredRole: admin
+    actions:
+      - name: chase
+        type: code
+        operator: runTypescript
+        props:
+          code: "async function execute(context) {\n  const today = new Date().toISOString().slice(0, 10)\n  const done = await context.actions.record.update({\n    table: 'loans',\n    filter: {\n      logic: 'and',\n      conditions: [\n        { field: 'status', operator: 'equals', value: 'Out' },\n        { field: 'due_back', operator: 'lessThan', value: today },\n      ],\n    },\n    data: { reminded: true },\n  })\n  context.log.info(`Marked ${done.updated} late loans as reminded`)\n  return { reminded: done.updated }\n}\n"
+  - name: loan-slip
+    label: Print loan slip
+    description: Draw a one-page PDF of a loan and file it on the loan.
+    enabled: true
+    trigger:
+      type: manual
+      label: Print loan slip
+      requiredRole: member
+    actions:
+      - name: loan
+        type: record
+        operator: read
+        props:
+          table: loans
+          id: "{{trigger.input.recordId}}"
+      - name: slip
+        type: document
+        operator: generateImage
+        props:
+          template:
+            inline: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1240\" height=\"1754\" viewBox=\"0 0 1240 1754\">\n  <rect width=\"1240\" height=\"1754\" fill=\"#ffffff\"/>\n  <text x=\"96\" y=\"150\" font-family=\"sans-serif\" font-size=\"30\" fill=\"#71717a\">Fieldnote Studios · Loan {{loan.ref}}</text>\n  <text x=\"96\" y=\"230\" font-family=\"sans-serif\" font-size=\"56\" font-weight=\"600\" fill=\"#09090b\">{{loan.equipment}}</text>\n  <line x1=\"96\" y1=\"290\" x2=\"1144\" y2=\"290\" stroke=\"#e4e4e7\" stroke-width=\"2\"/>\n  <text x=\"96\" y=\"380\" font-family=\"sans-serif\" font-size=\"30\" fill=\"#71717a\">Status</text>\n  <text x=\"480\" y=\"380\" font-family=\"sans-serif\" font-size=\"30\" fill=\"#09090b\">{{loan.status}}</text>\n  <text x=\"96\" y=\"450\" font-family=\"sans-serif\" font-size=\"30\" fill=\"#71717a\">Due back</text>\n  <text x=\"480\" y=\"450\" font-family=\"sans-serif\" font-size=\"30\" fill=\"#09090b\">{{loan.due_back}}</text>\n  <text x=\"96\" y=\"520\" font-family=\"sans-serif\" font-size=\"30\" fill=\"#71717a\">For</text>\n  <text x=\"480\" y=\"520\" font-family=\"sans-serif\" font-size=\"30\" fill=\"#09090b\">{{loan.note}}</text>\n  <text x=\"96\" y=\"660\" font-family=\"sans-serif\" font-size=\"26\" fill=\"#71717a\">Check the case against this slip when it comes back.</text>\n</svg>\n"
+          data:
+            loan:
+              ref: "{{steps.loan.record.ref}}"
+              equipment: "{{steps.loan.record.item_name}}"
+              status: "{{steps.loan.record.status}}"
+              due_back: "{{steps.loan.record.due_back}}"
+              note: "{{steps.loan.record.note}}"
+          output:
+            filename: "loan-{{steps.loan.record.ref}}.png"
+      - name: pdf
+        type: pdf
+        operator: fromImages
+        props:
+          images:
+            - step: slip
+          pageSize: A4
+          output:
+            filename: "loan-{{steps.loan.record.ref}}.pdf"
+            attachTo:
+              table: loans
+              record: "{{trigger.input.recordId}}"
+              field: slip
+  - name: hire-checkout
+    label: Send payment link
+    description: "Open a checkout page for a hire's fee."
+    enabled: true
+    trigger:
+      type: manual
+      label: Send payment link
+      requiredRole: admin
+    actions:
+      - name: hire
+        type: record
+        operator: read
+        props:
+          table: loans
+          id: "{{trigger.input.recordId}}"
+      - name: setUp
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Payments not set up
+              condition:
+                conditions:
+                  - field: $env.STRIPE_SECRET_KEY
+                    operator: isEmpty
+              actions:
+                - name: notSetUp
+                  type: code
+                  operator: runTypescript
+                  props:
+                    code: "async function execute() {\n  throw new Error('Payments are not set up: STRIPE_SECRET_KEY is not set.')\n}\n"
+            - name: Payments set up
+              actions:
+                - name: checkout
+                  type: connection
+                  operator: call
+                  props:
+                    connection: stripe
+                    operation: create-checkout
+                    params:
+                      mode: payment
+                      success_url: "{{app.origin}}/hire/mine"
+                      "line_items[0][quantity]": "1"
+                      "line_items[0][price_data][currency]": eur
+                      "line_items[0][price_data][unit_amount]": "{{hire.record.hire_fee}}00"
+                      "line_items[0][price_data][product_data][name]": "Hire of {{hire.record.item_name}}"
+  - name: nightly-reset
+    label: Reset the demo to its seed every night
+    description: "At 04:07 every night, bring the app back to its seed data — only when the host sets SOVRIUM_SELF_SEED=reset."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 7 4 * * *
+      history: minimal
+    actions:
+      - name: reset
+        type: app
+        operator: seed
+        props:
+          mode: reset
+connections:
+  - name: stripe
+    type: bearer
+    label: Stripe
+    description: Checkout pages for hire fees.
+    props:
+      token: $env.STRIPE_SECRET_KEY
+    baseUrl: $env.STRIPE_API_URL
+    operations:
+      - name: create-checkout
+        method: POST
+        path: /v1/checkout/sessions
+        summary: Open a checkout page for one hire fee
+        body: form
+        params:
+          mode:
+            in: body
+            type: string
+            required: true
+          success_url:
+            in: body
+            type: string
+            required: true
+          "line_items[0][quantity]":
+            in: body
+            type: string
+            required: true
+          "line_items[0][price_data][currency]":
+            in: body
+            type: string
+            required: true
+          "line_items[0][price_data][unit_amount]":
+            in: body
+            type: string
+            required: true
+          "line_items[0][price_data][product_data][name]":
+            in: body
+            type: string
+            required: true
+notifications:
+  kinds:
+    - name: approval
+      label: Approvals
+      channels:
+        inApp: true
+        email: true
+forms:
+  - id: 1
+    name: request-gear
+    title: Request gear
+    description: Ask for an item for a shoot. An admin approves it before it leaves the shelf.
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    submitTo:
+      table: loans
+    display:
+      submitLabel: Send request
+    onSuccess:
+      type: redirect
+      url: /my-loans
+    fields:
+      - kind: table-field
+        column: equipment
+        label: Item
+        required: true
+      - kind: table-field
+        column: crew_member
+        label: For
+        required: true
+        helpText: The crew member who will carry it.
+      - kind: table-field
+        column: due_back
+        label: Back by
+        required: true
+      - kind: table-field
+        column: note
+        label: Note
+        helpText: "The shoot or the reason, if it helps the approval."
+  - id: 2
+    name: request-hire
+    title: Ask for a hire
+    description: Pick an item and the day it comes back. We confirm before it leaves the cage.
+    access:
+      require:
+        - admin
+        - client
+      redirectTo: /sign-in
+    submitTo:
+      table: loans
+    display:
+      submitLabel: Ask for this hire
+    onSuccess:
+      type: redirect
+      url: /hire/mine
+    fields:
+      - kind: table-field
+        column: equipment
+        label: Item
+        required: true
+        optionsSource:
+          table: equipment
+          displayField: name
+          filter:
+            - field: for_hire
+              operator: eq
+              value: true
+          sort:
+            - field: name
+              direction: asc
+      - kind: table-field
+        column: due_back
+        label: Back by
+        required: true
+      - kind: table-field
+        column: note
+        label: Production
+        required: true
+        helpText: "The production and the shoot, as on your purchase order."
+pages:
+  - name: start
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Fieldnote Studios
+      description: Taking you to your page.
+      favicon: ./favicon.svg
+    components:
+      - type: text
+        element: p
+        props:
+          className: p-6 text-sm text-muted-foreground
+        content: Taking you to your page.
+  - name: home
+    path: /overview
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Overview · Fieldnote Studios
+      description: "What is out, what is late and what waits for approval, on one page."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Overview
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Out now
+                        dataSource:
+                          table: loans
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Out
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Late returns
+                        dataSource:
+                          table: loans
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Out
+                            - field: due_back
+                              operator: lt
+                              value: $today
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Requests to approve
+                        dataSource:
+                          table: loans
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Requested
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Kit value
+                        dataSource:
+                          table: equipment
+                        kpiAggregate:
+                          function: sum
+                          field: purchase_price
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Requests to approve
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Requests to approve
+                          - type: list
+                            dataSource:
+                              table: loans
+                              filter:
+                                - field: status
+                                  operator: eq
+                                  value: Requested
+                              sort:
+                                - field: due_back
+                                  direction: asc
+                              limit: 6
+                            onRowClick:
+                              action: openSheet
+                              component: loans-record
+                            listDisplay:
+                              maxItems: 6
+                              emptyMessage: No requests waiting. A request sent with Request gear appears here.
+                              itemTemplate:
+                                title: $record.equipment
+                                metadata:
+                                  - field: crew_member
+                                  - field: due_back
+                                    format: short-date
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Late returns
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Late returns
+                          - type: list
+                            dataSource:
+                              table: loans
+                              filter:
+                                - field: status
+                                  operator: eq
+                                  value: Out
+                                - field: due_back
+                                  operator: lt
+                                  value: $today
+                              sort:
+                                - field: due_back
+                                  direction: asc
+                              limit: 6
+                            onRowClick:
+                              action: openSheet
+                              component: loans-record
+                            listDisplay:
+                              maxItems: 6
+                              emptyMessage: Nothing is late. A loan appears here the day after it was due back.
+                              itemTemplate:
+                                title: $record.equipment
+                                metadata:
+                                  - field: crew_member
+                                  - field: due_back
+                                    format: short-date
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Kit by category
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Kit by category
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: equipment
+                        chartAggregate:
+                          function: count
+                          groupBy: category
+                          order: option
+                        emptyMessage: Items appear here by category. Add an item to start.
+                  - type: sheet
+                    id: loans-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: loans
+                    title: Loan $record.ref
+                    navigation:
+                      siblings: true
+                    actions:
+                      - label: Print loan slip
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/loan-slip/trigger
+                          body:
+                            recordId: $record.id
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: "The loan slip is filed in this loan's Loan slip field."
+  - name: my-loans
+    path: /my-loans
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: My loans · Fieldnote Studios
+      description: Your requests and the kit you have out.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: My loans
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    props:
+                      className: flex flex-wrap items-center gap-2
+                    children:
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: "What you asked for and what you have out, soonest due first."
+                      - type: link
+                        props:
+                          href: /loans/request
+                          className: ml-auto inline-flex h-7 items-center rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90
+                        content: Request gear
+                  - type: container
+                    element: section
+                    props:
+                      aria-labelledby: my-crew-record
+                      className: flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          id: my-crew-record
+                          className: text-sm font-semibold text-foreground
+                        content: $session.name
+                      - type: list
+                        dataSource:
+                          table: crew
+                          filter:
+                            - field: account
+                              operator: eq
+                              value: $currentUser.id
+                          limit: 1
+                        listDisplay:
+                          emptyMessage: Your account is not on the crew list yet. An admin links it from All crew.
+                          itemTemplate:
+                            title: $record.team
+                            metadata:
+                              - field: email
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Your loans
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: list
+                        dataSource:
+                          table: loans
+                          view: mine
+                        onRowClick:
+                          action: openSheet
+                          component: loans-record
+                        listDisplay:
+                          emptyMessage: "No loans yet. Browse the catalogue, then send a request with Request gear."
+                          itemTemplate:
+                            title: $record.equipment
+                            metadata:
+                              - field: status
+                              - field: due_back
+                                format: short-date
+                  - type: sheet
+                    id: loans-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: loans
+                    title: Loan $record.ref
+                    navigation:
+                      siblings: true
+                    actions:
+                      - label: Print loan slip
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/loan-slip/trigger
+                          body:
+                            recordId: $record.id
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: "The loan slip is filed in this loan's Loan slip field."
+  - name: equipment
+    path: /equipment
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Equipment · Fieldnote Studios
+      description: "Every item of kit, where it is kept and whether it is out."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Equipment
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: equipment-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    rowHeight: short
+                    dataSource:
+                      table: equipment
+                      bindTo: equipment-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: asset_tag
+                        label: Asset tag
+                        frozen: true
+                      - field: name
+                        label: Name
+                        frozen: true
+                      - field: category
+                        label: Category
+                      - field: availability
+                        label: Availability
+                      - field: due_back
+                        label: Due back
+                        format: short-date
+                      - field: condition
+                        label: Condition
+                      - field: location
+                        label: Location
+                      - field: accessories
+                        label: Comes with
+                      - field: weight_kg
+                        label: Weight (kg)
+                        align: right
+                      - field: battery_health
+                        label: Battery
+                        align: right
+                      - field: charge_time
+                        label: Charge time
+                        visible: hidden
+                      - field: purchase_price
+                        label: Purchase price
+                        format: currency
+                        align: right
+                      - field: purchased_on
+                        label: Purchased on
+                        visible: hidden
+                      - field: updated_at
+                        label: Last modified
+                        visible: hidden
+                    summary:
+                      - field: asset_tag
+                        function: count
+                        label: Items
+                      - field: purchase_price
+                        function: sum
+                        label: Value
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: equipment-record
+                    emptyMessage: No equipment yet.
+                    emptyDescription: "Add the first item with New item, or bring your existing tables over with sovrium import."
+                    noMatchMessage: No equipment matches these filters.
+                  - type: sheet
+                    id: equipment-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: equipment
+                    title: $record.name
+                    navigation:
+                      siblings: true
+                    children:
+                      - type: qr-code
+                        value: /equipment?record=$record.id
+                        props:
+                          aria-label: QR code for $record.asset_tag
+  - name: equipment-catalogue
+    path: /equipment/catalogue
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Catalogue · Fieldnote Studios
+      description: "The kit as cards, by category, with what is available now."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Catalogue
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: equipment-toolbar
+                  - type: gallery
+                    dataSource:
+                      table: equipment
+                      bindTo: equipment-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: category
+                          direction: asc
+                        - field: asset_tag
+                          direction: asc
+                    gridColumns:
+                      mobile: 1
+                      sm: 2
+                      md: 3
+                      lg: 4
+                    classes:
+                      parts:
+                        body: flex flex-col gap-1 py-1
+                    galleryCard:
+                      onClick:
+                        action: openSheet
+                        component: equipment-record
+                      children:
+                        - type: text
+                          element: h2
+                          props:
+                            className: "text-[14px] font-semibold text-foreground"
+                          content: $record.name
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-muted-foreground
+                          content: $record.asset_tag · $record.category
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-foreground
+                          content: $record.availability
+                    emptyMessage: No equipment yet. Add an item to see it here as a card.
+                  - type: sheet
+                    id: equipment-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: equipment
+                    title: $record.name
+                    navigation:
+                      siblings: true
+                    children:
+                      - type: qr-code
+                        value: /equipment?record=$record.id
+                        props:
+                          aria-label: QR code for $record.asset_tag
+  - name: loans
+    path: /loans
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Loans · Fieldnote Studios
+      description: "Every loan of the kit, from request to return."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Loans
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: loans-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    rowHeight: short
+                    rowActions:
+                      display: menu
+                    dataSource:
+                      table: loans
+                      bindTo: loans-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: ref
+                        label: Ref
+                        frozen: true
+                      - field: equipment
+                        label: Item
+                        frozen: true
+                      - field: crew_member
+                        label: Crew member
+                      - field: status
+                        label: Status
+                      - field: due_back
+                        label: Due back
+                        format: short-date
+                        editable: true
+                      - field: insured
+                        label: Insured
+                        editable: true
+                      - field: out_on
+                        label: Out on
+                      - field: returned_on
+                        label: Returned on
+                      - field: return_rating
+                        label: On return
+                      - field: requested_by
+                        label: Requested by
+                        visible: hidden
+                      - field: note
+                        label: Note
+                        editable: true
+                      - type: actions
+                        label: Actions
+                        actions:
+                          - label: Duplicate
+                            icon: copy
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/tables/loans/records/$record.id/duplicate
+                              body:
+                                fields:
+                                  status: Requested
+                                  out_on: null
+                                  returned_on: null
+                      - type: actions
+                        label: Actions
+                        capability: admin-console
+                        actions:
+                          - label: Send payment link
+                            icon: credit-card
+                            visibleWhen:
+                              field: hire_fee
+                              gt: 0
+                            action:
+                              type: automation
+                              name: hire-checkout
+                              inputData:
+                                recordId: $record.id
+                              await: true
+                              pendingLabel: Sending…
+                              onSuccess:
+                                toast:
+                                  variant: success
+                                  message: The payment provider made a checkout page for this hire and emails it to the client.
+                              onError:
+                                toast:
+                                  variant: error
+                                  message: No payment link was made. Payments are not set up yet; an admin sets STRIPE_SECRET_KEY.
+                    summary:
+                      - field: ref
+                        function: count
+                        label: Loans
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: loans-record
+                    emptyMessage: No loans yet.
+                    emptyDescription: "A loan starts as a request. Send one with Request gear, and it waits here for approval."
+                    noMatchMessage: No loans match these filters.
+                  - type: sheet
+                    id: loans-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: loans
+                    title: Loan $record.ref
+                    navigation:
+                      siblings: true
+                    actions:
+                      - label: Print loan slip
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/loan-slip/trigger
+                          body:
+                            recordId: $record.id
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: "The loan slip is filed in this loan's Loan slip field."
+  - name: loans-board
+    path: /loans/board
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Loan board · Fieldnote Studios
+      description: Approve requests and mark returns by moving the cards.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Loan board
+                  - type: text
+                    element: span
+                    props:
+                      className: text-xs text-muted-foreground max-sm:hidden
+                    content: Drag a card to approve a request or mark a return
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: loans-toolbar
+                  - type: kanban
+                    dataSource:
+                      table: loans
+                      bindTo: loans-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: due_back
+                          direction: asc
+                    kanbanGroupBy:
+                      field: status
+                      columnSizing: fill
+                    drag:
+                      enabled: true
+                    emptyColumnMessage: No loans in this state.
+                    card:
+                      children:
+                        - type: text
+                          element: h2
+                          props:
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.equipment
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-muted-foreground
+                          content: Loan $record.ref · back by $record.due_back
+                      footer:
+                        - field: crew_member
+                      onClick:
+                        action: openSheet
+                        component: loans-record
+                  - type: sheet
+                    id: loans-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: loans
+                    title: Loan $record.ref
+                    navigation:
+                      siblings: true
+                    actions:
+                      - label: Print loan slip
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/loan-slip/trigger
+                          body:
+                            recordId: $record.id
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: "The loan slip is filed in this loan's Loan slip field."
+  - name: loans-late
+    path: /loans/late
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Late returns · Fieldnote Studios
+      description: "Loans out past their due date, oldest first."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Late returns
+                  - type: button
+                    visibility:
+                      roles:
+                        - admin
+                    variant: outline
+                    props:
+                      className: ml-auto h-8 px-3 text-sm
+                    content: Remind late returns
+                    confirm: Mark every loan that is out past its due date as reminded?
+                    action:
+                      type: fetch
+                      method: POST
+                      url: /api/automations/remind-late/trigger
+                      body: {}
+                      onSuccess:
+                        type: toast
+                        variant: success
+                        message: Every late loan is marked as reminded. Open one to see its Reminded box.
+                      onError:
+                        type: toast
+                        variant: error
+                        message: The reminder did not run. Only an admin may run it.
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    showRowNumbers: true
+                    rowHeight: short
+                    dataSource:
+                      table: loans
+                      filter:
+                        - field: status
+                          operator: eq
+                          value: Out
+                        - field: due_back
+                          operator: lt
+                          value: $today
+                      sort:
+                        - field: due_back
+                          direction: asc
+                    columns:
+                      - field: ref
+                        label: Ref
+                      - field: equipment
+                        label: Item
+                      - field: crew_member
+                        label: Crew member
+                      - field: due_back
+                        label: Due back
+                        format: short-date
+                      - field: out_on
+                        label: Out on
+                      - field: note
+                        label: Note
+                    onRowClick:
+                      action: openSheet
+                      component: loans-record
+                    emptyMessage: Nothing is late.
+                    emptyDescription: A loan appears here the day after its due date if it has not been marked returned.
+                  - type: sheet
+                    id: loans-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: loans
+                    title: Loan $record.ref
+                    navigation:
+                      siblings: true
+                    actions:
+                      - label: Print loan slip
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/loan-slip/trigger
+                          body:
+                            recordId: $record.id
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: "The loan slip is filed in this loan's Loan slip field."
+  - name: loans-request
+    path: /loans/request
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Request gear · Fieldnote Studios
+      description: Ask for an item for a shoot.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Request gear
+              - type: container
+                props:
+                  className: flex w-full max-w-xl flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: form
+                    formRef: request-gear
+  - name: crew
+    path: /crew
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Crew · Fieldnote Studios
+      description: "The people who borrow the kit, by team."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Crew
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: crew-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    rowHeight: short
+                    dataSource:
+                      table: crew
+                      bindTo: crew-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: name
+                        label: Name
+                        frozen: true
+                      - field: email
+                        label: Email
+                      - field: team
+                        label: Team
+                      - field: loan_count
+                        label: Loans taken
+                        align: right
+                      - field: account
+                        label: Account
+                    summary:
+                      - field: name
+                        function: count
+                        label: People
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: crew-record
+                    emptyMessage: No crew yet.
+                    emptyDescription: Add the people who borrow kit with New crew member.
+                    noMatchMessage: Nobody matches these filters.
+                  - type: sheet
+                    id: crew-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: crew
+  - name: locations
+    path: /locations
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Locations · Fieldnote Studios
+      description: "The shelves, cages and lockers the kit lives in."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Locations
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: locations-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    rowHeight: short
+                    dataSource:
+                      table: locations
+                      bindTo: locations-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: name
+                        label: Name
+                        frozen: true
+                      - field: building
+                        label: Building
+                      - field: note
+                        label: Note
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: locations-record
+                    emptyMessage: No locations yet.
+                    emptyDescription: Add the shelves and lockers the kit lives in with New location.
+                    noMatchMessage: No locations match these filters.
+                  - type: sheet
+                    id: locations-record
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: locations
+  - name: assistant
+    path: /assistant
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Assistant · Fieldnote Studios
+      description: "Ask about the kit and its loans, and request an item."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clapperboard
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Fieldnote Studios
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When a request of yours is approved, it shows up here."
+                        sourceHrefs:
+                          loans: "/loans?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Tables
+                    items:
+                      - label: Overview
+                        href: /overview
+                        icon: layout-dashboard
+                      - label: My loans
+                        href: /my-loans
+                        icon: user-round
+                  - label: Equipment
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All equipment
+                        href: /equipment
+                        icon: table
+                      - label: Catalogue
+                        href: /equipment/catalogue
+                        icon: layout-grid
+                  - label: Loans
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All loans
+                        href: /loans
+                        icon: table
+                      - label: Loan board
+                        href: /loans/board
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/loans/records?limit=1&view=requests
+                          valuePath: pagination.total
+                      - label: Late returns
+                        href: /loans/late
+                        icon: clock-alert
+                      - label: Request gear
+                        href: /loans/request
+                        icon: file-text
+                  - label: Crew
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All crew
+                        href: /crew
+                        icon: table
+                  - label: Locations
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: All locations
+                        href: /locations
+                        icon: table
+                  - label: Ask
+                    landmark: Tables
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Assistant
+                  - type: text
+                    element: span
+                    props:
+                      className: text-xs text-muted-foreground max-sm:hidden
+                    content: "Reads the kit, loans, crew and locations; requests and edits loans"
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    props:
+                      className: "mx-auto flex w-full max-w-[760px] flex-col"
+                    children:
+                      - type: ai-chat
+                        agent: kit-assistant
+                        placeholder: "Ask what is available, who has an item, or what is late"
+                        showHistory: true
+                        chatHeight: 520
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Fieldnote Studios
+      description: Sign in to Fieldnote Studios.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: clapperboard
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fieldnote Studios
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+              - type: form
+                props:
+                  id: sso-sign-in
+                action:
+                  type: auth
+                  method: login
+                  strategy: sso
+                  onSuccess:
+                    navigate: /
+              - type: link
+                props:
+                  href: /sign-up
+                  className: inline-flex min-h-6 items-center text-sm text-muted-foreground underline underline-offset-4
+                content: Hiring kit for a production? Open an account
+  - name: hire
+    path: /hire
+    meta:
+      title: Hire our kit · Fieldnote Studios
+      description: "Cameras, lenses, sound and lights a production can hire from Fieldnote Studios, by the day."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: min-h-screen bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-2
+            children:
+              - type: icon
+                props:
+                  name: clapperboard
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                props:
+                  className: flex-1 text-sm font-semibold
+                content: Fieldnote Studios
+              - type: container
+                props:
+                  className: ml-auto flex items-center gap-3
+                children:
+                  - type: link
+                    visibility:
+                      when: unauthenticated
+                    props:
+                      href: /sign-in
+                      className: inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-muted
+                    content: Sign in
+                  - type: link
+                    visibility:
+                      when: unauthenticated
+                    props:
+                      href: /sign-up
+                      className: inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90
+                    content: Open an account
+                  - type: link
+                    visibility:
+                      roles:
+                        - client
+                    props:
+                      href: /hire/mine
+                      className: inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-muted
+                    content: My hires
+                  - type: link
+                    visibility:
+                      roles:
+                        - admin
+                        - member
+                    props:
+                      href: /overview
+                      className: inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-muted
+                    content: Open the app
+                  - type: button
+                    visibility:
+                      when: authenticated
+                    variant: ghost
+                    props:
+                      className: h-8 px-3 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /hire
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-8
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight"
+                content: Hire our kit
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: "Priced by the day. Open an account, then ask for an item and the dates; we confirm before it leaves the cage."
+              - type: list
+                dataSource:
+                  table: equipment
+                  view: for_hire
+                listDisplay:
+                  emptyMessage: Nothing is offered for hire right now.
+                  itemTemplate:
+                    title: $record.name
+                    subtitle: $record.listing_blurb
+                    metadata:
+                      - field: category
+                      - field: day_rate
+                        format: currency
+                      - field: availability
+  - name: sign-up
+    path: /sign-up
+    meta:
+      title: Open an account · Fieldnote Studios
+      description: Open an account to hire kit from Fieldnote Studios.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Open an account
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: For productions hiring our kit. Crew members are added by the studio.
+              - type: form
+                props:
+                  id: sign-up-form
+                action:
+                  type: auth
+                  method: signup
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+              - type: link
+                props:
+                  href: /sign-in
+                  className: inline-flex min-h-6 items-center text-sm text-muted-foreground underline underline-offset-4
+                content: Already have an account? Sign in
+  - name: hire-mine
+    path: /hire/mine
+    access:
+      require:
+        - admin
+        - client
+      redirectTo: /sign-in
+    meta:
+      title: My hires · Fieldnote Studios
+      description: "The kit your production hired, and a new request."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: min-h-screen bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-2
+            children:
+              - type: icon
+                props:
+                  name: clapperboard
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                props:
+                  className: flex-1 text-sm font-semibold
+                content: Fieldnote Studios
+              - type: container
+                props:
+                  className: ml-auto flex items-center gap-3
+                children:
+                  - type: link
+                    props:
+                      href: /hire
+                      className: inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-muted
+                    content: Hire catalogue
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 px-3 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                  - type: notification-bell
+                    emptyLabel: "Nothing new. When the studio confirms a hire, it shows up here."
+                    sourceHrefs:
+                      loans: "/hire/mine?hire={recordId}"
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-8
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight"
+                content: My hires
+              - type: container
+                element: section
+                props:
+                  aria-label: Your hires
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: list
+                    dataSource:
+                      table: loans
+                      sort:
+                        - field: created_at
+                          direction: desc
+                    listDisplay:
+                      emptyMessage: "No hires yet. Pick an item below, or browse the hire catalogue first."
+                      itemTemplate:
+                        title: $record.equipment
+                        metadata:
+                          - field: status
+                          - field: due_back
+                            format: short-date
+                          - field: hire_fee
+                            format: currency
+              - type: container
+                element: section
+                props:
+                  aria-label: Ask for a hire
+                  className: flex min-w-0 flex-col gap-2.5
+                children:
+                  - type: form
+                    formRef: request-hire
+analytics:
+  excludedPaths:
+    - /api/*
+install:
+  shortName: Fieldnote
+  display: standalone
+badge: false
+components:
+  - name: equipment-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Equipment controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search equipment
+        props:
+          aria-label: Search equipment
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: equipment-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Category
+          aria-label: Category
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: equipment
+          field: category
+        publishes:
+          bindTo: equipment-filter
+          field: category
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: equipment-filter
+        fieldsFrom:
+          table: equipment
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: equipment-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/equipment/export?format=csv
+              filename: equipment.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: equipment-filter
+              state: failed
+            action:
+              action: openImport
+              table: equipment
+          - type: button
+            label: New item
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: equipment-filter
+              state: failed
+            action:
+              action: openSheet
+              component: equipment-record
+  - name: loans-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Loan controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search loans
+        props:
+          aria-label: Search loans
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: loans-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Status
+          aria-label: Status
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: loans
+          field: status
+        publishes:
+          bindTo: loans-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: loans-filter
+        fieldsFrom:
+          table: loans
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: loans-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/loans/export?format=csv
+              filename: loans.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: loans-filter
+              state: failed
+            action:
+              action: openImport
+              table: loans
+          - type: button
+            label: New loan
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: loans-filter
+              state: failed
+            action:
+              action: openSheet
+              component: loans-record
+  - name: crew-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Crew controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search crew
+        props:
+          aria-label: Search crew
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: crew-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Team
+          aria-label: Team
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: crew
+          field: team
+        publishes:
+          bindTo: crew-filter
+          field: team
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: crew-filter
+        fieldsFrom:
+          table: crew
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: crew-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/crew/export?format=csv
+              filename: crew.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: crew-filter
+              state: failed
+            action:
+              action: openImport
+              table: crew
+          - type: button
+            label: New crew member
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: crew-filter
+              state: failed
+            action:
+              action: openSheet
+              component: crew-record
+  - name: locations-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Location controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search locations
+        props:
+          aria-label: Search locations
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: locations-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Building
+          aria-label: Building
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: locations
+          field: building
+        publishes:
+          bindTo: locations-filter
+          field: building
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: locations-filter
+        fieldsFrom:
+          table: locations
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: locations-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/locations/export?format=csv
+              filename: locations.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: locations-filter
+              state: failed
+            action:
+              action: openImport
+              table: locations
+          - type: button
+            label: New location
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: locations-filter
+              state: failed
+            action:
+              action: openSheet
+              component: locations-record

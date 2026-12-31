@@ -1,0 +1,109 @@
+{
+  "records": [
+    {
+      "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c44",
+      "data": {
+        "fOrdNum01a": 1,
+        "fOrdAmt02b": 1250.5,
+        "fOrdCust03c": [
+          "0b6f2c1e-4a8d-4c3e-9f21-7d5a1c0e9b11"
+        ],
+        "fOrdCoNm04d": "Acme Logistics",
+        "fOrdTax05e": 1500.6,
+        "fOrdDue06f": "2026-10-01",
+        "fOrdTime07g": 5400,
+        "fOrdFile08h": [
+          {
+            "url": "https://example.invalid/zite-attachments/invoice-0001.pdf",
+            "filename": "invoice-0001.pdf"
+          }
+        ],
+        "fOrdPaid09i": true
+      },
+      "fields": {
+        "Order": 1,
+        "Amount": 1250.5,
+        "Customer": [
+          "0b6f2c1e-4a8d-4c3e-9f21-7d5a1c0e9b11"
+        ],
+        "Customer company": "Acme Logistics",
+        "Amount with tax": 1500.6,
+        "Due": "2026-10-01",
+        "Handling time": 5400,
+        "Invoice": [
+          {
+            "url": "https://example.invalid/zite-attachments/invoice-0001.pdf",
+            "filename": "invoice-0001.pdf"
+          }
+        ],
+        "Paid": true
+      },
+      "createdAt": "2026-09-05T10:00:00.000Z",
+      "updatedAt": "2026-09-05T10:00:00.000Z"
+    },
+    {
+      "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d55",
+      "data": {
+        "fOrdNum01a": 2,
+        "fOrdAmt02b": 89.0,
+        "fOrdCust03c": [
+          "5e2d8a40-1f7b-4b6a-8c9d-2a3e4f5b6c22"
+        ],
+        "fOrdCoNm04d": "Blue Harbor",
+        "fOrdTax05e": 106.8,
+        "fOrdDue06f": "2026-10-12",
+        "fOrdTime07g": null,
+        "fOrdFile08h": [],
+        "fOrdPaid09i": false
+      },
+      "fields": {
+        "Order": 2,
+        "Amount": 89.0,
+        "Customer": [
+          "5e2d8a40-1f7b-4b6a-8c9d-2a3e4f5b6c22"
+        ],
+        "Customer company": "Blue Harbor",
+        "Amount with tax": 106.8,
+        "Due": "2026-10-12",
+        "Handling time": null,
+        "Invoice": [],
+        "Paid": false
+      },
+      "createdAt": "2026-09-06T10:00:00.000Z",
+      "updatedAt": "2026-09-06T10:00:00.000Z"
+    },
+    {
+      "id": "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e66",
+      "data": {
+        "fOrdNum01a": 3,
+        "fOrdAmt02b": null,
+        "fOrdCust03c": [
+          "0b6f2c1e-4a8d-4c3e-9f21-7d5a1c0e9b11"
+        ],
+        "fOrdCoNm04d": "Acme Logistics",
+        "fOrdTax05e": null,
+        "fOrdDue06f": null,
+        "fOrdTime07g": 900,
+        "fOrdFile08h": [],
+        "fOrdPaid09i": false
+      },
+      "fields": {
+        "Order": 3,
+        "Amount": null,
+        "Customer": [
+          "0b6f2c1e-4a8d-4c3e-9f21-7d5a1c0e9b11"
+        ],
+        "Customer company": "Acme Logistics",
+        "Amount with tax": null,
+        "Due": null,
+        "Handling time": 900,
+        "Invoice": [],
+        "Paid": false
+      },
+      "createdAt": "2026-09-07T10:00:00.000Z",
+      "updatedAt": "2026-09-07T10:00:00.000Z"
+    }
+  ],
+  "total": 3,
+  "hasMore": false
+}

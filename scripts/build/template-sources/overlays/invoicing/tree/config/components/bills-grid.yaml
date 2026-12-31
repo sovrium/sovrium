@@ -1,0 +1,30 @@
+# Supplier bills as rows: what is still to pay first, by the day to pay it.
+name: bills-grid
+type: table
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+  empty: { kind: text, required: true }
+dataSource: $rows
+viewSwitcher: false
+phoneLayout: rows
+columns:
+  # On a phone a row reads as its first three columns: who, where it stands, how much.
+  - { field: supplier, secondaryField: number, frozen: true }
+  - field: standing
+    valueLabels:
+      to pay: '$t:standing.to-pay'
+      late: '$t:standing.late'
+      paid: '$t:standing.paid'
+    cellStyle:
+      - { when: { eq: late }, tone: error }
+      - { when: { eq: paid }, tone: success }
+  - { field: total, align: right }
+  - { field: due_on, format: short-date }
+  - { field: scan }
+  # A button's label is the word on the button: the column needs its own heading.
+  - { field: mark_paid, label: '$t:field.mark-paid' }
+pagination: { pageSize: 50 }
+onRowClick: { action: openSheet, component: bills-record }
+emptyMessage: $empty
+noMatchMessage: '$t:bills.none'

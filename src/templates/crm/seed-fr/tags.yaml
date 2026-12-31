@@ -1,0 +1,14 @@
+# Des mots pour retrouver un groupe de personnes.
+records:
+  - key: farm-show
+    fields:
+      name: 'Salon agricole'
+  - key: big-roof
+    fields:
+      name: 'Grande toiture'
+  - key: battery
+    fields:
+      name: 'Veut une batterie'
+  - key: ambassador
+    fields:
+      name: 'Nous recommande'

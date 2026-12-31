@@ -1,0 +1,44 @@
+# The reminders the app has written. Each waits to be read, and counts as sent
+# only when a person says so, or when your own mailbox has sent it.
+id: 9
+name: reminders
+label: '$t:reminders.one'
+labelPlural: '$t:reminders.many'
+fields:
+  - id: 1
+    name: client
+    label: '$t:clients.one'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    required: true
+  # First, second, third: each is worded more firmly than the one before.
+  - { id: 2, name: which, label: '$t:field.which', type: integer }
+  - { id: 3, name: written_on, label: '$t:field.written-on', type: date, default: today }
+  - { id: 4, name: sent_to, label: '$t:field.sent-to', type: single-line-text }
+  - { id: 5, name: subject, label: '$t:field.reminder-subject', type: single-line-text }
+  - { id: 6, name: message, label: '$t:field.message', type: long-text }
+  - { id: 7, name: sent_on, label: '$t:field.sent-on', type: date }
+  - id: 8
+    name: mark_sent
+    type: button
+    label: '$t:action.reminder-sent'
+    action: automation
+    automation: reminder-sent
+    visibleWhen: { field: sent_on, isEmpty: true }
+
+views:
+  - id: all_reminders
+    name: All reminders
+    isDefault: true
+    sorts:
+      - { field: written_on, direction: desc }
+
+legalKeep: { years: 10 }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

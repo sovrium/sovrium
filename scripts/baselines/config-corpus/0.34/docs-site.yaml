@@ -1,0 +1,625 @@
+# Frozen 0.34 snapshot of templates/docs-site/app.yaml at v0.34.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: docs-site
+version: 2.0.0
+description: "A documentation website whose every page is a markdown file in the repository: a sidebar in sections, an outline, last-updated dates, an edit link to the source, typed callouts and highlighted code."
+design: 
+  baseline: extend
+  colorScheme: system
+  colors: 
+    primary: oklch(0.52 0.16 175)
+    primary-hover: oklch(0.46 0.15 175)
+    primary-active: oklch(0.42 0.141 175)
+    primary-foreground: oklch(0.985 0.003 175)
+    primary-subtle: oklch(0.95 0.03 175)
+    primary-subtle-foreground: oklch(0.38 0.12 175)
+    ring: oklch(0.6 0.16 175)
+    background: oklch(0.985 0.003 175)
+    background-subtle: oklch(0.967 0.005 175)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 175)
+    foreground: oklch(0.21 0.008 175)
+    foreground-muted: oklch(0.45 0.012 175)
+    foreground-subtle: oklch(0.51 0.012 175)
+    foreground-disabled: oklch(0.71 0.012 175)
+    foreground-inverse: oklch(0.985 0.003 175)
+    border: oklch(0.925 0.008 175)
+    success: oklch(0.52 0.12 140)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 175)
+    info: oklch(0.52 0.16 175)
+  darkColors: 
+    primary: oklch(0.78 0.12 175)
+    primary-hover: oklch(0.83 0.09 175)
+    primary-active: oklch(0.87 0.07 175)
+    primary-foreground: oklch(0.16 0.006 175)
+    primary-subtle: oklch(0.28 0.06 175)
+    primary-subtle-foreground: oklch(0.9 0.06 175)
+    ring: oklch(0.72 0.13 175)
+    background: oklch(0.16 0.006 175)
+    background-subtle: oklch(0.19 0.007 175)
+    background-raised: oklch(0.21 0.008 175)
+    background-overlay: oklch(0.23 0.008 175)
+    background-inset: oklch(0.13 0.005 175)
+    foreground: oklch(0.95 0.005 175)
+    foreground-muted: oklch(0.75 0.01 175)
+    foreground-subtle: oklch(0.68 0.012 175)
+    foreground-disabled: oklch(0.45 0.01 175)
+    foreground-inverse: oklch(0.16 0.006 175)
+    border: oklch(0.3 0.01 175)
+    success: oklch(0.75 0.12 140)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 175)
+    info: oklch(0.78 0.12 175)
+  typeScale: 
+    families: 
+      sans: 
+        family: "'IBM Plex Sans Variable', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+      heading: 
+        family: "'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, sans-serif"
+      mono: 
+        family: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps: 
+      display: 
+        size: 3rem
+        lineHeight: 1.05
+        weight: 600
+        letterSpacing: "-0.025em"
+      h1: 
+        size: 2.25rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h2: 
+        size: 1.5rem
+        lineHeight: 1.25
+        weight: 600
+        letterSpacing: "-0.01em"
+      h3: 
+        size: 1.125rem
+        lineHeight: 1.35
+        weight: 600
+      lead: 
+        size: 1.125rem
+        lineHeight: 1.6
+      body: 
+        size: 1rem
+        lineHeight: 1.7
+      bodySmall: 
+        size: 0.875rem
+        lineHeight: 1.55
+      caption: 
+        size: 0.8125rem
+        lineHeight: 1.4
+      overline: 
+        size: 0.75rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  codeBlock: 
+    theme: github-dark
+  radius: 
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation: 
+    none: none
+    sm: 0 1px 2px 0 rgb(0 0 0 / 0.05)
+    md: 0 4px 6px -1px rgb(0 0 0 / 0.1)
+    lg: 0 10px 15px -3px rgb(0 0 0 / 0.1)
+  colorRoles: 
+    primary: 
+      usage: "The one accent. Links in the text, the current page in the sidebar and the outline, the focus ring, the Read the introduction button."
+      pairsWith: primary-foreground
+    primary-subtle: 
+      usage: "The current page in the sidebar and the note callout's ground."
+      pairsWith: primary-subtle-foreground
+    info: 
+      usage: "The edge of an untyped callout — guidance, not an outcome."
+      pairsWith: foreground
+    success: 
+      usage: "A tip callout, and a copied snippet's confirmation."
+      pairsWith: foreground
+    warning: 
+      usage: A warning callout.
+      pairsWith: foreground
+    error: 
+      usage: "A page that is not here, and a danger callout."
+      pairsWith: foreground
+  density: 
+    default: roomy
+    steps: 
+      compact: 
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy: 
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy: 
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice: 
+    personality: 
+      - precise
+      - calm
+      - instructional
+    pronoun: you
+    prefer: 
+      - "Start a step with its verb: Run, Add, Create, Open."
+      - "Show the command, then say what it did."
+      - Every empty state names the one next action.
+    avoid: 
+      - "No exclamation marks, no \"simply\", \"just\" or \"easy\"."
+      - Never a step without the command that performs it.
+      - No marketing tone inside an article.
+    tone: 
+      empty: "Say what this section will hold, then the file that adds its first page."
+      loading: "Name what is loading — the page, the results — never a bare spinner."
+      error: Say the page is not here and offer the way back.
+      success: "Confirm in past tense what happened — \"Copied\"."
+      destructive: Name the page and whether it comes back.
+  principles: 
+    - A reader can copy the first command within ten seconds of landing.
+    - "Every page says where it sits, what comes next and when it last changed."
+    - "Colour means an outcome — a tip, a warning, a missing page — or it is not used."
+    - The site is understood without a tour.
+pages: 
+  - name: docs
+    path: /docs/:path*
+    contentDir: 
+      directory: content/docs
+      slugFrom: filepath
+      index: introduction
+      filter: 
+        draft: false
+      sort: 
+        field: order
+        direction: asc
+      nav: 
+        enabled: true
+        groupBy: category
+        labelFrom: title
+        groupLabels: 
+          getting-started: Getting started
+          guides: Guides
+      editUrl: "https://github.com/your-org/my-docs/edit/main/content/docs/{path}"
+    markdown: 
+      layout: docs
+      toc: 
+        minDepth: 2
+        maxDepth: 2
+        position: sidebar
+      frame: 
+        sidebarWidth: 248px
+        tocWidth: 220px
+        contentMaxWidth: 653px
+        stickyOffset: 3.5rem
+        articleActions: false
+        menuButton: header
+      classes: 
+        parts: 
+          frame: max-lg:pt-0 lg:max-w-none lg:gap-0 lg:px-0
+          navGroup: mb-0.5 border-t-0 pt-3.5 first:pt-0
+          menuButton: "absolute top-2 left-2 z-40 h-9 border-0 bg-transparent px-2 text-[0px]"
+          sidebar: lg:px-3.5 lg:py-5
+          navGroupLabel: "mb-0.5 px-2.5 pb-1.5 font-mono text-[12px] leading-[15.6px] font-medium"
+          navLink: "border-l-0 px-2.5 py-1 text-[14px]"
+          article: max-lg:px-0 max-lg:pt-0 lg:px-12 lg:pt-8
+          articleHeader: mb-3.5
+          lastUpdated: "!mt-5"
+          toc: "lg:block lg:max-h-[calc(100dvh-6rem)] lg:self-stretch lg:border-l lg:border-border lg:px-5 lg:py-8"
+          heading1: "!mt-3 !mb-3.5 !text-[36px] tracking-tight"
+          heading2: "!mt-6 !mb-3 !text-[24px]"
+          heading3: "!my-3"
+          lead: "!mt-0 !mb-3.5 !text-[16px] !leading-[1.6] text-foreground-muted"
+          paragraph: "!my-3 !text-[15px] !leading-[1.7] text-[var(--tw-prose-body)]"
+          list: "!my-3"
+          table: "!my-3"
+          quote: "!my-3"
+          listItem: "!text-[15px] !leading-[1.7] text-[var(--tw-prose-body)]"
+          link: "!text-primary-subtle-foreground underline underline-offset-2"
+          callout: "!my-3 rounded-r-lg border border-l-[3px] border-[#e5ded5] border-l-[var(--color-warmth-border,var(--color-border-strong))] bg-[#f5f0eb] px-4 !py-3 !text-foreground dark:border-[#262626] dark:bg-[#171717] *:!my-0 *:first:!mb-0.5"
+          calloutNote: "!border-l-primary !bg-primary-subtle"
+          calloutTip: "!border-l-success !bg-success/10"
+          calloutWarning: "!border-l-warning !bg-background-subtle"
+          codeFrame: "!my-3 !border-[#0d0d0d]"
+          codeCaption: "!h-[34px] !border-white/10 !bg-[#0d0d0d] !py-0 !text-[#8b949e]"
+          codeBlock: "!py-3 !text-[13px] !leading-[1.65]"
+          image: rounded-lg border border-border
+        states: 
+          current: 
+            navLink: "!bg-primary-subtle !text-primary-subtle-foreground"
+    components: 
+      - type: container
+        element: header
+        props: 
+          className: sticky top-0 z-30 border-b border-border bg-background
+        children: 
+          - type: container
+            props: 
+              className: "flex h-14 items-center gap-6 px-8 max-md:h-[52px] max-md:gap-2 max-md:pr-3 max-lg:pl-12"
+            children: 
+              - type: link
+                props: 
+                  href: /
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children: 
+                  - type: icon
+                    props: 
+                      name: book-open
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Docs
+              - type: search-input
+                scope: page
+                index: session
+                placeholder: Search the docs
+                props: 
+                  aria-label: Search the docs
+                  className: "w-[196px] max-md:hidden"
+              - type: container
+                props: 
+                  className: grow
+              - type: container
+                element: nav
+                props: 
+                  aria-label: Site
+                  className: flex items-center gap-5 text-sm max-md:hidden
+                children: 
+                  - type: link
+                    props: 
+                      href: /docs
+                      className: font-medium text-foreground hover:text-primary
+                    content: Docs
+                  - type: link
+                    props: 
+                      href: /docs/guides/configuration
+                      className: text-foreground-muted hover:text-foreground
+                    content: Guides
+    meta: 
+      title: $frontmatter.title · Docs
+      description: $frontmatter.description
+  - name: home
+    path: /
+    meta: 
+      title: "Docs · write docs as files, publish them as a site"
+      description: A documentation site whose every page is a markdown file in your repository.
+    markdown: 
+      layout: prose
+      classes: 
+        parts: 
+          article: "!max-w-[880px] !px-0 !pt-0 !pb-0 max-lg:!px-6 max-md:!px-3"
+          heading1: "!mt-[26px] !mb-0 !max-w-[760px] !text-[52px] !leading-[1.05] !tracking-[-0.025em] !font-semibold max-md:!text-[34px]"
+          lead: "!mt-5 !mb-0 !max-w-[640px] !text-[19px] !leading-[1.6] !text-foreground-muted"
+      content: "# Write docs as files. Publish them as a site.\n\nEvery page is a markdown file in your repository. The sidebar, the outline,\nprevious and next, and the highlighted code come from configuration.\n"
+    components: 
+      - type: container
+        children: 
+          - type: container
+            element: header
+            props: 
+              className: border-b border-border bg-background
+            children: 
+              - type: container
+                props: 
+                  className: "flex h-[59px] items-center gap-5 px-12 max-md:h-[52px] max-md:px-3"
+                children: 
+                  - type: link
+                    props: 
+                      href: /
+                      className: "flex items-center gap-2.5 whitespace-nowrap text-[15px] font-semibold text-foreground"
+                    children: 
+                      - type: icon
+                        props: 
+                          name: book-open
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Docs
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: container
+                    element: nav
+                    props: 
+                      aria-label: Site
+                      className: "flex items-center gap-5 text-[15px]"
+                    children: 
+                      - type: link
+                        props: 
+                          href: /docs
+                          className: text-foreground hover:text-primary
+                        content: Docs
+                      - type: link
+                        props: 
+                          href: /docs/guides/configuration
+                          className: text-foreground hover:text-primary
+                        content: Guides
+          - type: container
+            props: 
+              className: "mx-auto w-full max-w-[880px] pt-[72px] max-lg:px-6 max-md:px-3 max-md:pt-8"
+            children: 
+              - type: text
+                element: p
+                props: 
+                  className: font-mono text-xs uppercase tracking-wider text-foreground-subtle
+                content: Docs · built from markdown
+      - type: container
+        props: 
+          className: "mx-auto flex w-full max-w-[880px] flex-col items-start gap-5 pt-5 max-lg:px-6 max-md:px-3"
+        children: 
+          - type: container
+            props: 
+              className: flex gap-2.5
+            children: 
+              - type: link
+                props: 
+                  href: /docs/introduction
+                  className: inline-flex h-9 items-center rounded-md border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground no-underline
+                content: Read the introduction
+              - type: link
+                props: 
+                  href: /docs/installation
+                  className: inline-flex h-9 items-center rounded-md border border-border bg-background-raised px-3 text-sm font-medium text-foreground no-underline
+                content: Install
+          - type: code
+            props: 
+              language: bash
+            classes: 
+              parts: 
+                frame: "w-full max-w-[640px] border-[#0d0d0d]"
+                caption: "!border-white/10 !bg-[#0d0d0d] !text-[#8b949e]"
+            content: "sovrium init my-docs --template docs-site\ncd my-docs && sovrium start app.yaml"
+      - type: container
+        element: section
+        props: 
+          aria-label: Sections
+          className: "mx-auto mt-8 mb-14 grid w-full max-w-[880px] grid-cols-3 gap-[18px] max-lg:px-6 max-md:grid-cols-1 max-md:gap-3 max-md:px-3"
+        children: 
+          - type: card
+            props: 
+              className: rounded-lg border border-border bg-background-raised p-0 shadow-sm transition-colors hover:border-primary
+            children: 
+              - type: link
+                props: 
+                  href: /docs/introduction
+                  className: "flex h-full flex-col gap-2 p-[22px] text-foreground no-underline"
+                children: 
+                  - type: icon
+                    props: 
+                      name: book
+                      size: 20
+                      className: text-foreground-muted
+                  - type: text
+                    element: h2
+                    props: 
+                      className: "text-[24px] font-semibold text-foreground"
+                    content: Getting started
+                  - type: text
+                    element: p
+                    props: 
+                      className: "text-[15px] leading-normal text-foreground-muted"
+                    content: "How a file becomes a page, installation, your first page in three steps."
+                  - type: container
+                    props: 
+                      className: "mt-1 inline-flex items-center gap-1.5 text-[15px] font-medium text-primary-subtle-foreground"
+                    children: 
+                      - type: text
+                        element: span
+                        content: Read
+                      - type: icon
+                        props: 
+                          name: arrow-right
+                          size: 13
+          - type: card
+            props: 
+              className: rounded-lg border border-border bg-background-raised p-0 shadow-sm transition-colors hover:border-primary
+            children: 
+              - type: link
+                props: 
+                  href: /docs/guides/configuration
+                  className: "flex h-full flex-col gap-2 p-[22px] text-foreground no-underline"
+                children: 
+                  - type: icon
+                    props: 
+                      name: settings
+                      size: 20
+                      className: text-foreground-muted
+                  - type: text
+                    element: h2
+                    props: 
+                      className: "text-[24px] font-semibold text-foreground"
+                    content: Configuration
+                  - type: text
+                    element: p
+                    props: 
+                      className: "text-[15px] leading-normal text-foreground-muted"
+                    content: "Design tokens, code highlighting and the collection options."
+                  - type: container
+                    props: 
+                      className: "mt-1 inline-flex items-center gap-1.5 text-[15px] font-medium text-primary-subtle-foreground"
+                    children: 
+                      - type: text
+                        element: span
+                        content: Read
+                      - type: icon
+                        props: 
+                          name: arrow-right
+                          size: 13
+          - type: card
+            props: 
+              className: rounded-lg border border-border bg-background-raised p-0 shadow-sm transition-colors hover:border-primary
+            children: 
+              - type: link
+                props: 
+                  href: /docs/guides/deployment
+                  className: "flex h-full flex-col gap-2 p-[22px] text-foreground no-underline"
+                children: 
+                  - type: icon
+                    props: 
+                      name: upload
+                      size: 20
+                      className: text-foreground-muted
+                  - type: text
+                    element: h2
+                    props: 
+                      className: "text-[24px] font-semibold text-foreground"
+                    content: Deployment
+                  - type: text
+                    element: p
+                    props: 
+                      className: "text-[15px] leading-normal text-foreground-muted"
+                    content: "A static build, the server, or a container."
+                  - type: container
+                    props: 
+                      className: "mt-1 inline-flex items-center gap-1.5 text-[15px] font-medium text-primary-subtle-foreground"
+                    children: 
+                      - type: text
+                        element: span
+                        content: Read
+                      - type: icon
+                        props: 
+                          name: arrow-right
+                          size: 13
+      - type: container
+        element: footer
+        props: 
+          className: border-t border-border
+        children: 
+          - type: container
+            props: 
+              className: "flex h-[52px] items-center px-10 max-md:px-3"
+            children: 
+              - type: text
+                element: p
+                props: 
+                  className: "text-[12.5px] text-foreground-subtle"
+                content: Docs · every page is a file in the repository
+  - name: not-found
+    path: /404
+    meta: 
+      title: This page is not here · Docs
+      description: The page you opened is not in the documentation.
+    components: 
+      - type: container
+        element: header
+        props: 
+          className: border-b border-border bg-background
+        children: 
+          - type: container
+            props: 
+              className: "flex h-[59px] items-center gap-5 px-12 max-md:h-[52px] max-md:px-3"
+            children: 
+              - type: link
+                props: 
+                  href: /
+                  className: "flex items-center gap-2.5 whitespace-nowrap text-[15px] font-semibold text-foreground"
+                children: 
+                  - type: icon
+                    props: 
+                      name: book-open
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Docs
+              - type: container
+                props: 
+                  className: grow
+              - type: container
+                element: nav
+                props: 
+                  aria-label: Site
+                  className: "flex items-center gap-5 text-[15px]"
+                children: 
+                  - type: link
+                    props: 
+                      href: /docs
+                      className: text-foreground hover:text-primary
+                    content: Docs
+                  - type: link
+                    props: 
+                      href: /docs/guides/configuration
+                      className: text-foreground hover:text-primary
+                    content: Guides
+      - type: container
+        element: section
+        props: 
+          className: "mx-auto flex w-full max-w-[560px] flex-col items-start gap-3.5 pt-[88px] pb-[88px] max-md:px-3 max-md:pt-10"
+        children: 
+          - type: text
+            element: p
+            props: 
+              className: "font-mono text-[12px] font-medium uppercase tracking-wider text-error"
+            content: 404 · page not found
+          - type: text
+            element: h1
+            props: 
+              className: "text-[36px] leading-tight font-semibold tracking-tight text-foreground"
+            content: This page is not here
+          - type: text
+            element: p
+            props: 
+              className: "text-[17px] text-foreground-muted"
+            content: It may have moved when the guides were reorganised. The Configuration page now lives under Guides.
+          - type: container
+            props: 
+              className: flex flex-wrap gap-2.5
+            children: 
+              - type: link
+                props: 
+                  href: /docs/guides/configuration
+                  className: "inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-[14px] font-medium text-primary-foreground hover:bg-primary-hover"
+                children: 
+                  - type: icon
+                    props: 
+                      name: arrow-right
+                      size: 14
+                  - type: text
+                    element: span
+                    content: Go to Configuration
+              - type: link
+                props: 
+                  href: /docs
+                  className: "inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background-raised px-3 text-[14px] font-medium text-foreground hover:bg-background-subtle"
+                children: 
+                  - type: icon
+                    props: 
+                      name: house
+                      size: 14
+                  - type: text
+                    element: span
+                    content: Docs home
+      - type: container
+        element: footer
+        props: 
+          className: border-t border-border
+        children: 
+          - type: container
+            props: 
+              className: "flex h-[52px] items-center px-10 max-md:px-3"
+            children: 
+              - type: text
+                element: p
+                props: 
+                  className: "text-[12.5px] text-foreground-subtle"
+                content: Docs · every page is a file in the repository
+badge: 
+  placement: footer

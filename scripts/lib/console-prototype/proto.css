@@ -1,0 +1,340 @@
+/*
+ * Prototype layer for the operator console canvas.
+ *
+ * Everything here styles UNSTAMPED prototype markup (data-proto-*) or switches
+ * the visibility of exported markup from a class on the board's wrapper. It
+ * never restyles a stamped node's own look: the export's drawing is the design.
+ * Values are shadcn/ui base-nova's, read through the theme's own variables, so
+ * light and dark both follow the console's tokens.
+ */
+
+.proto-root { min-height: 100%; }
+.proto-root, .proto-root * { box-sizing: border-box; }
+
+/* ── views: which branch of a board is drawn ─────────────────────────────── */
+/* a page-level branch (empty, error, the 404 a role without access is shown) */
+[data-proto-state] { display: none; }
+.pv-empty.pe-page [data-proto-state='empty'],
+.pv-error.px-page [data-proto-state='error'],
+.pv-forbidden [data-proto-state='forbidden'] { display: block; }
+.pv-forbidden header > [data-proto-state='forbidden'] { display: contents; }
+/* a member or a viewer: the app's own 404 over the whole board, no console chrome (states.ts) */
+.proto-public-404 { position: fixed; inset: 0; z-index: 65; overflow: auto; background: var(--background); color: var(--foreground); }
+.pv-empty.pe-page [data-proto-data],
+.pv-error.px-page [data-proto-data],
+.pv-forbidden [data-proto='content'],
+.pv-forbidden [data-proto-trail] { display: none !important; }
+
+/* the box a component instance's state attributes sit on (html.ts ownBox): no box of its own */
+[data-proto-box] { display: contents; }
+/* text the prototype draws inside a node the import reads text from: drawn, never in the DOM */
+[data-proto-text]::before { content: attr(data-proto-text); }
+/* a gated node: shown only in the states its visibility rule holds in (gates.ts) */
+[data-proto-show='false'] { display: none !important; }
+/* what the chosen page sample does not draw (samples.ts PAGE_VARIANTS) */
+[data-proto-sample-hidden='true'] { display: none !important; }
+
+/* a branch an island or a node draws in some states only (islands.ts) */
+.pv-loaded [data-proto-when]:not([data-proto-when~='loaded']),
+.pv-loading [data-proto-when]:not([data-proto-when~='loading']),
+.pv-empty [data-proto-when]:not([data-proto-when~='empty']),
+.pv-error [data-proto-when]:not([data-proto-when~='error']),
+.pv-offline [data-proto-when]:not([data-proto-when~='offline']),
+.pv-undeclared [data-proto-when]:not([data-proto-when~='undeclared']),
+.pv-forbidden [data-proto-when]:not([data-proto-when~='loaded']) { display: none !important; }
+/* an island the prototype redraws never shows the empty state the export drew for it */
+[data-proto-redrawn] > [data-slot='empty'] { display: none !important; }
+
+/* loading: the data region keeps its layout and reads as a skeleton */
+.pv-loading [data-proto-data] :is(h2, h3, h4, p, dt, dd, li, pre, code, label, a, button, img, [data-slot='badge'], [data-slot='card-title'], [data-slot='card-description'], span:not(:has(*))):not([data-proto-when] *):not(.proto-skeleton) {
+  color: transparent !important; background: var(--muted) !important; border-color: transparent !important;
+  border-radius: calc(var(--radius) * 0.8); box-shadow: none !important; animation: pulse 2s cubic-bezier(.4,0,.6,1) infinite;
+}
+.pv-loading [data-proto-data] svg:not([data-proto-when] *) { visibility: hidden; }
+.pv-loading [data-proto-data] :is(input, select, textarea) { color: transparent !important; background: var(--muted) !important; }
+
+/* offline: the console's banner, pinned in view (the export draws it after the shell, below the fold) */
+.pv-offline [data-spa-offline-template] {
+  display: block !important; position: fixed; z-index: 45; bottom: 4rem; left: 50%; transform: translateX(-50%);
+  width: min(36rem, calc(100% - 2rem));
+}
+.pv-forbidden [data-spa-offline-template] { display: none !important; }
+
+/* role: what an admin without edit-operations does not get */
+.pr-readonly [data-proto-write] { display: none !important; }
+[data-proto-readonly-notice] { display: none; }
+.pr-readonly [data-proto-readonly-notice] { display: flex; }
+
+/* ── overlays ────────────────────────────────────────────────────────────── */
+[data-proto-overlay] { display: none; }
+.proto-scrim {
+  position: fixed; inset: 0; z-index: 49; display: none;
+  border: 0; padding: 0; margin: 0; background: transparent; cursor: default;
+}
+.po-any .proto-scrim { display: block; }
+/* the account menu sits above the backdrop with the sidebar it opens from, so a click runs its item */
+.po-acct [data-slot='sidebar'] { z-index: 50 !important; }
+/* the open drawer's own close button (board.ts); hidden everywhere else */
+[data-proto-drawer-close] { display: none !important; }
+.proto-scrim[data-dim] { background: color-mix(in oklab, black 10%, transparent); backdrop-filter: blur(4px); }
+
+.proto-popover {
+  position: absolute; z-index: 50; min-width: 12rem;
+  background: var(--popover); color: var(--popover-foreground);
+  border-radius: calc(var(--radius) * 1.0); padding: 0.25rem;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1);
+  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  font-size: 0.875rem;
+}
+.proto-menu-item {
+  display: flex; width: 100%; align-items: center; gap: 0.375rem;
+  padding: 0.25rem 0.375rem; border-radius: calc(var(--radius) * 0.8);
+  border: 0; background: transparent; color: inherit; font: inherit; text-align: left;
+  text-decoration: none; cursor: default; min-height: 2rem;
+}
+.proto-menu-item:hover, .proto-menu-item:focus-visible { background: var(--accent); color: var(--accent-foreground); outline: none; }
+.proto-menu-item[data-variant='destructive'] { color: var(--destructive); }
+.proto-menu-item[data-variant='destructive']:hover { background: color-mix(in oklab, var(--destructive) 10%, transparent); }
+.proto-menu-item svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.proto-menu-sep { height: 1px; margin: 0.25rem -0.25rem; background: var(--border); }
+.proto-menu-label { padding: 0.25rem 0.375rem; font-size: 0.75rem; color: var(--muted-foreground); }
+
+.proto-modal {
+  position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+  padding: 1rem; pointer-events: none; background: color-mix(in oklab, black 10%, transparent);
+}
+.proto-modal > * { pointer-events: auto; }
+.proto-dialog {
+  width: 100%; max-width: 24rem; display: grid; gap: 1rem;
+  background: var(--background); color: var(--foreground);
+  border-radius: calc(var(--radius) * 1.4); padding: 1rem; font-size: 0.875rem;
+  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1);
+  max-height: calc(100% - 2rem); overflow: auto;
+}
+.proto-dialog-header { display: grid; gap: 0.5rem; }
+.proto-dialog-title { margin: 0; font-size: 1rem; line-height: 1.5; font-weight: 500; }
+.proto-dialog-description { margin: 0; color: var(--muted-foreground); }
+.proto-dialog-footer {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem;
+  margin: 0 -1rem -1rem; padding: 1rem; border-top: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
+  border-radius: 0 0 calc(var(--radius) * 1.4) calc(var(--radius) * 1.4);
+}
+
+.proto-sheet {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 50; width: 100%; max-width: 32rem;
+  display: flex; flex-direction: column; gap: 1rem;
+  background: var(--background); color: var(--foreground); font-size: 0.875rem;
+  border-left: 1px solid var(--border);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1);
+}
+.proto-sheet-header { position: relative; display: grid; gap: 0.375rem; padding: 1rem 1rem 0; }
+.proto-sheet-actions { position: absolute; top: 0.75rem; right: 0.75rem; display: flex; gap: 0.25rem; }
+.proto-btn[data-size='sm'] { height: 1.75rem; padding: 0 0.5rem; font-size: 0.8rem; }
+.proto-sheet-tabs { display: flex; gap: 1rem; margin-top: 0.5rem; border-bottom: 1px solid var(--border); }
+.proto-sheet-tabs button { border: 0; background: transparent; font: inherit; font-weight: 500; padding: 0.5rem 0; color: var(--muted-foreground); cursor: default; }
+.proto-sheet-tabs button[data-active='true'] { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--foreground); }
+.proto-sheet-body { flex: 1; overflow: auto; padding: 0 1rem; display: grid; gap: 0.75rem; align-content: start; }
+.proto-sheet-footer { display: flex; gap: 0.5rem; justify-content: space-between; padding: 1rem; border-top: 1px solid var(--border); }
+.proto-field { display: grid; gap: 0.25rem; }
+.proto-field dt { color: var(--muted-foreground); font-size: 0.75rem; }
+.proto-field dd { margin: 0; }
+
+/* buttons drawn by the prototype: shadcn button, sm and default sizes */
+.proto-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+  height: 2rem; padding: 0 0.625rem; border-radius: calc(var(--radius) * 1.0);
+  border: 1px solid transparent; font: inherit; font-size: 0.875rem; font-weight: 500;
+  white-space: nowrap; cursor: default; text-decoration: none;
+  background: var(--primary); color: var(--primary-foreground);
+}
+.proto-btn[data-variant='outline'] { background: var(--background); color: var(--foreground); border-color: var(--border); }
+.proto-btn[data-variant='outline']:hover { background: var(--muted); }
+.proto-btn[data-variant='ghost'] { background: transparent; color: var(--foreground); }
+.proto-btn[data-variant='ghost']:hover { background: var(--muted); }
+.proto-btn[data-variant='destructive'] { background: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); }
+.proto-btn[data-size='icon'] { width: 2rem; padding: 0; }
+.proto-btn[data-size='icon-sm'] { width: 1.75rem; height: 1.75rem; padding: 0; }
+.proto-btn:disabled { opacity: .5; pointer-events: none; }
+.proto-btn svg { width: 1rem; height: 1rem; }
+.proto-input {
+  height: 2rem; width: 100%; min-width: 0; border-radius: calc(var(--radius) * 1.0);
+  border: 1px solid var(--input); background: transparent; color: inherit;
+  padding: 0.25rem 0.625rem; font: inherit; font-size: 0.875rem; outline: none;
+}
+.proto-input:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+
+/* ── command menu (shadcn command in a dialog) ──────────────────────────── */
+.proto-modal-scrim { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: default; }
+.proto-modal > .proto-dialog { position: relative; }
+.proto-command { padding: 0; gap: 0; max-width: 32rem; overflow: hidden; }
+.proto-command-input { display: flex; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.75rem; border-bottom: 1px solid var(--border); }
+.proto-command-input svg { width: 1rem; height: 1rem; opacity: .5; flex-shrink: 0; }
+.proto-command-input input { flex: 1; height: 100%; border: 0; outline: none; background: transparent; color: inherit; font: inherit; font-size: 0.875rem; }
+.proto-command-list { max-height: 20rem; overflow: auto; padding: 0.25rem; }
+.proto-command-empty { padding: 1.5rem 0; text-align: center; font-size: 0.875rem; color: var(--muted-foreground); }
+
+/* ── data grid ───────────────────────────────────────────────────────────── */
+[data-proto-redrawn], [data-proto-grid] { min-width: 0; max-width: 100%; }
+.proto-grid-wrap { position: relative; width: 100%; max-width: 100%; overflow-x: auto; }
+.proto-grid { display: table; width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.proto-thead { display: table-header-group; }
+.proto-tbody { display: table-row-group; }
+.proto-tr { display: table-row; }
+.proto-th, .proto-td { display: table-cell; vertical-align: middle; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.proto-th { height: 2.5rem; padding: 0 0.5rem; text-align: left; font-weight: 500; color: var(--foreground); }
+.proto-td { padding: 0.5rem; }
+.proto-tbody .proto-tr:hover .proto-td { background: color-mix(in oklab, var(--muted) 50%, transparent); }
+.proto-tbody .proto-tr:last-child .proto-td { border-bottom: 0; }
+.proto-td[data-align='right'], .proto-th[data-align='right'] { text-align: right; }
+.proto-sort { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: -0.5rem; height: 2rem; padding: 0 0.5rem; border: 0; border-radius: calc(var(--radius) * 0.8); background: transparent; color: inherit; font: inherit; font-weight: 500; cursor: default; }
+.proto-sort:hover { background: var(--muted); }
+.proto-sort svg { width: 0.875rem; height: 0.875rem; opacity: .5; }
+.proto-sort[data-sort='asc'] svg[data-dir='desc'], .proto-sort[data-sort='desc'] svg[data-dir='asc'], .proto-sort[data-sort='none'] svg[data-dir='asc'], .proto-sort[data-sort='none'] svg[data-dir='desc'] { display: none; }
+.proto-sort:not([data-sort='none']) svg[data-dir='both'] { display: none; }
+.proto-sort:not([data-sort='none']) svg { opacity: 1; }
+.proto-cell-link { color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in oklab, var(--foreground) 30%, transparent); background: transparent; border: 0; padding: 0; cursor: default; }
+.proto-island-message { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; min-height: 6rem; padding: 1rem; text-align: center; font-size: 0.875rem; color: var(--muted-foreground); }
+.proto-grid-error { color: var(--destructive); }
+.proto-grid-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted-foreground); }
+.proto-badge { display: inline-flex; align-items: center; gap: 0.375rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.8); padding: 0.125rem 0.375rem; font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
+.proto-badge::before { content: ''; width: 0.375rem; height: 0.375rem; border-radius: 999px; background: color-mix(in oklab, var(--muted-foreground) 50%, transparent); }
+.proto-badge[data-tone='neutral']::before { display: none; }
+.proto-badge[data-tone='success']::before { background: oklch(0.723 0.219 149.579); }
+.proto-badge[data-tone='destructive']::before { background: var(--destructive); }
+.proto-badge[data-tone='warning']::before { background: oklch(0.769 0.188 70.08); }
+.proto-row-menu { position: relative; display: inline-block; }
+.proto-row-menu .proto-popover { right: 0; top: 100%; margin-top: 0.25rem; }
+/* a column the reader hid from the View menu, and the menu's check marks */
+[data-proto-col='hidden'] { display: none !important; }
+.proto-check { display: inline-flex; width: 1rem; height: 1rem; flex-shrink: 0; }
+.proto-check[data-checked='false'] svg { visibility: hidden; }
+[data-slot='data-table-toolbar-view-options'] .proto-popover, [data-slot='data-table-toolbar'] .proto-popover { min-width: 12rem; }
+
+.proto-kpi-value { font-size: 1.5rem; line-height: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--card-foreground, var(--foreground)); }
+.proto-kpi-skeleton { display: block; height: 2rem; width: 5rem; }
+
+/* ── lists, charts, galleries the prototype draws for an island ─────────── */
+.proto-list { list-style: none; margin: 0; padding: 0; display: grid; font-size: 0.875rem; }
+.proto-list li { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.625rem 0; border-bottom: 1px solid var(--border); }
+.proto-list li:last-child { border-bottom: 0; }
+.proto-list-title { font-weight: 500; }
+.proto-list-sub { color: var(--muted-foreground); font-size: 0.8125rem; }
+.proto-chart { display: block; width: 100%; height: 12rem; }
+.proto-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; }
+.proto-gallery-card { display: grid; gap: 0.5rem; padding: 0.5rem; border-radius: calc(var(--radius) * 1.4); outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); font-size: 0.875rem; font-weight: 500; }
+.proto-gallery-card p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proto-gallery-thumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; border-radius: calc(var(--radius) * 1.0); background: var(--muted); color: var(--muted-foreground); }
+.proto-skeleton-stack { display: grid; gap: 0.75rem; padding: 0.75rem 0; }
+
+/* ── the sidebar's listed children, and the phone drawer ────────────────── */
+[data-proto-sub][data-state='closed'] { display: none !important; }
+.proto-nav-sub { grid-column: span 2; list-style: none; margin: 0 0.875rem; padding: 0.125rem 0.625rem; display: flex; flex-direction: column; gap: 0.25rem; border-left: 1px solid var(--sidebar-border, var(--border)); }
+.proto-nav-sub-link { display: flex; align-items: center; height: 1.75rem; padding: 0 0.5rem; border-radius: calc(var(--radius) * 0.8); font-size: 0.875rem; color: var(--sidebar-foreground, var(--foreground)); text-decoration: none; }
+.proto-nav-sub-link:hover, .proto-nav-sub-link[data-active='true'] { background: var(--sidebar-accent, var(--muted)); color: var(--sidebar-accent-foreground, var(--foreground)); }
+[data-slot='sidebar-menu-sub'] .proto-nav-sub-link { margin: 0 -0.5rem; }
+.proto-nav-sub-empty { padding: 0 0.5rem; font-size: 0.75rem; line-height: 1.75rem; color: var(--muted-foreground); }
+@media (max-width: 767.98px) {
+  .po-nav [data-slot='sidebar'] {
+    position: fixed !important; inset: 0 auto 0 0 !important; z-index: 50; height: 100% !important; width: 18rem !important;
+    max-width: 85vw; overflow-y: auto; box-shadow: 0 10px 15px -3px rgb(0 0 0 / .2);
+  }
+  .po-nav [data-slot='sidebar'] * { --tw-max-md-hidden: initial; }
+  .po-nav [data-slot='sidebar'] > :not([data-sidebar-drawer-trigger]) { display: flex !important; }
+  .po-nav [data-slot='sidebar'] > [data-proto-drawer-close] { display: inline-flex !important; position: absolute; top: 0.5rem; right: 0.5rem; z-index: 2; }
+  /* the header's toggle stays beneath the backdrop, and leaves the app mark in view */
+  .po-nav [data-sidebar-drawer-trigger] { visibility: hidden !important; }
+}
+
+/* ── empty, error, loading (shadcn empty, alert, skeleton) ──────────────── */
+.proto-empty {
+  display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1rem; border-radius: calc(var(--radius) * 1.4); border: 1px dashed var(--border);
+  padding: 3rem 1.5rem; text-align: center; text-wrap: balance; margin: 1.5rem;
+}
+.proto-empty-media { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: calc(var(--radius) * 1.0); background: var(--muted); color: var(--foreground); }
+.proto-empty-media svg { width: 1rem; height: 1rem; }
+.proto-empty-header { display: flex; max-width: 24rem; flex-direction: column; align-items: center; gap: 0.5rem; }
+.proto-empty-title { margin: 0; font-size: 0.875rem; font-weight: 500; letter-spacing: -0.01em; }
+.proto-empty-description { margin: 0; font-size: 0.875rem; line-height: 1.6; color: var(--muted-foreground); }
+.proto-empty-content { display: flex; flex-direction: column; align-items: center; gap: 0.625rem; font-size: 0.875rem; color: var(--muted-foreground); }
+.proto-alert {
+  display: grid; grid-template-columns: 1rem 1fr; gap: 0.125rem 0.625rem; align-items: start;
+  margin: 1.5rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.0);
+  background: var(--card); color: var(--destructive); padding: 0.5rem 0.625rem; font-size: 0.875rem;
+}
+.proto-alert svg { width: 1rem; height: 1rem; margin-top: 0.125rem; }
+.proto-alert-title { font-weight: 500; }
+.proto-alert-description { grid-column: 2; color: color-mix(in oklab, var(--destructive) 90%, transparent); }
+.proto-alert-action { grid-column: 2; margin-top: 0.5rem; }
+.proto-readonly {
+  align-items: center; gap: 0.5rem; margin: 0 1rem; padding: 0.5rem 0.625rem; font-size: 0.875rem;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.0); background: var(--muted); color: var(--foreground);
+}
+.proto-readonly svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.proto-skeleton-page { display: grid; gap: 1.5rem; padding: 1.5rem; }
+.proto-skeleton { border-radius: calc(var(--radius) * 0.8); background: var(--muted); animation: pulse 2s cubic-bezier(.4,0,.6,1) infinite; }
+.proto-skeleton-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+
+/* ── toast (sonner) ──────────────────────────────────────────────────────── */
+.proto-toast {
+  position: fixed; right: 1rem; bottom: 4.5rem; z-index: 60; display: none; align-items: center; gap: 0.5rem;
+  width: 22rem; max-width: calc(100% - 2rem); padding: 1rem; font-size: 0.875rem;
+  background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.0); box-shadow: 0 4px 12px rgb(0 0 0 / .1);
+}
+.pt-on .proto-toast { display: flex; }
+.proto-toast svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+
+/* ── the prototype bar (no text nodes: labels come from data-label) ─────── */
+.proto-bar {
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 70; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem;
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem;
+}
+.proto-bar-panel {
+  display: none; flex-direction: column; gap: 0.5rem; padding: 0.625rem; width: 20rem; max-width: calc(100vw - 2rem);
+  background: var(--popover); color: var(--popover-foreground); border-radius: calc(var(--radius) * 1.4);
+  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); box-shadow: 0 10px 15px -3px rgb(0 0 0 / .15);
+}
+.pb-open .proto-bar-panel { display: flex; }
+.proto-bar-group { display: grid; gap: 0.25rem; }
+.proto-bar-group::before { content: attr(data-label); color: var(--muted-foreground); font-weight: 500; }
+.proto-seg { display: flex; flex-wrap: wrap; gap: 0.125rem; padding: 0.125rem; border-radius: calc(var(--radius) * 1.0); background: var(--muted); }
+.proto-seg input {
+  flex: 1 1 auto; height: 1.625rem; padding: 0 0.5rem; border: 0; border-radius: calc(var(--radius) * 0.8);
+  background: transparent; color: var(--muted-foreground); font: inherit; font-weight: 500; cursor: default;
+}
+.proto-seg input[aria-pressed='true'] { background: var(--background); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.proto-seg input:disabled { opacity: .4; }
+.proto-bar-toggle {
+  height: 2rem; padding: 0 0.75rem; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--background); color: var(--foreground); font: inherit; font-weight: 500; cursor: default;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .12);
+}
+
+/* ── state carried by holes on the element itself ───────────────────────── */
+[data-proto-overlay][data-open='true'] { display: block; }
+.proto-modal[data-open='true'] { display: flex; }
+[data-proto-dialog][data-open='true'] { display: block !important; }
+[data-proto-dialog] > [role='dialog'] { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 50; }
+[data-proto-panel][data-active='false'] { display: none !important; }
+[data-proto-tab] { cursor: default; background: transparent; border: 0; font: inherit; }
+[data-proto-tab][data-active='true'] { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--foreground); }
+[data-proto-tab][data-active='false'] { color: var(--muted-foreground); }
+[data-proto-tab][data-active='false']:hover { color: var(--foreground); }
+/* who the prototype is signed in as (samples.ts IDENTITY) */
+[data-session-template]:empty::before { content: attr(data-session-template); }
+[data-session-template='[name]']:empty::before { content: 'Camille Martin'; }
+[data-session-template='[email]']:empty::before { content: 'camille.martin@acme.example'; }
+[data-session-template='[roleLabel]']:empty::before { content: 'Admin'; }
+.pr-readonly [data-session-template='[roleLabel]']:empty::before { content: 'Admin (read-only)'; }
+[data-session-avatar]:empty::after { content: 'CM'; display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 500; background: var(--muted); color: var(--foreground); border-radius: inherit; }
+[data-proto-pending], [data-proto-field-error] { display: none; }
+.pv-loading [data-proto-submit] { display: none !important; }
+.pv-loading [data-proto-pending] { display: inline-flex !important; }
+.pv-error [data-proto-field-error] { display: block !important; color: var(--destructive); font-size: 0.875rem; }
+[data-proto-dialog][data-open='true']::before { content: ''; position: fixed; inset: 0; z-index: 49; background: color-mix(in oklab, black 10%, transparent); }
+@media (max-width: 767.98px) {
+  .po-nav .proto-scrim { background: color-mix(in oklab, black 10%, transparent); backdrop-filter: blur(4px); }
+}

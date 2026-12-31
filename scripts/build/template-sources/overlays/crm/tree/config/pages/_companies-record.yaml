@@ -1,0 +1,20 @@
+# A company to add or to change. Only the name is asked for.
+type: sheet
+id: companies-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: companies }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: phone, type: phone-number }
+  - { name: email, type: email }
+  - { name: website, type: single-line-text }
+  - { name: industry, type: single-line-text }
+  - { name: status, type: single-select }
+  - { name: owner, type: user }
+  - { name: city, type: single-line-text }
+  - { name: address, type: long-text }
+  - { name: country, type: single-line-text }
+  - { name: size, type: single-line-text }
+  - { name: part_of, type: relationship }
+  - { name: notes, type: long-text }

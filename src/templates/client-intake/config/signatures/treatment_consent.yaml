@@ -1,0 +1,52 @@
+# The patient's consent to treatment, signed after the intake is approved.
+#
+# A `signature/send` step starts one request per intake (see
+# config/automations/send-consent-for-signature.yaml). The patient gets a link
+# of their own by email, opens the consent-signing page, reads the PDF and
+# signs. What this produces is a simple electronic signature with an evidence
+# file: every step is recorded, and `sovrium signature verify` checks the
+# exported evidence.
+name: treatment_consent
+table: patient_intake_responses
+document:
+  field: consent_form
+# Resolved when the request is sent and stored with it: the sentence the
+# patient reads is the sentence they sign.
+statement: I, $record.full_name, consent to assessment and treatment at Brightwell Clinic.
+order: sequential
+expires: 14d
+reminders:
+  every: 2d
+  max: 3
+# To also ask the patient for a six-digit code mailed to them before they
+# sign, set SIGNATURE_OTP_SECRET and add:
+#
+#   verify:
+#     email: true
+#
+# With `verify` on, the app refuses to start until that secret is set, which
+# is why the flow leaves it off: the template then runs with no environment.
+surface:
+  page: consent-signing
+  # The only field of the intake the signing page may read. The answers about
+  # the patient's health never reach it.
+  fields:
+    - full_name
+signers:
+  - name: patient
+    email: $record.email
+    displayName: $record.full_name
+    field: consent_signature
+    placement:
+      page: last
+      at: { x: 72, y: 520 }
+output:
+  signedFile: signed_consent
+  proofFile: consent_proof
+  status: consent_status
+# Required, with no default: how long the evidence is kept and why. A consent
+# to treatment belongs to the medical record, which the law asks a clinic to
+# keep; set the length your own obligations call for.
+evidence:
+  keep: 10y
+  basis: legal-obligation

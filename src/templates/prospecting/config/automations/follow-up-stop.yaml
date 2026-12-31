@@ -1,0 +1,18 @@
+# “Stop”: nothing more is prepared for this person in this sequence.
+name: follow-up-stop
+label: Stop
+description: Stop the sequence for one person.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Stop
+  requiredRole: member
+actions:
+  - name: stop
+    type: record
+    operator: update
+    props:
+      table: follow_ups
+      id: '{{trigger.input.recordId}}'
+      data: { state: Stopped, why_stopped: By hand }

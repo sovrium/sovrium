@@ -1,0 +1,27 @@
+# Bun configuration — https://bun.sh/docs/runtime/bunfig
+
+[test]
+# Keep the upstream sources of `bun run vendor:fetch` (ADR-031) out of test discovery.
+# Those repositories ship thousands of their own *.test.ts files; without this,
+# `bun test` (and the `bun run quality` unit step) would run them where they are fetched.
+#
+# `**/*.spec.ts` keeps the Playwright suite out of the Bun runner. The naming
+# convention (CLAUDE.md § "Test File Naming Convention") already separates the two
+# runners — `bun test:unit` passes the explicit `.test.ts .test.tsx` filter — but a
+# BARE path filter has no such guard: `bun test scripts/` is a substring match on
+# the path, so it swept up `specs/pages/interactivity/scripts/*.spec.ts` and each
+# one threw `Playwright Test did not expect test.use() to be called here`. That is
+# not a defect in those specs: a Playwright spec can never run under `bun test`, so
+# the right place to say so is discovery. Excluding the whole of `specs/` instead
+# would have been wrong — `specs/host-suspend-detector.test.ts` is a real Bun unit
+# test and lives there.
+pathIgnorePatterns = ["**/vendor/**", "**/*.spec.ts"]
+
+# Unit-test preload: pin a fixed encryption key and a throwaway data dir for the
+# unit suite. A missing key is no longer fatal — it is GENERATED and persisted —
+# so without this preload the first test to reach the crypto module would write
+# a real secret into ./.sovrium/ inside the checkout, since `bun test` runs with
+# the repository as its working directory. See the preload's own docstring for
+# why both variables are needed rather than either alone. Only `bun test` loads
+# this; Playwright E2E injects its own key via the server fixture.
+preload = ["./scripts/test/unit-test-preload.ts"]

@@ -1,0 +1,49 @@
+# A newsletter sign-up whose fields carry validation rules: a required email,
+# a consent box that must be ticked, and a "company" that becomes required
+# only when the reader says they sign up for work. Its job in the capture is
+# to show each kind of inline error.
+id: 3
+name: signup
+title: $t:form.signup.title
+path: /signup
+access:
+  require: all
+submitTo:
+  storeSubmission: true
+display:
+  submitLabel: $t:form.signup.submit
+onSuccess:
+  type: message
+  message: You are on the list.
+fields:
+  - kind: standalone
+    name: email
+    inputType: email
+    label: Email
+    required: true
+  - kind: standalone
+    name: for_work
+    inputType: checkbox
+    label: I sign up for work
+  - kind: standalone
+    name: company
+    inputType: short-text
+    label: Company
+    requiredWhen:
+      field: for_work
+      operator: eq
+      value: true
+  - kind: standalone
+    name: frequency
+    inputType: radio
+    label: How often?
+    options:
+      - value: weekly
+        label: Weekly
+      - value: monthly
+        label: Monthly
+  - kind: standalone
+    name: consent
+    inputType: checkbox
+    label: I agree to receive emails
+    required: true

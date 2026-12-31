@@ -1,0 +1,31 @@
+# A sequence starts with a name. Its first three messages are written by
+# config/automations/first-steps.yaml, and the form opens them.
+id: 1
+name: new-sequence
+title: '$t:sequence.new'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: sequences
+display:
+  submitLabel: '$t:sequence.write'
+fields:
+  - {
+      kind: table-field,
+      column: name,
+      label: '$t:field.name',
+      required: true,
+      helpText: '$t:sequence.name-help',
+    }
+  - { kind: table-field, column: purpose, helpText: '$t:sequence.purpose-help' }
+  - { kind: table-field, column: sender_line, helpText: '$t:sequence.sender-help' }
+  - {
+      kind: table-field,
+      column: language,
+      helpText: '$t:sequence.language-help',
+      defaultValue: $query.language,
+    }
+onSuccess:
+  type: redirect
+  url: /sequences/$record.id

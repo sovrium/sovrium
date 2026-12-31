@@ -1,0 +1,6 @@
+# Page views, counted in your own database with no cookie and no outside
+# service: which wiki pages the team actually reads (the console's
+# Analytics page, or GET /api/analytics/pages as an admin).
+excludedPaths:
+  - /api/*
+  - /embeds/*

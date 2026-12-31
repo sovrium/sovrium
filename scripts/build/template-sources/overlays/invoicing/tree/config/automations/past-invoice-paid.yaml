@@ -1,0 +1,48 @@
+# The same file brought in again, later, may say that an invoice was paid since.
+# What was left to pay is then recorded as one payment, on the day the file says.
+# An invoice whose payment you noted here in the meantime gets no second one.
+name: past-invoice-paid
+label: Note that a past invoice was paid
+description: When a file brought in again says that a past invoice is paid, record what was left as one payment.
+enabled: true
+confidential: true
+concurrency: { limit: 1 }
+trigger:
+  type: record
+  table: past_invoices
+  events: [update]
+  watchFields: [paid_on]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.paid_on}}', operator: isNotEmpty }
+actions:
+  - name: invoice
+    type: record
+    operator: list
+    props:
+      table: invoices
+      filter:
+        logic: and
+        conditions:
+          - { field: number, operator: equals, value: '{{trigger.data.record.number}}' }
+          - { field: origin, operator: equals, value: imported }
+          - { field: still_due, operator: greaterThan, value: 0 }
+      limit: 1
+  - name: stillDue
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions: [{ field: '{{invoice.records}}', operator: isNotEmpty }]
+      onFalse: stop
+  - name: payment
+    type: record
+    operator: create
+    props:
+      table: payments
+      data:
+        invoice: '{{invoice.record.id}}'
+        paid_on: '{{trigger.data.record.paid_on}}'
+        amount: '{{invoice.record.still_due}}'
+        method: other
+        reference: '{{trigger.data.record.came_from}}'

@@ -1,0 +1,17 @@
+# A network, by the name you give it. No password is asked for: the app opens
+# your page there, and you sign in to it yourself.
+id: 3
+name: new-network
+title: '$t:networks.new'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: networks
+display:
+  submitLabel: '$t:action.add-network'
+fields:
+  - { kind: table-field, column: name, label: '$t:field.name', required: true }
+  - { kind: table-field, column: address, label: '$t:field.network-address', width: half }
+  - { kind: table-field, column: longest_text, label: '$t:field.longest-text', width: half }
+onSuccess: { type: toast, message: '$t:toast.network-added' }

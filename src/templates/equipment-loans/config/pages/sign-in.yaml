@@ -1,0 +1,62 @@
+# The way in, for the crew and for the productions that hire kit. A crew
+# member's account is made by an admin; a production opens its own from
+# /sign-up and becomes a client (config/auth.yaml). A single sign-on button
+# appears here once its certificate is set.
+name: sign-in
+path: /sign-in
+meta:
+  title: Sign in · Fieldnote Studios
+  description: Sign in to Fieldnote Studios.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: clapperboard
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Fieldnote Studios
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Sign in
+          - type: form
+            props:
+              id: sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              onSuccess:
+                navigate: /
+          # One button per single sign-on provider that is switched on (its
+          # certificate set); with none switched on, nothing is drawn here.
+          - type: form
+            props:
+              id: sso-sign-in
+            action:
+              type: auth
+              method: login
+              strategy: sso
+              onSuccess:
+                navigate: /
+          - type: link
+            props:
+              href: /sign-up
+              className: inline-flex min-h-6 items-center text-sm text-muted-foreground underline underline-offset-4
+            content: Hiring kit for a production? Open an account

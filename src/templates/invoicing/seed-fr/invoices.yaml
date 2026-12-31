@@ -1,0 +1,283 @@
+# Invoices in every state: one corrected, with the credit note that corrects it and
+# the right invoice, paid; two late, one of them for the client who always pays late;
+# one in dispute, one paid in part, one not due yet, and a draft that still misses an
+# address and a line.
+#
+# A seed starts no automation, so each final invoice carries here what "Make final"
+# would have written on it.
+records:
+  - key: i124
+    fields:
+      number: 'F-0125'
+      rank: 125
+      kind: 'invoice'
+      status: 'final'
+      client: '@companies.varenelle'
+      subject: 'Pots pour la salle de réunion'
+      issued_on: '{{today-75d}}'
+      due_on: '{{today-45d}}'
+      sent_on: '{{today-75d}}'
+      origin: 'here'
+      client_name: 'Studio Varenelle'
+      client_address: |-
+        6 cour des Imprimeurs
+        00000 Vertmont
+        France
+      client_numbers: '000 000 000 00000'
+      seller: |-
+        Fernoise
+        3 passage des Fougères
+        00000 Vertmont
+        France
+        000 000 000 00000
+        FR00000000000
+        bonjour@fernoise.example
+        +33 1 99 00 12 34
+      footer: |-
+        Pour payer : virement, sous 30 jours.
+        Tes coordonnées bancaires et les lignes demandées par ton cabinet comptable vont ici : écris-les dans Mon entreprise.
+      final_before_tax: 256
+      final_tax: 51.2
+      final_total: 307.2
+  - key: n1
+    fields:
+      number: 'A-0001'
+      rank: 1
+      kind: 'credit-note'
+      status: 'final'
+      client: '@companies.varenelle'
+      corrects: '@invoices.i124'
+      subject: 'Pots pour la salle de réunion'
+      issued_on: '{{today-72d}}'
+      due_on: '{{today-72d}}'
+      sent_on: '{{today-72d}}'
+      origin: 'here'
+      client_name: 'Studio Varenelle'
+      client_address: |-
+        6 cour des Imprimeurs
+        00000 Vertmont
+        France
+      client_numbers: '000 000 000 00000'
+      seller: |-
+        Fernoise
+        3 passage des Fougères
+        00000 Vertmont
+        France
+        000 000 000 00000
+        FR00000000000
+        bonjour@fernoise.example
+        +33 1 99 00 12 34
+      footer: |-
+        Pour payer : virement, sous 30 jours.
+        Tes coordonnées bancaires et les lignes demandées par ton cabinet comptable vont ici : écris-les dans Mon entreprise.
+      final_before_tax: 256
+      final_tax: 51.2
+      final_total: 307.2
+  - key: i125
+    fields:
+      number: 'F-0126'
+      rank: 126
+      kind: 'invoice'
+      status: 'final'
+      client: '@companies.varenelle'
+      subject: 'Pots pour la salle de réunion'
+      issued_on: '{{today-72d}}'
+      due_on: '{{today-42d}}'
+      sent_on: '{{today-72d}}'
+      origin: 'here'
+      client_name: 'Studio Varenelle'
+      client_address: |-
+        6 cour des Imprimeurs
+        00000 Vertmont
+        France
+      client_numbers: '000 000 000 00000'
+      seller: |-
+        Fernoise
+        3 passage des Fougères
+        00000 Vertmont
+        France
+        000 000 000 00000
+        FR00000000000
+        bonjour@fernoise.example
+        +33 1 99 00 12 34
+      footer: |-
+        Pour payer : virement, sous 30 jours.
+        Tes coordonnées bancaires et les lignes demandées par ton cabinet comptable vont ici : écris-les dans Mon entreprise.
+      final_before_tax: 192
+      final_tax: 38.4
+      final_total: 230.4
+  - key: i126
+    fields:
+      number: 'F-0127'
+      rank: 127
+      kind: 'invoice'
+      status: 'final'
+      client: '@companies.corvelle'
+      subject: 'Deux plantes sèches remplacées'
+      worked_on: '{{today-60d}}'
+      issued_on: '{{today-58d}}'
+      due_on: '{{today-28d}}'
+      sent_on: '{{today-58d}}'
+      origin: 'here'
+      client_name: 'Atelier Corvelle'
+      client_address: |-
+        8 allée des Tisserands
+        00000 Vertmont
+        France
+      client_numbers: '000 000 000 00000'
+      seller: |-
+        Fernoise
+        3 passage des Fougères
+        00000 Vertmont
+        France
+        000 000 000 00000
+        FR00000000000
+        bonjour@fernoise.example
+        +33 1 99 00 12 34
+      footer: |-
+        Pour payer : virement, sous 30 jours.
+        Tes coordonnées bancaires et les lignes demandées par ton cabinet comptable vont ici : écris-les dans Mon entreprise.
+      final_before_tax: 350
+      final_tax: 50
+      final_total: 400
+  - key: i127
+    fields:
+      number: 'F-0128'
+      rank: 128
+      kind: 'invoice'
+      status: 'final'
+      client: '@companies.brumaire'
+      subject: 'Entretien des plantes, cinq visites'
+      issued_on: '{{today-47d}}'
+      due_on: '{{today-17d}}'
+      sent_on: '{{today-47d}}'
+      origin: 'here'
+      client_name: 'Cabinet Brumaire'
+      client_address: |-
+        12 rue du Pressoir
+        00000 Vertmont
+        France
+      client_numbers: '000 000 000 00000 · FR00000000000'
+      seller: |-
+        Fernoise
+        3 passage des Fougères
+        00000 Vertmont
+        France
+        000 000 000 00000
+        FR00000000000
+        bonjour@fernoise.example
+        +33 1 99 00 12 34
+      footer: |-
+        Pour payer : virement, sous 30 jours.
+        Tes coordonnées bancaires et les lignes demandées par ton cabinet comptable vont ici : écris-les dans Mon entreprise.
+      final_before_tax: 650
+      final_tax: 130
+      final_total: 780
+  - key: i129
+    fields:
+      number: 'F-0129'
+      rank: 129
+      kind: 'invoice'
+      status: 'final'
+      client: '@companies.passemain'
+      subject: 'Entretien des plantes, fin de contrat'
+      issued_on: '{{today-36d}}'
+      due_on: '{{today-6d}}'
+      sent_on: '{{today-36d}}'
+      disputed: true
+      origin: 'here'
+      client_name: 'Librairie Passemain'
+      client_address: |-
+        25 rue de la Halle
+        00000 Montclair-sur-Orne
+        France
+      client_numbers: '000 000 000 00000'
+      seller: |-
+        Fernoise
+        3 passage des Fougères
+        00000 Vertmont
+        France
+        000 000 000 00000
+        FR00000000000
+        bonjour@fernoise.example
+        +33 1 99 00 12 34
+      footer: |-
+        Pour payer : virement, sous 30 jours.
+        Tes coordonnées bancaires et les lignes demandées par ton cabinet comptable vont ici : écris-les dans Mon entreprise.
+      final_before_tax: 300
+      final_tax: 60
+      final_total: 360
+  - key: i130
+    fields:
+      number: 'F-0130'
+      rank: 130
+      kind: 'invoice'
+      status: 'final'
+      client: '@companies.tournelac'
+      subject: 'Plantes pour la cantine'
+      worked_on: '{{today-26d}}'
+      issued_on: '{{today-24d}}'
+      due_on: '{{today+6d}}'
+      sent_on: '{{today-24d}}'
+      origin: 'here'
+      client_name: 'Coopérative Tournelac'
+      client_address: |-
+        1 chemin des Granges
+        00000 Tournelac
+        France
+      client_numbers: '000 000 000 00000'
+      seller: |-
+        Fernoise
+        3 passage des Fougères
+        00000 Vertmont
+        France
+        000 000 000 00000
+        FR00000000000
+        bonjour@fernoise.example
+        +33 1 99 00 12 34
+      footer: |-
+        Pour payer : virement, sous 30 jours.
+        Tes coordonnées bancaires et les lignes demandées par ton cabinet comptable vont ici : écris-les dans Mon entreprise.
+      final_before_tax: 1000
+      final_tax: 100
+      final_total: 1100
+  - key: i131
+    fields:
+      number: 'F-0131'
+      rank: 131
+      kind: 'invoice'
+      status: 'final'
+      client: '@companies.varenelle'
+      subject: 'Entretien des plantes, huit visites'
+      issued_on: '{{today-12d}}'
+      due_on: '{{today+18d}}'
+      sent_on: '{{today-12d}}'
+      origin: 'here'
+      client_name: 'Studio Varenelle'
+      client_address: |-
+        6 cour des Imprimeurs
+        00000 Vertmont
+        France
+      client_numbers: '000 000 000 00000'
+      seller: |-
+        Fernoise
+        3 passage des Fougères
+        00000 Vertmont
+        France
+        000 000 000 00000
+        FR00000000000
+        bonjour@fernoise.example
+        +33 1 99 00 12 34
+      footer: |-
+        Pour payer : virement, sous 30 jours.
+        Tes coordonnées bancaires et les lignes demandées par ton cabinet comptable vont ici : écris-les dans Mon entreprise.
+      final_before_tax: 1000
+      final_tax: 200
+      final_total: 1200
+  - key: draft-passerose
+    fields:
+      kind: 'invoice'
+      status: 'draft'
+      client: '@companies.passerose'
+      subject: 'Première visite'
+      origin: 'here'

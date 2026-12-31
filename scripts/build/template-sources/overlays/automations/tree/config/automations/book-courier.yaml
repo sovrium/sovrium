@@ -1,0 +1,118 @@
+# Book the courier for an order, from the Book a courier collection action on
+# an order that leaves by courier.
+#
+# The courier's API takes an OAuth 2.0 token: the courier connection, which
+# runs on an OAuth client of your own and holds one token for the whole team.
+# An admin connects it once, from the operator console's Connections page, or
+# sends the courier's account manager a one-use link to do it (see
+# "Connecting the courier" in the scaffold's notes).
+#
+# 1. Until the courier's client is set (COURIER_CLIENT_ID), nothing is asked:
+#    the order's Courier collection says so, and nothing goes to Failures.
+# 2. Before it asks, the run writes "Not answered" on the order, then a
+#    commit: from there on, a step that fails undoes what the run wrote after
+#    the commit (`onFailure: rollback`) and keeps what it wrote before.
+# 3. An order still New is marked Packed, since the courier collects what is
+#    ready. Then the courier is asked, last, because a booking is the one step
+#    nothing here can undo.
+# 4. The courier's answer replaces the line. If it does not answer, or was
+#    never connected, the run fails: the order goes back to New, and "Not
+#    answered" stays for whoever opens it.
+name: book-courier
+label: Book a courier collection
+description: Ask the courier to collect an order, and mark it Packed. Needs COURIER_API_URL, COURIER_CLIENT_ID, COURIER_CLIENT_SECRET, then the courier connected.
+enabled: true
+onFailure: rollback
+trigger:
+  type: manual
+  requiredRole: member
+  inputSchema:
+    recordId: { type: string }
+actions:
+  - name: readOrder
+    type: record
+    operator: read
+    props:
+      table: orders
+      id: '{{trigger.input.recordId}}'
+  - name: courierSetUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: not-set-up
+          condition:
+            conditions:
+              - field: $env.COURIER_CLIENT_ID
+                operator: isEmpty
+          actions:
+            - name: noteNotAsked
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{readOrder.record.id}}'
+                data:
+                  collection: 'Not asked: the courier is not set up yet. An admin sets COURIER_CLIENT_ID and COURIER_CLIENT_SECRET.'
+            - name: sayNotAsked
+              type: data
+              operator: set
+              props:
+                fields:
+                  message: 'Nothing booked: the courier is not set up yet. An admin sets COURIER_CLIENT_ID and COURIER_CLIENT_SECRET.'
+        - name: set-up
+          actions:
+            - name: noteAsking
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{readOrder.record.id}}'
+                data:
+                  collection: 'Not answered: the courier did not answer, or is not connected yet.'
+            - name: keepTheLine
+              type: flow
+              operator: commit
+              props: {}
+            - name: markPacked
+              type: record
+              operator: update
+              props:
+                table: orders
+                filter:
+                  logic: and
+                  conditions:
+                    - { field: id, operator: equals, value: '{{readOrder.record.id}}' }
+                    - { field: status, operator: equals, value: New }
+                data:
+                  status: Packed
+            - name: askCourier
+              type: connection
+              operator: call
+              props:
+                connection: courier
+                operation: book-collection
+                params:
+                  reference: '{{readOrder.record.order_ref}}'
+                  items: '{{default readOrder.record.items 1}}'
+            - name: keepAnswer
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{readOrder.record.id}}'
+                data:
+                  collection: 'Booked: {{default askCourier.data.date "on the courier''s next round"}}.'
+            - name: sayBooked
+              type: data
+              operator: set
+              props:
+                fields:
+                  message: 'Collection of {{readOrder.record.order_ref}} booked: {{default askCourier.data.date "on the courier''s next round"}}.'
+  - name: answer
+    type: data
+    operator: set
+    props:
+      fields:
+        message: '{{default sayBooked.result.message sayNotAsked.result.message}}'

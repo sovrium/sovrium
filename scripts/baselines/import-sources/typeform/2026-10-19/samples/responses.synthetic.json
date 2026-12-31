@@ -1,0 +1,509 @@
+{
+  "items": [
+    {
+      "answers": [
+        {
+          "field": {
+            "id": "hVONkQcnSNRj",
+            "ref": "my_custom_dropdown_reference",
+            "type": "dropdown"
+          },
+          "text": "Job opportunities",
+          "type": "text"
+        },
+        {
+          "boolean": false,
+          "field": {
+            "id": "RUqkXSeXBXSd",
+            "ref": "my_custom_yes_no_reference",
+            "type": "yes_no"
+          },
+          "type": "boolean"
+        },
+        {
+          "boolean": true,
+          "field": {
+            "id": "gFFf3xAkJKsr",
+            "ref": "my_custom_legal_reference",
+            "type": "legal"
+          },
+          "type": "boolean"
+        },
+        {
+          "field": {
+            "id": "JwWggjAKtOkA",
+            "ref": "my_custom_short_text_reference",
+            "type": "short_text"
+          },
+          "text": "Lian",
+          "type": "text"
+        },
+        {
+          "email": "lian@example.com",
+          "field": {
+            "id": "SMEUb7VJz92Q",
+            "ref": "my_custom_email_reference",
+            "type": "email"
+          },
+          "type": "email"
+        },
+        {
+          "field": {
+            "id": "pn48RmPazVdM",
+            "ref": "my_custom_number_reference",
+            "type": "number"
+          },
+          "number": 2,
+          "type": "number"
+        },
+        {
+          "field": {
+            "id": "Q7M2XAwY04dW",
+            "ref": "my_custom_number2_reference",
+            "type": "number"
+          },
+          "number": 4,
+          "type": "number"
+        },
+        {
+          "field": {
+            "id": "WOTdC00F8A3h",
+            "ref": "my_custom_rating_reference",
+            "type": "rating"
+          },
+          "number": 4,
+          "type": "number"
+        },
+        {
+          "field": {
+            "id": "DlXFaesGBpoF",
+            "ref": "my_custom_long_text_reference",
+            "type": "long_text"
+          },
+          "text": "Busy streets, short winters, and a tram that is never late.",
+          "type": "text"
+        },
+        {
+          "field": {
+            "id": "NRsxU591jIW9",
+            "ref": "my_custom_opinion_scale_reference",
+            "type": "opinion_scale"
+          },
+          "number": 7,
+          "type": "number"
+        },
+        {
+          "choices": {
+            "labels": [
+              "London",
+              "New York"
+            ]
+          },
+          "field": {
+            "id": "PNe8ZKBK8C2Q",
+            "ref": "my_custom_picture_choice_reference",
+            "type": "picture_choice"
+          },
+          "type": "choices"
+        },
+        {
+          "date": "2024-04-02T00:00:00Z",
+          "field": {
+            "id": "KoJxDM3c6x8h",
+            "ref": "my_custom_date_reference",
+            "type": "date"
+          },
+          "type": "date"
+        },
+        {
+          "choice": {
+            "label": "A friend's experience in Sydney"
+          },
+          "field": {
+            "id": "ceIXxpbP3t2q",
+            "ref": "my_custom_multiple_choice_reference",
+            "type": "multiple_choice"
+          },
+          "type": "choice"
+        },
+        {
+          "choices": {
+            "labels": [
+              "Tokyo",
+              "New York"
+            ]
+          },
+          "field": {
+            "id": "abISxvbD5t1p",
+            "ref": "my_custom_ranking_reference",
+            "type": "ranking"
+          },
+          "type": "choices"
+        },
+        {
+          "choice": {
+            "label": "Tokyo"
+          },
+          "field": {
+            "id": "k6TP9oLGgHjl",
+            "ref": "my_custom_multiple_choice2_reference",
+            "type": "multiple_choice"
+          },
+          "type": "choice"
+        }
+      ],
+      "calculated": {
+        "score": 2
+      },
+      "hidden": {},
+      "landed_at": "2026-10-12T08:01:10Z",
+      "landing_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "metadata": {
+        "browser": "default",
+        "network_id": "synthetic_network",
+        "platform": "other",
+        "referer": "https://harbour.typeform.com/to/lT9Z2j",
+        "user_agent": "Mozilla/5.0 (synthetic; desktop)"
+      },
+      "response_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "variables": [
+        {
+          "key": "score",
+          "number": 2,
+          "type": "number"
+        },
+        {
+          "key": "name",
+          "text": "harbour",
+          "type": "text"
+        }
+      ],
+      "submitted_at": "2026-10-12T08:06:40Z",
+      "token": "testaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "answers": [
+        {
+          "choice": {
+            "label": "New York"
+          },
+          "field": {
+            "id": "k6TP9oLGgHjl",
+            "ref": "my_custom_multiple_choice2_reference",
+            "type": "multiple_choice"
+          },
+          "type": "choice"
+        },
+        {
+          "field": {
+            "id": "X4BgU2f1K6tG",
+            "ref": "my_custom_file_upload_reference",
+            "type": "file_upload"
+          },
+          "file_url": "https://api.typeform.com/forms/lT9Z2j/responses/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/fields/X4BgU2f1K6tG/files/0f1e2d3c4b5a-street-corner.jpg",
+          "type": "file_url"
+        },
+        {
+          "choice": {
+            "label": "Other"
+          },
+          "field": {
+            "id": "ceIXxpbP3t2q",
+            "ref": "my_custom_multiple_choice_reference",
+            "type": "multiple_choice"
+          },
+          "type": "choice"
+        },
+        {
+          "field": {
+            "id": "hVONkQcnSNRj",
+            "ref": "my_custom_dropdown_reference",
+            "type": "dropdown"
+          },
+          "text": "Cost of living",
+          "type": "text"
+        },
+        {
+          "field": {
+            "id": "JwWggjAKtOkA",
+            "ref": "my_custom_short_text_reference",
+            "type": "short_text"
+          },
+          "text": "Sarah",
+          "type": "text"
+        },
+        {
+          "boolean": true,
+          "field": {
+            "id": "RUqkXSeXBXSd",
+            "ref": "my_custom_yes_no_reference",
+            "type": "yes_no"
+          },
+          "type": "boolean"
+        },
+        {
+          "field": {
+            "id": "Fep7sEoBsnvC",
+            "ref": "my_custom_long_text_reference",
+            "type": "long_text"
+          },
+          "text": "A magazine article made me curious.",
+          "type": "text"
+        },
+        {
+          "boolean": true,
+          "field": {
+            "id": "gFFf3xAkJKsr",
+            "ref": "my_custom_legal_reference",
+            "type": "legal"
+          },
+          "type": "boolean"
+        },
+        {
+          "field": {
+            "id": "BFcpoPU5yJPM",
+            "ref": "my_custom_short_text_reference",
+            "type": "short_text"
+          },
+          "text": "Portsmouth",
+          "type": "text"
+        },
+        {
+          "email": "sarah@example.com",
+          "field": {
+            "id": "SMEUb7VJz92Q",
+            "ref": "my_custom_email_reference",
+            "type": "email"
+          },
+          "type": "email"
+        },
+        {
+          "field": {
+            "id": "pn48RmPazVdM",
+            "ref": "my_custom_number_reference",
+            "type": "number"
+          },
+          "number": 6,
+          "type": "number"
+        },
+        {
+          "field": {
+            "id": "WOTdC00F8A3h",
+            "ref": "my_custom_rating_reference",
+            "type": "rating"
+          },
+          "number": 3,
+          "type": "number"
+        },
+        {
+          "field": {
+            "id": "Q7M2XAwY04dW",
+            "ref": "my_custom_number2_reference",
+            "type": "number"
+          },
+          "number": 1,
+          "type": "number"
+        },
+        {
+          "field": {
+            "id": "DlXFaesGBpoF",
+            "ref": "my_custom_long_text_reference",
+            "type": "long_text"
+          },
+          "text": "The edge of a rural area: two farms, one shop, no traffic.",
+          "type": "text"
+        },
+        {
+          "field": {
+            "id": "NRsxU591jIW9",
+            "ref": "my_custom_opinion_scale_reference",
+            "type": "opinion_scale"
+          },
+          "number": 5,
+          "type": "number"
+        },
+        {
+          "date": "2020-09-14T00:00:00Z",
+          "field": {
+            "id": "KoJxDM3c6x8h",
+            "ref": "my_custom_date_reference",
+            "type": "date"
+          },
+          "type": "date"
+        },
+        {
+          "choices": {
+            "labels": [
+              "London"
+            ]
+          },
+          "field": {
+            "id": "PNe8ZKBK8C2Q",
+            "ref": "my_custom_picture_choice_reference",
+            "type": "picture_choice"
+          },
+          "type": "choices"
+        }
+      ],
+      "calculated": {
+        "score": 4
+      },
+      "hidden": {},
+      "landed_at": "2026-10-11T17:20:00Z",
+      "landing_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "metadata": {
+        "browser": "default",
+        "network_id": "synthetic_network",
+        "platform": "other",
+        "referer": "https://harbour.typeform.com/to/lT9Z2j",
+        "user_agent": "Mozilla/5.0 (synthetic; laptop)"
+      },
+      "submitted_at": "2026-10-11T17:29:30Z",
+      "token": "testbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "answers": [
+        {
+          "boolean": false,
+          "field": {
+            "id": "RUqkXSeXBXSd",
+            "ref": "my_custom_yes_no_reference",
+            "type": "yes_no"
+          },
+          "type": "boolean"
+        },
+        {
+          "boolean": true,
+          "field": {
+            "id": "gFFf3xAkJKsr",
+            "ref": "my_custom_legal_reference",
+            "type": "legal"
+          },
+          "type": "boolean"
+        },
+        {
+          "field": {
+            "id": "JwWggjAKtOkA",
+            "ref": "my_custom_short_text_reference",
+            "type": "short_text"
+          },
+          "text": "Paolo",
+          "type": "text"
+        },
+        {
+          "field": {
+            "id": "pn48RmPazVdM",
+            "ref": "my_custom_number_reference",
+            "type": "number"
+          },
+          "number": 11,
+          "type": "number"
+        },
+        {
+          "field": {
+            "id": "Q7M2XAwY04dW",
+            "ref": "my_custom_number2_reference",
+            "type": "number"
+          },
+          "number": 2,
+          "type": "number"
+        },
+        {
+          "choices": {
+            "labels": [
+              "New York"
+            ]
+          },
+          "field": {
+            "id": "PNe8ZKBK8C2Q",
+            "ref": "my_custom_picture_choice_reference",
+            "type": "picture_choice"
+          },
+          "type": "choices"
+        },
+        {
+          "field": {
+            "id": "WOTdC00F8A3h",
+            "ref": "my_custom_rating_reference",
+            "type": "rating"
+          },
+          "number": 5,
+          "type": "number"
+        },
+        {
+          "field": {
+            "id": "DlXFaesGBpoF",
+            "ref": "my_custom_long_text_reference",
+            "type": "long_text"
+          },
+          "text": "Everything I need is a ten-minute walk away.",
+          "type": "text"
+        },
+        {
+          "field": {
+            "id": "NRsxU591jIW9",
+            "ref": "my_custom_opinion_scale_reference",
+            "type": "opinion_scale"
+          },
+          "number": 9,
+          "type": "number"
+        },
+        {
+          "date": "2015-01-20T00:00:00Z",
+          "field": {
+            "id": "KoJxDM3c6x8h",
+            "ref": "my_custom_date_reference",
+            "type": "date"
+          },
+          "type": "date"
+        },
+        {
+          "choice": {
+            "label": "Barcelona"
+          },
+          "field": {
+            "id": "k6TP9oLGgHjl",
+            "ref": "my_custom_multiple_choice2_reference",
+            "type": "multiple_choice"
+          },
+          "type": "choice"
+        }
+      ],
+      "calculated": {
+        "score": 10
+      },
+      "hidden": {},
+      "landed_at": "2026-10-10T06:45:00Z",
+      "landing_id": "cccccccccccccccccccccccccccccccc",
+      "metadata": {
+        "browser": "default",
+        "network_id": "synthetic_network",
+        "platform": "other",
+        "referer": "https://harbour.typeform.com/to/lT9Z2j",
+        "user_agent": "Mozilla/5.0 (synthetic; phone)"
+      },
+      "submitted_at": "2026-10-10T06:49:15Z",
+      "token": "testcccccccccccccccccccccccccccccccc"
+    },
+    {
+      "answers": [],
+      "calculated": {
+        "score": 0
+      },
+      "hidden": {},
+      "landed_at": "2026-10-13T21:00:00Z",
+      "landing_id": "dddddddddddddddddddddddddddddddd",
+      "metadata": {
+        "browser": "default",
+        "network_id": "synthetic_network",
+        "platform": "other",
+        "referer": "https://harbour.typeform.com/to/lT9Z2j",
+        "user_agent": "Mozilla/5.0 (synthetic; tablet)"
+      },
+      "submitted_at": "0001-01-01T00:00:00Z",
+      "token": "testdddddddddddddddddddddddddddddddd"
+    }
+  ],
+  "page_count": 1,
+  "total_items": 4
+}

@@ -1,0 +1,164 @@
+{
+  "provider": "Style Dictionary",
+  "version": "5.7.0, repository style-dictionary/style-dictionary at 745264a62d01037581c6654fb4ac66bb3d245f07",
+  "retrieved": "2026-10-18",
+  "pins": "Style Dictionary's source token tree in both forms it reads — legacy value/type/comment and DTCG $value/$type/$description, never mixed in one instance (detection: any $value or $type key anywhere) — and its config.json shape (source globs, platforms, transformGroup, files with destination and format), and the css/variables format options that scope a second file to another selector (options.selector, options.outputReferences).",
+  "sources": [
+    {
+      "url": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/docs/src/content/docs/info/tokens.md",
+      "what": "Docs page 'Design Tokens' (published at https://styledictionary.com/info/tokens/): both forms, with one example each."
+    },
+    {
+      "url": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/lib/utils/detectDtcgSyntax.js",
+      "what": "How the DTCG form is detected."
+    },
+    {
+      "url": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/examples/basic/",
+      "what": "The basic example: config.json and a DTCG token tree."
+    },
+    {
+      "url": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/docs/src/content/docs/reference/Hooks/Formats/predefined.md",
+      "what": "Docs page 'Built-in formats' (published at https://styledictionary.com/reference/hooks/formats/predefined/): the css/variables options table, options.selector included."
+    },
+    {
+      "url": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/lib/common/formats.js",
+      "what": "The css/variables implementation (lines 190-240): options.selector, a string or an array, defaulting to :root."
+    },
+    {
+      "url": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/__tests__/formats/cssVariables.test.js",
+      "what": "The upstream tests that pass options.selector, as a string and as an array."
+    },
+    {
+      "url": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/__tests__/formats/__snapshots__/cssVariables.test.snap.js",
+      "what": "The CSS those tests produce."
+    }
+  ],
+  "files": [
+    {
+      "path": "export-sample-dtcg-docs/dtcg-tokens.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/docs/src/content/docs/info/tokens.md (block titled dtcg-tokens.json)",
+      "what": "The same tokens in DTCG form, with a group-level $type.",
+      "bytes": 257,
+      "sha256": "94d8331ae735a332a9e42a758ce567c57c62bb43ef41ace917f6ec4596dfc00b",
+      "licence": "Apache-2.0",
+      "licenceNotice": "reference/LICENSE-style-dictionary.txt"
+    },
+    {
+      "path": "export-sample-dtcg/tokens/colors.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/examples/basic/tokens/colors.json",
+      "what": "A folder-of-files DTCG source.",
+      "bytes": 629,
+      "sha256": "98687561d7f49dc6d1e5f30ca621dcb7e0c5c153f1b33680b5aba701a43e0486",
+      "licence": "Apache-2.0",
+      "licenceNotice": "reference/LICENSE-style-dictionary.txt"
+    },
+    {
+      "path": "export-sample-dtcg/tokens/dimensions.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/examples/basic/tokens/dimensions.json",
+      "what": "Dimensions as '4px' strings, which Style Dictionary accepts in DTCG form although DTCG 2025.10 uses {value, unit} objects.",
+      "bytes": 755,
+      "sha256": "cc8545b12fbe6886d3d0f8d5408cae07a15a214b83e867387c929839cc69bc1a",
+      "licence": "Apache-2.0",
+      "licenceNotice": "reference/LICENSE-style-dictionary.txt"
+    },
+    {
+      "path": "export-sample-legacy/tokens.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/docs/src/content/docs/info/tokens.md (block titled tokens.json)",
+      "what": "The legacy value/type form.",
+      "bytes": 299,
+      "sha256": "f772300d7be6a1098495dc3f9125c30266b726949491acb8098dc889ad98a30c",
+      "licence": "Apache-2.0",
+      "licenceNotice": "reference/LICENSE-style-dictionary.txt"
+    },
+    {
+      "path": "import-contract/config.upstream.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/examples/basic/config.json",
+      "what": "The config.json shape.",
+      "bytes": 4178,
+      "sha256": "e453fdb3f42979bdd2761ce39c9cff020954276f46837c11e8096f6ca921a329",
+      "licence": "Apache-2.0",
+      "licenceNotice": "reference/LICENSE-style-dictionary.txt"
+    },
+    {
+      "path": "import-contract/emit-sample.config.json",
+      "origin": "authored",
+      "source": "Sovrium, in the shape above",
+      "what": "What the bundle's adapters/style-dictionary/config.json is to look like: the bundle's own tokens as source, one CSS platform.",
+      "bytes": 286,
+      "sha256": "72c877650ea56cad8c61a8fee187801277877729020c53a900749e0811f4f964"
+    },
+    {
+      "path": "reference/formats-predefined.md",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/docs/src/content/docs/reference/Hooks/Formats/predefined.md",
+      "what": "The built-in formats page. Its '### css/variables' table documents options.selector ('Override the root CSS selector') and options.outputReferences (default false).",
+      "bytes": 52605,
+      "sha256": "d2f63db0a14dce7a0ecaa8d340acc82728a279b9faa94df49bdf828b0032651d",
+      "licence": "Apache-2.0",
+      "licenceNotice": "reference/LICENSE-style-dictionary.txt"
+    },
+    {
+      "path": "reference/cssVariables.test.js.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/__tests__/formats/cssVariables.test.js",
+      "what": "A css/variables file config with options: { selector: '.selector' }, and one with a selector array. Byte for byte; '.txt' appended so no linter or runner here treats it as code.",
+      "bytes": 1983,
+      "sha256": "0b3725bb991ebaf456a24daa085d8331f27adb45c16a5be689bfb2484dbadc6d",
+      "licence": "Apache-2.0",
+      "licenceNotice": "reference/LICENSE-style-dictionary.txt"
+    },
+    {
+      "path": "reference/cssVariables.test.snap.js.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/__tests__/formats/__snapshots__/cssVariables.test.snap.js",
+      "what": "The output: '.selector { --color-base-red-400: #EF5350; }' replaces ':root', and an array nests outermost-first. Byte for byte; '.txt' appended as above.",
+      "bytes": 788,
+      "sha256": "4c63bebbee4a2eb6b51f5b906e60067fa08400a6a2e1c1737c04a66458a74822",
+      "licence": "Apache-2.0",
+      "licenceNotice": "reference/LICENSE-style-dictionary.txt"
+    },
+    {
+      "path": "reference/LICENSE-style-dictionary.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/LICENSE",
+      "what": "The Apache 2.0 licence of the repository at the pinned commit, carried with the reference files; .txt suffix added. Verified 2026-12-18.",
+      "bytes": 9793,
+      "sha256": "46ae5f0dc2e06a18cde8b06bdb45abea0b6e28d169e6eff2069536780304cf6e",
+      "licence": "Apache-2.0"
+    },
+    {
+      "path": "reference/NOTICE-style-dictionary.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/style-dictionary/style-dictionary/blob/745264a62d01037581c6654fb4ac66bb3d245f07/NOTICE",
+      "what": "The NOTICE file Apache 2.0 section 4(d) requires to accompany copies; .txt suffix added. Verified 2026-12-18.",
+      "bytes": 58,
+      "sha256": "0107508caf0f6684323dd170ca7d28b8519611954612209125eaa44a476bee16",
+      "licence": "Apache-2.0"
+    },
+    {
+      "path": "import-contract/emit-sample.config.dark.json",
+      "origin": "authored",
+      "source": "Sovrium, in the shape of emit-sample.config.json plus the file-level options.selector the sources above document",
+      "what": "What the bundle's adapters/style-dictionary/config.dark.json is to look like: the dark tokens alone as source, written as variables.dark.css under a '.dark' selector instead of ':root'.",
+      "bytes": 359,
+      "sha256": "be9ae267d353e330c3c8cfe38b52ac55af351c3a60f1c810f062b5357f8831e4"
+    }
+  ],
+  "verified": [
+    "Both source forms, the no-mixing rule and the detection rule, from the pinned docs and source.",
+    "The config.json shape, from the pinned example.",
+    "options.selector on css/variables exists in 5.7.0: documented in the pinned docs page, implemented in lib/common/formats.js (string or string[], default ':root'), exercised by the pinned test and snapshot.",
+    "options.outputReferences on css/variables exists (boolean or function, default false). The dark sample does not set it: its source is a full token set, so its values resolve on their own."
+  ],
+  "unverified": [
+    "Style Dictionary has no notion of modes. The adapter expresses dark as a SECOND config with its own source and options.selector '.dark'; that dark.tokens.json must stay a complete set (a dark-only source cannot resolve a reference into base.tokens.json, and putting both in one run's source would let the dark colours override the light ones).",
+    "Neither emit config has been run through Style Dictionary.",
+    "The dark file redeclares every token, not only colours, under '.dark'. A file-level filter could narrow it; that is not decided by this fixture."
+  ],
+  "repull": "gh api repos/style-dictionary/style-dictionary/contents/<path>?ref=<sha> -H 'Accept: application/vnd.github.raw' (the two __tests__ files are saved with '.txt' appended); recompute bytes and sha256 in the same commit; a new major version gets a NEW folder."
+}

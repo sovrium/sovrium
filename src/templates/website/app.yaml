@@ -1,0 +1,121 @@
+# The entry point. Everything the site holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Kestrel & Finch is a fictional product design studio. Its public site is the
+# front door: a home page, a blog, the team, the case studies and a contact
+# form, open to anyone. The blog posts, the team and the case studies are
+# tables, so a page lists them and one page per record shows each one. Behind
+# a sign-in, the people who write add and publish posts, keep the team and
+# the case studies current, and answer the messages the contact form brings.
+name: kestrel-finch
+displayName: Kestrel & Finch
+version: 1.0.0
+description: >-
+  A product design studio's website: a blog, a team page and case studies
+  kept in tables, a contact form, and a sign-in for the people who write.
+
+auth:
+  $ref: ./config/auth.yaml
+
+env:
+  $ref: ./config/env.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# English and French, with every word of the pages as a translation key.
+languages:
+  $ref: ./config/languages.yaml
+
+buckets:
+  - $ref: ./config/buckets/images.yaml
+  - $ref: ./config/buckets/briefs.yaml
+
+# Three content tables the public pages read, the tags a post is filed
+# under, and the messages the contact form writes.
+tables:
+  - $ref: ./config/tables/team.yaml
+  - $ref: ./config/tables/tags.yaml
+  - $ref: ./config/tables/posts.yaml
+  - $ref: ./config/tables/case_studies.yaml
+  - $ref: ./config/tables/services.yaml
+  - $ref: ./config/tables/messages.yaml
+
+# The contact form answers on /contact and at /forms/contact, with no account.
+forms:
+  - $ref: ./config/forms/contact.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/publish-scheduled.yaml
+  - $ref: ./config/automations/notify-new-message.yaml
+  - $ref: ./config/automations/confirm-to-visitor.yaml
+  - $ref: ./config/automations/send-message-to-crm.yaml
+  - $ref: ./config/automations/announce-published-post.yaml
+  - $ref: ./config/automations/date-published-post.yaml
+  - $ref: ./config/automations/draft-summary.yaml
+  - $ref: ./config/automations/translate-on-publish.yaml
+  - $ref: ./config/automations/show-in-french.yaml
+
+# The team's assistant, on /admin/assistant. It needs an AI provider
+# (AI_PROVIDER, local-first by default); without one the page says what to set.
+agents:
+  - $ref: ./config/agents/site-help.yaml
+
+# The public pages first, in the order of the site's navigation, then the
+# pages behind the sign-in.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/work.yaml
+  - $ref: ./config/pages/case-study.yaml
+  - $ref: ./config/pages/services.yaml
+  - $ref: ./config/pages/blog.yaml
+  - $ref: ./config/pages/post.yaml
+  - $ref: ./config/pages/search.yaml
+  - $ref: ./config/pages/team.yaml
+  - $ref: ./config/pages/contact.yaml
+  - $ref: ./config/pages/process-en.yaml
+  - $ref: ./config/pages/process-fr.yaml
+  - $ref: ./config/pages/privacy.yaml
+  - $ref: ./config/pages/preview.yaml
+  - $ref: ./config/pages/not-found.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/admin-posts.yaml
+  - $ref: ./config/pages/admin-case-studies.yaml
+  - $ref: ./config/pages/admin-services.yaml
+  - $ref: ./config/pages/admin-team.yaml
+  - $ref: ./config/pages/admin-messages.yaml
+  - $ref: ./config/pages/admin-assistant.yaml
+  - $ref: ./config/pages/admin-account.yaml
+
+# The public footer says what the site is built with on its own row, so the
+# engine's floating badge is switched off.
+badge: false
+
+redirects:
+  $ref: ./config/redirects.yaml
+
+analytics:
+  $ref: ./config/analytics.yaml
+
+consent:
+  $ref: ./config/consent.yaml
+
+llms:
+  $ref: ./config/llms.yaml
+
+# Reusable page pieces, placed with `component: <name>`. The sections of the
+# public pages are blocks installed from the Sovrium library with
+# `sovrium library add`, and so is the toolbar above each table the team
+# edits.
+components:
+  - $ref: ./library/block/hero-split-image.yaml
+  - $ref: ./library/block/cta-banner.yaml
+  - $ref: ./library/block/not-found-centered.yaml
+  - $ref: ./library/block/posts-toolbar.yaml
+  - $ref: ./library/block/case-studies-toolbar.yaml
+  - $ref: ./library/block/team-toolbar.yaml
+  - $ref: ./library/block/messages-toolbar.yaml
+  - $ref: ./library/block/services-toolbar.yaml
+  - $ref: ./library/block/auth-two-factor.yaml

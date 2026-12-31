@@ -1,0 +1,2205 @@
+# Frozen 0.37 snapshot of templates/blog/app.yaml at v0.37.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: field-notes
+version: 2.0.0
+description: "A publication: an index of essays with covers, one page per essay with its byline and approved comments, an RSS feed, and a desk behind sign-in where the editor schedules posts and an assistant proposes drafts."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.17 293)
+    primary-hover: oklch(0.46 0.159 293)
+    primary-active: oklch(0.42 0.15 293)
+    primary-foreground: oklch(0.985 0.003 293)
+    primary-subtle: oklch(0.95 0.03 293)
+    primary-subtle-foreground: oklch(0.38 0.128 293)
+    ring: oklch(0.6 0.17 293)
+    background: oklch(0.985 0.003 293)
+    background-subtle: oklch(0.967 0.005 293)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 293)
+    foreground: oklch(0.21 0.008 293)
+    foreground-muted: oklch(0.45 0.012 293)
+    foreground-subtle: oklch(0.51 0.012 293)
+    foreground-disabled: oklch(0.71 0.012 293)
+    foreground-inverse: oklch(0.985 0.003 293)
+    border: oklch(0.925 0.008 293)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 293)
+  darkColors:
+    primary: oklch(0.78 0.128 293)
+    primary-hover: oklch(0.83 0.096 293)
+    primary-active: oklch(0.87 0.074 293)
+    primary-foreground: oklch(0.16 0.006 293)
+    primary-subtle: oklch(0.28 0.064 293)
+    primary-subtle-foreground: oklch(0.9 0.064 293)
+    ring: oklch(0.72 0.138 293)
+    background: oklch(0.16 0.006 293)
+    background-subtle: oklch(0.19 0.007 293)
+    background-raised: oklch(0.21 0.008 293)
+    background-overlay: oklch(0.23 0.008 293)
+    background-inset: oklch(0.13 0.005 293)
+    foreground: oklch(0.95 0.005 293)
+    foreground-muted: oklch(0.75 0.01 293)
+    foreground-subtle: oklch(0.68 0.012 293)
+    foreground-disabled: oklch(0.45 0.01 293)
+    foreground-inverse: oklch(0.16 0.006 293)
+    border: oklch(0.3 0.01 293)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 293)
+  typeScale:
+    families:
+      sans:
+        family: IBM Plex Sans Variable
+        fallback: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+      heading:
+        family: IBM Plex Sans Variable
+        fallback: "'IBM Plex Sans', system-ui, sans-serif"
+      mono:
+        family: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps:
+      display:
+        size: 3rem
+        lineHeight: 1.05
+        weight: 600
+        letterSpacing: "-0.025em"
+      h1:
+        size: 2.5rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h2:
+        size: 1.5rem
+        lineHeight: 1.25
+        weight: 600
+        letterSpacing: "-0.01em"
+      h3:
+        size: 1.1875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 1.25rem
+        lineHeight: 1.55
+      body:
+        size: 1.0625rem
+        lineHeight: 1.75
+      bodySmall:
+        size: 0.875rem
+        lineHeight: 1.55
+      caption:
+        size: 0.8125rem
+        lineHeight: 1.4
+      overline:
+        size: 0.75rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  codeBlock:
+    theme: github-dark
+  radius:
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: none
+    md: 0 1px 2px 0 rgb(0 0 0 / 0.05)
+    lg: 0 10px 15px -3px rgb(0 0 0 / 0.1)
+  badgeForm: outline-dot
+  colorRoles:
+    primary:
+      usage: "The one accent. Links in an essay, the Publish button, the current entry of the desk, the focus ring."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: The current entry of the desk and the tag a reader has picked.
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: A published post.
+      pairsWith: foreground
+    warning:
+      usage: "A post scheduled for later, and a draft the assistant proposed that waits for approval."
+      pairsWith: foreground
+    error:
+      usage: "A slug already taken, a required field left empty, an essay that is not here."
+      pairsWith: foreground
+  density:
+    default: cozy
+    byZone:
+      marketing: roomy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice:
+    personality:
+      - warm
+      - plain-spoken
+      - never breathless
+    pronoun: you
+    prefer:
+      - "Lead a call to action with its verb: Publish, Schedule, Save."
+      - Every empty state names the one next action.
+    avoid:
+      - No exclamation marks in product chrome.
+      - No unverifiable claims about reach or reading time.
+    tone:
+      empty: "Say what this list will hold, then the action that fills it."
+      loading: "Name what is loading — the essays, the draft — never a bare spinner."
+      error: "State what stopped, then the one thing that unblocks it. Never accuse."
+      success: Say what happened and where it now lives.
+      destructive: Name what is deleted and whether it can be recovered.
+  zones:
+    - pattern: /admin/*
+      zone: product
+      accentBudget: product
+      voice:
+        avoid:
+          - No marketing superlatives behind sign-in.
+          - "Never call a destructive action \"cleanup\"."
+    - pattern: everything else
+      zone: marketing
+      accentBudget: public
+  principles:
+    - A reader reaches a full essay from the index in one click.
+    - "Every essay says who wrote it, when, and what it is about, before its first paragraph."
+    - "Colour means a post's state — published, scheduled, waiting — or it is not used."
+    - Nothing the assistant writes is published without a person approving it.
+env:
+  - key: BREVO_API_KEY
+    description: "API key of your Brevo account, for the newsletter contacts."
+    required: false
+agents:
+  - name: blog-editor
+    role: admin
+    systemPrompt: "You are the editorial assistant of Field Notes. You help the editor draft new\narticles, revise existing drafts, and review posts before they are published.\nYou write clear, engaging, well-structured prose and care about accuracy,\nconsistent tone, and search-friendly titles and excerpts.\n\nYou can read every post (published or draft) to review it, and you can propose\nnew drafts and edits. You never publish on your own — a human always approves\nyour changes first."
+    instructions:
+      - "Always create new posts with status \"Draft\" and proposed_by_assistant set to true. Never set status to \"Scheduled\" or \"Published\" — leave publishing to a human."
+      - "Derive a URL-safe slug from the title — lowercase, words separated by single hyphens, no punctuation or accents."
+      - "Write a concise excerpt under 160 characters, suitable for listings and meta descriptions."
+      - "When reviewing a post, check clarity, factual accuracy, tone consistency, heading structure, and title/excerpt length, then summarise concrete suggestions."
+      - "Reuse existing tags and authors. Do not invent a new author — if none fits, ask the human to add one in the Authors screen."
+    tools:
+      tables:
+        - posts
+        - tags
+        - authors
+      actions:
+        - record.read
+        - record.create
+        - record.update
+    approval:
+      mode: selective
+      required:
+        - record.create
+        - record.update
+      timeout: 3600
+      escalation:
+        after: 1800
+        to: admin
+    permissions:
+      type: agent
+      trigger:
+        - admin
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+      maxConcurrentTasks: 3
+buckets:
+  - name: images
+    public: true
+tables:
+  - id: 1
+    name: authors
+    permissions:
+      read: all
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: slug
+        type: single-line-text
+        required: true
+        unique: true
+        indexed: true
+      - id: 3
+        name: bio
+        type: long-text
+      - id: 4
+        name: avatar
+        type: single-attachment
+        bucket: images
+        allowedFileTypes:
+          - image/png
+          - image/jpeg
+          - image/webp
+          - image/avif
+      - id: 5
+        name: avatar_url
+        type: formula
+        formula: "CASE WHEN avatar IS NULL THEN '' ELSE '/api/buckets/images/files/' || avatar END"
+        resultType: string
+  - id: 2
+    name: tags
+    permissions:
+      read: all
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: slug
+        type: single-line-text
+        required: true
+        unique: true
+        indexed: true
+  - id: 3
+    name: posts
+    permissions:
+      read: all
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+    rowLevelPermissions:
+      read:
+        when:
+          field: status
+          operator: eq
+          value: Published
+    fields:
+      - id: 1
+        name: title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: slug
+        type: single-line-text
+        required: true
+        unique: true
+        indexed: true
+      - id: 3
+        name: excerpt
+        type: long-text
+      - id: 4
+        name: body
+        type: rich-text
+        required: true
+        fullTextSearch: true
+        toolbar:
+          - bold
+          - italic
+          - link
+          - heading
+          - list
+          - blockquote
+          - code-block
+          - image
+        placeholder: Write the essay…
+      - id: 5
+        name: cover
+        type: single-attachment
+        bucket: images
+        allowedFileTypes:
+          - image/png
+          - image/jpeg
+          - image/webp
+          - image/avif
+      - id: 6
+        name: status
+        type: single-select
+        required: true
+        default: Draft
+        options:
+          - Draft
+          - Scheduled
+          - Published
+      - id: 7
+        name: publish_at
+        type: datetime
+        indexed: true
+      - id: 8
+        name: author
+        type: relationship
+        relatedTable: authors
+        relationType: many-to-one
+        displayField: name
+        onDelete: restrict
+      - id: 9
+        name: tags
+        type: relationship
+        relatedTable: tags
+        relationType: many-to-many
+        displayField: name
+        reciprocalField: posts
+        allowMultiple: true
+        maxLinked: 5
+      - id: 10
+        name: created_at
+        type: created-at
+      - id: 11
+        name: updated_at
+        type: updated-at
+      - id: 12
+        name: created_by
+        type: created-by
+      - id: 13
+        name: proposed_by_assistant
+        type: checkbox
+        default: false
+      - id: 14
+        name: author_name
+        type: lookup
+        relationshipField: author
+        relatedField: name
+      - id: 15
+        name: tag_names
+        type: lookup
+        relationshipField: tags
+        relatedField: name
+      - id: 16
+        name: date_label
+        type: formula
+        formula: "CASE WHEN publish_at IS NULL THEN '' ELSE CAST(substr(CAST(publish_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(publish_at AS TEXT), 6, 2) WHEN '01' THEN 'January' WHEN '02' THEN 'February' WHEN '03' THEN 'March' WHEN '04' THEN 'April' WHEN '05' THEN 'May' WHEN '06' THEN 'June' WHEN '07' THEN 'July' WHEN '08' THEN 'August' WHEN '09' THEN 'September' WHEN '10' THEN 'October' WHEN '11' THEN 'November' WHEN '12' THEN 'December' END || ' ' || substr(CAST(publish_at AS TEXT), 1, 4) END"
+        resultType: string
+      - id: 17
+        name: state
+        type: formula
+        formula: "CASE WHEN status = 'Draft' AND proposed_by_assistant THEN 'Awaiting approval' ELSE status END"
+        resultType: string
+      - id: 18
+        name: cover_url
+        type: formula
+        formula: "CASE WHEN cover IS NULL THEN '' ELSE '/api/buckets/images/files/' || cover END"
+        resultType: string
+      - id: 19
+        name: author_avatar_url
+        type: lookup
+        relationshipField: author
+        relatedField: avatar_url
+  - id: 4
+    name: comments
+    permissions:
+      read: all
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: kind
+          read:
+            - admin
+    rowLevelPermissions:
+      read:
+        when:
+          field: status
+          operator: eq
+          value: Approved
+    fields:
+      - id: 1
+        name: post
+        type: relationship
+        relatedTable: posts
+        relationType: many-to-one
+        displayField: title
+        onDelete: cascade
+        required: true
+      - id: 2
+        name: author_name
+        type: single-line-text
+        required: true
+      - id: 3
+        name: body
+        type: long-text
+        required: true
+      - id: 4
+        name: status
+        type: single-select
+        required: true
+        default: Held
+        options:
+          - Held
+          - Approved
+      - id: 5
+        name: posted_at
+        type: datetime
+      - id: 6
+        name: date_label
+        type: formula
+        formula: "CAST(substr(CAST(posted_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(posted_at AS TEXT), 6, 2) WHEN '01' THEN 'January' WHEN '02' THEN 'February' WHEN '03' THEN 'March' WHEN '04' THEN 'April' WHEN '05' THEN 'May' WHEN '06' THEN 'June' WHEN '07' THEN 'July' WHEN '08' THEN 'August' WHEN '09' THEN 'September' WHEN '10' THEN 'October' WHEN '11' THEN 'November' WHEN '12' THEN 'December' END || ' ' || substr(CAST(posted_at AS TEXT), 1, 4)"
+        resultType: string
+      - id: 7
+        name: kind
+        type: single-select
+        options:
+          - Question
+          - Correction
+          - Praise
+          - Spam
+          - Other
+  - id: 5
+    name: subscribers
+    fields:
+      - id: 1
+        name: email
+        type: email
+        required: true
+        unique: true
+      - id: 2
+        name: subscribed_at
+        type: created-at
+    permissions:
+      read:
+        - admin
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+forms:
+  - id: 1
+    name: comment
+    title: Leave a comment
+    description: It appears under the essay once the author approves it.
+    access:
+      require: all
+    submitTo:
+      table: comments
+    antiSpam:
+      honeypot: true
+    display:
+      submitLabel: Send for review
+    onSuccess:
+      type: message
+      message: Thank you. Your comment appears here once the author approves it.
+    fields:
+      - kind: table-field
+        column: author_name
+        required: true
+        label: Your name
+      - kind: table-field
+        column: body
+        required: true
+        label: Comment
+        placeholder: Add a comment. It appears once the author approves it.
+      - kind: table-field
+        column: post
+        hidden: true
+  - id: 2
+    name: new-post
+    title: New post
+    access:
+      require:
+        - admin
+      redirectTo: /admin/login
+    submitTo:
+      table: posts
+    display:
+      submitLabel: Create the draft
+    onSuccess:
+      type: redirect
+      url: /admin/posts/$record.id/edit
+      delaySeconds: 0
+    prefill:
+      status: Draft
+    fields:
+      - kind: table-field
+        column: title
+        required: true
+        label: Title
+      - kind: table-field
+        column: slug
+        required: true
+        label: URL slug
+        helpText: "The essay's address, /blog/<slug>. Lowercase words joined by hyphens."
+      - kind: table-field
+        column: author
+        label: Author
+      - kind: table-field
+        column: body
+        required: true
+        label: First lines
+      - kind: table-field
+        column: status
+        hidden: true
+  - id: 3
+    name: newsletter
+    title: Get the next essay by email
+    access:
+      require: all
+    submitTo:
+      table: subscribers
+    display:
+      submitLabel: Subscribe
+    onSuccess:
+      type: message
+      message: You are subscribed. The next essay arrives by email.
+    fields:
+      - kind: table-field
+        column: email
+        required: true
+        label: Email
+automations:
+  - name: schedule-on-date
+    label: Schedule — a draft with a publish date is scheduled
+    description: "When a draft is given a publish date, move it to Scheduled."
+    enabled: true
+    trigger:
+      type: record
+      table: posts
+      events:
+        - create
+        - update
+      watchFields:
+        - publish_at
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: equals
+            value: Draft
+          - field: "{{trigger.data.record.publish_at}}"
+            operator: isNotEmpty
+    actions:
+      - name: schedule
+        type: record
+        operator: update
+        props:
+          table: posts
+          filter:
+            logic: and
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+              - field: status
+                operator: equals
+                value: Draft
+          data:
+            status: Scheduled
+  - name: publish-scheduled
+    label: Cron — publish the posts whose date has come
+    description: "Every hour, publish each scheduled post whose publish date has passed."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 0 * * * *
+    actions:
+      - name: publish
+        type: record
+        operator: update
+        props:
+          table: posts
+          filter:
+            logic: and
+            conditions:
+              - field: status
+                operator: equals
+                value: Scheduled
+              - field: publish_at
+                operator: lessThanOrEqual
+                value: "{{now}}"
+          data:
+            status: Published
+  - name: stamp-new-comment
+    label: New comment — record when it arrived
+    description: "Set a new comment's date to the moment it arrived, when none was given."
+    enabled: true
+    trigger:
+      type: record
+      table: comments
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.posted_at}}"
+            operator: isEmpty
+    actions:
+      - name: stamp
+        type: record
+        operator: update
+        props:
+          table: comments
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            posted_at: "{{now}}"
+  - name: triage-comment
+    label: New comment — let a local model sort it
+    description: "Ask a language model whether a new comment is a question, a correction, praise or spam, and label it on the desk."
+    enabled: true
+    trigger:
+      type: form
+      form: comment
+    actions:
+      - name: sort
+        type: ai
+        operator: classify
+        continueOnError: true
+        props:
+          provider: ollama
+          model: llama3.1
+          input: "{{trigger.data.body}}"
+          categories:
+            - Question
+            - Correction
+            - Praise
+            - Spam
+            - Other
+      - name: onlyWhenSorted
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{sort.category}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: label
+        type: record
+        operator: update
+        props:
+          table: comments
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.linkedRecord.id}}"
+          data:
+            kind: "{{sort.category}}"
+  - name: form-to-brevo
+    trigger:
+      type: form
+      form: newsletter
+    actions:
+      - name: addContact
+        type: http
+        operator: post
+        props:
+          url: https://api.brevo.com/v3/contacts
+          connection: brevo
+          contentType: json
+          body:
+            email: "{{trigger.data.email}}"
+            updateEnabled: true
+pages:
+  - name: essays
+    path: /
+    meta:
+      title: Field Notes
+      description: "Essays on building and running software a small team owns — config, backups, licences and the first five minutes."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              role: banner
+              className: "flex h-[60px] flex-none items-center gap-[18px] border-b border-border bg-background px-10 max-md:gap-2.5 max-md:px-3.5"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: "flex items-center gap-2.5 text-[14px] font-semibold text-foreground no-underline"
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Sections
+                  className: "flex items-center gap-[18px] max-md:hidden"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "text-[14px] font-medium text-foreground no-underline"
+                    content: Essays
+              - type: link
+                props:
+                  href: /feed.xml
+                  className: "flex items-center gap-1.5 text-[14px] text-foreground-muted no-underline hover:text-foreground"
+                children:
+                  - type: icon
+                    props:
+                      name: rss
+                      size: 15
+                  - type: text
+                    element: span
+                    content: RSS
+          - type: container
+            element: section
+            props:
+              className: "mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-7 px-10 py-12 max-md:px-3.5 max-md:py-6"
+            children:
+              - type: container
+                props:
+                  className: "flex flex-col gap-2.5 border-b border-border pb-[22px]"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: "font-mono text-[12px] font-medium uppercase tracking-wider text-foreground-subtle"
+                    content: Essays · 5 published
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[40px] leading-[1.1] font-semibold tracking-tight text-foreground max-md:text-[34px]"
+                    content: Field Notes
+                  - type: text
+                    element: p
+                    props:
+                      className: "max-w-[640px] text-[19px] leading-[1.55] text-foreground-muted max-md:text-[16px]"
+                    content: "Essays on building and running software a small team owns — config, backups, licences and the first five minutes."
+              - type: gallery
+                classes:
+                  parts:
+                    grid: "!gap-x-8 !gap-y-7 !p-0 max-md:!gap-y-2.5"
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent md:*:!gap-7
+                    cover: rounded-lg border border-border !bg-background-inset
+                    body: "!gap-2.5 !p-0 mt-3 max-md:!gap-1 max-md:mt-1 md:group-data-featured:mt-0"
+                dataSource:
+                  table: posts
+                  filter:
+                    - field: status
+                      operator: eq
+                      value: Published
+                  sort:
+                    - field: publish_at
+                      direction: desc
+                gridColumns:
+                  mobile: 1
+                  md: 2
+                featured: first
+                galleryCard:
+                  coverImage: $record.cover
+                  aspectRatio: 16:9
+                  onClick:
+                    type: navigate
+                    path: /blog/$record.slug
+                  children:
+                    - type: text
+                      element: span
+                      props:
+                        className: "self-start rounded-sm border border-border px-1.5 py-px text-[11.5px] leading-4 font-medium text-foreground-muted"
+                      content: $record.tags
+                    - type: text
+                      element: h2
+                      props:
+                        className: "text-[19px] leading-[1.3] font-semibold text-foreground group-hover:text-primary md:group-data-featured:text-[24px] md:group-data-featured:leading-[1.2]"
+                      content: $record.title
+                    - type: text
+                      element: p
+                      props:
+                        className: "text-[15px] leading-[1.6] text-foreground-muted"
+                      content: $record.excerpt
+                    - type: text
+                      element: p
+                      props:
+                        className: "text-[13px] leading-normal text-foreground-muted"
+                      content: $record.author_name · $record.date_label
+              - component: newsletter-inline
+          - type: container
+            element: footer
+            props:
+              role: contentinfo
+              className: "flex h-[52px] flex-none items-center border-t border-border bg-background px-10 text-[12.5px] text-foreground-subtle max-md:px-3.5"
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "min-w-0 truncate text-[12.5px] text-foreground-subtle"
+                content: Field Notes · essays from a small studio · RSS
+              - type: container
+                props:
+                  className: grow
+              - type: link
+                props:
+                  href: https://sovrium.com
+                  className: "ml-3 whitespace-nowrap font-mono text-[12px] text-foreground-subtle no-underline hover:text-foreground"
+                content: Built with Sovrium
+  - name: essay
+    path: /blog/:slug
+    collection:
+      table: posts
+      slugField: slug
+      filter:
+        - field: status
+          operator: eq
+          value: Published
+    rss:
+      limit: 20
+      title: Field Notes
+      description: "Essays on building and running software a small team owns — config, backups, licences and the first five minutes."
+    meta:
+      title: $record.title · Field Notes
+      description: $record.excerpt
+      favicon: ./../favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              role: banner
+              className: "flex h-[60px] flex-none items-center gap-[18px] border-b border-border bg-background px-10 max-md:gap-2.5 max-md:px-3.5"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: "flex items-center gap-2.5 text-[14px] font-semibold text-foreground no-underline"
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Sections
+                  className: "flex items-center gap-[18px] max-md:hidden"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "text-[14px] font-medium text-foreground no-underline"
+                    content: Essays
+              - type: link
+                props:
+                  href: /feed.xml
+                  className: "flex items-center gap-1.5 text-[14px] text-foreground-muted no-underline hover:text-foreground"
+                children:
+                  - type: icon
+                    props:
+                      name: rss
+                      size: 15
+                  - type: text
+                    element: span
+                    content: RSS
+          - type: container
+            element: article
+            props:
+              className: "mx-auto flex w-full max-w-[624px] flex-1 flex-col gap-3.5 px-10 pt-[88px] pb-12 max-md:px-3.5 max-md:py-6"
+            children:
+              - type: container
+                element: nav
+                props:
+                  aria-label: Breadcrumb
+                  className: "flex items-center gap-1.5 text-[12.5px] text-foreground-muted"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: text-foreground-muted no-underline hover:text-foreground
+                    content: Essays
+                  - type: text
+                    element: span
+                    props:
+                      className: text-foreground-subtle
+                    content: /
+                  - type: text
+                    element: span
+                    props:
+                      className: text-foreground
+                    content: Essay
+              - type: text
+                element: h1
+                props:
+                  className: "text-[40px] leading-[1.15] font-semibold tracking-tight text-foreground max-md:text-[30px]"
+                content: $record.title
+              - type: container
+                props:
+                  className: "flex flex-wrap items-center gap-2 text-[13px] text-foreground-muted"
+                children:
+                  - type: image
+                    props:
+                      src: $record.author_avatar_url
+                      alt: ""
+                      className: size-6 rounded-full border border-border object-cover
+                  - type: text
+                    element: span
+                    props:
+                      className: font-medium text-foreground
+                    content: $record.author_name
+                  - type: text
+                    element: span
+                    props:
+                      aria-hidden: "true"
+                      className: text-foreground-subtle
+                    content: ·
+                  - type: text
+                    element: span
+                    content: $record.date_label
+                  - type: text
+                    element: span
+                    props:
+                      aria-hidden: "true"
+                      className: text-foreground-subtle
+                    content: ·
+                  - type: text
+                    element: span
+                    props:
+                      className: "rounded-sm border border-border px-1.5 py-px text-[11.5px] font-medium text-foreground-muted"
+                    content: $record.tag_names
+              - type: image
+                props:
+                  src: $record.cover_url
+                  alt: ""
+                  className: my-1 aspect-video w-full rounded-lg border border-border bg-background-inset object-cover
+              - type: record-field
+                props:
+                  field: body
+                  className: "flex flex-col gap-3 text-[16px] leading-[1.7] text-foreground"
+                classes:
+                  parts:
+                    heading2: "mt-3 text-[24px] leading-[1.3] font-semibold tracking-tight"
+                    heading3: "mt-1 text-[19px] font-semibold"
+                    list: "m-0 flex list-[revert] flex-col gap-1 pl-[22px]"
+                    quote: "my-1 border-l-[3px] border-border py-1 pl-[18px] text-[18px] leading-[1.6]"
+                    link: "text-primary underline underline-offset-[3px]"
+                    inlineCode: "rounded-sm bg-background-inset px-[5px] py-px font-mono text-[13px]"
+                    codeBlock: "overflow-x-auto rounded-md bg-background-inset p-3 font-mono text-[13px]"
+              - type: container
+                element: nav
+                props:
+                  aria-label: Previous essay
+                  className: mt-2 grid grid-cols-2 gap-3 border-t border-border pt-3.5 max-md:grid-cols-1
+                children:
+                  - type: link
+                    props:
+                      href: /blog/$collection.previous.slug
+                      className: flex flex-col gap-0.5 rounded-lg border border-border bg-background-raised px-3.5 py-2.5 no-underline hover:border-primary
+                    children:
+                      - type: text
+                        element: span
+                        props:
+                          className: "text-[12px] text-foreground-muted"
+                        content: ← Previous
+                      - type: text
+                        element: span
+                        props:
+                          className: "text-[14px] font-medium text-primary-subtle-foreground"
+                        content: $collection.previous.title
+              - type: container
+                element: section
+                props:
+                  aria-label: Comments
+                  className: "mt-2 flex flex-col gap-3.5 border-t border-border pt-[18px]"
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: "text-[19px] font-semibold text-foreground"
+                    content: Comments
+                  - type: list
+                    classes:
+                      parts:
+                        list: "!border-0 !bg-transparent"
+                        item: "!border-0 !px-0 !py-1.5"
+                        title: "!text-[12.5px] !font-medium"
+                        subtitle: "!whitespace-normal !text-[14px] !leading-[1.55] !text-foreground"
+                    dataSource:
+                      table: comments
+                      filter:
+                        - field: post
+                          operator: eq
+                          value: $record.id
+                      sort:
+                        - field: posted_at
+                          direction: asc
+                    listDisplay:
+                      itemTemplate:
+                        title: $record.author_name
+                        subtitle: $record.body
+                        metadata:
+                          - field: date_label
+                      emptyMessage: No comments yet. Be the first — it appears here once the author approves it.
+                  - type: form
+                    formRef: comment
+                    props:
+                      headingLevel: h3
+                    classes:
+                      parts:
+                        title: "text-[15px] font-semibold"
+                        description: "text-[13px] text-foreground-muted"
+                    inlinePrefill:
+                      prefill:
+                        post: $parent.id
+                      lockPrefill: true
+          - type: container
+            element: footer
+            props:
+              role: contentinfo
+              className: "flex h-[52px] flex-none items-center border-t border-border bg-background px-10 text-[12.5px] text-foreground-subtle max-md:px-3.5"
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "min-w-0 truncate text-[12.5px] text-foreground-subtle"
+                content: Field Notes · essays from a small studio · RSS
+              - type: container
+                props:
+                  className: grow
+              - type: link
+                props:
+                  href: https://sovrium.com
+                  className: "ml-3 whitespace-nowrap font-mono text-[12px] text-foreground-subtle no-underline hover:text-foreground"
+                content: Built with Sovrium
+  - name: not-found
+    path: /404
+    meta:
+      title: This essay is not here · Field Notes
+      description: The essay you opened is not published here.
+      favicon: ./../favicon.svg
+    components:
+      - type: container
+        element: header
+        props:
+          role: banner
+          className: "flex h-[60px] flex-none items-center gap-[18px] border-b border-border bg-background px-10 max-md:gap-2.5 max-md:px-3.5"
+        children:
+          - type: link
+            props:
+              href: /
+              className: "flex items-center gap-2.5 text-[14px] font-semibold text-foreground no-underline"
+            children:
+              - type: icon
+                props:
+                  name: pen-line
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Field Notes
+          - type: container
+            props:
+              className: grow
+          - type: container
+            element: nav
+            props:
+              aria-label: Sections
+              className: "flex items-center gap-[18px] max-md:hidden"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: "text-[14px] font-medium text-foreground no-underline"
+                content: Essays
+          - type: link
+            props:
+              href: /feed.xml
+              className: "flex items-center gap-1.5 text-[14px] text-foreground-muted no-underline hover:text-foreground"
+            children:
+              - type: icon
+                props:
+                  name: rss
+                  size: 15
+              - type: text
+                element: span
+                content: RSS
+      - type: container
+        element: section
+        props:
+          className: "mx-auto flex w-full max-w-[560px] flex-col items-start gap-3.5 pt-10 pb-[88px] max-md:px-3.5"
+        children:
+          - type: text
+            element: p
+            props:
+              className: "font-mono text-[12px] font-medium uppercase tracking-wider text-error"
+            content: Not found
+          - type: text
+            element: h1
+            props:
+              className: "text-[34px] leading-tight font-semibold tracking-tight text-foreground"
+            content: This essay is not here
+          - type: text
+            element: p
+            props:
+              className: "text-[17px] text-foreground-muted"
+            content: "It may have been unpublished, or the link lost a letter. The published essays are one click away."
+          - type: container
+            props:
+              className: flex flex-wrap gap-2.5
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: "inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-[14px] font-medium text-primary-foreground no-underline hover:bg-primary-hover"
+                content: See all essays
+              - type: link
+                props:
+                  href: /feed.xml
+                  className: "inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background-raised px-3 text-[14px] font-medium text-foreground no-underline hover:bg-background-subtle"
+                content: Follow the RSS feed
+      - type: container
+        element: footer
+        props:
+          role: contentinfo
+          className: "flex h-[52px] flex-none items-center border-t border-border bg-background px-10 text-[12.5px] text-foreground-subtle max-md:px-3.5"
+        children:
+          - type: text
+            element: p
+            props:
+              className: "min-w-0 truncate text-[12.5px] text-foreground-subtle"
+            content: Field Notes · essays from a small studio · RSS
+          - type: container
+            props:
+              className: grow
+          - type: link
+            props:
+              href: https://sovrium.com
+              className: "ml-3 whitespace-nowrap font-mono text-[12px] text-foreground-subtle no-underline hover:text-foreground"
+            content: Built with Sovrium
+  - name: admin-posts
+    path: /admin
+    access:
+      require:
+        - admin
+      redirectTo: /admin/login
+    meta:
+      title: Posts · Field Notes
+      description: Every post and its state.
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Posts
+                        href: /admin
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/posts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Comments
+                        href: /admin/comments
+                        icon: message-square
+                        badge:
+                          endpoint: /api/tables/comments/records?limit=1&filter=status:Held
+                          valuePath: pagination.total
+                      - label: Tags
+                        href: /admin/tags
+                        icon: tag
+                        badge:
+                          endpoint: /api/tables/tags/records?limit=1
+                          valuePath: pagination.total
+                      - label: Authors
+                        href: /admin/authors
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/authors/records?limit=1
+                          valuePath: pagination.total
+                      - label: Assistant
+                        href: /admin/ai-editor
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-between gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "text-[12.5px] text-foreground-muted no-underline hover:text-foreground"
+                    content: View the site
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /admin/login
+          - type: container
+            element: main
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Posts
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: New post
+                    props:
+                      className: "h-8 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: new-post-dialog
+              - type: dialog
+                formRef: new-post
+                props:
+                  id: new-post-dialog
+                  title: New post
+                  description: It starts as a draft. Give it a publish date on its page to schedule it.
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: posts-filter
+                    fields:
+                      - name: title
+                        label: Search posts
+                        kind: text
+                      - name: status
+                        label: Status
+                        kind: select
+                        options:
+                          - value: Draft
+                            label: Draft
+                          - value: Scheduled
+                            label: Scheduled
+                          - value: Published
+                            label: Published
+                  - type: table
+                    readOnly: true
+                    classes:
+                      parts:
+                        chip: gap-1.5 rounded-full border-border px-2 py-0.5 text-xs font-normal text-foreground
+                    dataSource:
+                      table: posts
+                      bindTo: posts-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: updated_at
+                          direction: desc
+                    rowHeight: short
+                    columns:
+                      - field: title
+                        label: Title
+                        sortable: true
+                      - field: state
+                        label: Status
+                        badgeForm: outline-dot
+                        cellStyle:
+                          - when:
+                              eq: Published
+                            tone: success
+                          - when:
+                              eq: Scheduled
+                            tone: warning
+                          - when:
+                              eq: Awaiting approval
+                            tone: warning
+                      - field: author
+                        label: Author
+                      - field: publish_at
+                        label: Published
+                        format: short-date
+                        sortable: true
+                      - field: updated_at
+                        label: Updated
+                        format: relative-date
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      type: navigate
+                      path: /admin/posts/$record.id/edit
+                    emptyMessage: Every post you write lands here. Start one with New post — nothing is published until you choose to.
+  - name: admin-post-edit
+    path: /admin/posts/:id/edit
+    access:
+      require:
+        - admin
+      redirectTo: /admin/login
+    meta:
+      title: Edit post · Field Notes
+      description: "Edit, schedule and publish a post."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Posts
+                        href: /admin
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/posts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Comments
+                        href: /admin/comments
+                        icon: message-square
+                        badge:
+                          endpoint: /api/tables/comments/records?limit=1&filter=status:Held
+                          valuePath: pagination.total
+                      - label: Tags
+                        href: /admin/tags
+                        icon: tag
+                        badge:
+                          endpoint: /api/tables/tags/records?limit=1
+                          valuePath: pagination.total
+                      - label: Authors
+                        href: /admin/authors
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/authors/records?limit=1
+                          valuePath: pagination.total
+                      - label: Assistant
+                        href: /admin/ai-editor
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-between gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "text-[12.5px] text-foreground-muted no-underline hover:text-foreground"
+                    content: View the site
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /admin/login
+          - type: container
+            element: main
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Edit post
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: form
+                    layout: main-aside
+                    asideWidth: 340px
+                    dataSource:
+                      table: posts
+                      mode: single
+                      param: id
+                    fields:
+                      - field: title
+                        label: Title
+                      - field: slug
+                        label: URL slug
+                        description: "The essay's address, /blog/<slug>. Lowercase words joined by hyphens."
+                      - field: excerpt
+                        label: Excerpt
+                      - field: body
+                        label: Body
+                      - field: cover
+                        label: Cover image
+                      - field: status
+                        label: Status
+                        region: aside
+                        description: Draft stays on the desk; Published is on the site now.
+                      - field: publish_at
+                        label: Publish at
+                        region: aside
+                        description: Set a date on a draft and press Schedule — the post goes live at that hour.
+                      - field: author
+                        label: Author
+                        region: aside
+                      - field: tags
+                        label: Tags
+                        region: aside
+                    action:
+                      type: crud
+                      operation: update
+                      table: posts
+                      submitLabel: Schedule
+                      onSuccess:
+                        navigate: /admin
+                        toast:
+                          message: Saved. A draft with a publish date is now scheduled.
+                          variant: success
+  - name: admin-comments
+    path: /admin/comments
+    access:
+      require:
+        - admin
+      redirectTo: /admin/login
+    meta:
+      title: Comments · Field Notes
+      description: "The comments readers wrote, held until you approve them."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Posts
+                        href: /admin
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/posts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Comments
+                        href: /admin/comments
+                        icon: message-square
+                        badge:
+                          endpoint: /api/tables/comments/records?limit=1&filter=status:Held
+                          valuePath: pagination.total
+                      - label: Tags
+                        href: /admin/tags
+                        icon: tag
+                        badge:
+                          endpoint: /api/tables/tags/records?limit=1
+                          valuePath: pagination.total
+                      - label: Authors
+                        href: /admin/authors
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/authors/records?limit=1
+                          valuePath: pagination.total
+                      - label: Assistant
+                        href: /admin/ai-editor
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-between gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "text-[12.5px] text-foreground-muted no-underline hover:text-foreground"
+                    content: View the site
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /admin/login
+          - type: container
+            element: main
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Comments
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: comments
+                      sort:
+                        - field: posted_at
+                          direction: desc
+                    rowHeight: short
+                    columns:
+                      - field: author_name
+                        label: Name
+                      - field: body
+                        label: Comment
+                      - field: kind
+                        label: Kind
+                      - field: post
+                        label: Essay
+                      - field: status
+                        label: Status
+                      - field: posted_at
+                        label: Written
+                        format: short-date
+                    pagination:
+                      pageSize: 50
+                    emptyMessage: Comments readers leave under an essay wait here until you approve them.
+  - name: admin-tags
+    path: /admin/tags
+    access:
+      require:
+        - admin
+      redirectTo: /admin/login
+    meta:
+      title: Tags · Field Notes
+      description: The tags an essay can carry.
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Posts
+                        href: /admin
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/posts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Comments
+                        href: /admin/comments
+                        icon: message-square
+                        badge:
+                          endpoint: /api/tables/comments/records?limit=1&filter=status:Held
+                          valuePath: pagination.total
+                      - label: Tags
+                        href: /admin/tags
+                        icon: tag
+                        badge:
+                          endpoint: /api/tables/tags/records?limit=1
+                          valuePath: pagination.total
+                      - label: Authors
+                        href: /admin/authors
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/authors/records?limit=1
+                          valuePath: pagination.total
+                      - label: Assistant
+                        href: /admin/ai-editor
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-between gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "text-[12.5px] text-foreground-muted no-underline hover:text-foreground"
+                    content: View the site
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /admin/login
+          - type: container
+            element: main
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Tags
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: tags
+                      sort:
+                        - field: name
+                          direction: asc
+                    rowHeight: short
+                    columns:
+                      - field: name
+                        label: Name
+                      - field: slug
+                        label: Slug
+                    pagination:
+                      pageSize: 50
+                    emptyMessage: Tags say what an essay is about. Add the first one with New record.
+  - name: admin-authors
+    path: /admin/authors
+    access:
+      require:
+        - admin
+      redirectTo: /admin/login
+    meta:
+      title: Authors · Field Notes
+      description: The people who sign the essays.
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Posts
+                        href: /admin
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/posts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Comments
+                        href: /admin/comments
+                        icon: message-square
+                        badge:
+                          endpoint: /api/tables/comments/records?limit=1&filter=status:Held
+                          valuePath: pagination.total
+                      - label: Tags
+                        href: /admin/tags
+                        icon: tag
+                        badge:
+                          endpoint: /api/tables/tags/records?limit=1
+                          valuePath: pagination.total
+                      - label: Authors
+                        href: /admin/authors
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/authors/records?limit=1
+                          valuePath: pagination.total
+                      - label: Assistant
+                        href: /admin/ai-editor
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-between gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "text-[12.5px] text-foreground-muted no-underline hover:text-foreground"
+                    content: View the site
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /admin/login
+          - type: container
+            element: main
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Authors
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: authors
+                      sort:
+                        - field: name
+                          direction: asc
+                    rowHeight: short
+                    columns:
+                      - field: name
+                        label: Name
+                      - field: slug
+                        label: Slug
+                      - field: bio
+                        label: Biography
+                      - field: avatar
+                        label: Portrait
+                    pagination:
+                      pageSize: 50
+                    emptyMessage: An essay is signed by one of its authors. Add the first one with New record.
+  - name: admin-ai-editor
+    path: /admin/ai-editor
+    access:
+      require:
+        - admin
+      redirectTo: /admin/login
+    meta:
+      title: Assistant · Field Notes
+      description: "Ask the editorial assistant for a draft, an edit or a review."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Posts
+                        href: /admin
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/posts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Comments
+                        href: /admin/comments
+                        icon: message-square
+                        badge:
+                          endpoint: /api/tables/comments/records?limit=1&filter=status:Held
+                          valuePath: pagination.total
+                      - label: Tags
+                        href: /admin/tags
+                        icon: tag
+                        badge:
+                          endpoint: /api/tables/tags/records?limit=1
+                          valuePath: pagination.total
+                      - label: Authors
+                        href: /admin/authors
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/authors/records?limit=1
+                          valuePath: pagination.total
+                      - label: Assistant
+                        href: /admin/ai-editor
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-between gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "text-[12.5px] text-foreground-muted no-underline hover:text-foreground"
+                    content: View the site
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /admin/login
+          - type: container
+            element: main
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Assistant
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: "max-w-[640px] text-[14px] text-foreground-muted"
+                    content: "Ask for a draft, an edit or a review. The assistant proposes; nothing it writes is saved or published until you approve it."
+                  - type: ai-chat
+                    agent: blog-editor
+                    placeholder: "Draft a 600-word essay titled \"Why we self-host\" and tag it Engineering"
+                    chatHeight: 560
+                    showHistory: true
+  - name: admin-login
+    path: /admin/login
+    meta:
+      title: Sign in · Field Notes
+      description: Sign in to write and publish Field Notes.
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen items-center justify-center bg-background-subtle px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-background-raised p-6
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: pen-line
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Field Notes
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in to the desk
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /admin
+badge: false
+connections:
+  - name: brevo
+    type: apiKey
+    label: Brevo
+    description: "Brevo API, authenticated with an API key"
+    props:
+      key: $env.BREVO_API_KEY
+      header: api-key
+components:
+  - name: newsletter-inline
+    type: container
+    element: section
+    props:
+      className: pt-6
+    children:
+      - type: container
+        props:
+          className: w-full
+        children:
+          - type: card
+            props:
+              className: flex flex-col gap-8 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between
+            children:
+              - type: flex
+                props:
+                  className: flex flex-col max-w-md gap-2
+                children:
+                  - type: text
+                    element: h3
+                    props:
+                      className: text-xl font-semibold text-foreground
+                    content: Field Notes by email
+                  - type: text
+                    element: p
+                    props:
+                      className: text-md text-foreground-muted
+                    content: "One email when an essay is published, about twice a month."
+              - type: flex
+                props:
+                  className: flex flex-col w-full max-w-md gap-2
+                children:
+                  - type: form
+                    props:
+                      className: "!border-0 !bg-transparent !p-0 sm:flex-row sm:items-end *:first:flex-1"
+                    classes:
+                      parts:
+                        submit: h-10 px-4
+                    endpoint:
+                      url: /api/forms/newsletter/submissions
+                      method: POST
+                      submitLabel: Subscribe
+                      onSuccess:
+                        type: toast
+                        variant: success
+                        message: You are subscribed. The next essay arrives by email.
+                      onError:
+                        type: toast
+                        variant: destructive
+                        message: The address could not be saved. Try again.
+                    fields:
+                      - field: email
+                        control: email
+                        label: Email
+                        placeholder: you@example.com
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-foreground-subtle
+                    content: Your address is kept by Field Notes and used for this newsletter only.

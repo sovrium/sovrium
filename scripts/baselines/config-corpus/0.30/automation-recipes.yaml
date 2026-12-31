@@ -1,0 +1,1163 @@
+# Frozen 0.30 snapshot of templates/automation-recipes/app.yaml at v0.30.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: kerlo-automations
+version: 2.0.0
+description: "Automations that run in your own app, with every run kept: a webhook that writes leads behind a bearer token, a record trigger that emails the team and logs each lead with retries, a weekday cron digest, and a failure handler — shown on a public page as the configuration that declares them, and on a gated Activity page as a week of runs."
+env: 
+  - key: LEADS_WEBHOOK_TOKEN
+    description: Bearer token a caller must send to the lead webhook (recipe 1).
+    required: true
+auth: 
+  allowSignUp: false
+  defaultRole: member
+  strategies: 
+    - type: emailAndPassword
+      minPasswordLength: 8
+design: 
+  baseline: extend
+  colorScheme: system
+  colors: 
+    primary: oklch(0.52 0.16 125)
+    primary-hover: oklch(0.46 0.15 125)
+    primary-active: oklch(0.42 0.14 125)
+    primary-foreground: oklch(0.985 0.003 125)
+    primary-subtle: oklch(0.95 0.03 125)
+    primary-subtle-foreground: oklch(0.38 0.12 125)
+    ring: oklch(0.6 0.16 125)
+    background: oklch(0.985 0.003 125)
+    background-subtle: oklch(0.967 0.005 125)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 125)
+    foreground: oklch(0.21 0.008 125)
+    foreground-muted: oklch(0.45 0.012 125)
+    foreground-subtle: oklch(0.51 0.012 125)
+    foreground-disabled: oklch(0.71 0.012 125)
+    foreground-inverse: oklch(0.985 0.003 125)
+    border: oklch(0.925 0.008 125)
+    success: oklch(0.52 0.1 170)
+    warning: oklch(0.55 0.12 70)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 125)
+  darkColors: 
+    primary: oklch(0.78 0.12 125)
+    primary-hover: oklch(0.83 0.09 125)
+    primary-active: oklch(0.87 0.07 125)
+    primary-foreground: oklch(0.16 0.006 125)
+    primary-subtle: oklch(0.28 0.06 125)
+    primary-subtle-foreground: oklch(0.9 0.06 125)
+    ring: oklch(0.72 0.13 125)
+    background: oklch(0.16 0.006 125)
+    background-subtle: oklch(0.19 0.007 125)
+    background-raised: oklch(0.21 0.008 125)
+    background-overlay: oklch(0.23 0.008 125)
+    background-inset: oklch(0.13 0.005 125)
+    foreground: oklch(0.95 0.005 125)
+    foreground-muted: oklch(0.75 0.01 125)
+    foreground-subtle: oklch(0.68 0.012 125)
+    foreground-disabled: oklch(0.45 0.01 125)
+    foreground-inverse: oklch(0.16 0.006 125)
+    border: oklch(0.3 0.01 125)
+    success: oklch(0.75 0.1 170)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 125)
+  colorRoles: 
+    primary: 
+      usage: "The one accent. Primary action fill, active nav item, focus ring, the enabled switch. Never a run outcome."
+      pairsWith: primary-foreground
+    primary-subtle: 
+      usage: "Selected and current states — the current page, the selected run, the recipe being read."
+      pairsWith: primary-subtle-foreground
+    success: 
+      usage: "A run that succeeded, and nothing else."
+      pairsWith: foreground
+    warning: 
+      usage: A run that failed and is waiting to retry.
+      pairsWith: foreground
+    error: 
+      usage: "A run that failed after its last retry, a paused recipe after a failure, a destructive action."
+      pairsWith: foreground
+  typeScale: 
+    families: 
+      sans: 
+        family: "'IBM Plex Sans Variable', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+      mono: 
+        family: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps: 
+      display: 
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.03em"
+        font: mono
+      h1: 
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.02em"
+        font: mono
+      h2: 
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+        font: mono
+      h3: 
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead: 
+        size: 0.9375rem
+        lineHeight: 1.5
+      body: 
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall: 
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption: 
+        size: 0.75rem
+        lineHeight: 1.4
+        font: mono
+      overline: 
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  codeBlock: 
+    theme: github-light
+    darkTheme: github-dark
+  radius: 
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation: 
+    none: none
+    sm: none
+    md: 0 0 0 1px rgb(28 40 16 / 0.08)
+    lg: 0 12px 32px rgb(28 40 16 / 0.14)
+  badgeForm: outline-dot
+  density: 
+    default: cozy
+    steps: 
+      compact: 
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy: 
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy: 
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice: 
+    personality: 
+      - matter-of-fact
+      - precise
+      - quietly reassuring
+    pronoun: you
+    prefer: 
+      - "Name the trigger and the action: \"When a lead arrives by webhook, create a row\"."
+      - "Show the exact value — the cron expression, the run id, the retry count."
+      - Every empty state names the one next action.
+    avoid: 
+      - "No exclamation marks, no \"magic\", no \"zaps\"."
+      - No claim about another product the page cannot prove.
+      - Never hide a failed run behind a green total.
+    tone: 
+      empty: "Say what this view will hold, then the one action that fills it."
+      loading: "Name what is loading — runs, recipes — never a bare spinner."
+      error: "State which step failed, with its message, and what happens next (retry at, or stopped)."
+      success: "State what ran and what it wrote, in past tense."
+      destructive: Name the recipe and say whether its history is kept.
+  principles: 
+    - "A recipe is shown as what it is: a trigger, its steps and the config that declares them."
+    - "Every run leaves a line — succeeded, retrying or failed — and the line says why."
+    - "Colour means a run outcome, or it is not used."
+    - The public page explains; the gated page proves.
+  zones: 
+    - pattern: /
+      zone: public
+      accentBudget: public
+    - pattern: /sign-in
+      zone: public
+      accentBudget: public
+    - pattern: /activity
+      zone: product
+      accentBudget: product
+    - pattern: /leads
+      zone: product
+      accentBudget: product
+tables: 
+  - id: 1
+    name: leads
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        type: email
+      - id: 3
+        name: company
+        type: single-line-text
+      - id: 4
+        name: source
+        type: single-select
+        options: 
+          - Webhook
+          - Import
+          - Referral
+        default: Webhook
+      - id: 5
+        name: captured_at
+        type: datetime
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 2
+    name: activity_log
+    fields: 
+      - id: 1
+        name: logged_at
+        type: datetime
+        required: true
+      - id: 2
+        name: recipe
+        type: single-select
+        required: true
+        options: 
+          - capture-lead-from-webhook
+          - log-new-lead
+          - daily-digest
+          - alert-on-failure
+      - id: 3
+        name: outcome
+        type: single-select
+        required: true
+        options: 
+          - value: Succeeded
+            color: "#0C7B60"
+          - value: Retried
+            color: "#9D6300"
+          - value: Failed
+            color: "#BA3535"
+      - id: 4
+        name: attempts
+        type: integer
+      - id: 5
+        name: duration_ms
+        type: integer
+      - id: 6
+        name: reference
+        type: single-line-text
+      - id: 7
+        name: detail
+        type: single-line-text
+      - id: 8
+        name: error
+        type: single-line-text
+      - id: 9
+        name: lead
+        type: relationship
+        relatedTable: leads
+        relationType: many-to-one
+        displayField: name
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+      delete: 
+        - admin
+pages: 
+  - name: activity
+    path: /activity
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Activity · Kerlo Automations
+      description: "Every run of the recipes, with its outcome and why."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: zap
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kerlo Automations
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: "flex min-h-0 flex-col gap-0.5 md:flex-1 [&_nav]:gap-0.5 [&_a]:h-8 [&_a]:gap-2.5 [&_a]:rounded-md [&_a]:px-2.5 [&_a]:text-[13.5px] [&_a]:text-foreground-muted [&_a[aria-current=page]]:bg-primary-subtle [&_a[aria-current=page]]:font-medium [&_a[aria-current=page]]:text-primary-subtle-foreground [&_h2]:px-2.5 [&_h2]:pt-3.5 [&_h2]:pb-1.5 [&_h2]:font-mono [&_h2]:text-[10.5px] [&_h2]:leading-[14px] [&_h2]:uppercase [&_h2]:tracking-wider [&_h2]:text-foreground-subtle [&_[data-component-type=badge]]:bg-transparent [&_[data-component-type=badge]]:px-0 [&_[data-component-type=badge]]:font-mono [&_[data-component-type=badge]]:text-[11.5px]"
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Activity
+                        href: /activity
+                        icon: history
+                        badge: 
+                          endpoint: /api/tables/activity_log/records?limit=1
+                          valuePath: pagination.total
+                      - label: Leads
+                        href: /leads
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/leads/records?limit=1
+                          valuePath: pagination.total
+                  - label: Public page
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Recipes
+                        href: /
+                        icon: zap
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "font-mono text-[15px] font-semibold text-foreground"
+                    content: Activity
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: link
+                    props: 
+                      href: /_admin/automations
+                      className: "inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-background-raised px-3 text-[13px] font-medium text-foreground no-underline hover:bg-background-subtle"
+                    content: Open the admin history
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: grid
+                    props: 
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children: 
+                      - type: kpi
+                        label: Runs in the log
+                        dataSource: 
+                          table: activity_log
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                      - type: kpi
+                        label: Succeeded
+                        dataSource: 
+                          table: activity_log
+                          filter: 
+                            - field: outcome
+                              operator: eq
+                              value: Succeeded
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                      - type: kpi
+                        label: Succeeded after a retry
+                        dataSource: 
+                          table: activity_log
+                          filter: 
+                            - field: outcome
+                              operator: eq
+                              value: Retried
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                      - type: kpi
+                        label: Failed after retries
+                        dataSource: 
+                          table: activity_log
+                          filter: 
+                            - field: outcome
+                              operator: eq
+                              value: Failed
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                  - type: filter-bar
+                    publishes: 
+                      bindTo: runs-filter
+                    fields: 
+                      - name: reference
+                        label: Run id
+                        kind: text
+                      - name: recipe
+                        label: Recipe
+                        kind: select
+                        options: 
+                          - value: capture-lead-from-webhook
+                            label: capture-lead-from-webhook
+                          - value: log-new-lead
+                            label: log-new-lead
+                          - value: daily-digest
+                            label: daily-digest
+                          - value: alert-on-failure
+                            label: alert-on-failure
+                      - name: outcome
+                        label: Outcome
+                        kind: select
+                        options: 
+                          - value: Succeeded
+                            label: Succeeded
+                          - value: Retried
+                            label: Retried
+                          - value: Failed
+                            label: Failed
+                  - type: text
+                    element: h2
+                    props: 
+                      className: "pt-1 font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-muted"
+                    content: "Runs, newest first"
+                  - type: list
+                    dataSource: 
+                      table: activity_log
+                      bindTo: runs-filter
+                      sort: 
+                        - field: logged_at
+                          direction: desc
+                      limit: 20
+                    listDisplay: 
+                      loadMore: button
+                      emptyMessage: Each run of a recipe appears here with its outcome and why. POST a lead to the webhook to run the first two recipes.
+                      itemTemplate: 
+                        title: $record.recipe
+                        badge: $record.outcome
+                        subtitle: $record.detail
+                        metadata: 
+                          - field: reference
+                            format: text
+                          - field: logged_at
+                            format: datetime
+              - type: drawer
+                id: run-detail
+                drawerSide: right
+                drawerSize: md
+                canEdit: false
+                dataSource: 
+                  table: activity_log
+                props: 
+                  title: $record.recipe
+                recordFields: 
+                  - name: recipe
+                    type: single-select
+                    label: Recipe
+                  - name: outcome
+                    type: single-select
+                    label: Outcome
+                  - name: attempts
+                    type: integer
+                    label: Attempts
+                  - name: error
+                    type: single-line-text
+                    label: Error
+                  - name: detail
+                    type: single-line-text
+                    label: What happened
+                  - name: lead
+                    type: relationship
+                    label: Lead
+                  - name: logged_at
+                    type: datetime
+                    label: Logged
+                  - name: duration_ms
+                    type: integer
+                    label: Duration (ms)
+                  - name: reference
+                    type: single-line-text
+                    label: Run id
+  - name: leads
+    path: /leads
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Leads · Kerlo Automations
+      description: "The leads the recipes captured, newest first."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: zap
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kerlo Automations
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: "flex min-h-0 flex-col gap-0.5 md:flex-1 [&_nav]:gap-0.5 [&_a]:h-8 [&_a]:gap-2.5 [&_a]:rounded-md [&_a]:px-2.5 [&_a]:text-[13.5px] [&_a]:text-foreground-muted [&_a[aria-current=page]]:bg-primary-subtle [&_a[aria-current=page]]:font-medium [&_a[aria-current=page]]:text-primary-subtle-foreground [&_h2]:px-2.5 [&_h2]:pt-3.5 [&_h2]:pb-1.5 [&_h2]:font-mono [&_h2]:text-[10.5px] [&_h2]:leading-[14px] [&_h2]:uppercase [&_h2]:tracking-wider [&_h2]:text-foreground-subtle [&_[data-component-type=badge]]:bg-transparent [&_[data-component-type=badge]]:px-0 [&_[data-component-type=badge]]:font-mono [&_[data-component-type=badge]]:text-[11.5px]"
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Activity
+                        href: /activity
+                        icon: history
+                        badge: 
+                          endpoint: /api/tables/activity_log/records?limit=1
+                          valuePath: pagination.total
+                      - label: Leads
+                        href: /leads
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/leads/records?limit=1
+                          valuePath: pagination.total
+                  - label: Public page
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Recipes
+                        href: /
+                        icon: zap
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "font-mono text-[15px] font-semibold text-foreground"
+                    content: Leads
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: table
+                    dataSource: 
+                      table: leads
+                      sort: 
+                        - field: captured_at
+                          direction: desc
+                    columns: 
+                      - field: name
+                        label: Name
+                        sortable: true
+                      - field: company
+                        label: Company
+                      - field: source
+                        label: Source
+                      - field: captured_at
+                        label: Captured
+                        format: datetime
+                        sortable: true
+                      - field: email
+                        label: Email
+                    pagination: 
+                      pageSize: 50
+                    emptyMessage: Leads appear here as the webhook writes them. POST one to /api/automations/capture-lead-from-webhook/webhook with your token to write the first.
+  - name: home
+    path: /
+    meta: 
+      title: Kerlo Automations
+      description: "Four automations that run inside this app, each shown as the configuration that declares it, with every run kept."
+    components: 
+      - type: container
+        element: header
+        props: 
+          className: border-b border-border bg-background
+        children: 
+          - type: container
+            props: 
+              className: "flex h-[58px] items-center gap-6 px-12 max-md:px-4"
+            children: 
+              - type: container
+                props: 
+                  className: flex grow items-center gap-2.5 font-mono text-sm font-semibold text-foreground
+                children: 
+                  - type: icon
+                    props: 
+                      name: zap
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kerlo Automations
+              - type: link
+                props: 
+                  href: /
+                  aria-current: page
+                  className: text-sm font-medium text-foreground no-underline max-md:hidden
+                content: Recipes
+              - type: link
+                props: 
+                  href: https://sovrium.com/en/docs
+                  className: text-sm text-foreground no-underline max-md:hidden
+                content: Documentation
+              - type: link
+                props: 
+                  href: /sign-in
+                  className: "inline-flex h-8 items-center rounded-md border border-border bg-background-raised px-3 text-[13px] font-medium text-foreground no-underline hover:bg-background-subtle"
+                content: Sign in
+      - type: container
+        element: main
+        props: 
+          className: min-h-screen bg-background-subtle
+        children: 
+          - type: container
+            props: 
+              className: flex flex-col gap-8 px-10 py-12 max-md:px-4 max-md:py-8
+            children: 
+              - type: container
+                props: 
+                  className: "flex max-w-[760px] flex-col gap-3"
+                children: 
+                  - type: text
+                    element: p
+                    props: 
+                      className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-muted"
+                    content: Four recipes · one config file
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "font-mono text-[32px] font-semibold leading-tight tracking-tight text-foreground max-md:text-2xl"
+                    content: "Automations that run in your own app, with every run kept."
+                  - type: text
+                    element: p
+                    props: 
+                      className: "text-[15px] leading-relaxed text-foreground-muted"
+                    content: "Each recipe below is a few lines of the app's configuration, a trigger and its steps. Every run is stored in this app's own database; sign in to see what ran and why."
+                  - type: container
+                    props: 
+                      className: flex flex-wrap gap-2 pt-1
+                    children: 
+                      - type: link
+                        props: 
+                          href: /sign-in
+                          className: inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground no-underline hover:bg-primary-hover
+                        content: Sign in to see the runs
+                      - type: link
+                        props: 
+                          href: https://sovrium.com/en/docs
+                          className: inline-flex h-8 items-center rounded-md border border-border bg-background-raised px-3 text-sm font-medium text-foreground no-underline hover:bg-background-subtle max-md:hidden
+                        content: Read the configuration
+              - type: grid
+                props: 
+                  className: grid grid-cols-1 gap-3.5 md:grid-cols-2
+                children: 
+                  - type: card
+                    props: 
+                      className: "flex flex-col gap-3 p-[18px]"
+                    children: 
+                      - type: container
+                        props: 
+                          className: flex items-baseline gap-2
+                        children: 
+                          - type: text
+                            element: span
+                            props: 
+                              className: font-mono text-xs text-foreground-subtle
+                            content: "01"
+                          - type: text
+                            element: h2
+                            props: 
+                              className: "grow text-[14px] font-semibold text-foreground"
+                            content: Webhook → record
+                          - type: text
+                            element: span
+                            props: 
+                              className: font-mono text-xs text-foreground-subtle
+                            content: capture-lead-from-webhook
+                      - type: container
+                        props: 
+                          className: flex flex-wrap items-center gap-2
+                        children: 
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: icon
+                                props: 
+                                  name: webhook
+                                  size: 13
+                              - type: text
+                                element: span
+                                content: webhook
+                          - type: icon
+                            props: 
+                              name: arrow-right
+                              size: 13
+                              className: text-foreground-subtle
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: text
+                                element: span
+                                content: create lead
+                      - type: text
+                        element: p
+                        props: 
+                          className: "text-[13px] leading-relaxed text-foreground-muted"
+                        content: "A POST to the webhook becomes a lead row: the way in for a form, a shop or any external system that holds the token."
+                      - type: container
+                        props: 
+                          className: max-md:hidden
+                        children: 
+                          - type: code
+                            props: 
+                              language: yaml
+                            codeFrame: none
+                            content: "trigger: webhook · bearer $env.LEADS_WEBHOOK_TOKEN\npath: /api/automations/capture-lead-from-webhook/webhook\naction: record · create · leads"
+                  - type: card
+                    props: 
+                      className: "flex flex-col gap-3 p-[18px]"
+                    children: 
+                      - type: container
+                        props: 
+                          className: flex items-baseline gap-2
+                        children: 
+                          - type: text
+                            element: span
+                            props: 
+                              className: font-mono text-xs text-foreground-subtle
+                            content: "02"
+                          - type: text
+                            element: h2
+                            props: 
+                              className: "grow text-[14px] font-semibold text-foreground"
+                            content: Record → email + log
+                          - type: text
+                            element: span
+                            props: 
+                              className: font-mono text-xs text-foreground-subtle
+                            content: log-new-lead
+                      - type: container
+                        props: 
+                          className: flex flex-wrap items-center gap-2
+                        children: 
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: icon
+                                props: 
+                                  name: database
+                                  size: 13
+                              - type: text
+                                element: span
+                                content: record · create
+                          - type: icon
+                            props: 
+                              name: arrow-right
+                              size: 13
+                              className: text-foreground-subtle
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: text
+                                element: span
+                                content: email team
+                          - type: icon
+                            props: 
+                              name: arrow-right
+                              size: 13
+                              className: text-foreground-subtle
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: text
+                                element: span
+                                content: log event
+                      - type: text
+                        element: p
+                        props: 
+                          className: "text-[13px] leading-relaxed text-foreground-muted"
+                        content: "Every new lead emails the team and adds a line to the activity log: one trigger, two steps. The email is tried three times before the run fails."
+                      - type: container
+                        props: 
+                          className: max-md:hidden
+                        children: 
+                          - type: code
+                            props: 
+                              language: yaml
+                            codeFrame: none
+                            content: "trigger: record · leads · create\naction: email · team@kerlo.example · retry 3\naction: record · create · activity_log"
+                  - type: card
+                    props: 
+                      className: "flex flex-col gap-3 p-[18px]"
+                    children: 
+                      - type: container
+                        props: 
+                          className: flex items-baseline gap-2
+                        children: 
+                          - type: text
+                            element: span
+                            props: 
+                              className: font-mono text-xs text-foreground-subtle
+                            content: "03"
+                          - type: text
+                            element: h2
+                            props: 
+                              className: "grow text-[14px] font-semibold text-foreground"
+                            content: Cron → digest
+                          - type: text
+                            element: span
+                            props: 
+                              className: font-mono text-xs text-foreground-subtle
+                            content: daily-digest
+                      - type: container
+                        props: 
+                          className: flex flex-wrap items-center gap-2
+                        children: 
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: icon
+                                props: 
+                                  name: clock
+                                  size: 13
+                              - type: text
+                                element: span
+                                content: "cron '0 18 * * 1-5'"
+                          - type: icon
+                            props: 
+                              name: arrow-right
+                              size: 13
+                              className: text-foreground-subtle
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: text
+                                element: span
+                                content: email digest
+                      - type: text
+                        element: p
+                        props: 
+                          className: "text-[13px] leading-relaxed text-foreground-muted"
+                        content: "Weekday evenings at 18:00, one email to the team: scheduled work without an outside scheduler."
+                      - type: container
+                        props: 
+                          className: max-md:hidden
+                        children: 
+                          - type: code
+                            props: 
+                              language: yaml
+                            codeFrame: none
+                            content: "trigger: cron · '0 18 * * 1-5' · Europe/Paris\naction: email · team@kerlo.example"
+                  - type: card
+                    props: 
+                      className: "flex flex-col gap-3 p-[18px]"
+                    children: 
+                      - type: container
+                        props: 
+                          className: flex items-baseline gap-2
+                        children: 
+                          - type: text
+                            element: span
+                            props: 
+                              className: font-mono text-xs text-foreground-subtle
+                            content: "04"
+                          - type: text
+                            element: h2
+                            props: 
+                              className: "grow text-[14px] font-semibold text-foreground"
+                            content: Failure → alert
+                          - type: text
+                            element: span
+                            props: 
+                              className: font-mono text-xs text-foreground-subtle
+                            content: alert-on-failure
+                      - type: container
+                        props: 
+                          className: flex flex-wrap items-center gap-2
+                        children: 
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: icon
+                                props: 
+                                  name: triangle-alert
+                                  size: 13
+                              - type: text
+                                element: span
+                                content: automation-failure
+                          - type: icon
+                            props: 
+                              name: arrow-right
+                              size: 13
+                              className: text-foreground-subtle
+                          - type: container
+                            props: 
+                              className: "inline-flex h-6 items-center gap-1.5 rounded-sm border border-border bg-background-subtle px-2 font-mono text-[12px] text-foreground"
+                            children: 
+                              - type: text
+                                element: span
+                                content: log failure
+                      - type: text
+                        element: p
+                        props: 
+                          className: "text-[13px] leading-relaxed text-foreground-muted"
+                        content: "When a recipe fails after its last retry, the operators are emailed and the failed run is written to the activity log with its error."
+                      - type: container
+                        props: 
+                          className: max-md:hidden
+                        children: 
+                          - type: code
+                            props: 
+                              language: yaml
+                            codeFrame: none
+                            content: "trigger: automation-failure\naction: record · create · activity_log"
+  - name: sign-in
+    path: /sign-in
+    meta: 
+      title: Sign in · Kerlo Automations
+      description: Sign in to Kerlo Automations.
+    components: 
+      - type: container
+        element: main
+        props: 
+          className: flex min-h-screen items-center justify-center bg-background-subtle px-5 py-12
+        children: 
+          - type: container
+            props: 
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-background-raised p-6 shadow-sm
+            children: 
+              - type: container
+                props: 
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children: 
+                  - type: icon
+                    props: 
+                      name: zap
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kerlo Automations
+              - type: text
+                element: h1
+                props: 
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props: 
+                  id: sign-in-form
+                action: 
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess: 
+                    navigate: /activity
+automations: 
+  - name: capture-lead-from-webhook
+    label: Webhook → record
+    description: Turn an authenticated webhook POST into a lead.
+    enabled: true
+    trigger: 
+      type: webhook
+      method: POST
+      auth: 
+        type: bearer
+        token: $env.LEADS_WEBHOOK_TOKEN
+    actions: 
+      - name: createLead
+        type: record
+        operator: create
+        props: 
+          table: leads
+          data: 
+            name: "{{trigger.data.body.name}}"
+            email: "{{trigger.data.body.email}}"
+            company: "{{trigger.data.body.company}}"
+            source: Webhook
+            captured_at: "{{now}}"
+      - name: logRun
+        type: record
+        operator: create
+        props: 
+          table: activity_log
+          data: 
+            logged_at: "{{now}}"
+            recipe: capture-lead-from-webhook
+            outcome: Succeeded
+            attempts: 1
+            detail: "POST · lead created: {{trigger.data.body.name}}"
+  - name: log-new-lead
+    label: Record → email + log
+    description: "On every new lead, email the team and add a line to the activity log."
+    enabled: true
+    trigger: 
+      type: record
+      table: leads
+      events: 
+        - create
+    actions: 
+      - name: emailTeam
+        type: email
+        operator: send
+        retry: 
+          maxAttempts: 3
+          delayMs: 30000
+          strategy: exponential
+        props: 
+          to: team@kerlo.example
+          subject: "New lead: {{trigger.data.record.name}}"
+          body: "<p><strong>{{trigger.data.record.name}}</strong>\n({{trigger.data.record.email}}) came in by\n{{trigger.data.record.source}}.</p>\n"
+      - name: logRun
+        type: record
+        operator: create
+        props: 
+          table: activity_log
+          data: 
+            logged_at: "{{now}}"
+            recipe: log-new-lead
+            outcome: "{{ifValue (gt (count emailTeam.result.attempts) 1) \"Retried\" \"Succeeded\"}}"
+            attempts: "{{ifValue (gt (count emailTeam.result.attempts) 0) (count emailTeam.result.attempts) 1}}"
+            detail: "Lead created: {{trigger.data.record.name}} · 2 steps"
+            lead: "{{trigger.data.record.id}}"
+  - name: daily-digest
+    label: Cron → digest
+    description: "Every weekday at 18:00, email the team to review the day's leads."
+    enabled: true
+    trigger: 
+      type: cron
+      expression: 0 18 * * 1-5
+      timezone: Europe/Paris
+    actions: 
+      - name: emailDigest
+        type: email
+        operator: send
+        props: 
+          to: team@kerlo.example
+          subject: Leads of the day
+          body: "<p>The latest leads are in the app. Sign in and open Leads to follow\nthem up.</p>\n"
+      - name: logRun
+        type: record
+        operator: create
+        props: 
+          table: activity_log
+          data: 
+            logged_at: "{{now}}"
+            recipe: daily-digest
+            outcome: Succeeded
+            attempts: 1
+            detail: Digest sent to team@kerlo.example
+  - name: alert-on-failure
+    label: Failure → alert
+    description: Write every run that failed after its retries into the activity log.
+    enabled: true
+    trigger: 
+      type: automation-failure
+    actions: 
+      - name: logFailure
+        type: record
+        operator: create
+        props: 
+          table: activity_log
+          data: 
+            logged_at: "{{now}}"
+            recipe: "{{trigger.data.body.automationName}}"
+            outcome: Failed
+            attempts: "{{trigger.data.body.attempt}}"
+            reference: "{{trigger.data.body.runId}}"
+            error: "{{trigger.data.body.error}}"
+            detail: "Failed after {{trigger.data.body.attempt}} attempts; the operators were emailed"
+badge: 
+  placement: footer

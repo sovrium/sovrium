@@ -1,0 +1,52 @@
+{
+  "provider": "Claude Design canvas (claude.ai Design artifact type)",
+  "version": "contract 0.2.47",
+  "retrieved": "2026-10-19",
+  "pins": "The Design canvas project format the page adapter writes and parses: project/canvas.json (index v3: pages, boards, order, notes, launch, designSystems) and one .dc.html per artboard (<x-dc>, <helmet>, data-props, sc-for/sc-if/dc-import), plus the Sovrium profile on top of it (data-kit stamps, what a re-save changes, path refusals).",
+  "sources": [
+    {
+      "url": "the Design artifact type in Claude, read with the Artifact tool",
+      "what": "Its own guidance, read on 2026-10-19: contract \"0.2.47\", canvas.json v3 and .dc.html boards. It opens for a signed-in Claude user. No copy is kept: the text is Anthropic's and carries no licence to redistribute it; sovrium-profile.md states every point the adapter relies on."
+    },
+    {
+      "url": "docs/user-stories/template-apps/canvas/project/",
+      "what": "The templates canvas of this repository: the source of both samples."
+    }
+  ],
+  "files": [
+    {
+      "path": "export-sample/HelloWorldHome.dc.html",
+      "origin": "authored",
+      "source": "docs/user-stories/template-apps/canvas/project/hello-world/HelloWorldHome.dc.html",
+      "what": "One board as the repository generator stamps it (data-kit on each drawn component), read back byte-identical from the published canvas; copied unchanged.",
+      "bytes": 41135,
+      "sha256": "fd52faeb2368ccd46bbffe9e7929638b215ca6452f0d65bc53fafc6b9056c853"
+    },
+    {
+      "path": "export-sample/canvas.json",
+      "origin": "derived",
+      "source": "docs/user-stories/template-apps/canvas/project/canvas.json",
+      "what": "The repository canvas index (read back byte-identical from the published canvas), reduced to the overview and hello-world pages, their boards, order entries and notes; serialisation unchanged (indent 1, raw UTF-8, no trailing newline).",
+      "bytes": 3068,
+      "sha256": "7dbc0dd556a2ef42c58564a68a34d900ada759416b0fc52e6ee2285c8d459748",
+      "licence": "BUSL-1.1",
+      "licenceNotice": "LICENSE.md at the root of this repository"
+    },
+    {
+      "path": "sovrium-profile.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Which format the Design artifact uses, what Sovrium stamps on export, what the importer must tolerate, with a verdict and source per row.",
+      "bytes": 4554,
+      "sha256": "adf5813ad0810d5f5357da70e66ea435a88503a399e597c98d14b90a0db09579"
+    }
+  ],
+  "verified": [
+    "2026-10-19: the Design type names contract \"0.2.47\" and describes project/canvas.json v3 plus .dc.html boards."
+  ],
+  "unverified": [
+    "That standalone claude.ai/design closes on 2026-12-14 (no announcement read).",
+    "No published changelog exists for the contract; it changes without notice."
+  ],
+  "repull": "Open a canvas of this type and read its guidance with the Artifact tool. If it names a contract other than 0.2.47, add a NEW folder claude-design-canvas/<contract>/. Write facts in our words; never copy the guidance or a private address here. Re-derive the samples from docs/user-stories/template-apps/canvas/project/ with the filter described in their rows."
+}

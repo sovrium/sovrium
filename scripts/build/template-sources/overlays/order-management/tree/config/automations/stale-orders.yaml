@@ -1,0 +1,56 @@
+# Every weekday morning, the orders still Paid three days after they were
+# placed: paid for, and not yet on a van. The run lists their references, and
+# the support inbox in Settings gets the same list by email, so the morning
+# starts with what is late to leave the warehouse.
+name: stale-orders
+label: Stale orders check
+description: List the orders still Paid three days after they were placed.
+enabled: true
+runAs: automation@alderpine.example
+trigger:
+  type: cron
+  expression: '0 8 * * 1-5'
+  timezone: Europe/Paris
+actions:
+  # Three days ago, to the minute: the line between late and still on time.
+  - name: now
+    type: date
+    operator: now
+    props: {}
+  - name: cutoff
+    type: date
+    operator: subtract
+    props: { input: '{{now.instant}}', days: 3 }
+  - name: stale
+    type: record
+    operator: list
+    props:
+      table: orders
+      filter:
+        logic: and
+        conditions:
+          - { field: status, operator: equals, value: Paid }
+          - { field: placed_at, operator: lessThan, value: '{{cutoff.instant}}' }
+      sort: [{ field: placed_at, direction: asc }]
+  - name: references
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { orders: '{{stale.records}}' }
+      code: |
+        async function execute(context) {
+          const orders = context.inputData.orders ?? []
+          return { count: orders.length, references: orders.map((o) => o.reference) }
+        }
+  - name: settings
+    type: record
+    operator: list
+    props: { table: settings, limit: 1 }
+  - name: tellSupport
+    type: email
+    operator: send
+    continueOnError: true
+    props:
+      to: '{{settings.records.0.support_email}}'
+      subject: '{{references.count}} orders still to ship'
+      body: 'Still Paid three days after they were placed: {{references.references}}.'

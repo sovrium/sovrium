@@ -1,0 +1,35 @@
+# Each delivery gets a batch code made of its SKU and its arrival day, such as
+# TEA-ASM-250-20261116, worked out by a code step, so a tin on the shelf can
+# be traced back to the delivery it came in.
+name: batch-code
+label: New delivery — give it a batch code
+description: Give each received movement a batch code from its SKU and its day, worked out by a code step.
+enabled: true
+trigger:
+  type: record
+  table: movements
+  events: [create]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.kind}}', operator: equals, value: Received }
+actions:
+  - name: makeCode
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        sku: '{{trigger.data.record.product.sku}}'
+        day: '{{trigger.data.record.moved_at}}'
+      code: |
+        async function execute(context) {
+          const day = String(context.inputData.day).slice(0, 10).split('-').join('')
+          return { code: `${context.inputData.sku}-${day}` }
+        }
+  - name: saveCode
+    type: record
+    operator: update
+    props:
+      table: movements
+      id: '{{trigger.data.record.id}}'
+      data:
+        batch_code: '{{makeCode.result.code}}'

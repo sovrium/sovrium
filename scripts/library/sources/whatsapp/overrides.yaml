@@ -1,0 +1,18 @@
+# WhatsApp Cloud — the Business Messaging API description Meta publishes in
+# the facebook/openapi repository, pinned to a commit.
+provider: whatsapp
+title: WhatsApp Cloud API
+docsUrl: https://developers.facebook.com/docs/whatsapp/cloud-api
+sources:
+  - url: https://raw.githubusercontent.com/facebook/openapi/e96a1c9dbf240c2937b6a95920685230458e346b/business-messaging-api_v23.0.yaml
+    file: business-messaging-api-v23.0.yaml
+# The spec states the Meta Platform Terms in info.license; the repository that
+# publishes it is MIT.
+licence:
+  name: MIT
+  url: https://github.com/facebook/openapi/blob/main/LICENSE
+# Every path starts with the Graph API version, which the base URL pins.
+baseUrl: https://graph.facebook.com/v23.0
+stripPathPrefix: /{Version}
+auth:
+  type: bearer

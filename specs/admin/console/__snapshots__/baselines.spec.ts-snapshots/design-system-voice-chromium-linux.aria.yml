@@ -1,0 +1,45 @@
+- main:
+  - heading "Voice" [level=1]
+  - group:
+    - group:
+      - group:
+        - heading "Principles" [level=2]
+        - heading "Voice" [level=2]
+        - group:
+          - group:
+            - paragraph: Address the reader as
+            - list:
+              - listitem:
+                - paragraph: you
+          - group:
+            - paragraph: Personality
+          - group:
+            - group:
+              - paragraph: Prefer
+            - group:
+              - paragraph: Avoid
+        - heading "Tone by moment" [level=2]
+        - group:
+          - group:
+            - group:
+              - paragraph: Not configured
+              - paragraph: This app declares no tone overrides, so every moment — empty, loading, error, success, destructive — speaks in the voice above. Declare a tone to set a register per moment.
+              - link "Declare design.voice.tone →":
+                - /url: https://sovrium.com/en/docs/design
+        - heading "Voice per zone" [level=2]
+        - list:
+          - listitem:
+            - paragraph: No zone declared. This app reads in one register.
+    - group:
+      - group:
+        - group:
+          - paragraph: On this page
+        - group:
+          - link "Principles":
+            - /url: "#voice-principles"
+          - link "Voice":
+            - /url: "#voice-voice"
+          - link "Tone by moment":
+            - /url: "#voice-tone"
+          - link "Voice per zone":
+            - /url: "#voice-zones"

@@ -1,0 +1,33 @@
+{
+  "range": "'Feuille 1'!A1:G3",
+  "majorDimension": "ROWS",
+  "values": [
+    [
+      "Name",
+      "Email",
+      "Signed up",
+      "Amount",
+      "Rate",
+      "Plan",
+      "Total"
+    ],
+    [
+      "Ada",
+      "ada@example.com",
+      45580,
+      -237285,
+      0.35,
+      "Pro",
+      -474570
+    ],
+    [
+      "Bob",
+      "bob@example.com",
+      45601.5,
+      98,
+      0.1,
+      "Free",
+      196
+    ]
+  ]
+}

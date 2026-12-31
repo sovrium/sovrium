@@ -1,0 +1,81 @@
+# The budget sheet: what each category may spend in a month, what it has
+# spent and what is left. Spent and Remaining are worked out from the expense
+# sheet on every visit; a line over budget shows its remaining figure in red.
+name: budgets
+path: /budgets
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Budgets · Harbourline Studio
+  description: Each category's monthly budget, what it has spent and what is left.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Budgets
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: budgets-toolbar
+              - type: table
+                showRowNumbers: true
+                striped: true
+                bordered: true
+                dataSource:
+                  table: budgets
+                  bindTo: budgets-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: category, label: Category, frozen: true, editable: true }
+                  - {
+                      field: monthly_budget,
+                      label: Monthly budget,
+                      editable: true,
+                      format: currency,
+                      align: right,
+                    }
+                  - { field: spent, label: Spent, format: currency, align: right }
+                  - field: remaining
+                    label: Remaining
+                    format: currency
+                    align: right
+                    cellStyle:
+                      - when: { lt: 0 }
+                        tone: error
+                  - field: state
+                    label: State
+                    cellStyle:
+                      - when: { eq: Over budget }
+                        tone: error
+                  - { field: cost_type, label: Cost type, editable: true }
+                  - { field: owner, label: Budget owner, editable: true }
+                summary:
+                  - { field: category, function: count, label: Lines }
+                  - { field: monthly_budget, function: sum, label: Budget }
+                  - { field: spent, function: sum, label: Spent }
+                  - { field: remaining, function: sum, label: Remaining }
+                onRowClick:
+                  action: openSheet
+                  component: budgets-record
+                emptyMessage: No budget lines yet.
+                emptyDescription: Add one per spending category; each expense then picks one as its category.
+                noMatchMessage: No budget lines match this search.
+              - $ref: ./_budgets-record.yaml

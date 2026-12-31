@@ -1,0 +1,5 @@
+- group:
+  - heading "container" [level=2]
+  - group:
+    - heading "Container heading" [level=3]
+    - paragraph: A container constrains its children to a maximum width and centers them. v1 surface tokens repaint this chrome per mode through the .dark cascade.

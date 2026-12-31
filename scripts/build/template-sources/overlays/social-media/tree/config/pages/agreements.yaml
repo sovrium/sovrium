@@ -1,0 +1,70 @@
+# The people who agreed to be seen. The ones whose agreement has ended are listed
+# apart: one that ends today still holds today.
+name: agreements
+path: /agreements
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:agreements.tab'
+  description: '$t:agreements.help'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:agreements.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-agreement'
+          size: sm
+          action: { action: openDialog, component: agreement-dialog }
+    children:
+      - type: text
+        element: p
+        props: { className: max-w-prose text-sm text-muted-foreground }
+        content: '$t:agreements.help'
+      - type: table
+        dataSource: { table: agreements, sort: [{ field: who, direction: asc }] }
+        viewSwitcher: false
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: who, frozen: true }
+          - { field: for_what }
+          - { field: ends_on, format: long-date }
+          - { field: parent }
+          - { field: paper }
+        pagination: { pageSize: 50 }
+        onRowClick: { type: navigate, path: /agreements/$record.id }
+        emptyMessage: '$t:agreements.empty'
+        noMatchMessage: '$t:agreements.none'
+      - type: container
+        element: section
+        visibility: { data: { table: agreements } }
+        props: { aria-labelledby: ended-title, className: flex min-w-0 flex-col gap-3 }
+        children:
+          - type: text
+            element: h2
+            props: { id: ended-title, className: text-base font-semibold text-foreground }
+            content: '$t:agreements.ended'
+          - type: table
+            dataSource:
+              table: agreements
+              filter: [{ field: ends_on, operator: lt, value: $today }]
+              sort: [{ field: ends_on, direction: desc }]
+            viewSwitcher: false
+            readOnly: true
+            phoneLayout: rows
+            columns:
+              - { field: who, frozen: true }
+              - { field: for_what }
+              - { field: ends_on, format: long-date }
+            pagination: { pageSize: 50 }
+            onRowClick: { type: navigate, path: /agreements/$record.id }
+            emptyMessage: '$t:agreements.none-ended'
+            noMatchMessage: '$t:agreements.none'
+      - type: dialog
+        props: { id: agreement-dialog }
+        title: '$t:action.new-agreement'
+        children:
+          - type: form
+            formRef: new-agreement
+            classes: { parts: { title: hidden, submit: self-start } }

@@ -1,0 +1,1791 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a9044dfa-b5a6-483e-a72b-03bebb663250",
+  "prevIds": [
+    "8df7caba-0c46-4623-a5e4-b93b83f16007"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "organization_closures"
+      ],
+      "writes": [
+        "s|tbl|system.organization_closures",
+        "n|tbl|system.organization_closures",
+        "e|tbl|system.organization_closures",
+        "n|rel|system.organization_closures",
+        "n|type|system.organization_closures",
+        "n|rel|system.organization_closures_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_state",
+        "automation_state_automation_key_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_state_automation_key_idx",
+        "n|idx|system.automation_state_automation_key_idx",
+        "e|idx|system.automation_state_automation_key_idx",
+        "n|rel|system.automation_state_automation_key_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_state",
+        "n|sch|system",
+        "e|col|system.automation_state.automation_id",
+        "e|col|system.automation_state.key"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|system.automation_state.automation_id.key"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "calendar_feed_tokens",
+        "calendar_feed_tokens_user_table_unique"
+      ],
+      "writes": [
+        "s|idx|system.calendar_feed_tokens_user_table_unique",
+        "n|idx|system.calendar_feed_tokens_user_table_unique",
+        "e|idx|system.calendar_feed_tokens_user_table_unique",
+        "n|rel|system.calendar_feed_tokens_user_table_unique"
+      ],
+      "reads": [
+        "n|tbl|system.calendar_feed_tokens",
+        "n|sch|system",
+        "e|col|system.calendar_feed_tokens.user_id",
+        "e|col|system.calendar_feed_tokens.table_name"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|system.calendar_feed_tokens.table_name.user_id"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "form_clocks",
+        "form_clocks_user_form_unique"
+      ],
+      "writes": [
+        "s|idx|system.form_clocks_user_form_unique",
+        "n|idx|system.form_clocks_user_form_unique",
+        "e|idx|system.form_clocks_user_form_unique",
+        "n|rel|system.form_clocks_user_form_unique"
+      ],
+      "reads": [
+        "n|tbl|system.form_clocks",
+        "n|sch|system",
+        "e|col|system.form_clocks.user_id",
+        "e|col|system.form_clocks.form_name"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|system.form_clocks.form_name.user_id"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "template_runs",
+        "template_runs_slot_unique"
+      ],
+      "writes": [
+        "s|idx|system.template_runs_slot_unique",
+        "n|idx|system.template_runs_slot_unique",
+        "e|idx|system.template_runs_slot_unique",
+        "n|rel|system.template_runs_slot_unique"
+      ],
+      "reads": [
+        "n|tbl|system.template_runs",
+        "n|sch|system",
+        "e|col|system.template_runs.table_name",
+        "e|col|system.template_runs.template_name",
+        "e|col|system.template_runs.scheduled_at"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|system.template_runs.scheduled_at.table_name.template_name"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "api_key",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|auth.api_key.organization_id",
+        "n|col|auth.api_key.organization_id",
+        "e|col|auth.api_key.organization_id"
+      ],
+      "reads": [
+        "n|tbl|auth.api_key",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "device_code",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|auth.device_code.organization_id",
+        "n|col|auth.device_code.organization_id",
+        "e|col|auth.device_code.organization_id"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "activity_logs",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.activity_logs.organization_id",
+        "n|col|system.activity_logs.organization_id",
+        "e|col|system.activity_logs.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.activity_logs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "_admin_search_index",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system._admin_search_index.organization_id",
+        "n|col|system._admin_search_index.organization_id",
+        "e|col|system._admin_search_index.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system._admin_search_index",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_activity_logs",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.ai_activity_logs.organization_id",
+        "n|col|system.ai_activity_logs.organization_id",
+        "e|col|system.ai_activity_logs.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.ai_activity_logs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_chat_attachments",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.ai_chat_attachments.organization_id",
+        "n|col|system.ai_chat_attachments.organization_id",
+        "e|col|system.ai_chat_attachments.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.ai_chat_attachments",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_conversations",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.ai_conversations.organization_id",
+        "n|col|system.ai_conversations.organization_id",
+        "e|col|system.ai_conversations.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.ai_conversations",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_embeddings",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.ai_embeddings.organization_id",
+        "n|col|system.ai_embeddings.organization_id",
+        "e|col|system.ai_embeddings.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.ai_embeddings",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_tool_calls",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.ai_tool_calls.organization_id",
+        "n|col|system.ai_tool_calls.organization_id",
+        "e|col|system.ai_tool_calls.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.ai_tool_calls",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_facts",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.ai_facts.organization_id",
+        "n|col|system.ai_facts.organization_id",
+        "e|col|system.ai_facts.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.ai_facts",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.organization_id",
+        "n|col|system.automation_runs.organization_id",
+        "e|col|system.automation_runs.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.organization_id",
+        "n|col|system.automation_approval_requests.organization_id",
+        "e|col|system.automation_approval_requests.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_digest_buckets",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.automation_digest_buckets.organization_id",
+        "n|col|system.automation_digest_buckets.organization_id",
+        "e|col|system.automation_digest_buckets.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.automation_digest_buckets",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_state",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.automation_state.organization_id",
+        "n|col|system.automation_state.organization_id",
+        "e|col|system.automation_state.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.automation_state",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "calendar_feed_tokens",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.calendar_feed_tokens.organization_id",
+        "n|col|system.calendar_feed_tokens.organization_id",
+        "e|col|system.calendar_feed_tokens.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.calendar_feed_tokens",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "record_shares",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.record_shares.organization_id",
+        "n|col|system.record_shares.organization_id",
+        "e|col|system.record_shares.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.record_shares",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "user_favorites",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.user_favorites.organization_id",
+        "n|col|system.user_favorites.organization_id",
+        "e|col|system.user_favorites.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.user_favorites",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "user_recent_items",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.user_recent_items.organization_id",
+        "n|col|system.user_recent_items.organization_id",
+        "e|col|system.user_recent_items.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.user_recent_items",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "form_clocks",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.form_clocks.organization_id",
+        "n|col|system.form_clocks.organization_id",
+        "e|col|system.form_clocks.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.form_clocks",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "form_submissions",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.form_submissions.organization_id",
+        "n|col|system.form_submissions.organization_id",
+        "e|col|system.form_submissions.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.form_submissions",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "notifications",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.notifications.organization_id",
+        "n|col|system.notifications.organization_id",
+        "e|col|system.notifications.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.notifications",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "record_comments",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.record_comments.organization_id",
+        "n|col|system.record_comments.organization_id",
+        "e|col|system.record_comments.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.record_comments",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "signature_requests",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.signature_requests.organization_id",
+        "n|col|system.signature_requests.organization_id",
+        "e|col|system.signature_requests.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.signature_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "file_storage_metadata",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.file_storage_metadata.organization_id",
+        "n|col|system.file_storage_metadata.organization_id",
+        "e|col|system.file_storage_metadata.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.file_storage_metadata",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "template_runs",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.template_runs.organization_id",
+        "n|col|system.template_runs.organization_id",
+        "e|col|system.template_runs.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.template_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "user_access",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.user_access.organization_id",
+        "n|col|system.user_access.organization_id",
+        "e|col|system.user_access.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.user_access",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "webhook_deliveries",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.webhook_deliveries.organization_id",
+        "n|col|system.webhook_deliveries.organization_id",
+        "e|col|system.webhook_deliveries.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.webhook_deliveries",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "webhook_outbox",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.webhook_outbox.organization_id",
+        "n|col|system.webhook_outbox.organization_id",
+        "e|col|system.webhook_outbox.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.webhook_outbox",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "system",
+        "automation_state"
+      ],
+      "writes": [
+        "s|uq|system.automation_state.automation_state_automation_key_organization_unique",
+        "n|uq|system.automation_state.automation_state_automation_key_organization_unique",
+        "e|uq|system.automation_state.automation_state_automation_key_organization_unique",
+        "n|con|system.automation_state.automation_state_automation_key_organization_unique",
+        "n|rel|system.automation_state_automation_key_organization_unique"
+      ],
+      "reads": [
+        "n|tbl|system.automation_state",
+        "n|sch|system",
+        "n|col|system.automation_state.automation_id",
+        "n|col|system.automation_state.key",
+        "n|col|system.automation_state.organization_id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "system",
+        "calendar_feed_tokens"
+      ],
+      "writes": [
+        "s|uq|system.calendar_feed_tokens.calendar_feed_tokens_user_table_organization_unique",
+        "n|uq|system.calendar_feed_tokens.calendar_feed_tokens_user_table_organization_unique",
+        "e|uq|system.calendar_feed_tokens.calendar_feed_tokens_user_table_organization_unique",
+        "n|con|system.calendar_feed_tokens.calendar_feed_tokens_user_table_organization_unique",
+        "n|rel|system.calendar_feed_tokens_user_table_organization_unique"
+      ],
+      "reads": [
+        "n|tbl|system.calendar_feed_tokens",
+        "n|sch|system",
+        "n|col|system.calendar_feed_tokens.user_id",
+        "n|col|system.calendar_feed_tokens.table_name",
+        "n|col|system.calendar_feed_tokens.organization_id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "system",
+        "form_clocks"
+      ],
+      "writes": [
+        "s|uq|system.form_clocks.form_clocks_user_form_organization_unique",
+        "n|uq|system.form_clocks.form_clocks_user_form_organization_unique",
+        "e|uq|system.form_clocks.form_clocks_user_form_organization_unique",
+        "n|con|system.form_clocks.form_clocks_user_form_organization_unique",
+        "n|rel|system.form_clocks_user_form_organization_unique"
+      ],
+      "reads": [
+        "n|tbl|system.form_clocks",
+        "n|sch|system",
+        "n|col|system.form_clocks.user_id",
+        "n|col|system.form_clocks.form_name",
+        "n|col|system.form_clocks.organization_id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "system",
+        "template_runs"
+      ],
+      "writes": [
+        "s|uq|system.template_runs.template_runs_slot_organization_unique",
+        "n|uq|system.template_runs.template_runs_slot_organization_unique",
+        "e|uq|system.template_runs.template_runs_slot_organization_unique",
+        "n|con|system.template_runs.template_runs_slot_organization_unique",
+        "n|rel|system.template_runs_slot_organization_unique"
+      ],
+      "reads": [
+        "n|tbl|system.template_runs",
+        "n|sch|system",
+        "n|col|system.template_runs.table_name",
+        "n|col|system.template_runs.template_name",
+        "n|col|system.template_runs.scheduled_at",
+        "n|col|system.template_runs.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "api_key",
+        "apiKey_organizationId_idx"
+      ],
+      "writes": [
+        "s|idx|auth.apiKey_organizationId_idx",
+        "n|idx|auth.apiKey_organizationId_idx",
+        "e|idx|auth.apiKey_organizationId_idx",
+        "n|rel|auth.apiKey_organizationId_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.api_key",
+        "n|sch|auth",
+        "n|col|auth.api_key.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "activity_logs",
+        "activity_logs_organization_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|system.activity_logs_organization_created_at_idx",
+        "n|idx|system.activity_logs_organization_created_at_idx",
+        "e|idx|system.activity_logs_organization_created_at_idx",
+        "n|rel|system.activity_logs_organization_created_at_idx"
+      ],
+      "reads": [
+        "n|tbl|system.activity_logs",
+        "n|sch|system",
+        "n|col|system.activity_logs.organization_id",
+        "n|col|system.activity_logs.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "ai_embeddings",
+        "ai_embeddings_organization_agent_idx"
+      ],
+      "writes": [
+        "s|idx|system.ai_embeddings_organization_agent_idx",
+        "n|idx|system.ai_embeddings_organization_agent_idx",
+        "e|idx|system.ai_embeddings_organization_agent_idx",
+        "n|rel|system.ai_embeddings_organization_agent_idx"
+      ],
+      "reads": [
+        "n|tbl|system.ai_embeddings",
+        "n|sch|system",
+        "n|col|system.ai_embeddings.organization_id",
+        "n|col|system.ai_embeddings.agent_name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_organization_created_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_organization_created_idx",
+        "n|idx|system.automation_runs_organization_created_idx",
+        "e|idx|system.automation_runs_organization_created_idx",
+        "n|rel|system.automation_runs_organization_created_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_runs.organization_id",
+        "n|col|system.automation_runs.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_approval_requests",
+        "automation_approval_requests_organization_status_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_approval_requests_organization_status_idx",
+        "n|idx|system.automation_approval_requests_organization_status_idx",
+        "e|idx|system.automation_approval_requests_organization_status_idx",
+        "n|rel|system.automation_approval_requests_organization_status_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system",
+        "n|col|system.automation_approval_requests.organization_id",
+        "n|col|system.automation_approval_requests.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_digest_buckets",
+        "automation_digest_buckets_key_organization_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_digest_buckets_key_organization_idx",
+        "n|idx|system.automation_digest_buckets_key_organization_idx",
+        "e|idx|system.automation_digest_buckets_key_organization_idx",
+        "n|rel|system.automation_digest_buckets_key_organization_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_digest_buckets",
+        "n|sch|system",
+        "n|col|system.automation_digest_buckets.digest_key",
+        "n|col|system.automation_digest_buckets.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "form_submissions",
+        "form_submissions_organization_submitted_idx"
+      ],
+      "writes": [
+        "s|idx|system.form_submissions_organization_submitted_idx",
+        "n|idx|system.form_submissions_organization_submitted_idx",
+        "e|idx|system.form_submissions_organization_submitted_idx",
+        "n|rel|system.form_submissions_organization_submitted_idx"
+      ],
+      "reads": [
+        "n|tbl|system.form_submissions",
+        "n|sch|system",
+        "n|col|system.form_submissions.organization_id",
+        "n|col|system.form_submissions.submitted_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "signature_requests",
+        "signature_requests_organization_created_idx"
+      ],
+      "writes": [
+        "s|idx|system.signature_requests_organization_created_idx",
+        "n|idx|system.signature_requests_organization_created_idx",
+        "e|idx|system.signature_requests_organization_created_idx",
+        "n|rel|system.signature_requests_organization_created_idx"
+      ],
+      "reads": [
+        "n|tbl|system.signature_requests",
+        "n|sch|system",
+        "n|col|system.signature_requests.organization_id",
+        "n|col|system.signature_requests.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "file_storage_metadata",
+        "file_storage_metadata_organization_idx"
+      ],
+      "writes": [
+        "s|idx|system.file_storage_metadata_organization_idx",
+        "n|idx|system.file_storage_metadata_organization_idx",
+        "e|idx|system.file_storage_metadata_organization_idx",
+        "n|rel|system.file_storage_metadata_organization_idx"
+      ],
+      "reads": [
+        "n|tbl|system.file_storage_metadata",
+        "n|sch|system",
+        "n|col|system.file_storage_metadata.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "organization_closures"
+      ],
+      "writes": [
+        "s|fk|system.organization_closures.organization_closures_organization_id_organization_id_fkey",
+        "n|fk|system.organization_closures.organization_closures_organization_id_organization_id_fkey",
+        "e|fk|system.organization_closures.organization_closures_organization_id_organization_id_fkey",
+        "n|con|system.organization_closures.organization_closures_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.organization_closures",
+        "n|sch|system",
+        "n|tbl|auth.organization",
+        "n|sch|auth",
+        "n|col|system.organization_closures.organization_id",
+        "n|col|auth.organization.id",
+        "e|uniqueness|auth.organization.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "organization_closures",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "activity_logs",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_activity_logs",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_chat_attachments",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_conversations",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_embeddings",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_tool_calls",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_facts",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_digest_buckets",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_state",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "record_shares",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_favorites",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_recent_items",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_clocks",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_submissions",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "notifications",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "organization_closures",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "organization_closures",
+        "name": "closed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "record_comments",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "signature_requests",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "file_storage_metadata",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "template_runs",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_access",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "webhook_deliveries",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "webhook_outbox",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key",
+        "name": "apiKey_organizationId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "organization_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "activity_logs",
+        "name": "activity_logs_organization_created_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "organization_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_embeddings",
+        "name": "ai_embeddings_organization_agent_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "agent_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "organization_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_organization_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "organization_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "automation_approval_requests_organization_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "organization_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_digest_buckets",
+        "name": "automation_digest_buckets_key_organization_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "digest_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_submissions",
+        "name": "form_submissions_organization_submitted_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "submitted_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "organization_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "signature_requests",
+        "name": "signature_requests_organization_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "organization_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "file_storage_metadata",
+        "name": "file_storage_metadata_organization_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "organization_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "organization_closures",
+        "name": "organization_closures_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "organization_closures",
+        "name": "organization_closures_pkey",
+        "columns": [
+          "organization_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_state",
+        "name": "automation_state_automation_key_organization_unique",
+        "nameExplicit": true,
+        "columns": [
+          "automation_id",
+          "key",
+          "organization_id"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "calendar_feed_tokens_user_table_organization_unique",
+        "nameExplicit": true,
+        "columns": [
+          "user_id",
+          "table_name",
+          "organization_id"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_clocks",
+        "name": "form_clocks_user_form_organization_unique",
+        "nameExplicit": true,
+        "columns": [
+          "user_id",
+          "form_name",
+          "organization_id"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "template_runs",
+        "name": "template_runs_slot_organization_unique",
+        "nameExplicit": true,
+        "columns": [
+          "table_name",
+          "template_name",
+          "scheduled_at",
+          "organization_id"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"system\",\"automation_state_automation_key_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"system\",\"calendar_feed_tokens_user_table_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"system\",\"form_clocks_user_form_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"system\",\"template_runs_slot_unique\"]"
+    }
+  ]
+}

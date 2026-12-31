@@ -1,0 +1,35 @@
+# The same intake, editable: assign a practitioner, tag it, write the review note,
+# attach the clinic's consent PDF, or correct an answer the patient got wrong.
+# New intake on the toolbar opens it empty, for an intake taken by phone. The
+# signature, the signed PDF and the proof are not here: only the patient's
+# signing writes them.
+type: sheet
+id: patient_intake_responses-edit
+visibility: { roles: [admin, member] }
+drawerSide: right
+drawerSize: md
+canEdit: true
+dataSource:
+  table: patient_intake_responses
+props:
+  title: Edit intake
+recordFields:
+  - { name: priority, type: single-select, label: Priority }
+  - { name: assignee, type: user, label: Practitioner }
+  - { name: tags, type: multi-select, label: Tags }
+  - { name: review_note, type: long-text, label: Review note }
+  - { name: consent_form, type: single-attachment, label: Consent form }
+  - { name: full_name, type: single-line-text, label: Full name }
+  - { name: date_of_birth, type: date, label: Date of birth }
+  - { name: email, type: email, label: Email }
+  - { name: phone, type: phone-number, label: Phone }
+  - { name: address, type: long-text, label: Address }
+  - { name: reason, type: single-select, label: Reason for visit }
+  - { name: symptoms, type: multi-select, label: Symptoms }
+  - { name: pain_level, type: integer, label: Pain level }
+  - { name: returning_patient, type: checkbox, label: Returning patient }
+  - { name: medications, type: long-text, label: Current medication }
+  - { name: allergies, type: long-text, label: Allergies }
+  - { name: goals, type: long-text, label: Goals }
+  - { name: insurance_card, type: single-attachment, label: Insurance card }
+  - { name: status, type: single-select, label: Status }

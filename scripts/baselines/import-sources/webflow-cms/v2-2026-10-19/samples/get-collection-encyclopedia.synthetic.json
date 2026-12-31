@@ -1,0 +1,41 @@
+{
+  "id": "8a26154218f3fd06755f04918ff36ee7",
+  "displayName": "Encyclopedia Entries",
+  "singularName": "Encyclopedia Entry",
+  "slug": "encyclopedia-entry",
+  "createdOn": "2024-04-12T12:42:00.000Z",
+  "lastUpdated": "2024-04-12T12:42:00.000Z",
+  "fieldGroups": [],
+  "fields": [
+    {
+      "id": "5e2a1b3c4d5e6f7890a1b2c3",
+      "isRequired": true,
+      "type": "PlainText",
+      "displayName": "Entry Title",
+      "isEditable": true,
+      "slug": "name",
+      "helpText": "What the entry is called.",
+      "validations": null
+    },
+    {
+      "id": "5e2a1b3c4d5e6f7890a1b2c4",
+      "isRequired": true,
+      "type": "PlainText",
+      "displayName": "Slug",
+      "isEditable": true,
+      "slug": "slug",
+      "helpText": "The last part of its address.",
+      "validations": null
+    },
+    {
+      "id": "8b1c2d3e4f5a6b7c8d9e0f1a",
+      "isRequired": false,
+      "type": "PlainText",
+      "displayName": "Summary",
+      "isEditable": true,
+      "slug": "summary",
+      "helpText": "One or two lines for a list.",
+      "validations": null
+    }
+  ]
+}

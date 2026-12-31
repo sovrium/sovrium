@@ -1,0 +1,17 @@
+# A committed multi-file config for the DESIGN.md export specs
+# (CLI-DESIGN-SYSTEM-015 to -021). Each page lives in its own file, so every
+# zone of `config/design.yaml` has files a surface brief can name.
+name: harbour-studio
+description: A small design studio's client portal, with public pages and a guide.
+
+design:
+  $ref: ./config/design.yaml
+
+# In this order on purpose: the first page of a zone is its brief's target.
+pages:
+  - $ref: ./config/pages/dashboard.yaml
+  - $ref: ./config/pages/settings.yaml
+  - $ref: ./config/pages/guide.yaml
+  - $ref: ./config/pages/studio.yaml
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/pricing.yaml

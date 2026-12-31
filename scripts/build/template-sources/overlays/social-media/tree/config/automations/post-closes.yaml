@@ -1,0 +1,53 @@
+# After each tick, look at the networks of the post together:
+#
+# - all of them settled and one at least out: the post counts as published, on the day
+#   of the first tick;
+# - all of them left out: the post is cancelled;
+# - a tick taken back: the post is planned again.
+name: post-closes
+label: Settle a post once every network is
+description: After a tick, note the post as published, cancelled or planned again, from what its networks say.
+enabled: true
+trigger:
+  type: record
+  table: versions
+  events: [update]
+  watchFields: [state]
+actions:
+  - name: settle
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        post: '{{trigger.data.record.post}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const id = String(context.inputData.post?.id ?? context.inputData.post)
+          const { record } = context.actions
+          const { record: post } = await record.read({ table: 'posts', id })
+          const { records } = await record.list({
+            table: 'versions',
+            filter: { logic: 'and', conditions: [{ field: 'post', operator: 'equals', value: id }] },
+            limit: 100,
+          })
+          const used = records.filter((version: any) => version.state !== 'Not used')
+          const waiting = used.some((version: any) => version.state === 'To publish')
+          const days = used
+            .filter((version: any) => version.state === 'Published')
+            .map((version: any) => version.published_on)
+            .filter(Boolean)
+            .sort()
+
+          if (!waiting && used.length > 0 && post.state === 'Planned') {
+            const data = days.length > 0 ? { state: 'Published', published_on: days[0] } : { state: 'Cancelled' }
+            await record.update({ table: 'posts', id, data })
+            return data
+          }
+          if (waiting && post.state === 'Published') {
+            // One a file brought in may lack what a planned post needs: it waits on hold.
+            const data = { state: post.missing ? 'On hold' : 'Planned', published_on: null }
+            await record.update({ table: 'posts', id, data })
+            return data
+          }
+          return { state: post.state }
+        }

@@ -1,0 +1,98 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# People to write to, short sequences of messages, and a Today page that holds
+# what is due. Nothing here writes to anyone by itself: the app prepares each
+# message, and a person reads it and sends it.
+name: tables-base-app
+displayName: Tables Base App
+version: 1.0.0
+description: >-
+  The people a small business writes to before they know it: a short list, a short
+  sequence of personal messages, who answered, and who asked to be left alone.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Two languages, every word of both in one file.
+languages:
+  $ref: ./config/languages.yaml
+
+tables:
+  - $ref: ./config/tables/companies.yaml
+  - $ref: ./config/tables/contacts.yaml
+  - $ref: ./config/tables/sequences.yaml
+  - $ref: ./config/tables/steps.yaml
+  - $ref: ./config/tables/follow_ups.yaml
+  - $ref: ./config/tables/messages.yaml
+  - $ref: ./config/tables/answers.yaml
+  - $ref: ./config/tables/do_not_contact.yaml
+  - $ref: ./config/tables/closed_days.yaml
+
+# What happens after a change, in the order it happens. One of them sends mail,
+# message-send, and only when a person presses “Send from here”; none runs on a
+# clock, but nightly-reset, which is for a public demo and asleep unless asked.
+automations:
+  # Who asked to stop: checked for everyone who comes in, and applied at once.
+  - $ref: ./config/automations/check-address.yaml
+  - $ref: ./config/automations/brought-in.yaml
+  - $ref: ./config/automations/refusal-written.yaml
+  - $ref: ./config/automations/refusal-stops.yaml
+  - $ref: ./config/automations/note-refusal.yaml
+  # A sequence and the people in it.
+  - $ref: ./config/automations/first-steps.yaml
+  - $ref: ./config/automations/sequence-on.yaml
+  - $ref: ./config/automations/sequence-pause.yaml
+  - $ref: ./config/automations/start-person.yaml
+  - $ref: ./config/automations/write-words.yaml
+  - $ref: ./config/automations/prepare-step.yaml
+  - $ref: ./config/automations/words-changed.yaml
+  - $ref: ./config/automations/next-step.yaml
+  - $ref: ./config/automations/follow-up-moved.yaml
+  - $ref: ./config/automations/follow-up-resume.yaml
+  - $ref: ./config/automations/follow-up-stop.yaml
+  # One message, and the answer to it.
+  - $ref: ./config/automations/nothing-yet.yaml
+  - $ref: ./config/automations/message-sent.yaml
+  - $ref: ./config/automations/message-skip.yaml
+  - $ref: ./config/automations/message-send.yaml
+  - $ref: ./config/automations/answer-noted.yaml
+  - $ref: ./config/automations/nightly-reset.yaml
+
+# A form answers at /forms/<name>, to people who are signed in.
+forms:
+  - $ref: ./config/forms/new-sequence.yaml
+  - $ref: ./config/forms/new-answer.yaml
+  - $ref: ./config/forms/new-step.yaml
+  - $ref: ./config/forms/new-person.yaml
+
+pages:
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/today.yaml
+  - $ref: ./config/pages/message.yaml
+  - $ref: ./config/pages/people.yaml
+  - $ref: ./config/pages/people-new.yaml
+  - $ref: ./config/pages/people-to-review.yaml
+  - $ref: ./config/pages/person.yaml
+  - $ref: ./config/pages/companies.yaml
+  - $ref: ./config/pages/company.yaml
+  - $ref: ./config/pages/sequences.yaml
+  - $ref: ./config/pages/sequence-new.yaml
+  - $ref: ./config/pages/sequence.yaml
+  - $ref: ./config/pages/choose-people.yaml
+  - $ref: ./config/pages/do-not-contact.yaml
+  - $ref: ./config/pages/closed-days.yaml
+  - $ref: ./config/pages/my-mailbox.yaml
+
+# No "Made with" mark in the corner.
+badge: false
+
+# The parts several pages share, each written once.
+components:
+  - $ref: ./config/components/shell.yaml
+  - $ref: ./config/components/section-title.yaml
+  - $ref: ./config/components/people-grid.yaml
+  - $ref: ./config/components/people-tools.yaml

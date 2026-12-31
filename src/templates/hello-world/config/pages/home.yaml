@@ -1,0 +1,127 @@
+# The page at `/`. Replace it with your own and this one is gone.
+name: home
+path: /
+meta:
+  title: Your app is running
+  description: A Sovrium app, running. Open config/pages/home.yaml to change it.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center p-10 max-md:items-start max-md:px-[18px] max-md:py-6
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-[600px] flex-col gap-[18px]
+        children:
+          # `$app.origin` prints the address this request arrived on, so
+          # the line is right on any port and any host.
+          - type: container
+            props:
+              className: inline-flex items-center gap-2 font-mono text-[12.5px] font-medium text-muted-foreground
+            children:
+              - type: text
+                element: span
+                props:
+                  className: size-2 rounded-full bg-foreground-subtle
+                  aria-hidden: 'true'
+                content: ''
+              - type: text
+                element: span
+                content: Running on $app.origin
+          - type: text
+            element: h1
+            props:
+              className: text-[40px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground max-md:text-[30px]
+            content: Your app is running.
+          # `format: markdown` lets one sentence carry an inline `code` span.
+          - type: text
+            element: p
+            props:
+              format: markdown
+            classes:
+              parts:
+                paragraph: '!text-muted-foreground text-[17px] leading-[1.6]'
+                inlineCode: font-mono text-[1em]
+            content: This page is `config/pages/home.yaml`. Change the heading there and save — the page reloads on its own.
+          # The lines of this file that make the page, trimmed to the one
+          # component worth editing first. No copy button: the reader
+          # edits these lines where they already are, here, so the page
+          # carries no button at all.
+          #
+          # The code block follows the colour scheme: light code by day, dark
+          # by night. Its classes only size the block and its file bar.
+          - type: container
+            children:
+              - type: code
+                props:
+                  language: yaml
+                  className: '!px-3.5 !py-3 !text-[13px] !leading-[1.65]'
+                classes:
+                  parts:
+                    caption: h-[34px] px-3 py-0 text-[12px]
+                filename: config/pages/home.yaml
+                copy: false
+                content: |-
+                  name: home
+                  path: /
+                  components:
+                    - type: text
+                      element: h1
+                      content: Your app is running.   # edit me
+          - type: container
+            element: nav
+            props:
+              aria-label: Next steps
+              className: flex flex-col overflow-hidden rounded-lg border border-border bg-card
+            children:
+              - type: link
+                props:
+                  href: https://sovrium.com/en/docs
+                  className: flex items-center gap-3 border-b border-border px-4 py-3.5 text-[15px] font-medium text-foreground shadow-[inset_3px_0_0_var(--color-primary)] hover:bg-muted
+                children:
+                  - type: icon
+                    props:
+                      name: book
+                      size: 18
+                      className: shrink-0 text-primary
+                  - type: text
+                    element: span
+                    props:
+                      className: grow
+                    content: Read the documentation
+                  - type: icon
+                    props:
+                      name: arrow-right
+                      size: 16
+                      className: shrink-0 text-muted-foreground
+              - type: link
+                props:
+                  href: https://sovrium.com/apps
+                  className: flex items-center gap-3 px-4 py-3.5 text-[15px] text-foreground hover:bg-muted
+                children:
+                  - type: icon
+                    props:
+                      name: layers
+                      size: 18
+                      className: shrink-0 text-muted-foreground
+                  - type: text
+                    element: span
+                    props:
+                      className: grow
+                    content: Start from a template — a CRM, a blog, a helpdesk and fifteen more
+                  - type: icon
+                    props:
+                      name: arrow-right
+                      size: 16
+                      className: shrink-0 text-muted-foreground
+          - type: text
+            element: p
+            props:
+              format: markdown
+            classes:
+              parts:
+                paragraph: '!text-foreground-subtle text-[13.5px]'
+                inlineCode: font-mono
+            content: This page goes away as soon as you write your own page at `/`.

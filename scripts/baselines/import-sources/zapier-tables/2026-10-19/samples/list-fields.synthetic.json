@@ -1,0 +1,92 @@
+{
+  "data": [
+    {
+      "id": 1,
+      "type": "string",
+      "name": "Name",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 2,
+      "type": "email",
+      "name": "Email",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 3,
+      "type": "labeled_string",
+      "name": "Status",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 4,
+      "type": "currency",
+      "name": "Amount",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 5,
+      "type": "datetime",
+      "name": "Signed up",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 6,
+      "type": "boolean",
+      "name": "Active",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 7,
+      "type": "multiple_linked_record",
+      "name": "Company",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 8,
+      "type": "link",
+      "name": "Website",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 9,
+      "type": "text",
+      "name": "Notes",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 10,
+      "type": "formula",
+      "name": "Score",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    },
+    {
+      "id": 11,
+      "type": "button_trigger_zap",
+      "name": "Send welcome",
+      "created_at": "2024-10-01T08:00:00.000000Z",
+      "edited_at": "2024-10-01T08:00:00.000000Z",
+      "deleted_at": null
+    }
+  ]
+}

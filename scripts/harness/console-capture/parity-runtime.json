@@ -1,0 +1,20 @@
+{
+  "note": "The parity host's state that a scenario request cannot write, because it addresses a user by id (behaviour/parity/README.md, 'Needs the harness'). Applied by parity:console after the host's setup blocks: each account's WHOLE group set (PUT /api/admin/users/:userId/groups), then each ban (POST /api/auth/admin/ban-user). Ids are resolved from the email at run time. Hugo Renard stands in two teams on purpose: without it the Organisation's third finding does not appear.",
+  "groups": {
+    "camille@atelier-nord.example": ["bureau"],
+    "lea@atelier-nord.example": ["bureau"],
+    "julie@atelier-nord.example": ["bureau"],
+    "hugo.renard@atelier-nord.example": ["atelier", "equipe-a"],
+    "nicolas@atelier-nord.example": ["atelier"],
+    "emma@atelier-nord.example": ["atelier"],
+    "basile@atelier-nord.example": ["equipe-a"],
+    "ines@atelier-nord.example": ["equipe-a"],
+    "manon@atelier-nord.example": ["equipe-a"],
+    "karim@atelier-nord.example": ["equipe-b"],
+    "antoine@atelier-nord.example": ["equipe-b"],
+    "paul@atelier-nord.example": ["equipe-b"],
+    "sarah@atelier-nord.example": ["comptabilite"],
+    "lucas@atelier-nord.example": ["comptabilite"]
+  },
+  "bans": ["manon@atelier-nord.example"]
+}

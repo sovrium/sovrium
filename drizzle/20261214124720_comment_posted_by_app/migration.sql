@@ -1,0 +1,1 @@
+ALTER TABLE "system"."record_comments" ADD COLUMN "posted_by_app" boolean DEFAULT false NOT NULL;

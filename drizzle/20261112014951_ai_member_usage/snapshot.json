@@ -1,0 +1,208 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "23f7edce-70a2-4478-b73b-4fd83ecb2f2c",
+  "prevIds": [
+    "07f49107-9bb7-42b7-956c-c144684dc8f1",
+    "658a9362-4eca-410b-8e51-fea7a3f415a2",
+    "4071df8e-12a4-411f-9e74-fc66b5ee76c9"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "ai_member_usage"
+      ],
+      "writes": [
+        "s|tbl|system.ai_member_usage",
+        "n|tbl|system.ai_member_usage",
+        "e|tbl|system.ai_member_usage",
+        "n|rel|system.ai_member_usage",
+        "n|type|system.ai_member_usage",
+        "n|rel|system.ai_member_usage_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "ai_member_usage",
+        "ai_member_usage_user_id_idx"
+      ],
+      "writes": [
+        "s|idx|system.ai_member_usage_user_id_idx",
+        "n|idx|system.ai_member_usage_user_id_idx",
+        "e|idx|system.ai_member_usage_user_id_idx",
+        "n|rel|system.ai_member_usage_user_id_idx"
+      ],
+      "reads": [
+        "n|tbl|system.ai_member_usage",
+        "n|sch|system",
+        "n|col|system.ai_member_usage.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "ai_member_usage"
+      ],
+      "writes": [
+        "s|fk|system.ai_member_usage.ai_member_usage_user_id_user_id_fkey",
+        "n|fk|system.ai_member_usage.ai_member_usage_user_id_user_id_fkey",
+        "e|fk|system.ai_member_usage.ai_member_usage_user_id_user_id_fkey",
+        "n|con|system.ai_member_usage.ai_member_usage_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.ai_member_usage",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.ai_member_usage.user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "ai_member_usage",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_member_usage",
+        "name": "agent",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_member_usage",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_member_usage",
+        "name": "period_start",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_member_usage",
+        "name": "tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_member_usage",
+        "name": "ai_member_usage_user_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_member_usage",
+        "name": "ai_member_usage_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_member_usage",
+        "name": "ai_member_usage_pkey",
+        "columns": [
+          "agent",
+          "user_id",
+          "period_start"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

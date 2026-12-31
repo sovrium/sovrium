@@ -1,0 +1,54 @@
+# Text the owner when an order of 200 euros or more is still waiting to be
+# packed ten minutes after it arrived, through the Twilio connection's
+# send-message operation. The ten minutes give the team the chance to pack it
+# first: an order already Packed by then sends nothing.
+#
+# Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM (a number of your
+# Twilio account) and OWNER_PHONE (in international form, +33...). Until the
+# account variables are set, each run is recorded as skipped, naming them.
+name: text-owner
+label: Large order → text the owner
+description: Text the owner when an order of 200 euros or more is still to pack ten minutes on.
+enabled: true
+trigger:
+  type: record
+  table: orders
+  events: [create]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.total}}'
+        operator: greaterThanOrEqual
+        value: 200
+actions:
+  - name: waitTenMinutes
+    type: delay
+    operator: wait
+    props:
+      duration: 10m
+  - name: readOrder
+    type: record
+    operator: read
+    props:
+      table: orders
+      id: '{{trigger.data.record.id}}'
+  - name: stillToPack
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{readOrder.record.status}}'
+            operator: equals
+            value: New
+      onFalse: stop
+  - name: textOwner
+    type: connection
+    operator: call
+    props:
+      connection: twilio
+      operation: send-message
+      params:
+        AccountSid: $env.TWILIO_ACCOUNT_SID
+        To: $env.OWNER_PHONE
+        From: $env.TWILIO_FROM
+        Body: 'Large order {{trigger.data.record.order_ref}} still to pack: {{formatCurrency trigger.data.record.total "EUR" "en-GB"}}, {{trigger.data.record.channel}}.'

@@ -1,0 +1,165 @@
+# The email of the evening before: from six o'clock, each person who publishes
+# receives what goes out tomorrow, in one email, with the words of each network,
+# the address of each page and the pictures. Nothing is published: it is a
+# reminder, for wherever you are.
+#
+# - It looks every quarter of an hour, so a post planned at eight in the evening
+#   for the next morning is in a second email.
+# - A computer that is off or asleep sends nothing. When it wakes up in the
+#   morning, the app writes what goes out that day.
+# - A post is spoken of once, and once more when you move it: `reminded_for` keeps
+#   the hour the email spoke of.
+# - It needs an address to send from: SMTP_* in `.env`. The first page says so
+#   while there is none.
+#
+# Another hour? Change `hours: 18` below.
+name: evening-reminder
+label: Email what goes out tomorrow
+description: From six in the evening, email each person the posts she publishes the next day.
+enabled: true
+confidential: true
+# One look at a time, so that nobody receives the same email twice.
+concurrency: { limit: 1 }
+trigger:
+  type: cron
+  expression: every 15 minutes
+  history: minimal
+actions:
+  - name: midnight
+    type: date
+    operator: startOf
+    props: { input: '{{now}}', unit: day }
+  - name: evening
+    type: date
+    operator: add
+    props: { input: '{{midnight.instant}}', hours: 18 }
+  - name: tomorrow
+    type: date
+    operator: add
+    props: { input: '{{midnight.instant}}', days: 1 }
+  - name: after
+    type: date
+    operator: add
+    props: { input: '{{midnight.instant}}', days: 2 }
+  - name: due
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        now: '{{now}}'
+        evening: '{{evening.instant}}'
+        tomorrow: '{{tomorrow.instant}}'
+        after: '{{after.instant}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const { now, evening, tomorrow, after } = context.inputData
+          const { record, file } = context.actions
+          const until = Date.parse(now) < Date.parse(evening) ? tomorrow : after
+
+          const { records: planned } = await record.list({
+            table: 'posts',
+            filter: {
+              logic: 'and',
+              conditions: [
+                { field: 'state', operator: 'equals', value: 'Planned' },
+                { field: 'planned_for', operator: 'greaterThan', value: now },
+                { field: 'planned_for', operator: 'lessThan', value: until },
+              ],
+            },
+            sort: [{ field: 'planned_for', direction: 'asc' }],
+            limit: 100,
+          })
+          const posts = planned.filter(
+            (post: any) =>
+              post.publisher?.email &&
+              !post.missing &&
+              Date.parse(post.reminded_for ?? '') !== Date.parse(post.planned_for)
+          )
+          if (posts.length === 0) return { emails: [] }
+
+          const { records: waiting } = await record.list({
+            table: 'versions',
+            filter: {
+              logic: 'and',
+              conditions: [
+                { field: 'post', operator: 'in', value: posts.map((post: any) => String(post.id)) },
+                { field: 'state', operator: 'equals', value: 'To publish' },
+              ],
+            },
+            limit: 1000,
+          })
+          const { records: networks } = await record.list({ table: 'networks', limit: 1000 })
+          const idOf = (link: any): string => String(link?.id ?? link)
+
+          const emails: any[] = []
+          for (const post of posts) {
+            const versions = waiting
+              .filter((version: any) => idOf(version.post) === String(post.id))
+              .map((version: any) => {
+                const network = networks.find((one: any) => String(one.id) === idOf(version.network))
+                return { network: network?.name, address: network?.address ?? '', text: version.text }
+              })
+            if (versions.length === 0) continue
+            let email = emails.find((one) => one.to === post.publisher.email)
+            if (!email) {
+              email = { to: post.publisher.email, posts: [], marks: [], files: [] }
+              emails.push(email)
+            }
+            email.posts.push({ title: post.title, at: post.planned_for, versions })
+            email.marks.push({ id: String(post.id), planned_for: post.planned_for })
+            for (const picture of post.pictures ?? []) {
+              // Light enough to travel, large enough to post. A video stays in the app.
+              if (email.files.length >= 20) break
+              try {
+                const light = await file.transformImage({
+                  source: picture?.key ?? picture,
+                  width: 1440,
+                  height: 1440,
+                  fit: 'inside',
+                  format: 'jpeg',
+                  quality: 80,
+                })
+                email.files.push(light.key)
+              } catch {
+                context.log.warn('a file of this post is not a picture and stays in the app', post.id)
+              }
+            }
+          }
+          return {
+            emails: emails.map((email) => ({
+              ...email,
+              subject: email.posts.map((post: any) => post.title).join(' · '),
+            })),
+          }
+        }
+  - name: each
+    type: loop
+    operator: each
+    props:
+      items: '{{due.result.emails}}'
+      continueOnItemError: true
+      actions:
+        - name: mail
+          type: email
+          operator: send
+          props:
+            to: '{{loop.item.to}}'
+            subject: '{{loop.item.subject}}'
+            template: { asset: templates/reminder.html }
+            data: { posts: '{{loop.item.posts}}' }
+            # The language of the few words around your own: en or fr.
+            locale: en
+            attachments: '{{loop.item.files}}'
+        - name: marks
+          type: loop
+          operator: each
+          props:
+            items: '{{loop.item.marks}}'
+            actions:
+              - name: mark
+                type: record
+                operator: update
+                props:
+                  table: posts
+                  id: '{{loop.item.id}}'
+                  data: { reminded_for: '{{loop.item.planned_for}}' }

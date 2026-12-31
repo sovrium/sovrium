@@ -1,0 +1,123 @@
+# Your own account, for everyone on the team: a second step at sign-in, and
+# API keys for a tool of yours (a newsletter export, an AI client over MCP),
+# which then reads the site as you, with your role and nothing more. Reached
+# from the foot of the sidebar, beside Sign out.
+name: admin-account
+path: /admin/account
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Your account · Kestrel & Finch
+  description: Two-step sign-in and API keys for your own account.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Your account
+          - type: container
+            props:
+              className: flex max-w-[760px] flex-col gap-8 px-5 pb-5 pt-4
+            children:
+              - type: container
+                element: section
+                props:
+                  aria-label: Two-step sign-in
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Two-step sign-in
+                  - type: text
+                    element: p
+                    props:
+                      className: max-w-[68ch] text-sm text-muted-foreground
+                    content: After your password, a code from an authenticator app on your phone. Keep the recovery codes it shows you somewhere safe, for a lost phone.
+                  - type: form
+                    visibility:
+                      condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                    props:
+                      id: account-two-factor-on
+                      aria-label: Turn on two-step sign-in
+                    action:
+                      type: auth
+                      method: enableTwoFactor
+                      submitLabel: Turn on two-step sign-in
+                      fields:
+                        - { name: password, label: Your password }
+                      onSuccess:
+                        navigate: /admin/account
+                  - type: form
+                    visibility:
+                      condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                    props:
+                      id: account-two-factor-off
+                      aria-label: Turn off two-step sign-in
+                    action:
+                      type: auth
+                      method: disableTwoFactor
+                      submitLabel: Turn off two-step sign-in
+                      submitVariant: outline
+                      fields:
+                        - { name: password, label: Your password }
+                      onSuccess:
+                        navigate: /admin/account
+              - type: container
+                element: section
+                props:
+                  aria-label: API keys
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: API keys
+                  - type: text
+                    element: p
+                    props:
+                      className: max-w-[68ch] text-sm text-muted-foreground
+                    content: A key lets a tool of yours act as you, with your role. It is shown once, when you create it. Revoke one you no longer use.
+                  - type: form
+                    props:
+                      id: account-new-key
+                      aria-label: Create an API key
+                    action:
+                      type: auth
+                      method: createApiKey
+                      submitLabel: Create key
+                  - type: table
+                    props:
+                      aria-label: Your API keys
+                    dataSource: { auth: apiKeys }
+                    columns:
+                      - { field: name, label: Name }
+                      - type: actions
+                        label: Actions
+                        actions:
+                          - label: Revoke
+                            action: { type: auth, method: revokeApiKey, target: $record.id }
+                            confirm:
+                              title: Revoke this key?
+                              message: Anything still using this key stops working at once.
+                              confirmLabel: Revoke
+                    emptyMessage: No key yet.
+                    emptyDescription: Create one above for a tool that should act as you.

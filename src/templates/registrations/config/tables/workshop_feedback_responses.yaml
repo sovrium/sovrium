@@ -1,0 +1,56 @@
+# What people said after their workshop, sent through
+# config/forms/workshop-feedback.yaml. Each answer carries the account that
+# sent it: an attendee signs in with a mailed link first, so the address is
+# known to be hers. She writes here and reads nothing back; the team reads all.
+id: 6
+name: workshop_feedback_responses
+label: Workshop feedback
+labelPlural: Workshop feedback
+fields:
+  - id: 1
+    name: track
+    label: Workshop
+    type: single-select
+    required: true
+    options:
+      - Woodworking
+      - Electronics
+  - id: 2
+    name: pace
+    label: Pace
+    type: single-select
+    options:
+      - Too slow
+      - About right
+      - Too fast
+  - id: 3
+    name: workshop_rating
+    label: Rating
+    type: rating
+    max: 5
+    style: stars
+  - id: 4
+    name: anything_else
+    label: Anything else
+    type: long-text
+  - id: 5
+    name: submitted_by
+    label: From
+    type: created-by
+  - id: 6
+    name: submitted
+    label: Submitted
+    type: created-at
+
+views:
+  - id: all_feedback
+    name: All feedback
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member, attendee]
+  update: [admin, member]
+  delete: [admin]

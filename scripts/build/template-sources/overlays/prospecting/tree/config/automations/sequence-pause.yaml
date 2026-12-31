@@ -1,0 +1,18 @@
+# “Pause”: its messages leave Today, and come back when it is turned on again.
+name: sequence-pause
+label: Pause
+description: Pause a sequence.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Pause
+  requiredRole: member
+actions:
+  - name: pause
+    type: record
+    operator: update
+    props:
+      table: sequences
+      id: '{{trigger.input.recordId}}'
+      data: { state: Paused }

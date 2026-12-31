@@ -1,0 +1,16 @@
+{
+  "owner": "product-specs-architect",
+  "note": "The licences a row of the `sovrium add` catalogue (src/cli/commands/add-catalogue.ts) may carry, as SPDX ids. Read by the `Optional Resource Catalogue` drift check. Extending it is a product decision: add the id with the date and the reason, after reading the licence's terms for a resource Sovrium recommends to its users.",
+  "licences": [
+    {
+      "id": "Apache-2.0",
+      "since": "2026-12-17",
+      "reason": "permissive with a patent grant; Impeccable, Playwright MCP and Chrome DevTools MCP"
+    },
+    {
+      "id": "MIT",
+      "since": "2026-12-17",
+      "reason": "permissive; Humanizer"
+    }
+  ]
+}

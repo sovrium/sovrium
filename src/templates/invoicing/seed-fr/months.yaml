@@ -1,0 +1,14 @@
+# This month and the two before. A day of the month is enough to name it.
+# `sample: false`: removing the sample data leaves these lines. They are real months,
+# and a bill of your own may already be filed in one of them.
+sample: false
+records:
+  - key: this
+    fields:
+      month: '{{today}}'
+  - key: last
+    fields:
+      month: '{{today-31d}}'
+  - key: before-last
+    fields:
+      month: '{{today-62d}}'

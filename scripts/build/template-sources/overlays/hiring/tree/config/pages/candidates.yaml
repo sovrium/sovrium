@@ -1,0 +1,62 @@
+# The pipeline as a grid: every candidate, with one saved view per hiring
+# stage in the Views switcher, so the screener opens New and the interviewer
+# opens Interview. A row opens the candidate in its drawer, where the stage
+# changes.
+name: candidates
+path: /candidates
+access:
+  require: [admin, member, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Candidates · Forms App
+  description: Every candidate and the stage they are at, one saved view per stage.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Candidates
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: candidates-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: candidates
+                  bindTo: candidates-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: full_name, label: Name, frozen: true }
+                  - { field: role, label: Role }
+                  - { field: stage, label: Stage }
+                  - { field: interviewer, label: Interviewer }
+                  - { field: interview_at, label: Interview }
+                  - { field: source, label: Source }
+                summary:
+                  - { field: full_name, function: count, label: Candidates }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: candidates-record
+                emptyMessage: No candidates yet.
+                emptyDescription: Each application adds its candidate here as New. Share the form at /forms/application.
+                noMatchMessage: No candidates match these filters.
+              - $ref: ./_candidates-record.yaml

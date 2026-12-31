@@ -1,0 +1,71 @@
+# The people: one for each company, each with a deal in play.
+records:
+  - key: ingrid
+    fields:
+      name: 'Ingrid Halden'
+      role: 'Owner'
+      company: '@companies.halden'
+      phone: '+353 20 910 1037'
+      email: 'ingrid@halden.example'
+      status: 'Prospect'
+      owner: '@user:nora.quill@quillmoor.example'
+      source: 'Web'
+      known_since: '{{today-55d}}'
+      notes: 'Prefers a call after the morning milking, around ten.'
+  - key: sam-dunmore
+    fields:
+      name: 'Sam Dunmore'
+      role: 'Owner'
+      company: '@companies.dunmore'
+      phone: '+353 20 910 2665'
+      email: 'sam-dunmore@dunmore.example'
+      status: 'Customer'
+      tags: ['@tags.ambassador', '@tags.battery']
+      source: 'Web'
+      known_since: '{{today-165d}}'
+  - key: garry
+    fields:
+      name: 'Garry North'
+      role: 'Owner'
+      company: '@companies.northgate'
+      phone: '+353 20 910 3072'
+      email: 'garry@northgate.example'
+      status: 'Prospect'
+      owner: '@user:tom.marsh@quillmoor.example'
+      tags: ['@tags.battery']
+      source: 'Farm show'
+      known_since: '{{today-238d}}'
+  - key: hannah
+    fields:
+      name: 'Hannah Quarry'
+      role: 'Manager'
+      company: '@companies.quarry'
+      phone: '+353 20 910 3183'
+      email: 'hannah@quarry.example'
+      status: 'Prospect'
+      owner: '@user:tom.marsh@quillmoor.example'
+      tags: ['@tags.big-roof']
+      source: 'Called us'
+      known_since: '{{today-277d}}'
+  - key: arlo
+    fields:
+      name: 'Arlo Tarn'
+      role: 'Manager'
+      company: '@companies.tarn'
+      phone: '+353 20 910 3294'
+      email: 'arlo@tarn.example'
+      status: 'Prospect'
+      owner: '@user:tom.marsh@quillmoor.example'
+      source: 'Recommended by a customer'
+      known_since: '{{today-316d}}'
+  - key: fern
+    fields:
+      name: 'Fern Upton'
+      role: 'Owner'
+      company: '@companies.upland'
+      phone: '+353 20 910 3331'
+      email: 'fern@upland.example'
+      status: 'Prospect'
+      tags: ['@tags.farm-show']
+      source: 'Studio Lune Architects'
+      known_since: '{{today-329d}}'

@@ -1,0 +1,55 @@
+# The "Print loan slip" action at the foot of a loan's drawer. A press draws a
+# one-page slip of the loan (an SVG filled from the record), turns it into a
+# PDF and files it on the loan as loan-<number>.pdf, ready to print and tape
+# to the case. Everything runs inside the app. Edit the SVG to change the
+# slip.
+name: loan-slip
+label: Print loan slip
+description: Draw a one-page PDF of a loan and file it on the loan.
+enabled: true
+trigger:
+  type: manual
+  label: Print loan slip
+  requiredRole: member
+actions:
+  - name: loan
+    type: record
+    operator: read
+    props: { table: loans, id: '{{trigger.input.recordId}}' }
+  - name: slip
+    type: document
+    operator: generateImage
+    props:
+      template:
+        inline: |
+          <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754" viewBox="0 0 1240 1754">
+            <rect width="1240" height="1754" fill="#ffffff"/>
+            <text x="96" y="150" font-family="sans-serif" font-size="30" fill="#71717a">Fieldnote Studios · Loan {{loan.ref}}</text>
+            <text x="96" y="230" font-family="sans-serif" font-size="56" font-weight="600" fill="#09090b">{{loan.equipment}}</text>
+            <line x1="96" y1="290" x2="1144" y2="290" stroke="#e4e4e7" stroke-width="2"/>
+            <text x="96" y="380" font-family="sans-serif" font-size="30" fill="#71717a">Status</text>
+            <text x="480" y="380" font-family="sans-serif" font-size="30" fill="#09090b">{{loan.status}}</text>
+            <text x="96" y="450" font-family="sans-serif" font-size="30" fill="#71717a">Due back</text>
+            <text x="480" y="450" font-family="sans-serif" font-size="30" fill="#09090b">{{loan.due_back}}</text>
+            <text x="96" y="520" font-family="sans-serif" font-size="30" fill="#71717a">For</text>
+            <text x="480" y="520" font-family="sans-serif" font-size="30" fill="#09090b">{{loan.note}}</text>
+            <text x="96" y="660" font-family="sans-serif" font-size="26" fill="#71717a">Check the case against this slip when it comes back.</text>
+          </svg>
+      # The template reads the loan through `data`, filled from the step above.
+      data:
+        loan:
+          ref: '{{steps.loan.record.ref}}'
+          equipment: '{{steps.loan.record.item_name}}'
+          status: '{{steps.loan.record.status}}'
+          due_back: '{{steps.loan.record.due_back}}'
+          note: '{{steps.loan.record.note}}'
+      output: { filename: 'loan-{{steps.loan.record.ref}}.png' }
+  - name: pdf
+    type: pdf
+    operator: fromImages
+    props:
+      images: [{ step: slip }]
+      pageSize: A4
+      output:
+        filename: 'loan-{{steps.loan.record.ref}}.pdf'
+        attachTo: { table: loans, record: '{{trigger.input.recordId}}', field: slip }

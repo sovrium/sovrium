@@ -1,0 +1,83 @@
+# Every working hour, post the orders still to pack to the team's chat: one
+# call to the chat's incoming-message address, signed, and retried if it does
+# not answer. Nothing is posted in an hour with nothing to pack.
+#
+# The message is signed: an HMAC-SHA256 of its text, under a secret only the
+# shop and the chat know (CHAT_SIGNING_SECRET), sent in the `X-Birch-Signature`
+# header, so the chat can drop a message that did not come from here.
+#
+# This workflow ships switched off (`enabled: false`). To switch it on:
+#
+# 1. Set CHAT_WEBHOOK_URL to your chat's incoming-message address, and
+#    CHAT_SIGNING_SECRET to the secret your chat checks the signature with
+#    (`sovrium secret generate` makes one).
+# 2. Change `enabled: false` to `enabled: true` below, and restart.
+#
+# Until both are set, each run stops at its first step, as a success, and
+# nothing is posted.
+name: orders-to-chat
+label: Every hour → orders to pack to chat
+description: "Each working hour, post the orders still to pack to the team's chat, signed. Needs CHAT_WEBHOOK_URL and CHAT_SIGNING_SECRET, then enabled set to true."
+enabled: false
+trigger:
+  type: cron
+  expression: '0 9-18 * * 1-5'
+  timezone: Europe/Paris
+actions:
+  - name: chatSetUp
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.CHAT_WEBHOOK_URL
+            operator: isNotEmpty
+          - field: $env.CHAT_SIGNING_SECRET
+            operator: isNotEmpty
+      onFalse: stop
+  - name: toPack
+    type: record
+    operator: list
+    props:
+      table: orders
+      filter:
+        conditions:
+          - { field: status, operator: equals, value: New }
+      sort:
+        - { field: received_at, direction: asc }
+      limit: 50
+  - name: onlyWhenSomeWait
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{toPack.records}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: message
+    type: data
+    operator: set
+    props:
+      fields:
+        text: 'To pack at Birch & Co: {{#each toPack.records}}{{this.order_ref}} {{/each}}'
+  - name: signMessage
+    type: crypto
+    operator: hmac
+    props:
+      input: '{{message.result.text}}'
+      secret: $env.CHAT_SIGNING_SECRET
+      algorithm: sha256
+      encoding: hex
+  - name: postToChat
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.CHAT_WEBHOOK_URL
+      headers:
+        X-Birch-Signature: '{{signMessage.signature}}'
+      body:
+        text: '{{message.result.text}}'

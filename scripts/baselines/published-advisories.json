@@ -1,0 +1,34 @@
+{
+  "published": {
+    "GHSA-2w5v-vj22-jp27": "basic-ftp",
+    "GHSA-474x-hrwr-fgx4": "fast-xml-parser",
+    "GHSA-6vj9-mwq6-2f5v": "nodemailer",
+    "GHSA-7pqw-9j4j-h8q3": "extract-zip",
+    "GHSA-c859-jr93-m5j4": "minimatch",
+    "GHSA-cp6q-959q-f8rh": "@tiptap/core",
+    "GHSA-fc5q-39xc-vjpf": "picomatch",
+    "GHSA-g3hv-75wg-m249": "minimatch",
+    "GHSA-gcqx-w48m-w2h4": "deepmerge",
+    "GHSA-ghv9-86vm-4v8m": "cross-spawn",
+    "GHSA-jmr9-qjv8-65gv": "extract-zip",
+    "GHSA-p2fr-6hmx-4528": "@better-auth/oauth-provider",
+    "GHSA-pw6x-mf6v-82h4": "zbus",
+    "GHSA-px8p-9vwx-vf98": "fflate",
+    "GHSA-vfj7-8cjw-p6xm": "braces"
+  },
+  "invented": {
+    "GHSA-2f5c-7jqw-m8x3": "a fixture of the release status, registered nowhere",
+    "GHSA-2fgh-7qmv-x3rc": "a fixture of the update command, registered nowhere",
+    "GHSA-4gx8-w3mj-f9cr": "a fixture of the release status, registered nowhere",
+    "GHSA-6wq9-c3jp-x8hv": "a fixture of the update check, registered nowhere",
+    "GHSA-9hv4-c6rp-q2w7": "a fixture of the release status, registered nowhere",
+    "GHSA-9pjr-5w3f-m2hx": "a fixture of the update command, registered nowhere",
+    "GHSA-aaaa-bbbb-cccc": "a placeholder in the schema examples, registered nowhere",
+    "GHSA-c7qm-5vx2-h6jf": "a fixture of the release status, registered nowhere",
+    "GHSA-h8jw-5cxp-q6mg": "a fixture of the update command, registered nowhere",
+    "GHSA-m3x7-w9rq-c2jh": "a fixture of the update check, registered nowhere",
+    "GHSA-p4v8-g2mf-qh7w": "a fixture of the update check, registered nowhere",
+    "GHSA-r7q2-4m8x-9vfc": "a fixture of the update check, registered nowhere",
+    "GHSA-v9rf-3m2w-j7qx": "a fixture of the update command, registered nowhere"
+  }
+}

@@ -1,0 +1,3 @@
+name: video-answers
+maxFileSize: 52428800
+allowedMimeTypes: ['video/mp4', 'video/webm', 'video/quicktime']

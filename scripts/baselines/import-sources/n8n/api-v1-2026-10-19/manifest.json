@@ -1,0 +1,177 @@
+{
+  "tool": "n8n",
+  "kinds": [
+    "automations"
+  ],
+  "version": "api-v1-2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The n8n public API v1 workflow endpoints (X-N8N-API-KEY, cursor pagination, 429 with Retry-After), the workflow JSON (nodes, connections keyed by node name, settings, pinData), the export:workflow file shapes, expression syntax and the IF, Switch, Merge, Loop Over Items, Code and HTTP Request parameter shapes.",
+  "pageContract": null,
+  "account": "An n8n Cloud Starter (or any paid, non-trial) instance, or a self-hosted n8n, with an API key and a few workflows using IF, Switch, Merge, Loop Over Items, Code, HTTP Request and a webhook trigger, to replace samples/list-workflows.synthetic.json and samples/get-workflow.synthetic.json with real captures. Captured 2026-10-20: the editor export (samples/ui-download-workflow.real.json) from an n8n Cloud trial; the API samples stay synthetic because the trial refuses API keys.",
+  "sources": [
+    {
+      "url": "https://docs.n8n.io/api/authentication/",
+      "what": "API key header, base URLs, trial and scope restrictions"
+    },
+    {
+      "url": "https://docs.n8n.io/api/pagination/",
+      "what": "limit default 100 max 250, cursor and nextCursor"
+    },
+    {
+      "url": "https://docs.n8n.io/hosting/cli-commands/",
+      "what": "export:workflow flags"
+    },
+    {
+      "url": "https://docs.n8n.io/code/expressions/",
+      "what": "{{ }} expression syntax and $json"
+    },
+    {
+      "url": "https://docs.n8n.io/code/builtin/output-other-nodes/",
+      "what": "$(\"Node\").item and siblings"
+    },
+    {
+      "url": "https://github.com/n8n-io/n8n/tree/f73dc337f8dc61a4fd44aebe41c55faafe4f53a4/packages/cli/src/public-api",
+      "what": "generated OpenAPI paths for getWorkflows and getWorkflow, pagination service, rate-limit service"
+    },
+    {
+      "url": "https://github.com/n8n-io/n8n/blob/f73dc337f8dc61a4fd44aebe41c55faafe4f53a4/packages/@n8n/config/src/configs/public-api.config.ts",
+      "what": "rate-limit defaults and the API disable switch"
+    },
+    {
+      "url": "https://github.com/n8n-io/n8n/blob/f73dc337f8dc61a4fd44aebe41c55faafe4f53a4/packages/cli/src/commands/export/workflow.ts",
+      "what": "export file shape: array vs one object per file"
+    },
+    {
+      "url": "https://github.com/n8n-io/n8n/tree/f73dc337f8dc61a4fd44aebe41c55faafe4f53a4/packages/nodes-base/nodes",
+      "what": "node definitions and their test workflow fixtures"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins and the fetch surface",
+      "bytes": 1734,
+      "sha256": "489211794352d5d593138e05892acf2eca83a4c72c65454d6e962d20de760bc4"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "API, pagination, rate-limit, export and node-shape facts with verdicts",
+      "bytes": 17253,
+      "sha256": "3fd0a39ea8605c66affc3796b24a7c7461ace0103d3c9719051de5316c67640a"
+    },
+    {
+      "path": "samples/list-workflows.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://github.com/n8n-io/n8n/blob/f73dc337f8dc61a4fd44aebe41c55faafe4f53a4/packages/cli/src/public-api/v1/handlers/workflows/spec/paths/getWorkflows.generated.yml",
+      "what": "GET /api/v1/workflows response { data, nextCursor } with three workflows, following the getWorkflows OpenAPI response schema; nextCursor is base64 of {\"limit\":3,\"offset\":3} as pagination.service.ts encodes it. Re-pulled 2026-10-20: a fourth workflow, Legacy invoice sync, is archived (isArchived: true, active: false).",
+      "bytes": 18144,
+      "sha256": "4a9808ea044ef99ccb0d88dab9d8636ff5bd561587ec75a2b18bbe3a398bd25b"
+    },
+    {
+      "path": "samples/get-workflow.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://github.com/n8n-io/n8n/blob/f73dc337f8dc61a4fd44aebe41c55faafe4f53a4/packages/cli/src/public-api/v1/handlers/workflows/spec/paths/getWorkflow.generated.yml",
+      "what": "GET /api/v1/workflows/{id} response following the getWorkflow OpenAPI schema: webhook trigger, IF v2.2, Switch v3.2 with fallback, Code v2, HTTP Request 4.2 with credentials, Loop Over Items v3, Merge v3.2, $('Name') and legacy $node[] expressions; node parameter shapes copied from the upstream fixtures and node descriptions",
+      "bytes": 8873,
+      "sha256": "74ae817bb550a74d4f0391b33faeed4591dbf45e3c1f6c332a6ddebafe14381b"
+    },
+    {
+      "path": "samples/workflow-if-v2.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.if/",
+      "what": "A workflow with an IF v2 node (three case-insensitive conditions joined by `and`), written here in the shape a real export has (samples/ui-download-workflow.real.json).",
+      "bytes": 4107,
+      "sha256": "1feef18f3f3b90f3b6cc8f7b29229db08dd6f096e482e5484e3832ed8e958789"
+    },
+    {
+      "path": "samples/workflow-switch-v3-rules.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.switch/",
+      "what": "A workflow with a Switch v3 node in rules mode (three renamed outputs, a fallback onto the last one), written here in the shape a real export has.",
+      "bytes": 5885,
+      "sha256": "e4645e3f5365d513fe2d97f034b8afac5909aaa139bf101cd2733407b6c7edfa"
+    },
+    {
+      "path": "samples/workflow-http-request-v3-post.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/",
+      "what": "A workflow with two HTTP Request v3 nodes posting a body, one as parameters and one as raw JSON, written here in the shape a real export has.",
+      "bytes": 2521,
+      "sha256": "5f484c464649756a8441e6a5876a6cdae7e61ae01773a3f6f4c8a83a09b943bc"
+    },
+    {
+      "path": "samples/export-all-workflows.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://docs.n8n.io/hosting/cli-commands/#export-workflows-and-credentials",
+      "what": "The JSON ARRAY `n8n export:workflow --all` writes, built here from samples/workflow-if-v2.synthetic.json and samples/workflow-http-request-v3-post.synthetic.json.",
+      "bytes": 7253,
+      "sha256": "e167bf91e7ba6fed99f5967747bf9ac3b463293834386eaa0bfcf4485b7e519f"
+    },
+    {
+      "path": "samples/ui-download-workflow.real.json",
+      "origin": "captured",
+      "source": "n8n Cloud 2.43.8 sandbox (trial), workflow menu > Export JSON, captured 2026-10-20",
+      "what": "The file the editor's Export JSON writes for one workflow (webhook trigger, IF v2.2, Switch v3.2 with a renamed fallback output, Code v2, Set v3.4, Merge v3.2, Loop Over Items v3, HTTP Request v4.2, NoOp), byte for byte except meta.instanceId, replaced by SCRUBBED_INSTANCE_ID",
+      "bytes": 8443,
+      "sha256": "0ba9ed3dfa2e7728fca0478bcd8014ec223d1b81e05e46827bace4a448e570c9"
+    }
+  ],
+  "verified": [
+    "X-N8N-API-KEY header auth; API unavailable during the Cloud trial",
+    "GET /api/v1/workflows returns { data, nextCursor } with full nodes and connections; limit default 100 max 250",
+    "nextCursor is base64 JSON {limit, offset} and null on the last page",
+    "Rate limiter off by default self-hosted; 429 body {message: Too many requests} with Retry-After",
+    "connections keyed by source node name, then main, then per-output arrays of {node, type, index}",
+    "export:workflow without --separate writes a JSON array; with --separate one object per <id>.json",
+    "={{ }} expressions, $json, $(\"Name\").item; legacy $node[\"Name\"] still present in stored workflows",
+    "IF v1 and v2, Switch v3, Merge v2 and v3, Loop Over Items v3 (done=0, loop=1), Code v2, HTTP Request v3+ parameter shapes",
+    "Editor Export JSON is one workflow object (meta.instanceId, nodeGroups, no createdAt/updatedAt/shared), captured"
+  ],
+  "unverified": [
+    "Rate limits on n8n Cloud instances",
+    "Whether released n8n 2.43.x and older ship the public API rate limiter",
+    "$node[] officially deprecated (third-party only)",
+    "Resource-locator __rl envelope in stored parameters"
+  ],
+  "disproved": [],
+  "repull": "Pick the newest n8n master commit, re-read packages/cli/src/public-api/v1/handlers/workflows/spec/paths/getWorkflows.generated.yml and getWorkflow.generated.yml, pagination.service.ts, public-api-rate-limit.service.ts, public-api.config.ts and commands/export/workflow.ts; re-read the three node test fixtures facts g4, g6 and g11 cite and compare the parameters; replace the synthetic samples with GET /api/v1/workflows and GET /api/v1/workflows/{id} captures from the sandbox instance (ids and emails scrubbed); restamp this manifest.",
+  "fake": {
+    "realBaseUrl": "https://example.app.n8n.cloud",
+    "auth": {
+      "header": "X-N8N-API-KEY",
+      "prefix": ""
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": true,
+      "body": {
+        "message": "Too many requests"
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/v1/workflows",
+        "sample": "samples/list-workflows.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "data",
+          "sizeParam": "limit",
+          "cursorParam": "cursor",
+          "nextKey": "nextCursor",
+          "doneValue": "null"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/workflows/{id}",
+        "sample": "samples/get-workflow.synthetic.json"
+      }
+    ]
+  }
+}

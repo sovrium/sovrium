@@ -1,0 +1,24 @@
+# The person who writes gets a short note back, in the studio's name, so she
+# knows the message arrived and when to expect an answer. It repeats nothing
+# she wrote except her first line of address, and it needs the server's mail
+# settings (SMTP_* in `.env`): without them no email leaves, the run says
+# why, and her message is filed all the same.
+name: confirm-to-visitor
+label: Thank the person who wrote
+description: When someone sends the contact form, email her that the studio has her message.
+enabled: true
+trigger:
+  type: form
+  form: contact
+actions:
+  - name: thankVisitor
+    type: email
+    operator: send
+    props:
+      to: '{{trigger.data.email}}'
+      replyTo: hello@kestrel-finch.example
+      subject: We have your message
+      body: |
+        <p>Hello {{trigger.data.name}},</p>
+        <p>Thank you for writing to Kestrel &amp; Finch. Mina or Jonah reads every message, and one of them replies within two working days.</p>
+        <p>Kestrel &amp; Finch, a product design studio in Lyon and Leeds</p>

@@ -1,0 +1,33 @@
+# One list of the page To publish: a title, then one line for each post on each
+# network, in the order of the hours. A line opens the words to copy.
+name: due-list
+type: container
+render: transparent
+element: section
+inputs:
+  key: { kind: text, required: true }
+  heading: { kind: text, required: true }
+  rows: { kind: json, required: true }
+  # `time` when every line is of the same day, `datetime` when the day matters.
+  hour: { kind: text, required: true }
+  empty: { kind: text, required: true }
+props:
+  aria-labelledby: due-$key
+  className: flex min-w-0 flex-col gap-3
+children:
+  - type: text
+    element: h2
+    props: { id: due-$key, className: text-base font-semibold text-foreground }
+    content: $heading
+  - type: table
+    dataSource: $rows
+    viewSwitcher: false
+    readOnly: true
+    phoneLayout: rows
+    columns:
+      - { field: post, frozen: true }
+      - { field: network }
+      - { field: planned_for, label: '$t:field.hour', format: $hour }
+    pagination: { pageSize: 50 }
+    onRowClick: { type: navigate, path: /publish/$record.id }
+    emptyMessage: $empty

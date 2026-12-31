@@ -1,0 +1,519 @@
+{
+  "$comment": "Reviewed allowlist for scripts/drift/check-no-auth-door-census.ts: every module under src/ that branches on an app having no auth block, with how many such branches it holds, the kind of each and why. Hand-edited only, never regenerated: a new row or a raised count is a security review that says whether the branch decides what a visitor may reach (route it through anonymousGrant) or not.",
+  "rows": [
+    {
+      "file": "src/application/use-cases/design/component-frame.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "copies the auth block into a design-system preview app"
+    },
+    {
+      "file": "src/application/use-cases/design/kit.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "copies the auth block into the design-system kit app"
+    },
+    {
+      "file": "src/application/use-cases/design/page-app.ts",
+      "sites": 2,
+      "kind": "not-access",
+      "reason": "builds the design-system page preview app"
+    },
+    {
+      "file": "src/application/use-cases/admin/resolve-notification-recipients.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "no accounts to notify without sign-in"
+    },
+    {
+      "file": "src/application/use-cases/auth/bootstrap-admin.ts",
+      "sites": 2,
+      "kind": "not-access",
+      "reason": "first-admin bootstrap needs sign-in"
+    },
+    {
+      "file": "src/application/use-cases/automations/judge-press.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "a record button pressed on an app with no sign-in is judged by anonymousGrant on its table, then read through the signed-out visitor scope (row rule, field grants)"
+    },
+    {
+      "file": "src/application/use-cases/automations/run-page-pressed-automation.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "labels how a pressed automation was started; the press is judged by judge-press"
+    },
+    {
+      "file": "src/application/use-cases/buckets/resolve-bucket.ts",
+      "sites": 2,
+      "kind": "surface-rule",
+      "reason": "synthesises the system bucket (public when no sign-in); bucket access is judged by the bucket gates"
+    },
+    {
+      "file": "src/application/use-cases/admin/embedded-app-mount.ts",
+      "sites": 1,
+      "kind": "console-mount",
+      "reason": "the console mounted into an app shows the host app tables under the host app sign-in"
+    },
+    {
+      "file": "src/presentation/api/admin/mounted-record-page.ts",
+      "sites": 1,
+      "kind": "console-mount",
+      "reason": "a console record page reads its row for the signed-in operator through the records API gate; an app with no sign-in has no operator to read it for"
+    },
+    {
+      "file": "src/application/use-cases/config/edit-operation-app-reading.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "tells the edit-operation planners whether anyone signs in, so they write a person detail as text and refuse a rule or page for signed-in people; it edits the config file and grants a visitor nothing"
+    },
+    {
+      "file": "src/application/use-cases/server/boot-bootstrap.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "boot-time admin bootstrap needs sign-in"
+    },
+    {
+      "file": "src/application/use-cases/tables/comment-mention-picker-programs.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "no people to mention without sign-in"
+    },
+    {
+      "file": "src/application/use-cases/tables/comment-mention-programs.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "mention resolution: no accounts to narrow without sign-in"
+    },
+    {
+      "file": "src/application/use-cases/tables/list-tables-program.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the list of tables names only the tables anonymousGrant opens for read"
+    },
+    {
+      "file": "src/application/use-cases/tables/permissions/caller-record-gate.ts",
+      "sites": 3,
+      "kind": "routed",
+      "reason": "the records gate: a no-auth caller is judged as the signed-out visitor through callerTableGate (anonymousGrant and the row rule); servesMountedOperator gives the console mount every row; callerServedRecords hands a no-auth caller to callerRecordJudge, which ignores the id and serves the same visitor verdict with withheld columns stripped"
+    },
+    {
+      "file": "src/application/use-cases/tables/row-read-admission.ts",
+      "sites": 2,
+      "kind": "row-scoping",
+      "reason": "row-grant admission and people narrowing after the table gate admitted: with no sign-in nobody holds a row grant and no account can be narrowed"
+    },
+    {
+      "file": "src/cli/commands/dev.ts",
+      "sites": 4,
+      "kind": "not-access",
+      "reason": "dev command banner, seeded sign-in, and whether an external database needs a dev password (no account without auth)"
+    },
+    {
+      "file": "src/cli/commands/seed/accounts.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "seeding accounts needs an auth block"
+    },
+    {
+      "file": "src/cli/runtime/dev-session.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "dev auto sign-in URL"
+    },
+    {
+      "file": "src/domain/models/app/glossary/glossary-validation.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config validation: a glossary word for a role is refused in an app nobody signs in to"
+    },
+    {
+      "file": "src/domain/models/app/agents/approval-validation.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config validation: agents are refused without an auth block"
+    },
+    {
+      "file": "src/domain/models/app/agents/limits-validation.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config validation: an allowance for each member is refused without an auth block"
+    },
+    {
+      "file": "src/domain/models/app/app-organization-table-validation.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config validation: refuses legalKeep on an app with no accounts to erase; grants nothing"
+    },
+    {
+      "file": "src/domain/models/app/app-requirement-validation.ts",
+      "sites": 5,
+      "kind": "not-access",
+      "reason": "config validation: features that need sign-in are refused without an auth block"
+    },
+    {
+      "file": "src/domain/models/app/auth/anonymous-grant-service.ts",
+      "sites": 2,
+      "kind": "routed",
+      "reason": "the predicates themselves: servesNoAuthVisitor and servesMountedOperator read app.auth once each for every routed site, splitting an app with no auth block into its visitor and the mounted console's operator"
+    },
+    {
+      "file": "src/domain/models/app/auth/role-validation.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config validation of role names"
+    },
+    {
+      "file": "src/domain/models/app/automations/trigger/webhook-session-validation.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config validation: a session webhook needs sign-in"
+    },
+    {
+      "file": "src/domain/models/app/buckets/bucket-file-rule-validation.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config validation: a bucket file condition naming $currentUser is refused without an auth block; runs when the config is read and grants no one anything"
+    },
+    {
+      "file": "src/domain/models/app/pages/organization-page-need-service.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "whether a page needs an organisation: an app without an auth block serves none, so no page does and nobody is sent to choose one; the page's own access rule still judges who opens it"
+    },
+    {
+      "file": "src/domain/models/app/pages/page-access-check.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "page access, not tables: every page is public without sign-in"
+    },
+    {
+      "file": "src/domain/models/app/pages/page-requires.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "page requirement predicates (auth, sign-up available)"
+    },
+    {
+      "file": "src/domain/models/app/tables/caller-record-gate-service.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the domain table gate: the no-auth branch answers anonymousGrant, then the row rule and read plan of a reader with no session; servesNoAuthVisitor keeps the console mount out"
+    },
+    {
+      "file": "src/domain/models/app/tables/aggregate-row-rule-notice-service.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config notices about rollups and counts past a row-level read rule: no reader is judged without sign-in"
+    },
+    {
+      "file": "src/domain/models/app/tables/formula-grant-notice-service.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "config notices about formula grants"
+    },
+    {
+      "file": "src/domain/models/app/tables/lookup-empty-read-service.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "lists the roles a derived value is judged for: none exist without sign-in"
+    },
+    {
+      "file": "src/domain/models/app/tables/read-access-plan-service.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the read plan: the no-auth visitor is a guest principal and the table gate is anonymousGrant"
+    },
+    {
+      "file": "src/domain/models/app/tables/row-read-admission-service.ts",
+      "sites": 2,
+      "kind": "row-scoping",
+      "reason": "row-grant admission after the table gate: with no sign-in nobody holds a row grant; the table read rule of the signed-out visitor is the table gate's"
+    },
+    {
+      "file": "src/index.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "library entry: auth-only helpers refuse without an auth block"
+    },
+    {
+      "file": "src/infrastructure/ai/mcp-client/mcp-client-live.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "MCP client capability flag (elicitation needs a user)"
+    },
+    {
+      "file": "src/infrastructure/auth/better-auth/org-team-seeder.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "organisation seeding needs sign-in"
+    },
+    {
+      "file": "src/infrastructure/database/samples/sample-accounts-sql.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "`sovrium seed --remove`, on the command line only, answers no visitor: without sign-in no sample account is judged or removed, and each stays with its note"
+    },
+    {
+      "file": "src/infrastructure/database/schema/schema-dry-run.ts",
+      "sites": 2,
+      "kind": "not-access",
+      "reason": "schema plan: auth-dependent columns"
+    },
+    {
+      "file": "src/infrastructure/database/schema/schema-migration-steps.ts",
+      "sites": 2,
+      "kind": "not-access",
+      "reason": "schema setup: auth prerequisites"
+    },
+    {
+      "file": "src/infrastructure/server/boot-ledger-capture.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "boot ledger records whether auth is configured"
+    },
+    {
+      "file": "src/infrastructure/server/hono-auth-context.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "builds no auth runtime without an auth block"
+    },
+    {
+      "file": "src/infrastructure/server/sign-up-exposure-phases.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "startup report of sign-up exposure"
+    },
+    {
+      "file": "src/infrastructure/scheduling/hourly-maintenance.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "boot line: names the account purge only for an app with accounts"
+    },
+    {
+      "file": "src/infrastructure/server/startup-database.ts",
+      "sites": 3,
+      "kind": "not-access",
+      "reason": "startup: agent users, MCP client seeding and the JWKS rekey need sign-in"
+    },
+    {
+      "file": "src/infrastructure/server/startup-degradation-phases.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "startup degradation report"
+    },
+    {
+      "file": "src/infrastructure/server/startup-phase-report.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "startup phase report"
+    },
+    {
+      "file": "src/presentation/api/agents/chat-context-prompt.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "copies the auth block into the chat prompt context"
+    },
+    {
+      "file": "src/presentation/api/agents/mcp-status-routes.ts",
+      "sites": 1,
+      "kind": "surface-rule",
+      "reason": "a system agent refuses a signed-out caller only where sign-in exists; anonymous AI is bounded by the anonymous AI rate limit"
+    },
+    {
+      "file": "src/presentation/api/agents/rag-routes.ts",
+      "sites": 3,
+      "kind": "routed",
+      "reason": "search hits pass the records read gate for a signed-out visitor (passesChatTableGate, admitsSignedOut = anonymousGrant); the two other branches skip the session requirement of the search and of the index rebuild, which return or expose no record",
+      "via": "src/presentation/api/agents/rag-search-read-gate.ts"
+    },
+    {
+      "file": "src/presentation/api/ai/transcription-routes.ts",
+      "sites": 1,
+      "kind": "surface-rule",
+      "reason": "transcription refuses a signed-out caller only where sign-in exists; anonymous use is rate limited"
+    },
+    {
+      "file": "src/presentation/api/auth/auth-intercept-routes.ts",
+      "sites": 5,
+      "kind": "not-access",
+      "reason": "auth routes are mounted only with an auth block"
+    },
+    {
+      "file": "src/presentation/api/auth/auth-middleware.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "auth CORS only with an auth block"
+    },
+    {
+      "file": "src/presentation/api/auth/better-auth-routes.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "Better Auth routes are mounted only with an auth block"
+    },
+    {
+      "file": "src/presentation/api/auth/oauth-connected-apps-routes.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "the connected apps page is mounted only with an auth block"
+    },
+    {
+      "file": "src/presentation/api/auth/oauth-consent-routes.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "the consent page is mounted only with an auth block"
+    },
+    {
+      "file": "src/presentation/api/auth/organization-team-routes.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "organisation routes are mounted only with an auth block"
+    },
+    {
+      "file": "src/presentation/api/forms/form-page-context.ts",
+      "sites": 1,
+      "kind": "row-scoping",
+      "reason": "form field narrowing for any reader of an app with auth, after the form access rule; skipped without auth, where the form carries no record value and its choices follow the related table's read rule"
+    },
+    {
+      "file": "src/presentation/api/mcp/mount-env.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "MCP mount reports whether auth is configured"
+    },
+    {
+      "file": "src/presentation/api/middleware/ai-anon-rate-limit.ts",
+      "sites": 1,
+      "kind": "surface-rule",
+      "reason": "the anonymous AI rate limit applies only on an app with no sign-in"
+    },
+    {
+      "file": "src/presentation/api/openapi/routes.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "the OpenAPI document omits the auth paths without an auth block"
+    },
+    {
+      "file": "src/presentation/api/search/routes.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the visitor scope is judged per table by tableScanFor: the table read verdict the records route asks (judgeTableGrant), for a caller with no session whose role servesNoAuthVisitor picks (the guest placeholder in an app with no auth block, else the signed-out visitor) and the table passwords she typed, then the plan and row-level rule of a reader with no session",
+      "via": "src/application/use-cases/search/record-search-scope.ts"
+    },
+    {
+      "file": "src/presentation/api/server/bootstrap-routes.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "the bootstrap claim needs sign-in"
+    },
+    {
+      "file": "src/presentation/api/server/health-routes.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "health reports auth readiness"
+    },
+    {
+      "file": "src/presentation/api/tables/record-write-handlers.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "authorship of a created record (who wrote it), after the create gate"
+    },
+    {
+      "file": "src/presentation/api/pages/caller-table-reader.ts",
+      "sites": 1,
+      "kind": "principal",
+      "reason": "names the caller a page asks the table's views as: with no auth block she keeps the table password she typed, as the view's records route has it; the view's grant and the field rules judge her downstream"
+    },
+    {
+      "file": "src/presentation/api/tables/routes.ts",
+      "sites": 1,
+      "kind": "principal",
+      "reason": "attaches the caller role context (a guest context with no auth block); the table route gates judge the visitor downstream"
+    },
+    {
+      "file": "src/presentation/api/tables/table-routes.ts",
+      "sites": 1,
+      "kind": "principal",
+      "reason": "reads no session when nobody can sign in; the table route gate judges the visitor downstream"
+    },
+    {
+      "file": "src/presentation/render/forms/form-ref-readers.ts",
+      "sites": 1,
+      "kind": "row-scoping",
+      "reason": "field narrowing of form refs for any reader of an app with auth, after the table gate; skipped without auth, where an embedded form carries no record value and its choices follow the related table's read rule"
+    },
+    {
+      "file": "src/presentation/render/page/page-command-palette.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the page palette offers only the tables anonymousGrant opens for read"
+    },
+    {
+      "file": "src/presentation/render/page/palette-search-kinds.ts",
+      "sites": 1,
+      "kind": "not-access",
+      "reason": "names users in the console search palette's prompt only when the app declares sign-in; words only, the search endpoint judges what a caller reads"
+    },
+    {
+      "file": "src/presentation/render/page/page-component-filters.tsx",
+      "sites": 2,
+      "kind": "principal",
+      "reason": "names the reader mode (open/guest) for components judged downstream by the routed gates; the other branch strips auth actions from the page"
+    },
+    {
+      "file": "src/presentation/render/props/resolve-record-drawer-access.ts",
+      "sites": 1,
+      "kind": "principal",
+      "reason": "names the drawer reader mode; the record rows behind it pass the routed records gate"
+    },
+    {
+      "file": "src/presentation/render/resolve/filter-bar-fields-from-resolver.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the fields a filter bar offers on an app with no sign-in are those noAuthReadPlan leaves the signed-out visitor (anonymousGrant, her field grants); servesMountedOperator gives the console mount every field"
+    },
+    {
+      "file": "src/presentation/render/resolve/filter-bar-fields-resolver.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the readable fields of a filter bar on an app with no sign-in come from noAuthReadPlan (the signed-out visitor plan, or the console mount full access)",
+      "via": "src/domain/models/app/tables/caller-record-gate-service.ts"
+    },
+    {
+      "file": "src/presentation/render/resolve/graph-tables-envelope.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the graph envelope carries only the tables anonymousGrant opens for read; servesMountedOperator gives the console mount its declared tables"
+    },
+    {
+      "file": "src/presentation/render/resolve/reader-row-admission.ts",
+      "sites": 1,
+      "kind": "row-scoping",
+      "reason": "row-grant admission after the table gate, for any reader of an app with auth; skipped without auth, where the gate it wraps already judges the visitor by her table's read rule and field grants and nobody holds a row grant; returns the gate it was given, never widens it"
+    },
+    {
+      "file": "src/presentation/render/resolve/route-bound-table-resolver.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "the columns of a route-bound grid on an app with no sign-in come from noAuthReadPlan (the signed-out visitor plan, or the console mount full access)",
+      "via": "src/domain/models/app/tables/caller-record-gate-service.ts"
+    },
+    {
+      "file": "src/presentation/render/resolve/select-option-source-resolver.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "select options come from noAuthColumnsReadable, refused where anonymousGrant does not open read; the mounted console inlines no table rows at all"
+    },
+    {
+      "file": "src/presentation/render/resolve/select-options-from-resolver.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "a select field's options are its declaration, not record data: a visitor sees them unless the field's read grant withholds it from a reader with no session; servesMountedOperator gives the console mount every field's options"
+    },
+    {
+      "file": "src/presentation/render/resolve/write-permission-gates.ts",
+      "sites": 1,
+      "kind": "routed",
+      "reason": "grid create/edit/delete controls are stamped from anonymousGrant per operation"
+    }
+  ]
+}

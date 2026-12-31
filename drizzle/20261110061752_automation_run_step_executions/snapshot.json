@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ff9c267f-ec41-4d46-85f7-f1e28eb203ea",
+  "prevIds": [
+    "bb23e4f8-a99b-43c6-a374-8c35cc6e4f3c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "step_executions"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.step_executions",
+        "n|col|system.automation_runs.step_executions",
+        "e|col|system.automation_runs.step_executions"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "step_executions",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

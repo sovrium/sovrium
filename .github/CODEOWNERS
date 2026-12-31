@@ -1,0 +1,7 @@
+# Every pull request needs the maintainer's approval (CONTRIBUTING.md, "Review,
+# merge and releases"). The ruleset on `main` turns this file into a rule.
+#
+# The team must exist, be visible and have write access. GitHub skips a line
+# whose owner it does not know: `gh api repos/sovrium/sovrium/codeowners/errors`
+# must print an empty list.
+* @sovrium/maintainers

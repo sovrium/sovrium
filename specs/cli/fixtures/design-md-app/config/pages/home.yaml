@@ -1,0 +1,6 @@
+name: home
+path: /
+components:
+  - type: text
+    element: h1
+    content: Design that ships

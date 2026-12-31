@@ -1,0 +1,330 @@
+# One message to read before it leaves, one call to make, or one thing to do.
+#
+# What the page offers follows what the message still needs. Something is
+# missing: it says what, and offers nothing to send. A second email: it asks
+# whether they answered first. Ready: the draft opens in your own mail program,
+# and “Sent” notes that it left.
+name: message
+path: /messages/:id
+access: { require: [member], redirectTo: /sign-in }
+dataSource: { table: messages, mode: single, param: id }
+meta:
+  title: '$t:message.tab'
+  description: '$t:message.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.contact }
+    slots:
+      before:
+        - type: link
+          content: '$t:today.title'
+          props: { href: /, className: text-xs text-muted-foreground hover:text-foreground }
+      actions:
+        - type: button
+          content: '$t:action.they-answered'
+          size: sm
+          variant: outline
+          visibility: { record: { field: state, in: [To do, On hold, Done] } }
+          action: { action: openDialog, component: answer }
+        - type: button
+          content: '$t:message.see-person'
+          size: sm
+          variant: ghost
+          action: { type: navigate, path: /people/$record.contact.raw }
+    children:
+      - type: container
+        props:
+          { className: flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground }
+        children:
+          - { type: record-field, props: { field: state, className: text-sm } }
+          - { type: record-field, props: { field: kind, className: text-sm } }
+          - type: link
+            content: $record.sequence
+            visibility: { record: { field: sequence, isNotEmpty: true } }
+            props:
+              {
+                href: /sequences/$record.sequence.raw,
+                className: text-sm text-muted-foreground underline-offset-4 hover:underline,
+              }
+          - type: record-field
+            props: { field: due_on, className: text-sm }
+            format: long-date
+      - type: container
+        visibility: { record: { field: missing, isNotEmpty: true } }
+        props: { className: contents }
+        children:
+          - type: alert
+            alertVariant: warning
+            title: '$t:message.missing-title'
+            visibility: { record: { field: state, in: [To do, On hold] } }
+            children:
+              - { type: text, element: p, content: '$t:message.missing' }
+              - type: button
+                content: '$t:message.complete'
+                size: sm
+                variant: outline
+                action:
+                  {
+                    type: navigate,
+                    path: '/people/$record.contact.raw?record=$record.contact.raw&drawer=contacts-record',
+                  }
+      # The app does not read your mailbox, so it asks before a second email.
+      - type: container
+        element: section
+        visibility: { record: { field: to_ask, eq: 'yes' } }
+        props:
+          aria-labelledby: ask-title
+          className: flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 px-4 py-3
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-1 basis-60 flex-col gap-0.5 }
+            children:
+              - type: text
+                element: h2
+                props: { id: ask-title, className: text-sm font-semibold text-foreground }
+                content: '$t:message.any-answer'
+              - type: text
+                element: p
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:message.any-answer-why'
+          - type: button
+            content: '$t:action.no-answer'
+            size: sm
+            action:
+              type: automation
+              name: nothing-yet
+              await: true
+              inputData: { recordId: $record.id }
+              onError: { toast: { variant: error, message: '$t:action.failed' } }
+      # An email, as it will leave.
+      - type: container
+        element: article
+        visibility: { record: { field: kind, eq: Email } }
+        props:
+          aria-label: '$t:messages.one'
+          className: flex max-w-2xl flex-col rounded-lg border border-border bg-card
+        children:
+          - type: container
+            props: { className: flex flex-col gap-1 border-b border-border px-4 py-3 text-sm }
+            children:
+              - type: text
+                element: p
+                props: { className: text-muted-foreground }
+                content: '$t:message.to'
+                visibility: { record: { field: email, isNotEmpty: true } }
+              - type: text
+                element: p
+                props: { className: font-medium text-foreground }
+                content: $record.subject
+          - type: text
+            element: p
+            props:
+              {
+                className: whitespace-pre-wrap break-words px-4 py-4 text-sm leading-relaxed text-foreground,
+              }
+            content: $record.text
+      # A call or a thing to do: the number, and what to say.
+      - type: container
+        element: article
+        visibility: { record: { field: kind, neq: Email } }
+        props:
+          aria-label: '$t:field.what-to-do'
+          className: flex max-w-2xl flex-col gap-3 rounded-lg border border-border bg-card px-4 py-4
+        children:
+          - type: container
+            visibility: { record: { field: phone, isNotEmpty: true } }
+            props: { className: contents }
+            children:
+              - type: link
+                content: $record.phone
+                visibility: { record: { field: kind, eq: Call } }
+                props:
+                  {
+                    href: 'tel:$record.phone',
+                    className: w-fit text-lg font-semibold text-foreground underline underline-offset-4,
+                  }
+          - type: text
+            element: p
+            props:
+              { className: whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground }
+            content: $record.text
+          - type: record-field
+            props: { field: result, className: text-sm }
+            visibility: { record: { field: result, isNotEmpty: true } }
+      # A call says how it went, and is done at once.
+      - type: container
+        visibility: { record: { field: kind, eq: Call } }
+        props: { className: contents }
+        children:
+          - type: container
+            visibility: { record: { field: ready, eq: 'yes' } }
+            props: { className: flex max-w-2xl flex-wrap items-center gap-2 }
+            children:
+              - {
+                  type: text,
+                  element: p,
+                  props: { className: w-full text-sm font-medium text-foreground },
+                  content: '$t:call.how',
+                }
+              - type: button
+                content: '$t:result.reached'
+                size: sm
+                action:
+                  {
+                    type: crud,
+                    operation: update,
+                    table: messages,
+                    data: { state: Done, result: Reached, done_on: $today },
+                  }
+              - type: button
+                content: '$t:result.no-answer'
+                size: sm
+                variant: outline
+                action:
+                  {
+                    type: crud,
+                    operation: update,
+                    table: messages,
+                    data: { state: Done, result: No answer, done_on: $today },
+                  }
+              - type: button
+                content: '$t:result.left'
+                size: sm
+                variant: outline
+                action:
+                  {
+                    type: crud,
+                    operation: update,
+                    table: messages,
+                    data: { state: Done, result: Left a message, done_on: $today },
+                  }
+      - type: container
+        visibility: { record: { field: state, eq: To do } }
+        props: { className: flex max-w-2xl flex-wrap items-center gap-2 }
+        children:
+          - type: container
+            visibility: { record: { field: kind, eq: Email } }
+            props: { className: contents }
+            children:
+              - type: container
+                visibility: { record: { field: ready, eq: 'yes' } }
+                props: { className: contents }
+                children:
+                  # Offered once a mailbox is connected. The press is the only thing
+                  # that makes the message leave.
+                  - type: button
+                    content: '$t:action.send'
+                    size: sm
+                    visibility: { runtime: email }
+                    action:
+                      type: automation
+                      name: message-send
+                      await: true
+                      inputData: { recordId: $record.id }
+                      onSuccess:
+                        {
+                          navigate: /,
+                          toast: { variant: success, message: '$t:message.sent-here' },
+                        }
+                      onError: { toast: { variant: error, message: '$t:message.not-sent' } }
+                  # Your own mail program opens with everything filled in.
+                  - type: button
+                    content: '$t:action.open-draft'
+                    size: sm
+                    action:
+                      type: navigate
+                      path: 'mailto:$record.email?subject=$record.subject&body=$record.text'
+                  - type: button
+                    content: '$t:action.copy'
+                    size: sm
+                    variant: outline
+                    action:
+                      type: clipboard
+                      value: $record.text
+                      onSuccess: { toast: { message: '$t:message.copied' } }
+                      onError: { toast: { variant: error, message: '$t:message.not-copied' } }
+          - type: container
+            visibility: { record: { field: kind, neq: Call } }
+            props: { className: contents }
+            children:
+              - type: container
+                visibility: { record: { field: ready, eq: 'yes' } }
+                props: { className: contents }
+                children:
+                  - type: button
+                    content: '$t:action.sent'
+                    size: sm
+                    variant: outline
+                    visibility: { record: { field: kind, eq: Email } }
+                    action: &noted
+                      type: automation
+                      name: message-sent
+                      await: true
+                      inputData: { recordId: $record.id }
+                      onSuccess:
+                        { navigate: /, toast: { variant: success, message: '$t:message.noted' } }
+                      onError: { toast: { variant: error, message: '$t:action.failed' } }
+                  - type: button
+                    content: '$t:message.done'
+                    size: sm
+                    visibility: { record: { field: kind, eq: By hand } }
+                    action: *noted
+          - type: button
+            content: '$t:action.skip'
+            size: sm
+            variant: ghost
+            action:
+              type: automation
+              name: message-skip
+              await: true
+              inputData: { recordId: $record.id }
+              onSuccess: { navigate: /, toast: { message: '$t:message.skipped-toast' } }
+              onError: { toast: { variant: error, message: '$t:action.failed' } }
+      - type: container
+        visibility: { record: { field: kind, eq: Email } }
+        props: { className: contents }
+        children:
+          - type: text
+            element: p
+            visibility: { record: { field: ready, eq: 'yes' } }
+            props: { className: max-w-2xl text-sm text-muted-foreground }
+            content: '$t:message.how'
+      # Words for this person alone. The lines at the end stay.
+      - type: container
+        visibility: { record: { field: kind, eq: Email } }
+        props: { className: contents }
+        children:
+          - type: container
+            element: section
+            visibility: { record: { field: state, in: [To do, On hold] } }
+            props:
+              {
+                aria-labelledby: own-title,
+                className: flex max-w-2xl flex-col gap-3 border-t border-border pt-5,
+              }
+            children:
+              - component: section-title
+                vars: { id: own-title, title: '$t:message.own', text: '$t:message.own-why' }
+              - type: form
+                dataSource: { table: messages, mode: single, param: id }
+                action:
+                  {
+                    type: crud,
+                    operation: update,
+                    table: messages,
+                    submitLabel: '$t:ui.save',
+                    onSuccess: { toast: { variant: success, message: '$t:message.own-saved' } },
+                  }
+                fields:
+                  - { field: my_text, label: '$t:field.my-text', control: textarea }
+      # What they said, and what comes next. Which person it is about is written
+      # here, on the page: the form accepts nobody else.
+      - type: dialog
+        props: { id: answer }
+        title: '$t:answer.title'
+        children:
+          - type: form
+            formRef: new-answer
+            classes: { parts: { title: hidden } }
+            inlinePrefill: { prefill: { contact: $parent.contact }, lockPrefill: true }

@@ -1,0 +1,88 @@
+{
+  "items": [
+    {
+      "id": "6710a1b2c3d4e5f6a7b8c901",
+      "lastPublished": "2026-09-30T13:35:20.878Z",
+      "lastUpdated": "2026-09-29T14:51:27.809Z",
+      "createdOn": "2026-09-01T09:00:00.000Z",
+      "fieldData": {
+        "name": "Canoe",
+        "slug": "canoe",
+        "summary": "The boat most members borrow first.",
+        "entry-html": "<p>It carries <strong>two</strong> people and their lunch.</p>",
+        "illustration-image": {
+          "fileId": "6710a1b2c3d4e5f6a7b8d001",
+          "url": "https://cdn.prod.website-files.com/6710a1b2c3d4e5f6a7b8c000/6710a1b2c3d4e5f6a7b8d001_canoe.jpg",
+          "alt": "A blue canoe"
+        },
+        "demonstration-video": "https://www.youtube.com/watch?v=example0001",
+        "more-info-link": "https://example.com/canoe",
+        "importance-level": 5,
+        "is-essential": true,
+        "first-mentioned": "2026-01-15T00:00:00.000Z",
+        "hull-color": "#1E90FF",
+        "related-entry": "6710a1b2c3d4e5f6a7b8c902",
+        "mentioned-in-entries": ["6710a1b2c3d4e5f6a7b8c902", "6710a1b2c3d4e5f6a7b8c903"],
+        "item-type": "66f6e966c9e1dc700a857ca3",
+        "guide-file": {
+          "fileId": "6710a1b2c3d4e5f6a7b8d002",
+          "url": "https://cdn.prod.website-files.com/6710a1b2c3d4e5f6a7b8c000/6710a1b2c3d4e5f6a7b8d002_canoe-guide.pdf",
+          "alt": null
+        },
+        "contributor-email": "editor@example.com",
+        "emergency-contact": "+33100000000"
+      },
+      "cmsLocaleId": "66f6e966c9e1dc700a857ca0",
+      "isArchived": false,
+      "isDraft": false
+    },
+    {
+      "id": "6710a1b2c3d4e5f6a7b8c902",
+      "lastPublished": null,
+      "lastUpdated": "2026-10-02T08:10:00.000Z",
+      "createdOn": "2026-10-02T08:10:00.000Z",
+      "fieldData": {
+        "name": "Signal Horn",
+        "slug": "signal-horn",
+        "summary": "A small, loud, brass horn.",
+        "entry-html": "<p>One long blast before a bend.</p>",
+        "item-type": "66f6e966c9e1dc700a857ca4",
+        "importance-level": 4,
+        "is-essential": false,
+        "mentioned-in-entries": []
+      },
+      "cmsLocaleId": "66f6e966c9e1dc700a857ca0",
+      "isArchived": false,
+      "isDraft": true
+    },
+    {
+      "id": "6710a1b2c3d4e5f6a7b8c903",
+      "lastPublished": "2026-08-20T10:00:00.000Z",
+      "lastUpdated": "2026-08-20T09:58:00.000Z",
+      "createdOn": "2026-08-19T16:30:00.000Z",
+      "fieldData": {
+        "name": "Roll-Up Tow-Line",
+        "slug": "roll-up-tow-line",
+        "illustration-image": {
+          "fileId": "6710a1b2c3d4e5f6a7b8d003",
+          "url": "https://cdn.prod.website-files.com/6710a1b2c3d4e5f6a7b8c000/6710a1b2c3d4e5f6a7b8d003_thumb.png",
+          "alt": ""
+        },
+        "importance-level": 2,
+        "is-essential": false,
+        "related-entry": "6710a1b2c3d4e5f6a7b8c901",
+        "mentioned-in-entries": ["6710a1b2c3d4e5f6a7b8c901"],
+        "item-type": "66f6e966c9e1dc700a857ca4",
+        "hull-color": "rgba(0,0,0,0.5)"
+      },
+      "cmsLocaleId": "66f6e966c9e1dc700a857ca0",
+      "isArchived": true,
+      "isDraft": false
+    }
+  ],
+  "pagination": {
+    "limit": 100,
+    "offset": 0,
+    "total": 3
+  }
+}

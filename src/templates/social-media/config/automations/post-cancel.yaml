@@ -1,0 +1,17 @@
+# “Cancel this post”: it is kept, and can be taken up again.
+name: post-cancel
+label: Cancel this post
+description: Cancel a post, and keep it.
+enabled: true
+trigger:
+  type: manual
+  label: Cancel this post
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.input.recordId}}'
+      data: { state: Cancelled }

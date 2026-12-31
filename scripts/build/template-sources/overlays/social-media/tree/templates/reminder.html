@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <body style="font-family: sans-serif; font-size: 15px; line-height: 1.5; color: #171717">
+    <p>{{t 'mail.lead'}}</p>
+    {{#each posts}}
+    <h2 style="margin: 24px 0 4px; font-size: 18px">{{title}}</h2>
+    <p style="margin: 0; color: #525252">{{formatDate at 'dd/MM/yyyy HH:mm'}}</p>
+    {{#each versions}}
+    <h3 style="margin: 16px 0 4px; font-size: 15px">{{network}}</h3>
+    {{#if address}}
+    <p style="margin: 0 0 8px"><a href="{{address}}">{{address}}</a></p>
+    {{/if}}
+    <pre
+      style="
+        margin: 0;
+        padding: 12px;
+        border: 1px solid #e5e5e5;
+        border-radius: 8px;
+        font-family: sans-serif;
+        font-size: 15px;
+        white-space: pre-wrap;
+      "
+    >
+{{text}}</pre>
+    {{/each}} {{/each}}
+    <p style="margin-top: 24px; color: #525252">{{t 'mail.end'}}</p>
+  </body>
+</html>

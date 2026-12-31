@@ -1,0 +1,41 @@
+{
+  "$comment": "Organization Door Census, part D (scripts/drift/check-organization-door-census-writers.ts, DEC-2040 point 80). Written by hand, never regenerated. nobody: an INSERT into a table carrying an organisation that names none on purpose, with how many statements and why the row is nobody's. handed: one whose whole row another module builds, with that module. owed: one that is to name it, with who does it; a row leaves when its writer names the organisation, and an empty list says every writer does. writtenElsewhere: tables no statement of src/ inserts into, with what writes them.",
+  "nobody": {
+    "src/infrastructure/database/repositories/automations/config-apply-repository-live.ts": {
+      "table": "system.automation_runs",
+      "sites": 1,
+      "reason": "The run a new configuration starts: the operator applied it for the whole app, so it is no customer's."
+    },
+    "src/infrastructure/database/repositories/forms/form-opening-repository-live.ts": {
+      "table": "system.automation_runs",
+      "sites": 1,
+      "reason": "The run a form's opening or closing date starts: the date is the form's, the same for every customer."
+    }
+  },
+  "handed": {
+    "src/infrastructure/database/table-queries/mutation-helpers/comment-insert.ts": {
+      "table": "system.record_comments",
+      "sites": 2,
+      "builtBy": "src/infrastructure/database/table-queries/query-helpers/comment-queries.ts"
+    },
+    "src/infrastructure/database/repositories/tables/template-run-repository-live.ts": {
+      "table": "system.template_runs",
+      "sites": 1,
+      "builtBy": "src/application/use-cases/tables/record-template-programs.ts"
+    },
+    "src/infrastructure/storage/replace-hold.ts": {
+      "table": "system.replace_holds",
+      "sites": 1,
+      "builtBy": "src/infrastructure/storage/replace-settled-row.ts"
+    }
+  },
+  "owed": {},
+  "writtenElsewhere": {
+    "auth.api_key": "Better Auth's API key plugin writes it; the organisation is on the request the engine hands the plugin.",
+    "auth.device_code": "Better Auth's device sign-in writes it; the approval sets the organisation.",
+    "auth.oauth_access_token": "Better Auth's OAuth provider writes it, with the reference its consent holds.",
+    "auth.oauth_consent": "Better Auth's OAuth provider writes it, with the reference the engine answers it.",
+    "auth.oauth_refresh_token": "Better Auth's OAuth provider writes it, with the reference its consent holds.",
+    "system.webhook_deliveries": "Nothing writes it: deliveries are logged in public._webhook_deliveries."
+  }
+}

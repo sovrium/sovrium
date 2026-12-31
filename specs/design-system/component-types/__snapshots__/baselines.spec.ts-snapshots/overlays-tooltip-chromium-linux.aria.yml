@@ -1,0 +1,6 @@
+- group:
+  - heading "tooltip" [level=2]
+  - group:
+    - text: API rate limit
+    - group "More info": "?"
+    - button "?"

@@ -1,0 +1,59 @@
+# A message is sent or skipped, a call is made: the person goes on to the next
+# step, or she has reached the end. Preparing that step is prepare-step.yaml's
+# work, and it only prepares: the next message waits for a press like this one.
+name: next-step
+label: Go on to the next step
+description: After a step is done or skipped, move the person on or finish her sequence.
+enabled: true
+confidential: true
+trigger:
+  type: record
+  table: messages
+  events: [update]
+  watchFields: [state]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.state}}', operator: in, value: [Done, Skipped] }
+actions:
+  - name: move_on
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        contact: '{{trigger.data.record.contact}}'
+        followUp: '{{trigger.data.record.follow_up}}'
+        position: '{{trigger.data.record.position}}'
+        state: '{{trigger.data.record.state}}'
+        doneOn: '{{trigger.data.record.done_on}}'
+        today: '{{today}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const { contact, followUp, position, state, doneOn, today } = context.inputData as any
+          const record = context.actions.record as any
+          const find = async (table: string, conditions: any[], sort?: any[]) =>
+            (await record.list({ table, filter: { logic: 'and', conditions }, limit: 100, ...(sort ? { sort } : {}) })).records
+
+          if (state === 'Done' && contact) {
+            await record.update({ table: 'contacts', id: contact, data: { last_written_on: String(doneOn || today).slice(0, 10) } })
+          }
+          if (!followUp) return { next: 'none' }
+          const [current] = await find('follow_ups', [{ field: 'id', operator: 'equals', value: followUp }])
+          if (!current || !['In progress', 'Paused'].includes(current.state)) return { next: 'none' }
+          const waiting = await find('messages', [
+            { field: 'follow_up', operator: 'equals', value: followUp },
+            { field: 'state', operator: 'in', value: ['To do', 'On hold'] },
+          ])
+          if (waiting.length > 0) return { next: 'waiting' }
+
+          const [next] = await find(
+            'steps',
+            [
+              { field: 'sequence', operator: 'equals', value: current.sequence },
+              { field: 'position', operator: 'greaterThan', value: Number(position) },
+            ],
+            [{ field: 'position', direction: 'asc' }]
+          )
+          const data = next ? { step_reached: next.position } : { state: 'Finished' }
+          await record.update({ table: 'follow_ups', id: followUp, data })
+          return { next: next ? next.position : 'finished' }
+        }

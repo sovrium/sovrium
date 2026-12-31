@@ -1,0 +1,132 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0d284fd1-ce98-4d67-afba-378217fa81a3",
+  "prevIds": [
+    "6f79534e-a533-48b8-a26b-c96b23611587"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "owner_server"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.owner_server",
+        "n|col|system.automation_runs.owner_server",
+        "e|col|system.automation_runs.owner_server"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "lease_until"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.lease_until",
+        "n|col|system.automation_runs.lease_until",
+        "e|col|system.automation_runs.lease_until"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_automationId_status_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_automationId_status_idx",
+        "n|idx|system.automation_runs_automationId_status_idx",
+        "e|idx|system.automation_runs_automationId_status_idx",
+        "n|rel|system.automation_runs_automationId_status_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_runs.automation_id",
+        "n|col|system.automation_runs.status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "owner_server",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "lease_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_automationId_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "automation_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

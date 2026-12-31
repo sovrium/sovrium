@@ -1,0 +1,122 @@
+# The visits, one record each: booked by the team for an approved intake, by
+# the welcome automation for a first visit, or by a patient herself through
+# /forms/book-a-visit. The Calendar shows them by week.
+#
+# A patient who books from the form has no account and names no intake: her
+# visit carries the name and email she typed, and the front desk links it to
+# her intake. A visit booked from an intake copies the patient's name and
+# email from it (config/automations/name-the-visit.yaml), so every visit
+# reads the same on the calendar and in the reminder mail.
+id: 2
+name: appointments
+label: Appointment
+labelPlural: Appointments
+fields:
+  - id: 1
+    name: intake
+    label: Patient intake
+    type: relationship
+    relatedTable: patient_intake_responses
+    relationType: many-to-one
+    displayField: full_name
+  - id: 2
+    name: practitioner
+    label: Practitioner
+    type: user
+    allowMultiple: false
+  - id: 3
+    name: starts_at
+    label: Starts at
+    type: datetime
+    required: true
+  # Written by the booking form; empty for a visit the team books by hand.
+  - id: 9
+    name: ends_at
+    label: Ends at
+    type: datetime
+  - id: 10
+    name: seat
+    label: Seat
+    type: integer
+  - id: 4
+    name: room
+    label: Room
+    type: single-select
+    options:
+      - Room 1
+      - Room 2
+      - Gym
+  - id: 5
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - Booked
+      - Attended
+      - Cancelled
+    default: Booked
+  # Where a booking made from the form stands: the form writes `confirmed`,
+  # and `cancelled` when the patient cancels from her own link. Kept apart
+  # from the visit's Status, which the team moves.
+  - id: 11
+    name: booking_status
+    label: Booking
+    type: single-select
+    options:
+      - confirmed
+      - cancelled
+  - id: 6
+    name: notes
+    label: Notes
+    type: long-text
+  # The patient's name and email, read from the intake, or typed in the
+  # booking form: the calendar and the reminder use them.
+  - id: 7
+    name: patient_name
+    label: Patient
+    type: single-line-text
+  - id: 12
+    name: email
+    label: Email
+    type: email
+  - id: 13
+    name: visitor_timezone
+    label: Patient's time zone
+    type: single-line-text
+  # The summary of an attended visit, as a PDF (config/automations/visit-summary.yaml).
+  - id: 14
+    name: visit_summary
+    label: Visit summary
+    type: single-attachment
+    bucket: intake-files
+    allowedFileTypes:
+      - application/pdf
+
+# One patient per time: the booking form's last free place goes to one person.
+unique:
+  - fields: [starts_at, seat]
+
+views:
+  - id: all_appointments
+    name: All appointments
+    isDefault: true
+    sorts:
+      - { field: starts_at, direction: asc }
+  - id: appointments_by_practitioner
+    name: By practitioner
+    sorts:
+      - { field: starts_at, direction: asc }
+    groupBy:
+      field: practitioner
+
+# The practitioners book, move and cancel visits; the front desk reads them
+# all, without the notes and the visit summaries; only an admin deletes one.
+permissions:
+  read: [admin, member, receptionist]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: notes, read: [admin, member], write: [admin, member] }
+    - { field: visit_summary, read: [admin, member], write: [admin, member] }

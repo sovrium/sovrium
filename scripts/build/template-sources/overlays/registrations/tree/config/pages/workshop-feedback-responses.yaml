@@ -1,0 +1,58 @@
+# What people said after their workshop, newest first, each with the account
+# that sent it. A row opens the whole answer in a drawer.
+name: workshop-feedback-responses
+path: /workshop_feedback_responses
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Feedback · Riverside Makers
+  description: What people said after their workshop.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Feedback
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: workshop_feedback_responses
+                columns:
+                  - { field: submitted_by, label: From }
+                  - { field: track, label: Workshop }
+                  - { field: pace, label: Pace }
+                  - { field: workshop_rating, label: Rating }
+                  - { field: anything_else, label: Anything else }
+                  - { field: submitted, label: Submitted }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: workshop_feedback_responses-record
+                emptyMessage: No feedback yet.
+                emptyDescription: Attendees answer at /forms/workshop-feedback after signing in with a mailed link.
+              - type: sheet
+                id: workshop_feedback_responses-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: workshop_feedback_responses

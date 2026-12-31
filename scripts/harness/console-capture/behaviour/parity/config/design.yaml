@@ -1,0 +1,28 @@
+# Two colours, a logo and a voice. Everything else is the shadcn default, so
+# the Foundations page marks exactly primary, primary-foreground and accent as
+# declared, and in dark mode the undeclared tokens fall back to the dark
+# defaults while these three keep their light value.
+colors:
+  primary: '#7c4a1e'
+  primary-foreground: '#ffffff'
+  accent: '#f5efe6'
+logo:
+  src: /logo.svg
+  alt: Atelier Nord
+voice:
+  pronoun: vous
+  personality:
+    - 'Craftsman to client: plain, warm, precise about wood, dates and money.'
+  prefer:
+    - Name the wood and the finish. A client chooses between chêne and frêne, not between “premium” and “standard”.
+    - Give a date, not a delay. “Pose le 21 octobre” is a promise; “sous trois semaines” is a guess.
+    - Write amounts with the tax status. Every price on a quote reads HT or TTC; the client never has to ask.
+  avoid:
+    - exclamation marks
+    - “premium”, “haut de gamme”
+    - English trade terms
+zones:
+  - pattern: /
+    zone: Public site
+  - pattern: /devis
+    zone: Public site

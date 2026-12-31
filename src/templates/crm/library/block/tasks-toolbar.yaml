@@ -1,0 +1,69 @@
+# sovrium-library: block/data-table-toolbar@0.51.0
+# sovrium-library-params: channel=tasks-filter&exportLabel=%24t%3Atools.export&facetField=kind&facetLabel=%24t%3Afield.kind&hideExportWhenEmpty=&importLabel=%24t%3Atools.import&moreLabel=%24t%3Atools.more&newLabel=%24t%3Aaction.add-task&newSheet=tasks-record&searchLabel=&searchPlaceholder=%24t%3Atasks.search&table=tasks&toolbarLabel=%24t%3Atasks.tools
+name: tasks-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: $t:tasks.tools
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: $t:tasks.search
+    props:
+      aria-label: $t:tasks.search
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: tasks-filter
+      param: q
+  - type: select
+    props:
+      placeholder: $t:field.kind
+      aria-label: $t:field.kind
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: tasks
+      field: kind
+    publishes:
+      bindTo: tasks-filter
+      field: kind
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: tasks-filter
+    fieldsFrom:
+      table: tasks
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: dropdown-menu
+        triggerLabel: $t:tools.more
+        menuItems:
+          - label: $t:tools.export
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/tasks/export?format=csv
+              filename: tasks.csv
+            disabledWhenRead:
+              channel: tasks-filter
+              state: failed
+          - label: $t:tools.import
+            action:
+              action: openImport
+              table: tasks
+            disabledWhenRead:
+              channel: tasks-filter
+              state: failed
+      - type: button
+        label: $t:action.add-task
+        variant: default
+        disabledWhenRead:
+          channel: tasks-filter
+          state: failed
+        action:
+          action: openSheet
+          component: tasks-record

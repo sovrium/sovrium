@@ -1,0 +1,88 @@
+# Seven posts, dated from the day you load them: an idea, one of yesterday that
+# nobody has finished ticking, two for the end of today, one for tomorrow, and two
+# that are out.
+records:
+  - key: rooms
+    fields:
+      title: 'Quelle fougère pour quelle pièce'
+      state: 'Idea'
+      text: 'Trois pièces, trois fougères. Pars de la lumière que tu as, pas de la plante qui te plaît.'
+      theme: 'Advice'
+      campaign: '@campaigns.ferns'
+      publisher: '@user:ines.corbray@tables-base-app.example'
+      networks: ['@networks.photo', '@networks.work']
+  - key: potting
+    fields:
+      title: 'Jour de rempotage'
+      state: 'Planned'
+      text: "On rempote huit cents fougères aujourd'hui. Viens voir comment on fait."
+      theme: 'Behind the scenes'
+      publisher: '@user:ines.corbray@tables-base-app.example'
+      networks: ['@networks.photo', '@networks.village']
+      planned_for: '{{today-1d 09:00}}'
+      pictures: ['@asset:fern-3.webp']
+      picture_words: 'Des rangées de petits pots, la moitié plantés'
+      answered: true
+  - key: ready
+    fields:
+      title: 'Les premières fougères sont prêtes'
+      state: 'Planned'
+      text: |-
+        Les premières fougères sont sur les tables, plus hautes que l'an dernier d'une main.
+
+        Elles sont là dès samedi.
+      theme: 'News'
+      campaign: '@campaigns.spring'
+      publisher: '@user:ines.corbray@tables-base-app.example'
+      networks: ['@networks.photo', '@networks.work']
+      planned_for: '{{today 17:00}}'
+      pictures: ['@asset:fern-1.webp', '@asset:fern-2.webp']
+      picture_words: 'De jeunes fougères sur un banc, dans la lumière du matin'
+      answered: true
+  - key: gate
+    fields:
+      title: 'Samedi, on ouvre à neuf heures'
+      state: 'Planned'
+      text: "Le thé est offert jusqu'à onze heures."
+      theme: 'Events'
+      campaign: '@campaigns.spring'
+      publisher: '@user:teo.lindahl@tables-base-app.example'
+      networks: ['@networks.village']
+      planned_for: '{{today 18:30}}'
+      answered: true
+  - key: watering
+    fields:
+      title: "L'arrosage en mars"
+      state: 'Planned'
+      text: "Moins qu'on ne croit, et le matin."
+      theme: 'Advice'
+      publisher: '@user:ines.corbray@tables-base-app.example'
+      networks: ['@networks.photo']
+      planned_for: '{{today+1d 09:00}}'
+      pictures: ['@asset:fern-2.webp']
+      picture_words: 'Une grande fougère dans un pot en terre'
+      answered: true
+  - key: repotting
+    fields:
+      title: 'Rempoter en cinq gestes'
+      state: 'Published'
+      text: 'Un pot au-dessus, jamais deux.'
+      theme: 'Advice'
+      publisher: '@user:ines.corbray@tables-base-app.example'
+      networks: ['@networks.photo', '@networks.work']
+      planned_for: '{{today-9d 09:00}}'
+      shows_people: true
+      agreement: '@agreements.rosalind'
+      answered: true
+      published_on: '{{today-9d 09:00}}'
+  - key: frost
+    fields:
+      title: 'Ce que le gel a fait'
+      state: 'Published'
+      text: 'On a perdu un tiers des camélias.'
+      theme: 'Behind the scenes'
+      publisher: '@user:ines.corbray@tables-base-app.example'
+      networks: ['@networks.work']
+      planned_for: '{{today-26d 09:00}}'
+      answered: true
+      published_on: '{{today-26d 09:00}}'

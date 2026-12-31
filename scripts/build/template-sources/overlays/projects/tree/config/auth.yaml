@@ -1,0 +1,113 @@
+# Email and password sign-in, closed to strangers, open to the team.
+#
+# A workspace belongs to a team, so nobody from outside signs themselves up:
+# the first administrator comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD`
+# on the first start (see `.env.example`), everyone else is added by an admin
+# with `sovrium admin create <email>`, and a colleague with a larkspur.example
+# address joins on her own at /join.
+#
+# Three roles. `member` reads every page and table and creates or edits
+# records; `admin` may also delete them, hand a leaving person's work over and
+# restore a deleted project. The built-in `viewer`, shown as Guest, is for
+# someone the team works with from outside, such as a freelance illustrator:
+# she reads the wiki, the projects and the tasks, writes nothing, and must
+# turn on two-step sign-in before she opens anything. Each table's
+# `permissions` block says which is which, so a new table states its own
+# rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+# The sign-in page, where every "Back to sign in" and every expired session
+# leads.
+loginPage: /sign-in
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+    # Declaring single sign-on below would otherwise ask every password
+    # account to confirm its address first; the demo accounts are made by an
+    # admin, so they keep signing in as before.
+    requireEmailVerification: false
+
+roles:
+  - name: viewer
+    label: Guest
+    description: Works with the team from outside it. Reads the wiki, the projects and the tasks.
+
+# API keys, for the tools that read the workspace as you: an AI client over
+# MCP, or a script. Each person makes her own on her Account page; a key acts
+# with its owner's role, read live on every request, so it never does more
+# than she may.
+apiKeys: true
+
+# Anyone with an address at the team's own domain may join as a member on
+# her own (/join): she is asked no password and is emailed a link to choose
+# one. Every other address is refused, as the closed sign-up is. Replace
+# larkspur.example with your own domain.
+domains:
+  - domain: larkspur.example
+    role: member
+
+# A second step at sign-in: a code from an authenticator app after the
+# password, with backup codes for a lost phone. Everyone may turn it on from
+# her Account page; a guest must, before anything else opens for her. Until
+# she has, every page sends her to /account and every other request is
+# answered as an unknown one.
+twoFactor:
+  issuer: Larkspur Labs
+  backupCodes: true
+  required:
+    enrolPage: /account
+    roles: [viewer]
+
+# Groups cut across roles: a person keeps her role and may belong to any
+# number of groups. The Design group reads the design crit notes
+# (/design/crit), which other members may not. Who belongs to it is decided
+# at runtime, by an admin on the console's Users page, never here; both
+# groups start empty.
+groups:
+  - name: design
+    label: Design
+    description: The designers. Reads the design crit notes.
+  - name: engineering
+    label: Engineering
+    description: The engineers.
+
+# A member who may not invite people can ask an admin to invite a guest. The
+# admin is emailed the request and approves or declines it with one button.
+accessRequests:
+  roles: [viewer]
+  kinds: [invite]
+  requesters: [member]
+  approvers: [admin]
+
+# Single sign-on with your company's identity provider (Okta, Entra ID,
+# Google Workspace…) over SAML 2.0. Once SSO_SAML_CERT is set, the sign-in
+# page shows a "Sign in with your company account" button; until then it
+# shows none. The metadata to give the provider is served at
+# <BASE_URL>/api/auth/sso/saml2/sp/metadata?providerId=company. Replace the
+# entity id and the sign-on address with the ones your provider publishes.
+# Nobody gets an account this way that an admin did not add first.
+sso:
+  - id: company
+    type: saml
+    label: Sign in with your company account
+    allowSignUp: false
+    saml:
+      entityId: https://idp.larkspur.example/metadata
+      entryPoint: https://idp.larkspur.example/sso/saml
+      cert: $env.SSO_SAML_CERT
+
+# Provisioning from the identity provider your organisation already runs: it
+# creates, updates and deactivates accounts here over SCIM 2.0, at
+# <BASE_URL>/api/scim/v2, with the bearer token in SCIM_TOKEN (at least 32
+# characters). Until it is set, the endpoints answer 404 to everyone.
+scim:
+  token: $env.SCIM_TOKEN
+
+# An admin's session counts only from the office network, so a stolen admin
+# session or key is worth nothing elsewhere; members work from anywhere.
+# 10.20.0.0/16 is an example: REPLACE it with your own office range before
+# you deploy, or an admin outside it cannot work. Behind a reverse proxy,
+# set TRUSTED_PROXY_HOPS so the client's real address is read.
+networkAccess:
+  - roles: [admin]
+    allow: [10.20.0.0/16, 127.0.0.1, '::1']

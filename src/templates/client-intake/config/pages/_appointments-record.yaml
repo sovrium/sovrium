@@ -1,0 +1,9 @@
+# One visit, for the admin and the practitioners: move it, assign the
+# practitioner and the room, write the notes, mark it Attended.
+type: sheet
+id: appointments-record
+visibility: { roles: [admin, member] }
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: appointments

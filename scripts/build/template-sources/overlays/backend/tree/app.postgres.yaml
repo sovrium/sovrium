@@ -1,0 +1,79 @@
+# Wrenfield on PostgreSQL: the same app as `app.yaml`, the same files under
+# `config/` and the same `seed/`, plus what only PostgreSQL does. Start it
+# with `DATABASE_URL` naming a PostgreSQL database:
+#
+#   DATABASE_URL=postgres://wrenfield:your-password@localhost:5432/wrenfield \
+#     sovrium start app.postgres.yaml
+#
+# The role in `DATABASE_URL` needs `CREATEROLE`: each database function and
+# trigger runs as a role the server creates, which reads only what the
+# calling app role may read. On PostgreSQL the Field assistant also embeds
+# the notes, so it finds them by meaning.
+#
+# Keep the two files in step: a key added to one belongs in the other.
+name: wrenfield
+displayName: Wrenfield
+version: 1.0.0
+description: >-
+  The backend of a note-taking app: profiles, notes and teams behind a REST
+  API, accounts anyone can open, owner-only rows, a private bucket for files
+  and signed webhooks, with a developer page and a small web app in front.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+env:
+  $ref: ./config/env-2.yaml
+
+tables:
+  - $ref: ./config/tables/profiles.yaml
+  - $ref: ./config/tables/teams.yaml
+  - $ref: ./config/tables/notes.yaml
+  - $ref: ./config/tables/webhook_events.yaml
+  - $ref: ./config/tables/archive_sites.yaml
+
+postgres:
+  $ref: ./config/postgres.yaml
+
+connections:
+  - $ref: ./config/connections/field-archive.yaml
+
+buckets:
+  - $ref: ./config/buckets/attachments.yaml
+
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/login.yaml
+  - $ref: ./config/pages/sign-up.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/reset-password.yaml
+  - $ref: ./config/pages/reset-password-new.yaml
+  - $ref: ./config/pages/notes.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/account.yaml
+
+agents:
+  - $ref: ./config/agents/field-assistant.yaml
+
+# The landing's footer carries its own "Built with Sovrium" line, so the
+# engine's floating badge is switched off: on a phone it would sit over the
+# code.
+badge: false
+
+automations:
+  - $ref: ./config/automations/record-event.yaml
+  - $ref: ./config/automations/note-created.yaml
+  - $ref: ./config/automations/copy-notes-to-warehouse.yaml
+  - $ref: ./config/automations/prune-webhook-events.yaml
+  - $ref: ./config/automations/welcome-profile.yaml
+  - $ref: ./config/automations/summarise-note.yaml
+
+# Two library blocks, installed with `sovrium library add`: the toolbar above
+# the notes grid (search, a tag facet, filters, export, import and New note)
+# and the second sign-in step.
+components:
+  - $ref: ./library/block/notes-toolbar.yaml
+  - $ref: ./library/block/auth-two-factor.yaml

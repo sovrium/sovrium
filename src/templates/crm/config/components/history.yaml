@@ -1,0 +1,31 @@
+# Every call, meeting and email with a person, a company or about a deal, the
+# latest first. A line opens to be corrected.
+name: history
+type: container
+element: section
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+props:
+  aria-labelledby: history-title
+  className: flex min-w-0 flex-col gap-3
+children:
+  - type: text
+    element: h2
+    props: { id: history-title, className: text-base font-semibold text-foreground }
+    content: '$t:activities.many'
+  - type: list
+    dataSource: $rows
+    onRowClick: { action: openSheet, component: activities-record }
+    listDisplay:
+      itemLayout: stacked
+      loadMore: button
+      emptyMessage: '$t:history.empty'
+      itemTemplate:
+        title: $record.notes
+        metadata:
+          - { field: date, format: short-date }
+          - { field: kind }
+          - { field: contact }
+          - { field: owner }
+          - { field: outcome }

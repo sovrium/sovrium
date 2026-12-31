@@ -1,0 +1,2 @@
+DROP INDEX "system"."inbound_emails_automation_message_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "inbound_emails_automation_message_key" ON "system"."inbound_emails" ("automation_name","message_id");

@@ -1,0 +1,27 @@
+# An answer to the order form starts this workflow: the trigger is the form
+# itself, by its name, so the answer is already a New order in Orders when
+# the run begins (complete-order gives it its buyer, number and label). It
+# emails the buyer a receipt. confirm-reorder-form does the same for the
+# wholesale reorder form: an automation takes one form trigger.
+#
+# The receipt is sent after the buyer has seen the form's thank-you screen,
+# so a slow mail server never keeps her waiting.
+name: confirm-order-form
+label: Order form → receipt
+description: Email the buyer a receipt for each answer to the order form.
+enabled: true
+trigger:
+  type: form
+  form: order
+actions:
+  - name: sendReceipt
+    type: email
+    operator: send
+    props:
+      to: '{{trigger.data.customer_email}}'
+      subject: 'We have your order {{trigger.data.order_ref}}'
+      body: |
+        <p>Thank you. Your order {{trigger.data.order_ref}} for
+        {{trigger.data.items}} items is with us, and we will email you again
+        when it ships.</p>
+        <p>Birch &amp; Co</p>

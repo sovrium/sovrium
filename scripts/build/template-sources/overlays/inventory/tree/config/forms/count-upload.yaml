@@ -1,0 +1,32 @@
+# The count sheet a counter uploads at the end of a shelf count: a title, the
+# warehouse and the file. It is placed on /movements/count-upload, inside the
+# app, and each upload is a new record in the count uploads table.
+id: 3
+name: count-upload
+title: Send a count sheet
+description: A CSV file with a sku and a quantity column, one line per product counted, the quantity being the difference found. Each line becomes an adjustment on the ledger. Save a spreadsheet as CSV first.
+access:
+  require: authenticated
+  redirectTo: /sign-in
+submitTo:
+  table: count_uploads
+display:
+  submitLabel: Upload the count
+onSuccess:
+  type: message
+  message: Count sheet sent. In a moment, the Count uploads list on the upload page says what was recorded and what was set aside.
+fields:
+  - kind: table-field
+    column: title
+    label: Title
+    required: true
+    helpText: Such as "Leeds, aisle 3".
+  - kind: table-field
+    column: warehouse
+    label: Warehouse
+    required: true
+  - kind: table-field
+    column: file
+    label: Count sheet
+    required: true
+    accept: 'text/csv,.csv'

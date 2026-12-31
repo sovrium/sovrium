@@ -1,0 +1,21 @@
+# One person, by hand.
+name: people-new
+path: /people/new
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:person.new-tab'
+  description: '$t:people.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:action.add-person' }
+    slots:
+      before:
+        - type: link
+          content: '$t:people.many'
+          props: { href: /people, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      - type: container
+        props: { className: w-full max-w-xl }
+        children:
+          - { type: form, formRef: new-person, classes: { parts: { title: hidden } } }

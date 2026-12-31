@@ -1,0 +1,23 @@
+# A new post: the words, the pictures and the networks, on one page.
+name: new-post
+path: /posts/new
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:post.new-tab'
+  description: '$t:posts.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:action.new-post' }
+    slots:
+      before:
+        - type: link
+          content: '$t:posts.many'
+          props: { href: /posts, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      - type: container
+        props: { className: w-full max-w-2xl }
+        children:
+          - type: form
+            formRef: new-post
+            classes: { parts: { title: hidden, submit: self-start } }

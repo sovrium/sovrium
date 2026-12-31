@@ -1,0 +1,1844 @@
+# Frozen 0.49 snapshot of src/templates/supabase/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: fieldbook
+displayName: Fieldbook
+version: 1.0.0
+description: "The backend of a note-taking app: profiles, notes and teams behind a REST API, accounts anyone can open, owner-only rows, a private bucket for files and signed webhooks, with a developer page and a small web app in front."
+auth:
+  allowSignUp: true
+  defaultRole: member
+  loginPage: /login
+  landingPath: /notes
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+      requireEmailVerification: false
+    - type: magicLink
+    - type: oauth
+      providers:
+        - github
+    - type: anonymous
+      role: guest
+      deleteAfter: 30d
+    - type: wallet
+      chains:
+        - ethereum
+        - solana
+      allowSignUp: true
+  twoFactor: true
+  sessions:
+    single: true
+    idleTimeout: 30m
+  sso:
+    - id: fieldbook-sso
+      type: oidc
+      label: Continue with Fieldbook SSO
+      oidc:
+        issuer: https://sso.fieldbook.example
+        clientId: $env.FIELDBOOK_OIDC_CLIENT_ID
+        clientSecret: $env.FIELDBOOK_OIDC_CLIENT_SECRET
+      allowSignUp: true
+    - id: auth0
+      type: oidc
+      label: Continue with Auth0
+      oidc:
+        issuer: https://your-tenant.eu.auth0.com/
+        clientId: $env.AUTH0_CLIENT_ID
+        clientSecret: $env.AUTH0_CLIENT_SECRET
+      allowSignUp: true
+    - id: client-company
+      type: saml
+      label: Sign in with your company
+      saml:
+        entityId: $env.CLIENT_SAML_ENTITY_ID
+        entryPoint: https://idp.client-company.example/sso
+        cert: $env.CLIENT_SAML_CERT
+      allowSignUp: true
+  emailTemplates:
+    resetPassword:
+      subject: Reset your Fieldbook password
+      text: "Hi $name,\n\nSomeone asked to reset the password of your Fieldbook account. To choose\na new one, open this link on the phone you survey with, or any browser:\n$url\n\nIf it was not you, ignore this email: your password stays as it is.\n"
+    magicLink:
+      subject: Your Fieldbook sign-in link
+      text: "Open this link to sign in to Fieldbook: $url\n\nIt works once and expires in a few minutes.\n"
+    emailOtp:
+      subject: Your Fieldbook sign-in code
+      text: "Your Fieldbook sign-in code is $otp.\n\nIt works once and expires in a few minutes.\n"
+  apiKeys: true
+  roles:
+    - name: admin
+      defaultLanding: /notes
+    - name: member
+      defaultLanding: /notes
+    - name: reviewer
+      label: Reviewer
+      description: "Reads every note of the season and the console, and changes nothing."
+      level: 30
+      dashboardTier: admin-viewer
+      defaultLanding: /notes
+    - name: guest
+      label: Guest
+      description: Tries Fieldbook with no address; keeps her notes when she signs up.
+      level: 5
+      defaultLanding: /notes
+design:
+  baseline: extend
+  colorScheme: system
+  badgeForm: outline-dot
+  density:
+    default: compact
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: everything else
+      zone: public
+  voice:
+    personality:
+      - exact
+      - plain
+      - unhurried
+    pronoun: you
+    prefer:
+      - "Show the request, then say in one sentence what it answers."
+      - Name the endpoint and the status code.
+      - Every rule is one sentence a member of the app would understand.
+    avoid:
+      - "No exclamation marks, no \"simply\" or \"just\"."
+      - Never a command that fails when pasted as written.
+      - "No secret on a page, ever."
+    tone:
+      empty: Say which table is empty and give the call that adds its first row.
+      error: "Give the status, the reason, and what would change it."
+      destructive: Name the row and say it goes to the trash and can be restored.
+env:
+  - key: FIELDBOOK_WEBHOOK_SECRET
+    description: Shared secret that signs the events webhook.
+    required: false
+  - key: NOTES_WEBHOOK_URL
+    description: Endpoint told of each new note.
+    required: false
+  - key: NOTES_WAREHOUSE_URL
+    description: Warehouse ingestion endpoint that receives every change to the notes.
+    required: false
+  - key: FIELDBOOK_OIDC_CLIENT_ID
+    description: Client id of Fieldbook at your OpenID Connect provider.
+    required: false
+  - key: FIELDBOOK_OIDC_CLIENT_SECRET
+    description: Client secret of Fieldbook at your OpenID Connect provider.
+    required: false
+  - key: AUTH0_CLIENT_ID
+    description: Client id of Fieldbook at Auth0.
+    required: false
+  - key: AUTH0_CLIENT_SECRET
+    description: Client secret of Fieldbook at Auth0.
+    required: false
+  - key: CLIENT_SAML_ENTITY_ID
+    description: "Entity id of the client company's SAML identity provider."
+    required: false
+  - key: AI_PROVIDER
+    description: "The AI provider that writes note summaries; unset, notes get none."
+    required: false
+  - key: AI_MODEL
+    description: "The model to ask, when the AI provider has no default one."
+    required: false
+  - key: CLIENT_SAML_CERT
+    description: "Signing certificate the client company's identity provider publishes."
+    required: false
+tables:
+  - id: 1
+    name: profiles
+    permissions:
+      read: all
+      create: authenticated
+      update: authenticated
+      delete:
+        - admin
+      fields:
+        - field: account
+          read: authenticated
+    fields:
+      - id: 1
+        name: account
+        label: Account
+        type: user
+        default: $currentUser
+        required: true
+      - id: 2
+        name: display_name
+        label: Display name
+        type: single-line-text
+        required: true
+      - id: 3
+        name: bio
+        label: Bio
+        type: long-text
+      - id: 4
+        name: created_at
+        label: Created
+        type: created-at
+      - id: 5
+        name: api_token
+        label: Outside service token
+        type: long-text
+        writeOnly: true
+        encrypted: true
+    rowLevelPermissions:
+      create:
+        when:
+          field: account
+          operator: eq
+          value: $currentUser.id
+      write:
+        when:
+          field: account
+          operator: eq
+          value: $currentUser.id
+  - id: 2
+    name: teams
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+    fields:
+      - id: 1
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 2
+        name: members
+        label: Members
+        type: user
+        allowMultiple: true
+      - id: 3
+        name: created_at
+        label: Created
+        type: created-at
+    rowLevelPermissions:
+      read:
+        when:
+          field: members
+          operator: contains
+          value: $currentUser.id
+        exemptRoles:
+          - reviewer
+  - id: 3
+    name: notes
+    permissions:
+      read: authenticated
+      create:
+        - member
+        - guest
+        - admin
+      update:
+        - member
+        - guest
+        - admin
+      delete:
+        - member
+        - guest
+        - admin
+      fields:
+        - field: owner
+          write:
+            - admin
+        - field: summary
+          write:
+            - admin
+    fields:
+      - id: 1
+        name: title
+        label: Title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: body
+        label: Body
+        type: long-text
+        fullTextSearch: true
+      - id: 3
+        name: tags
+        label: Tags
+        type: multi-select
+        options:
+          - field
+          - idea
+          - todo
+          - sketch
+      - id: 4
+        name: attachment
+        label: Attachment
+        type: single-attachment
+        bucket: attachments
+      - id: 5
+        name: team
+        label: Team
+        type: relationship
+        relatedTable: teams
+        relationType: many-to-one
+        displayField: name
+      - id: 6
+        name: owner
+        label: Owner
+        type: user
+        default: $currentUser
+      - id: 7
+        name: created_at
+        label: Created
+        type: created-at
+      - id: 8
+        name: updated_at
+        label: Updated
+        type: updated-at
+      - id: 9
+        name: water_depth_cm
+        label: Water depth (cm)
+        type: integer
+      - id: 10
+        name: word_count
+        label: Words
+        type: formula
+        formula: "CASE WHEN body IS NULL OR TRIM(body) = '' THEN 0 ELSE LENGTH(TRIM(body)) - LENGTH(REPLACE(TRIM(body), ' ', '')) + 1 END"
+        resultType: number
+      - id: 11
+        name: team_name
+        label: Team name
+        type: lookup
+        relationshipField: team
+        relatedField: name
+      - id: 12
+        name: client_ref
+        label: Client reference
+        type: single-line-text
+      - id: 13
+        name: summary
+        label: Summary
+        type: long-text
+    rowLevelPermissions:
+      read:
+        when:
+          logic: or
+          conditions:
+            - field: owner
+              operator: eq
+              value: $currentUser.id
+            - field: team.members
+              operator: contains
+              value: $currentUser.id
+        exemptRoles:
+          - reviewer
+      create:
+        when:
+          field: owner
+          operator: eq
+          value: $currentUser.id
+      write:
+        when:
+          field: owner
+          operator: eq
+          value: $currentUser.id
+      delete:
+        when:
+          field: owner
+          operator: eq
+          value: $currentUser.id
+    constraints:
+      - name: chk_depth_not_negative
+        check: water_depth_cm >= 0
+    views:
+      - id: todo_notes
+        name: To do
+        filters:
+          field: tags
+          operator: contains
+          value: todo
+        sorts:
+          - field: created_at
+            direction: asc
+  - id: 4
+    name: webhook_events
+    permissions:
+      read:
+        - admin
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+    fields:
+      - id: 1
+        name: source
+        label: Source
+        type: single-line-text
+        required: true
+      - id: 2
+        name: event
+        label: Event
+        type: single-line-text
+        required: true
+      - id: 3
+        name: payload
+        label: Payload
+        type: long-text
+      - id: 4
+        name: received_at
+        label: Received
+        type: created-at
+buckets:
+  - name: attachments
+    public: false
+    maxFileSize: 5242880
+    allowedMimeTypes:
+      - image/*
+      - application/pdf
+    permissions:
+      upload: authenticated
+      download: authenticated
+      fileRules:
+        download:
+          when:
+            field: uploadedBy
+            operator: eq
+            value: $currentUser.id
+          exemptRoles:
+            - reviewer
+pages:
+  - name: home
+    path: /
+    meta:
+      title: Fieldbook API
+      description: "The backend of the Fieldbook app. Profiles, notes and teams behind a REST API, each note kept with the person who wrote it."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              role: banner
+              className: flex h-14 shrink-0 items-center gap-3 border-b border-border px-6 max-md:px-4
+            children:
+              - type: text
+                element: span
+                props:
+                  className: text-sm font-semibold
+                content: Fieldbook API
+              - type: text
+                element: span
+                props:
+                  className: rounded-md border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground
+                content: v$app.version
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Reference
+                  className: flex items-center gap-4 text-sm
+                children:
+                  - type: link
+                    visibility:
+                      roles:
+                        - admin
+                    props:
+                      href: /api/scalar
+                      className: text-muted-foreground hover:text-foreground
+                    content: API reference
+                  - type: link
+                    visibility:
+                      roles:
+                        - admin
+                    props:
+                      href: /api/openapi.json
+                      className: text-muted-foreground hover:text-foreground max-md:hidden
+                    content: OpenAPI
+                  - type: link
+                    visibility:
+                      roles:
+                        - admin
+                        - reviewer
+                    props:
+                      href: /_admin
+                      className: text-muted-foreground hover:text-foreground
+                    content: Console
+                  - type: link
+                    props:
+                      href: /notes
+                      className: text-muted-foreground hover:text-foreground
+                    content: Open the app
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-10 max-md:gap-8 max-md:px-4 max-md:py-6
+            children:
+              - type: container
+                props:
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-3xl font-semibold tracking-tight max-md:text-2xl
+                    content: Fieldbook API
+                  - type: text
+                    element: p
+                    props:
+                      className: text-base text-muted-foreground
+                    content: "The backend of the Fieldbook app. Profiles, notes and teams behind a REST API, a private bucket for attachments, and accounts anyone can open. Each note stays with the person who wrote it."
+                  - type: code
+                    props:
+                      language: bash
+                    filename: base URL
+                    content: $app.origin/api
+              - type: container
+                element: section
+                props:
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-lg font-semibold
+                    content: 1. Open an account and get a key
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "Anyone can sign up. Sign in, then ask for an API key. Its value is shown once, so keep it in a variable."
+                  - type: code
+                    props:
+                      language: bash
+                    filename: terminal
+                    content: "curl -H \"content-type: application/json\" \\\n  -d '{\"email\":\"you@example.com\",\"password\":\"choose-a-password\",\"name\":\"You\"}' \\\n  $app.origin/api/auth/sign-up/email\ncurl -c jar -H \"content-type: application/json\" \\\n  -d '{\"email\":\"you@example.com\",\"password\":\"choose-a-password\"}' \\\n  $app.origin/api/auth/sign-in/email\ncurl -b jar -H \"content-type: application/json\" -d '{\"name\":\"my script\"}' \\\n  $app.origin/api/auth/api-key/create      # → { \"key\": \"…\" }\nexport FIELDBOOK_KEY=<the key>"
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "A key acts as the person who created it, with the same rules. In a browser or a mobile app, sign in and use the session instead."
+              - type: container
+                element: section
+                props:
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-lg font-semibold
+                    content: 2. Read and write your notes
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: The list answers 200 with your notes and those of your teams. A new note is yours.
+                  - type: code
+                    props:
+                      language: bash
+                    filename: terminal
+                    content: "curl -H \"x-api-key: $FIELDBOOK_KEY\" \\\n  $app.origin/api/tables/notes/records\ncurl -H \"x-api-key: $FIELDBOOK_KEY\" -H \"content-type: application/json\" \\\n  -d '{\"fields\":{\"title\":\"First note\",\"body\":\"Written from the terminal.\"}}' \\\n  $app.origin/api/tables/notes/records"
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "Ask for a note that is not yours and the answer is 404, the same as for a note that does not exist. Without a key, 401."
+                  - type: code
+                    props:
+                      language: bash
+                    filename: terminal
+                    content: "curl -i -H \"x-api-key: $FIELDBOOK_KEY\" \\\n  $app.origin/api/tables/notes/records/1      # someone else's → 404"
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "Search the note bodies with q, read a saved view, and get each note's team in the same answer with expand."
+                  - type: code
+                    props:
+                      language: bash
+                    filename: terminal
+                    content: "curl -H \"x-api-key: $FIELDBOOK_KEY\" \"$app.origin/api/tables/notes/records?q=silt\"\ncurl -H \"x-api-key: $FIELDBOOK_KEY\" \"$app.origin/api/tables/notes/records?view=todo_notes\"\ncurl -H \"x-api-key: $FIELDBOOK_KEY\" \"$app.origin/api/tables/notes/records?expand=team\""
+              - type: container
+                element: section
+                props:
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-lg font-semibold
+                    content: 3. Attach a file
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "The attachments bucket is private and takes images and PDFs up to 5 MB. Upload the file, then put the key it returns on a note."
+                  - type: code
+                    props:
+                      language: bash
+                    filename: terminal
+                    content: "curl -H \"x-api-key: $FIELDBOOK_KEY\" -F \"file=@sketch.png\" \\\n  $app.origin/api/buckets/attachments/files     # → { \"key\": \"…\" }\ncurl -H \"x-api-key: $FIELDBOOK_KEY\" -H \"content-type: application/json\" \\\n  -d '{\"fields\":{\"title\":\"Reed bed\",\"attachment\":\"<the key>\"}}' \\\n  $app.origin/api/tables/notes/records"
+              - type: container
+                element: section
+                props:
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-lg font-semibold
+                    content: Who sees which rows
+                  - type: table
+                    caption: "The tables the API serves at /api/tables/<table>/records, and the rule on each"
+                    classes:
+                      parts:
+                        caption: sr-only
+                    tableHeaders:
+                      - Table
+                      - Rule
+                      - List it
+                    tableColumns:
+                      - className: font-mono text-xs
+                      - className: text-muted-foreground whitespace-normal
+                      - className: font-mono text-xs max-md:hidden
+                    tableRows:
+                      - - notes
+                        - "Yours, and those filed under a team you belong to. Only you edit or delete yours."
+                        - GET /api/tables/notes/records
+                      - - teams
+                        - The teams you are a member of.
+                        - GET /api/tables/teams/records
+                      - - profiles
+                        - "Readable by anyone, without a key. Only you edit yours."
+                        - GET /api/tables/profiles/records
+                      - - webhook_events
+                        - What other systems send. Admins only.
+                        - GET /api/tables/webhook_events/records
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: Each table answers at /api/tables/<table>/records. An admin reaches every row; the reviewer reads every note and changes none.
+              - type: container
+                element: section
+                props:
+                  className: flex flex-col gap-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-lg font-semibold
+                    content: Call it from your own front-end
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "In the project folder, write one typed file with what a member may read, and copy it into your app. Nothing to install."
+                  - type: code
+                    props:
+                      language: typescript
+                    filename: sovrium client app.yaml --audience member
+                    content: "import { createClient } from './sovrium-client'\n\nconst fieldbook = createClient({ url: '$app.origin' })\nawait fieldbook.auth.signIn({ email, password })\nconst { data } = await fieldbook.from('notes').list({ sort: 'updated_at:desc' })"
+                  - type: alert
+                    title: Connect your AI
+                    content: "Started with MCP_ENABLED=true, the app serves its notes over MCP at /mcp. An assistant given your key lists and reads the notes you may read, and nothing more."
+          - type: container
+            element: footer
+            props:
+              role: contentinfo
+              className: flex h-12 shrink-0 items-center gap-3 border-t border-border px-6 text-xs text-muted-foreground max-md:px-4
+            children:
+              - type: text
+                element: span
+                content: Fieldbook · generated from app.yaml
+              - type: container
+                props:
+                  className: grow
+              - type: link
+                props:
+                  href: https://sovrium.com
+                  className: hover:text-foreground
+                content: Built with Sovrium
+  - name: login
+    path: /login
+    meta:
+      title: Sign in · Fieldbook
+      description: Sign in to Fieldbook to read and write your field notes.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: section
+        props:
+          className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+        children:
+          - type: container
+            props:
+              data-slot: card
+              className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+            children:
+              - type: flex
+                props:
+                  className: flex flex-col gap-1.5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-2xl font-semibold tracking-tight text-foreground
+                    content: Sign in to Fieldbook
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-balance text-muted-foreground
+                    content: "Use the email address of your account. No account yet? Open one, or try Fieldbook as a guest."
+              - type: form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  submitLabel: Sign in
+                  onSuccess:
+                    navigate: /notes
+                  onTwoFactor:
+                    navigate: /two-step
+              - type: flex
+                props:
+                  className: flex flex-col gap-3 border-t border-border pt-6 empty:hidden
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm font-medium text-foreground
+                    content: Or get a sign-in link by email
+                  - type: form
+                    action:
+                      type: auth
+                      method: login
+                      strategy: magicLink
+                      submitLabel: Email me a sign-in link
+                  - type: form
+                    action:
+                      type: auth
+                      method: login
+                      strategy: oauth
+                      provider: github
+                      submitLabel: Continue with GitHub
+                      onSuccess:
+                        navigate: /notes
+                  - type: form
+                    action:
+                      type: auth
+                      method: login
+                      strategy: sso
+                      onSuccess:
+                        navigate: /notes
+                  - type: button
+                    variant: outline
+                    props:
+                      className: w-full
+                    content: Continue as a guest
+                    action:
+                      type: fetch
+                      method: POST
+                      url: /api/auth/sign-in/anonymous
+                      onSuccess:
+                        type: toast
+                        message: You are in as a guest. Open an account to keep your notes.
+                        navigate: /notes
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                children:
+                  - type: link
+                    props:
+                      href: /sign-up
+                      className: underline underline-offset-4 hover:text-foreground
+                    content: Open an account
+                  - type: link
+                    props:
+                      href: /
+                      className: ml-3 underline underline-offset-4 hover:text-foreground
+                    content: Use the API
+  - name: sign-up
+    path: /sign-up
+    meta:
+      title: Open an account · Fieldbook
+      description: Open a Fieldbook account to keep your field notes.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: section
+        props:
+          className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+        children:
+          - type: container
+            props:
+              data-slot: card
+              className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+            children:
+              - type: flex
+                props:
+                  className: flex flex-col gap-1.5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-2xl font-semibold tracking-tight text-foreground
+                    content: Open an account
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-balance text-muted-foreground
+                    content: Your notes stay yours. The teams you belong to read the notes you file under them.
+              - type: form
+                action:
+                  type: auth
+                  method: signup
+                  strategy: email
+                  submitLabel: Open an account
+                  onSuccess:
+                    navigate: /notes
+              - type: link
+                props:
+                  href: /login
+                  className: text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground
+                content: I already have an account
+  - name: two-step
+    path: /two-step
+    meta:
+      title: Enter your code · Fieldbook
+      description: The second sign-in step.
+      favicon: ./favicon.svg
+    components:
+      - component: auth-two-factor
+  - name: reset-password
+    path: /reset-password
+    meta:
+      title: Reset your password · Fieldbook
+      description: Ask for a link to choose a new Fieldbook password.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: section
+        props:
+          className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+        children:
+          - type: container
+            props:
+              data-slot: card
+              className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+            children:
+              - type: flex
+                props:
+                  className: flex flex-col gap-1.5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-2xl font-semibold tracking-tight text-foreground
+                    content: Reset your password
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-balance text-muted-foreground
+                    content: Enter the email address of your account to get a link that sets a new password.
+              - type: form
+                action:
+                  type: auth
+                  method: resetPassword
+                  submitLabel: Email me a reset link
+              - type: link
+                props:
+                  href: /login
+                  className: text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground
+                content: Back to sign in
+  - name: reset-password-new
+    path: /reset-password/new
+    meta:
+      title: Choose a new password · Fieldbook
+      description: Choose a new Fieldbook password.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: section
+        props:
+          className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+        children:
+          - type: container
+            props:
+              data-slot: card
+              className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+            children:
+              - type: flex
+                props:
+                  className: flex flex-col gap-1.5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-2xl font-semibold tracking-tight text-foreground
+                    content: Choose a new password
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-balance text-muted-foreground
+                    content: "Use at least eight characters, then sign in with it."
+              - type: form
+                action:
+                  type: auth
+                  method: setNewPassword
+                  submitLabel: Save the new password
+                  onSuccess:
+                    navigate: /login
+              - type: link
+                props:
+                  href: /login
+                  className: text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground
+                content: Back to sign in
+  - name: notes
+    path: /notes
+    presence: true
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+        - guest
+      redirectTo: /login
+    meta:
+      title: Notes · Fieldbook
+      description: "Your field notes and your teams', searchable and editable in the browser."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[220px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: notebook-pen
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldbook
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /login
+                groups:
+                  - landmark: Fieldbook
+                    items:
+                      - label: Notes
+                        href: /notes
+                        icon: notebook-text
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                      - label: API
+                        href: /
+                        icon: braces
+              - type: sidebar
+                visibility:
+                  roles:
+                    - guest
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: notebook-pen
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldbook
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /login
+                groups:
+                  - landmark: Fieldbook
+                    items:
+                      - label: Notes
+                        href: /notes
+                        icon: notebook-text
+                      - label: Keep your notes
+                        href: /sign-up
+                        icon: user-round-plus
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Notes
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: notes-toolbar
+                  - type: table
+                    rowHeight: short
+                    dataSource:
+                      table: notes
+                      bindTo: notes-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: title
+                        label: Title
+                        frozen: true
+                      - field: tags
+                        label: Tags
+                      - field: team
+                        label: Team
+                      - field: owner
+                        label: Owner
+                      - field: word_count
+                        label: Words
+                        align: right
+                      - field: attachment
+                        label: Attachment
+                      - field: updated_at
+                        label: Updated
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: notes-record
+                    emptyMessage: No notes yet.
+                    emptyDescription: "Write the first one with New note, or load a CSV file with Import a file."
+                    noMatchMessage: No notes match this search.
+                  - type: sheet
+                    id: notes-record
+                    props:
+                      title: $record.title
+                    drawerSide: right
+                    drawerSize: lg
+                    dataSource:
+                      table: notes
+                    navigation:
+                      siblings: true
+  - name: assistant
+    path: /assistant
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+      redirectTo: /login
+    meta:
+      title: Assistant · Fieldbook
+      description: "Ask about your field notes and your teams'."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[220px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: notebook-pen
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldbook
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /login
+                groups:
+                  - landmark: Fieldbook
+                    items:
+                      - label: Notes
+                        href: /notes
+                        icon: notebook-text
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                      - label: API
+                        href: /
+                        icon: braces
+              - type: sidebar
+                visibility:
+                  roles:
+                    - guest
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: notebook-pen
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldbook
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /login
+                groups:
+                  - landmark: Fieldbook
+                    items:
+                      - label: Notes
+                        href: /notes
+                        icon: notebook-text
+                      - label: Keep your notes
+                        href: /sign-up
+                        icon: user-round-plus
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Assistant
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    props:
+                      className: "mx-auto flex w-full max-w-[760px] flex-col"
+                    children:
+                      - type: ai-chat
+                        agent: field-assistant
+                        visibility:
+                          runtime: ai
+                        placeholder: "Ask what the notes say about the culvert, the reed bed, the open tasks"
+                      - type: container
+                        visibility:
+                          unlessRuntime: ai
+                        props:
+                          className: "flex max-w-[68ch] flex-col gap-2 text-sm"
+                        children:
+                          - type: text
+                            element: p
+                            props:
+                              className: font-medium text-foreground
+                            content: The assistant is off on this server.
+                          - type: text
+                            element: p
+                            props:
+                              className: text-muted-foreground
+                            content: "It answers once the server has an AI provider (AI_PROVIDER). Until then, find a note by its words with the search on the Notes page."
+                          - type: link
+                            props:
+                              href: /notes
+                              className: w-fit text-foreground underline underline-offset-4
+                            content: Search the notes
+  - name: account
+    path: /account
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+      redirectTo: /login
+    meta:
+      title: Your account · Fieldbook
+      description: Your API keys and two-step sign-in.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[220px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: notebook-pen
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldbook
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /login
+                groups:
+                  - landmark: Fieldbook
+                    items:
+                      - label: Notes
+                        href: /notes
+                        icon: notebook-text
+                      - label: Assistant
+                        href: /assistant
+                        icon: message-square
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                      - label: API
+                        href: /
+                        icon: braces
+              - type: sidebar
+                visibility:
+                  roles:
+                    - guest
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: notebook-pen
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldbook
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-8 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /login
+                groups:
+                  - landmark: Fieldbook
+                    items:
+                      - label: Notes
+                        href: /notes
+                        icon: notebook-text
+                      - label: Keep your notes
+                        href: /sign-up
+                        icon: user-round-plus
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Your account
+              - type: container
+                element: section
+                props:
+                  aria-label: API keys
+                  className: flex w-full max-w-2xl flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: API keys
+                  - type: text
+                    element: p
+                    props:
+                      className: "max-w-[68ch] text-sm text-muted-foreground"
+                    content: "A key lets a script or the phone app call the API as you, with the same rules. Its value is shown once; keep it somewhere safe."
+                  - type: form
+                    action:
+                      type: auth
+                      method: createApiKey
+                      submitLabel: Create an API key
+                  - type: table
+                    props:
+                      aria-label: Your API keys
+                    dataSource:
+                      auth: apiKeys
+                    columns:
+                      - field: name
+                        label: Name
+                      - type: actions
+                        label: Actions
+                        actions:
+                          - label: Revoke
+                            action:
+                              type: auth
+                              method: revokeApiKey
+                              target: $record.id
+                            confirm:
+                              title: Revoke this key?
+                              message: Anything still using this key stops working at once.
+                              confirmLabel: Revoke
+                    emptyMessage: No key yet.
+                    emptyDescription: Create one for a script or the phone app.
+              - type: container
+                element: section
+                props:
+                  aria-label: Two-step sign-in
+                  className: flex w-full max-w-2xl flex-col gap-3 border-t border-border px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Two-step sign-in
+                  - type: text
+                    element: p
+                    visibility:
+                      when: authenticated
+                      condition:
+                        field: $user.twoFactorEnabled
+                        operator: eq
+                        value: true
+                    props:
+                      className: "max-w-[68ch] text-sm text-muted-foreground"
+                    content: Two-step sign-in is on. Each sign-in asks for the code your authenticator app shows.
+                  - type: form
+                    visibility:
+                      when: authenticated
+                      condition:
+                        field: $user.twoFactorEnabled
+                        operator: eq
+                        value: true
+                    action:
+                      type: auth
+                      method: disableTwoFactor
+                      submitLabel: Turn two-step sign-in off
+                      onSuccess:
+                        navigate: /account
+                  - type: text
+                    element: p
+                    visibility:
+                      when: authenticated
+                      condition:
+                        field: $user.twoFactorEnabled
+                        operator: eq
+                        value: false
+                    props:
+                      className: "max-w-[68ch] text-sm text-muted-foreground"
+                    content: "Add a code from an authenticator app to each sign-in, so a stolen password is not enough."
+                  - type: form
+                    visibility:
+                      when: authenticated
+                      condition:
+                        field: $user.twoFactorEnabled
+                        operator: eq
+                        value: false
+                    action:
+                      type: auth
+                      method: enableTwoFactor
+                      submitLabel: Turn on two-step sign-in
+                      onSuccess:
+                        navigate: /account
+agents:
+  - name: field-assistant
+    role: member
+    systemPrompt: "You are the Field assistant of Fieldbook, the note-taking app of a small\nfield-survey team (drainage, botany, the river survey). You answer questions\nabout the notes the person asking may read.\n\nRules:\n- Answer from the notes only, and name each note you rely on by its title.\n- Never invent a reading or a date; say so when the notes do not hold it.\n- You read; you never change a note. When asked to, say that the Notes page does it.\n"
+    knowledge:
+      tables:
+        - table: notes
+          fields:
+            - title
+            - body
+    tools:
+      tables:
+        - notes
+      actions:
+        - record.read
+    permissions:
+      type: agent
+      trigger:
+        - member
+        - reviewer
+        - admin
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+badge: false
+automations:
+  - name: record-event
+    trigger:
+      type: webhook
+      method: POST
+      auth:
+        type: hmac
+        header: X-Signature
+        prefix: sha256=
+        secret: $env.FIELDBOOK_WEBHOOK_SECRET
+    actions:
+      - name: record
+        type: record
+        operator: create
+        props:
+          table: webhook_events
+          data:
+            source: "{{trigger.data.body.source}}"
+            event: "{{trigger.data.body.event}}"
+            payload: "{{trigger.data.body.detail}}"
+      - name: answer
+        type: webhook
+        operator: response
+        props:
+          status: 201
+          body:
+            id: "{{steps.record.result.id}}"
+  - name: note-created
+    trigger:
+      type: record
+      table: notes
+      events:
+        - create
+    actions:
+      - name: onlyWhenSet
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.NOTES_WEBHOOK_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: post
+        type: http
+        operator: post
+        props:
+          url: $env.NOTES_WEBHOOK_URL
+          body:
+            event: note.created
+            id: "{{trigger.data.record.id}}"
+            title: "{{trigger.data.record.title}}"
+            team: "{{trigger.data.record.team}}"
+  - name: copy-notes-to-warehouse
+    triggers:
+      - name: created
+        type: record
+        table: notes
+        events:
+          - create
+      - name: updated
+        type: record
+        table: notes
+        events:
+          - update
+      - name: deleted
+        type: record
+        table: notes
+        events:
+          - delete
+    actions:
+      - name: onlyWhenSet
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.NOTES_WAREHOUSE_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: send
+        type: http
+        operator: post
+        props:
+          url: $env.NOTES_WAREHOUSE_URL
+          body:
+            change: "{{trigger.name}}"
+            id: "{{trigger.data.record.id}}"
+            title: "{{trigger.data.record.title}}"
+            body: "{{trigger.data.record.body}}"
+            team: "{{trigger.data.record.team}}"
+            owner: "{{trigger.data.record.owner}}"
+  - name: prune-webhook-events
+    trigger:
+      type: cron
+      expression: 0 3 * * *
+    actions:
+      - name: prune
+        type: record
+        operator: batchDelete
+        props:
+          table: webhook_events
+          filter:
+            conditions:
+              - field: received_at
+                operator: lessThan
+                value: "{{now-90d}}"
+          limit: 10000
+  - name: welcome-profile
+    trigger:
+      type: auth
+      events:
+        - signUp
+    actions:
+      - name: profile
+        type: record
+        operator: create
+        props:
+          table: profiles
+          data:
+            account: "{{trigger.data.user.id}}"
+            display_name: "{{trigger.data.user.name}}"
+  - name: summarise-note
+    trigger:
+      type: record
+      table: notes
+      events:
+        - create
+    actions:
+      - name: onlyWhenSet
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.AI_PROVIDER
+                operator: isNotEmpty
+          onFalse: stop
+      - name: summarise
+        type: ai
+        operator: generate
+        props:
+          systemPrompt: You summarise field notes in one plain sentence of at most 20 words.
+          prompt: "{{trigger.data.record.title}}. {{trigger.data.record.body}}"
+          responseFormat: text
+      - name: store
+        type: record
+        operator: update
+        props:
+          table: notes
+          id: "{{trigger.data.record.id}}"
+          data:
+            summary: "{{steps.summarise.text}}"
+components:
+  - name: notes-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Note controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search notes
+        props:
+          aria-label: Search notes
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: notes-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Tags
+          aria-label: Tags
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: notes
+          field: tags
+        publishes:
+          bindTo: notes-filter
+          field: tags
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: notes-filter
+        fieldsFrom:
+          table: notes
+      - type: container
+        element: div
+        props:
+          className: flex flex-wrap items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: notes-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/notes/export?format=csv
+              filename: notes.csv
+          - type: button
+            label: Import a file
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: notes-filter
+              state: failed
+            action:
+              action: openImport
+              table: notes
+          - type: button
+            label: New note
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: notes-filter
+              state: failed
+            action:
+              action: openSheet
+              component: notes-record
+  - name: auth-two-factor
+    type: container
+    element: section
+    props:
+      className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+    children:
+      - type: container
+        props:
+          data-slot: card
+          className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+        children:
+          - type: flex
+            props:
+              className: flex items-center gap-2 text-sm font-medium text-foreground
+            children:
+              - type: container
+                props:
+                  className: flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: notebook-pen
+                      size: 16
+              - type: text
+                element: span
+                content: $app.label
+          - type: flex
+            props:
+              className: flex flex-col gap-1.5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold tracking-tight text-foreground
+                content: Enter your code
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-balance text-muted-foreground
+                content: Open your authenticator app and type the six-digit code for $app.label.
+          - type: form
+            action:
+              type: auth
+              method: verifyTwoFactor
+              factor: totp
+              trustDevice: true
+              submitLabel: Verify
+              onSuccess:
+                navigate: /notes
+          - type: button
+            variant: ghost
+            label: Use a recovery code instead
+            props:
+              aria-controls: auth-two-factor-recovery
+              className: self-start px-0
+            interactions:
+              click:
+                toggleElement: "#auth-two-factor-recovery"
+          - type: container
+            props:
+              id: auth-two-factor-recovery
+              style:
+                display: none
+              className: flex flex-col gap-3
+            children:
+              - type: form
+                action:
+                  type: auth
+                  method: verifyTwoFactor
+                  factor: backupCode
+                  submitLabel: Verify recovery code
+                  onSuccess:
+                    navigate: /notes
+          - type: flex
+            props:
+              data-slot: field-description
+              className: flex flex-wrap gap-1 text-sm text-muted-foreground
+            children:
+              - type: link
+                props:
+                  href: /login
+                  className: text-foreground underline underline-offset-4 hover:text-primary
+                content: Back to sign in

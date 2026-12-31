@@ -1,0 +1,16 @@
+# What came in. One invoice is paid in part.
+records:
+  - key: p-i125
+    fields:
+      invoice: '@invoices.i125'
+      paid_on: '{{today-50d}}'
+      amount: 230.4
+      method: 'transfer'
+      reference: 'Transfer'
+  - key: p-i130
+    fields:
+      invoice: '@invoices.i130'
+      paid_on: '{{today-12d}}'
+      amount: 600
+      method: 'transfer'
+      reference: 'Transfer'

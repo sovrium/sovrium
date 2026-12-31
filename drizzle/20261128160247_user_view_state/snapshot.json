@@ -1,0 +1,198 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "43105567-f570-48d9-a3bd-66e25192af69",
+  "prevIds": [
+    "db623260-997e-47f2-ae5b-635e821c6068"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "user_view_state"
+      ],
+      "writes": [
+        "s|tbl|system.user_view_state",
+        "n|tbl|system.user_view_state",
+        "e|tbl|system.user_view_state",
+        "n|rel|system.user_view_state",
+        "n|type|system.user_view_state"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "user_view_state",
+        "user_view_state_user_key_unique"
+      ],
+      "writes": [
+        "s|idx|system.user_view_state_user_key_unique",
+        "n|idx|system.user_view_state_user_key_unique",
+        "e|idx|system.user_view_state_user_key_unique",
+        "n|rel|system.user_view_state_user_key_unique"
+      ],
+      "reads": [
+        "n|tbl|system.user_view_state",
+        "n|sch|system",
+        "n|col|system.user_view_state.user_id",
+        "n|col|system.user_view_state.view_key"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "user_view_state"
+      ],
+      "writes": [
+        "s|fk|system.user_view_state.user_view_state_user_id_user_id_fkey",
+        "n|fk|system.user_view_state.user_view_state_user_id_user_id_fkey",
+        "e|fk|system.user_view_state.user_view_state_user_id_user_id_fkey",
+        "n|con|system.user_view_state.user_view_state_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.user_view_state",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.user_view_state.user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "user_view_state",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_view_state",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_view_state",
+        "name": "view_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_view_state",
+        "name": "state",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_view_state",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_view_state",
+        "name": "user_view_state_user_key_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "view_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "user_view_state",
+        "name": "user_view_state_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

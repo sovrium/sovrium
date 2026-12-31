@@ -1,0 +1,11 @@
+# Who follows up each channel's orders: Ari the wholesale buyers, Lou the
+# market stall. Web-shop orders need no follow-up, so they have no rule.
+records:
+  - key: wholesale
+    fields:
+      channel: Wholesale
+      person: '@user:ari.cohen@birchandco.example'
+  - key: market
+    fields:
+      channel: Market stall
+      person: '@user:lou.martin@birchandco.example'

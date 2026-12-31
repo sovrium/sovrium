@@ -1,0 +1,40 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "pages",
+      "as": "anonymous",
+      "forEach": "appPages",
+      "steps": [
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full",
+            "mask": ["[class*=\"font-mono\"][class*=\"text-[12.5px]\"]"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "not-found",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+# The design system of this app.
+#
+# `baseline: extend` keeps Sovrium's built-in design system, shadcn/ui's
+# neutral palette with the Geist faces, and changes only what is declared
+# here. Type stays on the faces the platform already self-hosts: no family is
+# pulled from a font CDN, which would leak every visitor's address to a third
+# party.
+#
+# A back office is read all day by the same few people: dense tables, short
+# labels, numbers to compare. So it runs at the compact density, with one
+# accent, a pine green, for links, the current page and the main button.
+baseline: extend
+
+# Follow the operating system's light or dark preference.
+colorScheme: system
+
+colors:
+  primary: oklch(0.44 0.08 162)
+  primary-foreground: oklch(0.985 0.01 162)
+  ring: oklch(0.58 0.08 162)
+
+darkColors:
+  primary: oklch(0.76 0.09 162)
+  primary-foreground: oklch(0.2 0.03 162)
+  ring: oklch(0.66 0.08 162)
+
+# A coloured option is an outlined chip with a dot of its colour, so a column
+# of statuses stays quiet and only the dot tells them apart.
+badgeForm: outline-dot
+
+# Two app-wide restyles on top of the defaults, one line each: status badges
+# read a touch heavier, so a status scans before the text beside it, and a
+# table's chips follow suit. A single element changes with its own
+# `className` instead (the period rail on the overview is one).
+components:
+  badge:
+    parts:
+      root: font-medium tracking-tight
+  table:
+    parts:
+      chip: font-medium tracking-tight
+
+# The three steps are the platform's own values, written out so one number can
+# be tuned without restating the rest.
+density:
+  default: compact
+  steps:
+    compact: { rowY: 5px, controlH: 36px, buttonH: 28px, gap: 7px, text: 11px }
+    cozy: { rowY: 8px, controlH: 40px, buttonH: 32px, gap: 10px, text: 13px }
+    roomy: { rowY: 14px, controlH: 44px, buttonH: 36px, gap: 16px, text: 14px }
+
+# Which pages speak to whom. The sign-in pages are read once, by someone on
+# their way in; everything else is the team's working space. A page added
+# later, by hand or by `sovrium import`, falls under "everything else" and
+# needs no new line here.
+zones:
+  - pattern: /sign-in
+    zone: public
+    voice:
+      avoid:
+        - No table, field or view vocabulary on a page a visitor reads once.
+  - pattern: /magic-link
+    zone: public
+  - pattern: /sso
+    zone: public
+  - pattern: /two-step
+    zone: public
+  - pattern: everything else
+    zone: product
+
+# How the app speaks. Nothing reads these at runtime; they are the brief
+# anyone writing a page, a label, an empty state or an error message follows.
+voice:
+  personality:
+    - plain
+    - exact
+  pronoun: you
+  prefer:
+    - 'Lead a button with its verb: New order, Approve, Export CSV.'
+    - Every empty state says what the page will hold, then the one action that fills it.
+    - An amount is written with its currency, never as a bare number.
+  avoid:
+    - No exclamation marks.
+    - No jargon the reader did not choose.
+  tone:
+    empty: Say what this view will hold, then the one action that fills it.
+    error: State what did not save and the one thing that fixes it.
+    destructive: Name the record and say that it does not come back.

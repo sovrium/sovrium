@@ -1,0 +1,35 @@
+# What was deleted from one list: bring it back as it was, or erase it for good.
+# A row that calls, deals or tasks still name is
+# kept, so that nothing ends up tied to a hole.
+name: bin-list
+type: table
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+  one: { kind: text, required: true }
+  shown: { kind: text, required: true }
+dataSource: $rows
+phoneLayout: rows
+columns:
+  - { field: $shown, label: '$t:bin.what' }
+  - { field: deleted_at, label: '$t:bin.when', format: relative-time }
+  - type: actions
+    label: '$t:ui.actions'
+    actions:
+      - label: '$t:bin.back'
+        icon: rotate-ccw
+        action:
+          type: fetch
+          method: POST
+          url: $one/$record.id/restore
+          onSuccess: { type: toast, variant: success, message: '$t:bin.back-done' }
+      - label: '$t:bin.erase'
+        icon: trash-2
+        confirm: '$t:bin.erase-ask'
+        action:
+          type: fetch
+          method: DELETE
+          url: $one/$record.id?permanent=true
+          onSuccess: { type: toast, variant: success, message: '$t:bin.erase-done' }
+          onError: { type: toast, variant: error, message: '$t:bin.erase-linked' }
+emptyMessage: '$t:bin.empty'

@@ -1,0 +1,451 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { SQL_RESERVED_KEYWORDS } from '@/domain/kernel/sql/sql-reserved-keywords'
+import { formulasComputedAtRead } from '@/domain/models/app/tables/formula-clock-notice-service'
+import { castDivisionOperands } from './formula-numeric-cast'
+import { translatePortableFunctions } from './formula-portable-functions'
+import { formulaIsStableOnPostgres } from './formula-postgres-stability'
+import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
+
+/**
+ * Check if an identifier needs escaping due to reserved words
+ * Split identifier by underscores and check if any token is a reserved word
+ * Examples:
+ * - "order" → needs escaping (is reserved word)
+ * - "order_num" → needs escaping (token "order" is reserved)
+ * - "created_at" → no escaping ("created" and "at" on their own are not problematic)
+ * - "user_id" → needs escaping (token "user" is reserved)
+ * - "select" → needs escaping (is reserved word)
+ */
+const containsReservedWord = (identifier: string): boolean => {
+  const lowerIdentifier = identifier.toLowerCase()
+  // Check if the identifier itself is a reserved word — on this list, or on
+  // the keyword list the column DDL quotes by (`values`, `window`, …), so a
+  // formula names a keyword column exactly as its table declares it
+  if (
+    SQL_RESERVED_KEYWORDS.has(lowerIdentifier) ||
+    quoteSqlIdentifier(lowerIdentifier) !== lowerIdentifier
+  ) {
+    return true
+  }
+  // Split by underscores and check each token
+  const tokens = lowerIdentifier.split('_')
+  return tokens.some((token) => SQL_RESERVED_KEYWORDS.has(token))
+}
+
+/**
+ * Escape a field name for use in SQL if it contains reserved words
+ * PostgreSQL uses double quotes for identifier escaping
+ */
+const escapeFieldName = (fieldName: string): string =>
+  containsReservedWord(fieldName) ? `"${fieldName}"` : fieldName
+
+/**
+ * Volatile SQL functions that cannot be used in GENERATED ALWAYS AS columns
+ * These functions return different values on each call or depend on external state
+ *
+ * NOTE: TO_CHAR is marked as STABLE (not IMMUTABLE) in PostgreSQL because its output
+ * can vary based on LC_TIME locale settings, making it unsuitable for GENERATED columns.
+ * Formulas using TO_CHAR will use trigger-based computation instead.
+ */
+const volatileSQLFunctions = [
+  'CURRENT_DATE',
+  'CURRENT_TIME',
+  'CURRENT_TIMESTAMP',
+  'NOW()',
+  'TIMEOFDAY()',
+  'TRANSACTION_TIMESTAMP()',
+  'STATEMENT_TIMESTAMP()',
+  'CLOCK_TIMESTAMP()',
+  'RANDOM()',
+  'SETSEED(',
+  'DECODE(',
+  'CONVERT_FROM(',
+  'TO_CHAR(',
+  'TO_DATE(',
+  'DATE_TRUNC(',
+  'ARRAY_TO_STRING(',
+]
+
+/**
+ * Type casts that make expressions non-immutable in PostgreSQL
+ * Casts to TIMESTAMP types depend on locale settings (DateStyle, TimeZone)
+ * making them volatile even when used with immutable functions like EXTRACT
+ */
+const volatileTypeCasts = ['::TIMESTAMP', '::TIMESTAMPTZ', '::DATE', '::TIME']
+
+/**
+ * Check if formula contains volatile functions that make it non-immutable
+ * PostgreSQL GENERATED ALWAYS AS columns must be immutable (deterministic)
+ *
+ * Special timestamp fields (created_at, updated_at) are set by triggers, so formulas
+ * referencing them must use trigger-based computation, not GENERATED columns
+ */
+export const isFormulaVolatile = (formula: string): boolean => {
+  const upperFormula = formula.toUpperCase()
+  return (
+    volatileSQLFunctions.some((fn) => upperFormula.includes(fn)) ||
+    volatileTypeCasts.some((cast) => upperFormula.includes(cast)) ||
+    upperFormula.includes('CREATED_AT') ||
+    upperFormula.includes('UPDATED_AT')
+  )
+}
+
+/**
+ * Check if a formula text references a specific field name
+ */
+const formulaReferencesField = (formula: string, fieldName: string): boolean => {
+  const regex = new RegExp(`\\b${fieldName}\\b`, 'i')
+  return regex.test(formula)
+}
+
+/**
+ * Get the set of formula field names that need trigger-based computation
+ * due to formula-to-formula dependencies.
+ *
+ * This computes the transitive closure: if field B references field A (both formulas),
+ * then both A and B need triggers. Field A needs triggers because GENERATED columns
+ * are computed after triggers, so B's trigger can't read A's generated value.
+ */
+export const getFormulaFieldsNeedingTrigger = (
+  dialect: DatabaseDialect,
+  allFields: readonly { name: string; type: string }[]
+): ReadonlySet<string> => {
+  const formulaFields = allFields.filter(
+    (f): f is { name: string; type: string; formula: string } =>
+      f.type === 'formula' &&
+      'formula' in f &&
+      typeof (f as { formula?: string }).formula === 'string'
+  ) as readonly { name: string; type: string; formula: string }[]
+
+  if (formulaFields.length === 0) return new Set()
+
+  // Find formula fields that reference other formula fields — and, on
+  // PostgreSQL, those that engine marks STABLE — a date/datetime/time read as
+  // text, a datetime converted through the time zone, `CONCAT`/`FORMAT` — which
+  // it refuses as a generated column (see `formula-postgres-stability.ts`).
+  const onPostgres = dialect === 'postgres'
+  const directlyNeedsTrigger = new Set(
+    formulaFields
+      .filter(
+        (f) =>
+          formulaFields.some(
+            (other) => other.name !== f.name && formulaReferencesField(f.formula, other.name)
+          ) ||
+          (onPostgres && formulaIsStableOnPostgres(f.formula, allFields))
+      )
+      .map((f) => f.name)
+  )
+
+  if (directlyNeedsTrigger.size === 0) return new Set()
+
+  // Transitively include formula fields that are referenced by trigger-based fields
+  // Use recursive expansion until fixed point (no new fields added)
+  const expandDependencies = (current: ReadonlySet<string>): ReadonlySet<string> => {
+    const expanded = formulaFields.reduce((acc, f) => {
+      if (!acc.has(f.name)) return acc
+      // Find formula fields referenced by this trigger-based field
+      const referencedFormulaFields = formulaFields
+        .filter((other) => !acc.has(other.name) && formulaReferencesField(f.formula, other.name))
+        .map((other) => other.name)
+      return referencedFormulaFields.length > 0
+        ? new Set([...acc, ...referencedFormulaFields])
+        : acc
+    }, current)
+
+    // Fixed point: if no new fields were added, return
+    return expanded.size === current.size ? expanded : expandDependencies(expanded)
+  }
+
+  return expandDependencies(directlyNeedsTrigger)
+}
+
+/**
+ * Field types whose values exist ONLY in the table's VIEW (correlated-subquery
+ * aliases), never as physical columns on the `<table>_base` table.
+ *
+ * A `formula` that references any of these cannot be emitted as a base-table
+ * `GENERATED ALWAYS AS (…) STORED` column (the referenced column does not exist
+ * on the base table). Such a formula must instead be computed in the VIEW.
+ */
+const VIEW_ONLY_FIELD_TYPES = new Set(['rollup', 'lookup', 'count'])
+
+/**
+ * Check if a formula text references at least one VIEW-only field
+ * (`rollup` / `lookup` / `count`).
+ */
+export const formulaReferencesViewOnlyField = (
+  formula: string,
+  allFields: readonly { name: string; type: string }[]
+): boolean =>
+  allFields.some(
+    (f) => VIEW_ONLY_FIELD_TYPES.has(f.type) && formulaReferencesField(formula, f.name)
+  )
+
+/**
+ * Get the set of formula field names that must be computed in the VIEW rather
+ * than as base-table GENERATED columns.
+ *
+ * A formula is "view-computed" when it transitively references a VIEW-only
+ * field (`rollup`/`lookup`/`count`) — either directly, or via another
+ * view-computed formula (formula-over-formula). This is a fixed-point
+ * expansion mirroring `getFormulaFieldsNeedingTrigger`: starting from the
+ * formulas that reference a view-only field directly, we repeatedly add any
+ * formula that references an already-view-computed formula until no new field
+ * is added.
+ *
+ * @example
+ * // sum_heures: rollup; total: formula 'sum_heures + 1'; remaining: formula 'prepaid - total'
+ * getViewComputedFormulaFields(fields) // Set { 'total', 'remaining' }
+ */
+export const getViewComputedFormulaFields = (
+  allFields: readonly { name: string; type: string }[]
+): ReadonlySet<string> => formulasComputedAtRead(allFields)
+
+/**
+ * Check whether a single field is a view-computed formula (transitively
+ * references a rollup/lookup/count field). Convenience wrapper over
+ * `getViewComputedFormulaFields` for the column-emission filters.
+ */
+export const isViewComputedFormula = (
+  field: Readonly<{ name: string; type: string }>,
+  allFields: readonly { name: string; type: string }[]
+): boolean => field.type === 'formula' && getViewComputedFormulaFields(allFields).has(field.name)
+
+/**
+ * SQL functions that return array types
+ * Used to automatically adjust column type when formula returns an array
+ *
+ * @example
+ * STRING_TO_ARRAY('a,b,c', ',') → ['a', 'b', 'c'] (TEXT[])
+ */
+const arrayReturningFunctions = ['STRING_TO_ARRAY']
+
+/**
+ * Check if formula returns an array type
+ * Some PostgreSQL functions return arrays regardless of input type
+ * NOTE: ARRAY_TO_STRING wraps an array and returns text, so check for it first
+ * NOTE: CARDINALITY wraps an array and returns integer, so check for it too
+ */
+export const isFormulaReturningArray = (formula: string): boolean => {
+  const upperFormula = formula.toUpperCase().trim()
+
+  // If formula starts with ARRAY_TO_STRING, the result is text, not array
+  if (upperFormula.startsWith('ARRAY_TO_STRING(')) {
+    return false
+  }
+
+  // If formula starts with CARDINALITY, the result is integer, not array
+  if (upperFormula.startsWith('CARDINALITY(')) {
+    return false
+  }
+
+  return arrayReturningFunctions.some((fn) => upperFormula.includes(fn))
+}
+
+/**
+ * Parse ROUND function arguments, handling nested parentheses
+ * Returns {firstArg, secondArg, start, end} or undefined if not a valid ROUND call
+ */
+const parseRoundArgs = (
+  formula: string,
+  matchIndex: number,
+  matchLength: number
+):
+  | {
+      readonly firstArg: string
+      readonly secondArg: string
+      readonly start: number
+      readonly end: number
+    }
+  | undefined => {
+  const argsStart = matchIndex + matchLength
+  const chars = [...formula.slice(argsStart)]
+
+  // Track state through the argument parsing
+  const state = chars.reduce<{
+    depth: number
+    firstArgEnd: number
+    currentIndex: number
+    done: boolean
+  }>(
+    (acc, char, idx) => {
+      if (acc.done) return acc
+
+      const absoluteIndex = argsStart + idx
+
+      if (char === '(') {
+        return { ...acc, depth: acc.depth + 1, currentIndex: absoluteIndex }
+      }
+
+      if (char === ')') {
+        const newDepth = acc.depth - 1
+        if (newDepth === 0) {
+          return { ...acc, depth: newDepth, currentIndex: absoluteIndex, done: true }
+        }
+        return { ...acc, depth: newDepth, currentIndex: absoluteIndex }
+      }
+
+      if (char === ',' && acc.depth === 1 && acc.firstArgEnd === -1) {
+        return { ...acc, firstArgEnd: absoluteIndex, currentIndex: absoluteIndex }
+      }
+
+      return { ...acc, currentIndex: absoluteIndex }
+    },
+    { depth: 1, firstArgEnd: -1, currentIndex: argsStart, done: false }
+  )
+
+  if (state.firstArgEnd === -1) return undefined
+
+  return {
+    firstArg: formula.slice(argsStart, state.firstArgEnd).trim(),
+    secondArg: formula.slice(state.firstArgEnd + 1, state.currentIndex).trim(),
+    start: matchIndex,
+    end: state.currentIndex + 1,
+  }
+}
+
+/**
+ * Translate date/datetime/time field casts to TEXT using TO_CHAR
+ * DATE::TEXT depends on DateStyle (volatile), but TO_CHAR with format is immutable
+ */
+const translateDateCastsToText = (
+  formula: string,
+  allFields?: readonly { name: string; type: string }[]
+): string => {
+  if (!allFields) return formula
+
+  return formula.replace(/(\w+)::TEXT/gi, (match, fieldName) => {
+    const field = allFields.find((f) => f.name.toLowerCase() === fieldName.toLowerCase())
+    if (field && (field.type === 'date' || field.type === 'datetime' || field.type === 'time')) {
+      // Use appropriate format based on field type
+      if (field.type === 'date') {
+        return `TO_CHAR(${escapeFieldName(fieldName)}, 'YYYY-MM-DD')`
+      }
+      if (field.type === 'datetime') {
+        return `TO_CHAR(${escapeFieldName(fieldName)}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`
+      }
+      if (field.type === 'time') {
+        return `TO_CHAR(${escapeFieldName(fieldName)}, 'HH24:MI:SS')`
+      }
+    }
+    return match // Keep original for non-date fields (e.g., num::TEXT)
+  })
+}
+
+/**
+ * Translate SUBSTR to PostgreSQL SUBSTRING syntax
+ * SUBSTR(text, start, length) → SUBSTRING(text FROM start FOR length)
+ */
+const translateSubstrToSubstring = (formula: string): string =>
+  formula.replace(
+    /SUBSTR\s*\(\s*([^,]+?)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/gi,
+    (_, text, start, length) => {
+      const trimmedText = text.trim()
+      // Only escape if it's a field name (not already a function call or quoted)
+      const escapedText = trimmedText.match(/^\w+$/) ? escapeFieldName(trimmedText) : trimmedText
+      return `SUBSTRING(${escapedText} FROM ${start} FOR ${length})`
+    }
+  )
+
+/**
+ * Add NUMERIC casts to ROUND functions that use double precision functions
+ * PostgreSQL's ROUND(numeric, integer) exists but ROUND(double precision, integer) does not
+ */
+const addNumericCastsToRound = (formula: string): string => {
+  // Find all ROUND( occurrences and build replacement list
+  const roundMatches = [...formula.matchAll(/ROUND\s*\(/gi)]
+  const replacements = roundMatches
+    .map((match) => parseRoundArgs(formula, match.index ?? 0, match[0].length))
+    .filter((parsed): parsed is NonNullable<typeof parsed> => parsed !== undefined)
+    .filter((parsed) => /SQRT|POWER|EXP|LN|LOG/i.test(parsed.firstArg))
+    .map((parsed) => ({
+      start: parsed.start,
+      end: parsed.end,
+      replacement: `ROUND((${parsed.firstArg})::NUMERIC, ${parsed.secondArg})`,
+    }))
+
+  // Apply replacements in reverse order to maintain indices
+  const sortedReplacements = replacements.toSorted((a, b) => b.start - a.start)
+
+  return sortedReplacements.reduce(
+    (result, { start, end, replacement }) =>
+      result.slice(0, start) + replacement + result.slice(end),
+    formula
+  )
+}
+
+/**
+ * Escape field names that contain reserved words
+ * This handles references like "order_num * 2" → "\"order_num\" * 2"
+ *
+ * Shared with the SQLite arm of the translator (`formula-sqlite-translation.ts`):
+ * both engines quote identifiers with double quotes, so this pass is
+ * dialect-neutral.
+ */
+export const escapeReservedFieldNames = (
+  formula: string,
+  allFields?: readonly { name: string; type: string }[]
+): string => {
+  if (!allFields) return formula
+
+  return allFields.reduce((acc, field) => {
+    // Only escape this field if it needs escaping
+    if (!containsReservedWord(field.name)) {
+      return acc
+    }
+
+    // Create a regex that matches the field name as a whole word
+    // Use word boundaries (\b) to ensure we only match complete field names
+    // Use negative lookbehind to avoid matching if already quoted
+    const fieldRegex = new RegExp(`(?<!["'])\\b${field.name}\\b(?!["'])`, 'gi')
+    return acc.replace(fieldRegex, (match) => escapeFieldName(match))
+  }, formula)
+}
+
+/**
+ * Translate formula from user-friendly syntax to PostgreSQL syntax: the portable date
+ * functions, IF → CASE (`formula-portable-functions.ts`), SUBSTR → SUBSTRING … FROM … FOR, date::TEXT →
+ * TO_CHAR; casts ROUND arguments to NUMERIC; escapes reserved field names (order_num → "order_num")
+ *
+ * NOTE: PostgreSQL's ROUND only accepts NUMERIC as first argument, not double precision.
+ * Functions like SQRT, POWER, EXP, LN return double precision, so they are cast to NUMERIC
+ * before being passed to ROUND; nested calls like ROUND(SQRT(ABS(value)), 2) run natively.
+ */
+export const translateFormulaToPostgres = (
+  formula: string,
+  allFields?: readonly { name: string; type: string }[]
+): string => {
+  const withPortableFunctions = translatePortableFunctions(formula, allFields ?? [], 'postgres')
+  const withDateToText = translateDateCastsToText(withPortableFunctions, allFields)
+  const withSubstring = translateSubstrToSubstring(withDateToText)
+  const withRoundCast = addNumericCastsToRound(withSubstring)
+  return escapeReservedFieldNames(withRoundCast, allFields)
+}
+
+/**
+ * Wrap numeric column references that are `/` division operands in a numeric
+ * CAST on `dialect` so integer-by-integer division does not truncate. Two render
+ * modes: the GENERATED-column path casts bare references (`minutes / 60` →
+ * `CAST(minutes AS NUMERIC) / 60`); the TRIGGER path, run AFTER
+ * `qualifyColumnReferences`, casts alias-qualified ones (`t.total_minutes / 60`
+ * → `CAST(t.total_minutes AS NUMERIC) / 60`) — FORMULA-127.
+ *
+ * Only `/` operands are cast (see `formula-numeric-cast` docs) so REPEAT/CHR
+ * integer args and EXTRACT keywords are untouched.
+ */
+export const castFormulaDivisionOperands = (
+  dialect: DatabaseDialect,
+  formula: string,
+  allFields: readonly { name: string; type: string; resultType?: string }[],
+  prefix?: string
+): string =>
+  castDivisionOperands(dialect, formula, allFields, (name) =>
+    prefix !== undefined ? `${prefix}.${name}` : name
+  )

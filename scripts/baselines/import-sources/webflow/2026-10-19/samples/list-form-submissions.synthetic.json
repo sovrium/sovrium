@@ -1,0 +1,48 @@
+{
+  "formSubmissions": [
+    {
+      "id": "6a2e00000000000000000001",
+      "displayName": "Sample Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "580e63fc8c9a982ac9b8b744",
+      "dateSubmitted": "2026-10-16T10:00:00.000Z",
+      "formResponse": {
+        "First Name": "Ada",
+        "Last Name": "Marsh"
+      },
+      "localeId": "6a2f00000000000000000001",
+      "formId": "6a2d00000000000000000002"
+    },
+    {
+      "id": "6a2e00000000000000000002",
+      "displayName": "Sample Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "580e63fc8c9a982ac9b8b744",
+      "dateSubmitted": "2026-10-17T12:15:00.000Z",
+      "formResponse": {
+        "First Name": "Jonas",
+        "Last Name": "Weber"
+      },
+      "localeId": null,
+      "formId": "6a2d00000000000000000002"
+    },
+    {
+      "id": "6a2e00000000000000000003",
+      "displayName": "Sample Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "580e63fc8c9a982ac9b8b744",
+      "dateSubmitted": "2026-10-18T16:02:41.300Z",
+      "formResponse": {
+        "First Name": "Mina",
+        "Last Name": "Okoro"
+      },
+      "localeId": null,
+      "formId": "6a2d00000000000000000002"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "offset": 0,
+    "total": 3
+  }
+}

@@ -1,0 +1,117 @@
+# The persistent navigation, included at the top of every page the team uses.
+#
+# A column holding the app's name and the `sidebar`, whose footer carries the
+# sign-out button. The `sidebar` renders its entries as one navigation
+# landmark of real links and marks the current page with `aria-current`, so
+# "where am I" is answered for a screen reader too, not only by colour. The
+# pipeline comes first, since it is where the team works; then the answers to
+# each form; then what the team shares: the list of forms with their links,
+# and the public careers page.
+#
+# Below the `md` breakpoint (a phone) the sidebar leaves the layout and a menu
+# button opens the same entries in a drawer. Sign out lives in the sidebar's
+# own `footer`, so the drawer carries it too: a person on a phone can always
+# leave.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: container
+    props:
+      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+    children:
+      - type: icon
+        props:
+          name: clipboard-list
+          size: 14
+          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+      - type: text
+        element: span
+        content: Forms App
+  # The hiring team's navigation.
+  - type: sidebar
+    visibility: { roles: [admin, member] }
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Forms
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+      - label: Pipeline
+        landmark: Forms
+        headingLevel: 2
+        items:
+          - label: Candidates
+            href: /candidates
+            icon: users
+            badge:
+              endpoint: /api/tables/candidates/records?limit=1
+              valuePath: pagination.total
+          - { label: Board, href: /candidates/board, icon: kanban }
+          - { label: Interviews, href: /interviews, icon: calendar }
+          - { label: Tasks, href: /tasks, icon: list-checks }
+      - label: Answers
+        landmark: Forms
+        headingLevel: 2
+        items:
+          - label: Applications
+            href: /application_responses
+            icon: table
+            badge:
+              endpoint: /api/tables/application_responses/records?limit=1
+              valuePath: pagination.total
+          - { label: References, href: /reference_responses, icon: table }
+          - { label: Offer answers, href: /offer_acceptance_responses, icon: table }
+      - label: Share
+        landmark: Forms
+        headingLevel: 2
+        items:
+          - { label: All forms, href: /all-forms, icon: clipboard-list }
+          - { label: Quiz answers, href: /quiz-answers, icon: list-checks }
+          - { label: Careers page, href: /careers, icon: external-link }
+    footer:
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-sm
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in
+  # A café owner's navigation: the pages she may open, and nothing else.
+  - type: sidebar
+    visibility: { roles: [viewer] }
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Forms
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+          - { label: Season results, href: /forms/application/results, icon: chart-pie }
+      - label: Pipeline
+        landmark: Forms
+        headingLevel: 2
+        items:
+          - { label: Candidates, href: /candidates, icon: users }
+          - { label: Board, href: /candidates/board, icon: kanban }
+          - { label: Applications, href: /application_responses, icon: table }
+    footer:
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-sm
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in

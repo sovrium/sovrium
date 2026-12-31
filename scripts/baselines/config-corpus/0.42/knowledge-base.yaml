@@ -1,0 +1,1042 @@
+# Frozen 0.42 snapshot of templates/knowledge-base/app.yaml at v0.42.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: corvel-handbook
+version: 2.0.0
+description: "A private company handbook: markdown articles in sections, readable by everyone at the company once they sign in, a managers' section only managers can open, a search that answers with what the reader may read, and an assistant that answers from the handbook."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+  roles:
+    - name: managers
+      description: People managers — also read the section on hiring and pay
+      level: 60
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.16 240)
+    primary-hover: oklch(0.46 0.15 240)
+    primary-active: oklch(0.42 0.141 240)
+    primary-foreground: oklch(0.985 0.003 240)
+    primary-subtle: oklch(0.95 0.03 240)
+    primary-subtle-foreground: oklch(0.38 0.12 240)
+    ring: oklch(0.6 0.16 240)
+    background: oklch(0.985 0.003 240)
+    background-subtle: oklch(0.967 0.005 240)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 240)
+    foreground: oklch(0.21 0.008 240)
+    foreground-muted: oklch(0.45 0.012 240)
+    foreground-subtle: oklch(0.51 0.012 240)
+    foreground-disabled: oklch(0.71 0.012 240)
+    foreground-inverse: oklch(0.985 0.003 240)
+    border: oklch(0.925 0.008 240)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 240)
+  darkColors:
+    primary: oklch(0.78 0.12 240)
+    primary-hover: oklch(0.83 0.09 240)
+    primary-active: oklch(0.87 0.07 240)
+    primary-foreground: oklch(0.16 0.006 240)
+    primary-subtle: oklch(0.28 0.06 240)
+    primary-subtle-foreground: oklch(0.9 0.06 240)
+    ring: oklch(0.72 0.13 240)
+    background: oklch(0.16 0.006 240)
+    background-subtle: oklch(0.19 0.007 240)
+    background-raised: oklch(0.21 0.008 240)
+    background-overlay: oklch(0.23 0.008 240)
+    background-inset: oklch(0.13 0.005 240)
+    foreground: oklch(0.95 0.005 240)
+    foreground-muted: oklch(0.75 0.01 240)
+    foreground-subtle: oklch(0.68 0.012 240)
+    foreground-disabled: oklch(0.45 0.01 240)
+    foreground-inverse: oklch(0.16 0.006 240)
+    border: oklch(0.3 0.01 240)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 240)
+  typeScale:
+    steps:
+      display:
+        size: 2.25rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1:
+        size: 1.875rem
+        lineHeight: 1.15
+        weight: 600
+        letterSpacing: "-0.015em"
+      h2:
+        size: 1.25rem
+        lineHeight: 1.3
+        weight: 600
+      h3:
+        size: 1rem
+        lineHeight: 1.4
+        weight: 600
+      lead:
+        size: 1rem
+        lineHeight: 1.7
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+  radius:
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px rgb(20 20 30 / 0.06)
+    md: 0 4px 12px rgb(20 20 30 / 0.08)
+    lg: 0 12px 32px rgb(20 20 30 / 0.14)
+  colorRoles:
+    primary:
+      usage: "The one accent. Links in the article, the current page in the sidebar and the outline, the focus ring, the Sign in button. Never a section and never a tag."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: "The current page in the sidebar, the note callout's ground, the search result under the pointer."
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "An article its owner checked within the review period, and nothing else."
+      pairsWith: foreground
+    warning:
+      usage: "An article past its review date, and the warning callout inside an article."
+      pairsWith: foreground
+    error:
+      usage: "A sign-in that failed, a destructive action."
+      pairsWith: foreground
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+    byZone:
+      product: cozy
+      marketing: roomy
+  voice:
+    personality:
+      - plain
+      - exact
+      - helpful
+    pronoun: you
+    prefer:
+      - "Answer first, then the detail; one question per article."
+      - Name the owner of a policy and the date it was last checked.
+      - Every empty state names the one next action.
+    avoid:
+      - "No exclamation marks, no \"Oops\", no \"simply\" or \"just\"."
+      - "Never \"record\", \"row\" or \"file\" for an article in front of a reader."
+      - Never tell a reader to ask someone without naming who.
+    tone:
+      empty: "Say what this section will hold, then who writes the first article."
+      loading: "Name what is loading — the handbook, the results — never a bare spinner."
+      error: State what did not open and the one thing that fixes it.
+      success: Confirm in past tense what happened.
+      destructive: Name the article and whether it comes back.
+  zones:
+    - pattern: /kb/*
+      zone: product
+    - pattern: /assistant
+      zone: product
+    - pattern: everything else
+      zone: marketing
+      voice:
+        avoid:
+          - "No article titles or policy names on the public side — they are the team's."
+  principles:
+    - "A reader can tell where they are, what comes next and who owns the answer."
+    - The article is the page; everything around it gets out of the way.
+    - "Colour means an outcome — checked, overdue, failed — or it is not used."
+    - The handbook is understood without a tour.
+agents:
+  - name: handbook-assistant
+    role: member
+    systemPrompt: "You answer questions from Corvel's handbook. Answer first, in two or three\nsentences, then name the article the answer comes from.\n\nIf the handbook does not answer the question, say so plainly and name the\nperson who owns the nearest article. Never invent a policy, an amount or a\ndate.\n"
+    knowledge:
+      documents:
+        - path: content/kb/getting-started/welcome.md
+          label: Welcome
+        - path: content/kb/getting-started/first-week.md
+          label: Your first week
+        - path: content/kb/it/laptop.md
+          label: Setting up your laptop
+        - path: content/kb/policies/expense-policy.md
+          label: Expense policy
+        - path: content/kb/policies/security-policy.md
+          label: Security policy
+    limits:
+      maxTokensPerDay: 200000
+pages:
+  - name: kb-managers
+    path: /kb/managers/:path*
+    access:
+      require:
+        - admin
+        - managers
+      redirectTo: /sign-in
+    contentDir:
+      directory: content/kb-managers
+      slugFrom: filepath
+      sort:
+        field: order
+        direction: asc
+      nav:
+        enabled: true
+        groupBy: category
+        labelFrom: title
+        groupLabels:
+          managers: For managers
+    markdown:
+      layout: docs
+      toc:
+        minDepth: 2
+        maxDepth: 2
+        position: sidebar
+      frame:
+        sidebarWidth: 248px
+        tocWidth: 220px
+        contentMaxWidth: 560px
+        stickyOffset: 3.5rem
+        menuButton: header
+      classes:
+        parts:
+          frame: max-lg:pt-0 lg:max-w-none lg:gap-0 lg:px-0
+          navGroup: mb-3 border-t-0 pt-0
+          menuButton: "absolute top-2 left-2 z-40 h-9 border-0 bg-transparent px-2 text-[0px]"
+          articleActions: max-lg:hidden
+          articleLinks: hidden
+          sidebar: lg:px-3.5 lg:py-5
+          navGroupLabel: "px-2.5 font-mono text-[11px] leading-[var(--text-sm--line-height)] font-medium"
+          navLink: "border-l-0 px-2.5 text-[13.5px] leading-[var(--text-md--line-height)]"
+          article: max-lg:px-0 max-lg:pt-0 lg:px-12 lg:pt-8
+          articleHeader: max-lg:mb-3.5
+          toc: "lg:block lg:max-h-[calc(100dvh-6rem)] lg:self-stretch lg:border-l lg:border-border lg:px-4 lg:py-8"
+          heading1: "!mb-3 !text-[30px] tracking-tight"
+          heading2: "!mt-7 !mb-3 !text-xl"
+          paragraph: "!my-3 !text-[15px] !leading-[1.7]"
+          list: "!my-3"
+          listItem: "!my-1 !text-[15px] !leading-[1.7]"
+          link: "!text-primary-subtle-foreground underline underline-offset-2"
+          callout: "mt-0 mb-6 rounded-r-lg border border-l-[3px] border-[#e5ded5] border-l-[var(--color-border-strong)] px-4 py-[0.85rem] !bg-muted !text-foreground dark:border-[#262626] *:!my-0"
+          calloutNote: "!border-l-primary !bg-primary-subtle"
+        states:
+          current:
+            navLink: "!bg-primary-subtle !text-primary-subtle-foreground"
+    components:
+      - type: container
+        element: header
+        props:
+          className: sticky top-0 z-30 border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-14 items-center gap-4 px-6 max-md:h-[52px] max-md:gap-2 max-md:pr-2.5 max-lg:pl-12"
+            children:
+              - type: link
+                props:
+                  href: /kb
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: book-open
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Corvel handbook
+              - type: search-input
+                scope: page
+                index: session
+                placeholder: Search the handbook
+                props:
+                  aria-label: Search the handbook
+                  className: "w-[280px] max-md:hidden"
+              - type: container
+                props:
+                  className: grow
+              - type: link
+                props:
+                  href: /assistant
+                  className: inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: message-circle
+                      size: 14
+                  - type: text
+                    element: span
+                    props:
+                      className: max-md:sr-only
+                    content: Ask the handbook
+              - type: button
+                variant: ghost
+                props:
+                  className: h-8 px-2.5 text-sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /
+      - type: container
+        props:
+          className: mx-auto max-w-7xl px-6 pb-8 text-sm
+        children:
+          - type: link
+            props:
+              href: /kb
+              className: text-muted-foreground underline hover:text-foreground
+            content: Back to the handbook
+    meta:
+      title: $frontmatter.title · Corvel handbook
+      description: Hiring and pay reviews at Corvel.
+      favicon: ./favicon.svg
+  - name: kb
+    path: /kb/:path*
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    contentDir:
+      directory: content/kb
+      slugFrom: filepath
+      index: start
+      sort:
+        field: order
+        direction: asc
+      nav:
+        enabled: true
+        groupBy: category
+        labelFrom: title
+        groupLabels:
+          getting-started: Getting started
+          it: IT
+          policies: Policies
+    markdown:
+      layout: docs
+      toc:
+        minDepth: 2
+        maxDepth: 2
+        position: sidebar
+      frame:
+        sidebarWidth: 248px
+        tocWidth: 220px
+        contentMaxWidth: 560px
+        stickyOffset: 3.5rem
+        menuButton: header
+      classes:
+        parts:
+          frame: max-lg:pt-0 lg:max-w-none lg:gap-0 lg:px-0
+          navGroup: mb-3 border-t-0 pt-0
+          menuButton: "absolute top-2 left-2 z-40 h-9 border-0 bg-transparent px-2 text-[0px]"
+          articleActions: max-lg:hidden
+          articleLinks: hidden
+          sidebar: lg:px-3.5 lg:py-5
+          navGroupLabel: "px-2.5 font-mono text-[11px] leading-[var(--text-sm--line-height)] font-medium"
+          navLink: "border-l-0 px-2.5 text-[13.5px] leading-[var(--text-md--line-height)]"
+          article: max-lg:px-0 max-lg:pt-0 lg:px-12 lg:pt-8
+          articleHeader: max-lg:mb-3.5
+          toc: "lg:block lg:max-h-[calc(100dvh-6rem)] lg:self-stretch lg:border-l lg:border-border lg:px-4 lg:py-8"
+          heading1: "!mb-3 !text-[30px] tracking-tight"
+          heading2: "!mt-7 !mb-3 !text-xl"
+          paragraph: "!my-3 !text-[15px] !leading-[1.7]"
+          list: "!my-3"
+          listItem: "!my-1 !text-[15px] !leading-[1.7]"
+          link: "!text-primary-subtle-foreground underline underline-offset-2"
+          callout: "mt-0 mb-6 rounded-r-lg border border-l-[3px] border-[#e5ded5] border-l-[var(--color-border-strong)] px-4 py-[0.85rem] !bg-muted !text-foreground dark:border-[#262626] *:!my-0"
+          calloutNote: "!border-l-primary !bg-primary-subtle"
+        states:
+          current:
+            navLink: "!bg-primary-subtle !text-primary-subtle-foreground"
+    components:
+      - type: container
+        element: header
+        props:
+          className: sticky top-0 z-30 border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-14 items-center gap-4 px-6 max-md:h-[52px] max-md:gap-2 max-md:pr-2.5 max-lg:pl-12"
+            children:
+              - type: link
+                props:
+                  href: /kb
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: book-open
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Corvel handbook
+              - type: search-input
+                scope: page
+                index: session
+                placeholder: Search the handbook
+                props:
+                  aria-label: Search the handbook
+                  className: "w-[280px] max-md:hidden"
+              - type: container
+                props:
+                  className: grow
+              - type: link
+                props:
+                  href: /assistant
+                  className: inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: message-circle
+                      size: 14
+                  - type: text
+                    element: span
+                    props:
+                      className: max-md:sr-only
+                    content: Ask the handbook
+              - type: button
+                variant: ghost
+                props:
+                  className: h-8 px-2.5 text-sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /
+      - type: container
+        element: nav
+        visibility:
+          roles:
+            - admin
+            - managers
+        props:
+          aria-label: For managers
+          data-component: docs-sidebar-nav
+          className: "mx-4 mb-6 border-t border-border pt-5 lg:fixed lg:bottom-6 lg:left-0 lg:mx-0 lg:mb-0 lg:w-[247px] lg:px-3.5 lg:bg-background"
+        children:
+          - type: container
+            element: section
+            props:
+              data-nav-group: managers
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "mb-2 px-2.5 font-mono text-[11px] font-medium tracking-wide text-foreground-subtle uppercase"
+                content: For managers
+              - type: container
+                props:
+                  className: flex flex-col gap-0.5
+                children:
+                  - type: link
+                    props:
+                      href: /kb/managers/hiring
+                      className: "block rounded-md px-2.5 py-1.5 text-[13.5px] text-muted-foreground hover:text-foreground"
+                    content: Hiring a colleague
+                  - type: link
+                    props:
+                      href: /kb/managers/pay-reviews
+                      className: "block rounded-md px-2.5 py-1.5 text-[13.5px] text-muted-foreground hover:text-foreground"
+                    content: Pay reviews
+    meta:
+      title: $frontmatter.title · Corvel handbook
+      description: "How Corvel works, written down — onboarding, IT and the policies we keep."
+      favicon: ./favicon.svg
+  - name: assistant
+    path: /assistant
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Ask the handbook · Corvel handbook
+      description: "Ask a question and get the answer from Corvel's handbook."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: header
+        props:
+          className: sticky top-0 z-30 border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-14 items-center gap-4 px-6 max-md:h-[52px] max-md:gap-2 max-md:pr-2.5 max-lg:pl-12"
+            children:
+              - type: link
+                props:
+                  href: /kb
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: book-open
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Corvel handbook
+              - type: search-input
+                scope: page
+                index: session
+                placeholder: Search the handbook
+                props:
+                  aria-label: Search the handbook
+                  className: "w-[280px] max-md:hidden"
+              - type: container
+                props:
+                  className: grow
+              - type: link
+                props:
+                  href: /assistant
+                  className: inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: message-circle
+                      size: 14
+                  - type: text
+                    element: span
+                    props:
+                      className: max-md:sr-only
+                    content: Ask the handbook
+              - type: button
+                variant: ghost
+                props:
+                  className: h-8 px-2.5 text-sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /
+      - type: container
+        element: section
+        props:
+          className: "mx-auto flex w-full max-w-[760px] flex-col gap-4 px-6 pt-8 pb-10 max-md:px-3.5"
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-1
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[30px] font-semibold tracking-tight text-foreground max-md:text-2xl"
+                content: Ask the handbook
+              - type: text
+                element: p
+                props:
+                  className: text-muted-foreground
+                content: "The answer comes from the handbook, with the article it is taken from."
+          - type: ai-chat
+            agent: handbook-assistant
+            placeholder: "Ask about expenses, your laptop, your first week"
+            chatHeight: 480
+            props:
+              suggestions:
+                - What can I expense without asking?
+                - What do I do on my first day?
+                - Where do my passwords go?
+  - name: home
+    path: /
+    meta:
+      title: "Corvel handbook · how we work, written down"
+      description: "Onboarding, IT and the policies Corvel keeps — one handbook, readable by everyone at Corvel once they sign in."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: header
+        props:
+          className: border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-[60px] items-center gap-[18px] px-10 max-md:h-14 max-md:gap-2.5 max-md:px-3.5"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: book-open
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Corvel handbook
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Site
+                  className: "flex items-center gap-[18px] text-sm"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: font-medium text-foreground max-md:hidden
+                    content: About the handbook
+                  - type: link
+                    props:
+                      href: /sign-in
+                      className: inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-muted
+                    content: Sign in
+      - type: container
+        element: section
+        props:
+          className: flex flex-col gap-7 px-10 pt-12 pb-12 max-md:px-3.5 max-md:pt-6
+        children:
+          - type: container
+            props:
+              className: "mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 pt-7 text-center max-md:items-start max-md:pt-0 max-md:text-left"
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                content: Corvel · for the team
+              - type: text
+                element: h1
+                props:
+                  className: "text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground max-md:text-[30px]"
+                content: "How we work, written down"
+              - type: text
+                element: p
+                props:
+                  className: "max-w-[560px] text-[17px] text-muted-foreground max-md:text-[15px]"
+                content: "Onboarding, IT and the policies we keep — one handbook, readable by everyone at Corvel once they sign in."
+              - type: link
+                props:
+                  href: /sign-in
+                  className: inline-flex h-8 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover
+                children:
+                  - type: text
+                    element: span
+                    content: Sign in to read
+                  - type: icon
+                    props:
+                      name: arrow-right
+                      size: 16
+          - type: container
+            props:
+              className: "mx-auto mt-3 grid w-full max-w-[960px] grid-cols-3 gap-4 max-md:mt-0 max-md:grid-cols-1 max-md:gap-2.5"
+            children:
+              - type: card
+                props:
+                  className: flex flex-col gap-2 rounded-lg border border-border bg-card p-5 text-left shadow-sm
+                children:
+                  - type: icon
+                    props:
+                      name: house
+                      size: 20
+                      className: text-muted-foreground
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-xl font-semibold text-foreground
+                    content: Getting started
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "Your first days, the accounts you need, who to ask."
+              - type: card
+                props:
+                  className: flex flex-col gap-2 rounded-lg border border-border bg-card p-5 text-left shadow-sm
+                children:
+                  - type: icon
+                    props:
+                      name: laptop
+                      size: 20
+                      className: text-muted-foreground
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-xl font-semibold text-foreground
+                    content: IT
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "Hardware, access and the security basics."
+              - type: card
+                props:
+                  className: flex flex-col gap-2 rounded-lg border border-border bg-card p-5 text-left shadow-sm
+                children:
+                  - type: icon
+                    props:
+                      name: file-text
+                      size: 20
+                      className: text-muted-foreground
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-xl font-semibold text-foreground
+                    content: Policies
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "Expenses, security and the rules we agreed on."
+      - type: container
+        element: footer
+        props:
+          className: border-t border-border
+        children:
+          - type: container
+            props:
+              className: "flex h-[52px] items-center px-10 text-[12.5px] text-foreground-subtle max-md:px-3.5"
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle"
+                content: Corvel · internal handbook
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Corvel handbook
+      description: Sign in to the Corvel handbook with your work email.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: header
+        props:
+          className: border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-[60px] items-center gap-[18px] px-10 max-md:h-14 max-md:gap-2.5 max-md:px-3.5"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: book-open
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Corvel handbook
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Site
+                  className: "flex items-center gap-[18px] text-sm"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: font-medium text-foreground max-md:hidden
+                    content: About the handbook
+                  - type: link
+                    props:
+                      href: /sign-in
+                      className: inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-muted
+                    content: Sign in
+      - type: container
+        element: section
+        props:
+          className: flex justify-center px-10 pt-14 pb-12 max-md:px-3.5 max-md:pt-8
+        children:
+          - type: container
+            props:
+              className: "flex w-full max-w-[420px] flex-col gap-[18px]"
+            children:
+              - type: container
+                props:
+                  className: flex flex-col gap-1.5 text-center
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[28px] font-semibold tracking-tight text-foreground"
+                    content: Sign in to the handbook
+                  - type: text
+                    element: p
+                    props:
+                      className: text-muted-foreground
+                    content: Use your Corvel email.
+              - type: container
+                props:
+                  className: flex flex-col gap-3.5 rounded-lg border border-border bg-card p-5 shadow-sm
+                children:
+                  - type: form
+                    props:
+                      id: sign-in-form
+                    action:
+                      type: auth
+                      method: login
+                      strategy: email
+                      submitLabel: Sign in
+                      onSuccess:
+                        navigate: /kb
+              - type: text
+                element: p
+                props:
+                  className: text-center text-xs text-muted-foreground
+                content: Only people with a Corvel email can read the handbook. New here? Your manager adds you.
+      - type: container
+        element: footer
+        props:
+          className: border-t border-border
+        children:
+          - type: container
+            props:
+              className: "flex h-[52px] items-center px-10 text-[12.5px] text-foreground-subtle max-md:px-3.5"
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle"
+                content: Corvel · internal handbook
+  - name: not-found
+    path: /404
+    meta:
+      title: Not in the handbook · Corvel handbook
+      description: The page you opened is not in the Corvel handbook.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: header
+        props:
+          className: border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "flex h-[60px] items-center gap-[18px] px-10 max-md:h-14 max-md:gap-2.5 max-md:px-3.5"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: book-open
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Corvel handbook
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Site
+                  className: "flex items-center gap-[18px] text-sm"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: font-medium text-foreground max-md:hidden
+                    content: About the handbook
+                  - type: link
+                    props:
+                      href: /sign-in
+                      className: inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-muted
+                    content: Sign in
+      - component: not-found-with-links
+      - type: container
+        element: footer
+        props:
+          className: border-t border-border
+        children:
+          - type: container
+            props:
+              className: "flex h-[52px] items-center px-10 text-[12.5px] text-foreground-subtle max-md:px-3.5"
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "text-[12.5px] text-foreground-subtle"
+                content: Corvel · internal handbook
+automations:
+  - name: nightly-reset
+    label: Reset the demo to its seed every night
+    description: "At 04:07 every night, bring the demo accounts back to their seed — only when the host sets SOVRIUM_SELF_SEED=reset."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 7 4 * * *
+      history: minimal
+    actions:
+      - name: reset
+        type: app
+        operator: seed
+        props:
+          mode: reset
+badge:
+  placement: footer
+components:
+  - name: not-found-with-links
+    type: container
+    element: div
+    props:
+      className: px-5 py-14 sm:px-8 sm:py-20 lg:px-16 lg:py-24
+    children:
+      - type: container
+        props:
+          className: mx-auto w-full max-w-xl
+        children:
+          - type: flex
+            props:
+              className: flex flex-col gap-4
+            children:
+              - type: text
+                element: span
+                props:
+                  className: font-mono text-md text-muted-foreground
+                content: "404"
+              - type: text
+                element: h1
+                props:
+                  className: "text-4xl font-semibold tracking-tight text-balance text-foreground sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]"
+                content: This page is not in the handbook
+              - type: text
+                element: p
+                props:
+                  className: text-lg text-pretty text-muted-foreground sm:text-xl
+                content: "The link may be old, or the article was moved. These are the pages people usually look for."
+              - type: container
+                element: nav
+                props:
+                  aria-label: Suggested pages
+                  className: mt-6 flex flex-col border-t border-border
+                children:
+                  - type: link
+                    props:
+                      href: /kb
+                      className: flex items-center gap-4 border-b border-border py-4 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2
+                    children:
+                      - type: icon
+                        props:
+                          name: book-open
+                          size: 20
+                          className: flex-none text-muted-foreground
+                      - type: flex
+                        props:
+                          className: flex min-w-0 flex-1 flex-col
+                        children:
+                          - type: text
+                            element: span
+                            props:
+                              className: text-md font-semibold text-foreground
+                            content: Start here
+                          - type: text
+                            element: span
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: "How the handbook is organised, and where to begin"
+                      - type: icon
+                        props:
+                          name: chevron-right
+                          size: 18
+                          className: flex-none text-muted-foreground
+                  - type: link
+                    props:
+                      href: /kb/policies/expense-policy
+                      className: flex items-center gap-4 border-b border-border py-4 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2
+                    children:
+                      - type: icon
+                        props:
+                          name: file-text
+                          size: 20
+                          className: flex-none text-muted-foreground
+                      - type: flex
+                        props:
+                          className: flex min-w-0 flex-1 flex-col
+                        children:
+                          - type: text
+                            element: span
+                            props:
+                              className: text-md font-semibold text-foreground
+                            content: Policies
+                          - type: text
+                            element: span
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: "Expenses, security and the other rules we keep"
+                      - type: icon
+                        props:
+                          name: chevron-right
+                          size: 18
+                          className: flex-none text-muted-foreground
+                  - type: link
+                    props:
+                      href: /assistant
+                      className: flex items-center gap-4 border-b border-border py-4 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2
+                    children:
+                      - type: icon
+                        props:
+                          name: message-circle
+                          size: 20
+                          className: flex-none text-muted-foreground
+                      - type: flex
+                        props:
+                          className: flex min-w-0 flex-1 flex-col
+                        children:
+                          - type: text
+                            element: span
+                            props:
+                              className: text-md font-semibold text-foreground
+                            content: Ask the handbook
+                          - type: text
+                            element: span
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: Describe what you were looking for; the assistant finds the article
+                      - type: icon
+                        props:
+                          name: chevron-right
+                          size: 18
+                          className: flex-none text-muted-foreground

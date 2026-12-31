@@ -1,0 +1,25 @@
+/* Written for this sample. It stands where a Webflow export puts its shared stylesheet, and holds none of it. */
+.w-inline-block {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.w-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.w-dropdown {
+  display: inline-block;
+  position: relative;
+}
+
+.w-dropdown-list {
+  display: none;
+  position: absolute;
+}
+
+.w-dropdown-list.w--open {
+  display: block;
+}

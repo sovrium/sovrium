@@ -1,0 +1,29 @@
+# One buyer per email address, as capture-order adds them: the shops
+# that buy wholesale carry a company name.
+records:
+  - key: orders_paperbarn
+    fields:
+      email: orders@paperbarn.example
+      name: Paper Barn buying desk
+      company: Paper Barn
+  - key: june_park_example
+    fields:
+      email: june.park@example.com
+      name: June Park
+  - key: omar_haddad_example
+    fields:
+      email: omar.haddad@example.com
+      name: Omar Haddad
+  - key: claire_moreau_example
+    fields:
+      email: claire.moreau@example.com
+      name: Claire Moreau
+  - key: buying_deskandco
+    fields:
+      email: buying@deskandco.example
+      name: Desk & Co buying
+      company: Desk & Co
+  - key: eva_lind_example
+    fields:
+      email: eva.lind@example.com
+      name: Eva Lind

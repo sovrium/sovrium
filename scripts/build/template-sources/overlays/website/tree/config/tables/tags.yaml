@@ -1,0 +1,18 @@
+# What a post is about. A post carries up to three tags; the blog shows them
+# on its cards. Public like the posts; an editor adds one, an admin removes it.
+id: 2
+name: tags
+label: Tag
+labelPlural: Tags
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+    unique: true
+permissions:
+  read: all
+  create: [admin, editor]
+  update: [admin, editor]
+  delete: [admin]

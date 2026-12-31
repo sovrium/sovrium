@@ -1,0 +1,71 @@
+# When someone leaves the team, an admin hands her work over: every task of
+# hers not yet Done, and every project she owns that is not Done, go to the
+# colleague named.
+# What she finished stays hers. Run it from the console's Automations page
+# with the two addresses: { "from": "<leaving@…>", "to": "<colleague@…>" }.
+# Each address is looked up in the People directory, which links it to the
+# person's account. Only an admin may run it.
+name: hand-over-work
+label: Hand a leaving person's work over
+description: Reassign a leaving person's open tasks and the unfinished projects she owns to a colleague.
+enabled: true
+trigger:
+  type: manual
+  label: Hand over work
+  requiredRole: admin
+  inputSchema:
+    type: object
+    required: [from, to]
+    properties:
+      from: { type: string, title: The leaving person's address }
+      to: { type: string, title: The colleague's address }
+actions:
+  - name: leaving
+    type: record
+    operator: list
+    props:
+      table: people
+      filter:
+        conditions:
+          - { field: email, operator: equals, value: '{{trigger.data.from}}' }
+      limit: 1
+  - name: colleague
+    type: record
+    operator: list
+    props:
+      table: people
+      filter:
+        conditions:
+          - { field: email, operator: equals, value: '{{trigger.data.to}}' }
+      limit: 1
+  - name: bothKnown
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '{{leaving.records}}', operator: isNotEmpty }
+          - { field: '{{colleague.records}}', operator: isNotEmpty }
+      onFalse: stop
+  - name: tasks
+    type: record
+    operator: update
+    props:
+      table: tasks
+      data:
+        assignee: '{{colleague.record.account}}'
+      filter:
+        conditions:
+          - { field: assignee, operator: equals, value: '{{leaving.record.account}}' }
+          - { field: status, operator: notEquals, value: Done }
+  - name: projects
+    type: record
+    operator: update
+    props:
+      table: projects
+      data:
+        owner: '{{colleague.record.account}}'
+      filter:
+        conditions:
+          - { field: owner, operator: equals, value: '{{leaving.record.account}}' }
+          - { field: status, operator: notEquals, value: Done }

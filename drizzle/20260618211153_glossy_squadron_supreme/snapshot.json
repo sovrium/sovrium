@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c90cbd77-1033-4d97-b200-d87d649c081f",
+  "prevIds": [
+    "c1acd453-00e6-4bcc-a62c-ea3358876d7e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "audit_log",
+        "transport"
+      ],
+      "writes": [
+        "s|col|public.audit_log.transport",
+        "n|col|public.audit_log.transport",
+        "e|col|public.audit_log.transport"
+      ],
+      "reads": [
+        "n|tbl|public.audit_log",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "audit_log",
+        "audit_log_transport_idx"
+      ],
+      "writes": [
+        "s|idx|public.audit_log_transport_idx",
+        "n|idx|public.audit_log_transport_idx",
+        "e|idx|public.audit_log_transport_idx",
+        "n|rel|public.audit_log_transport_idx"
+      ],
+      "reads": [
+        "n|tbl|public.audit_log",
+        "n|sch|public",
+        "n|col|public.audit_log.transport"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_log",
+        "name": "transport",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'api'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_log",
+        "name": "audit_log_transport_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "transport",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

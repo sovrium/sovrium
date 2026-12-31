@@ -1,0 +1,93 @@
+{
+  "global": {
+    "radius": {
+      "md": {
+        "$value": "10",
+        "$type": "borderRadius"
+      }
+    },
+    "spacing": {
+      "4": {
+        "$value": "16",
+        "$type": "spacing"
+      }
+    },
+    "font": {
+      "sans": {
+        "$value": "Geist",
+        "$type": "fontFamilies"
+      }
+    }
+  },
+  "light": {
+    "background": {
+      "$value": "#ffffff",
+      "$type": "color"
+    },
+    "foreground": {
+      "$value": "#0a0a0a",
+      "$type": "color"
+    },
+    "primary": {
+      "$value": "#171717",
+      "$type": "color"
+    },
+    "primary-foreground": {
+      "$value": "#fafafa",
+      "$type": "color"
+    },
+    "border": {
+      "$value": "#e5e5e5",
+      "$type": "color"
+    }
+  },
+  "dark": {
+    "background": {
+      "$value": "#0a0a0a",
+      "$type": "color"
+    },
+    "foreground": {
+      "$value": "#fafafa",
+      "$type": "color"
+    },
+    "primary": {
+      "$value": "#e5e5e5",
+      "$type": "color"
+    },
+    "primary-foreground": {
+      "$value": "#171717",
+      "$type": "color"
+    },
+    "border": {
+      "$value": "#262626",
+      "$type": "color"
+    }
+  },
+  "$themes": [
+    {
+      "id": "sovrium-light",
+      "name": "Light",
+      "group": "Mode",
+      "selectedTokenSets": {
+        "global": "enabled",
+        "light": "enabled"
+      }
+    },
+    {
+      "id": "sovrium-dark",
+      "name": "Dark",
+      "group": "Mode",
+      "selectedTokenSets": {
+        "global": "enabled",
+        "dark": "enabled"
+      }
+    }
+  ],
+  "$metadata": {
+    "tokenSetOrder": [
+      "global",
+      "light",
+      "dark"
+    ]
+  }
+}

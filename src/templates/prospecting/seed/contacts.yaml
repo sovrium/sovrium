@@ -1,0 +1,104 @@
+# Eight people, at every stage: written to today, answered, interested, to write to again
+# later, and one who asked to be left alone. On purpose, one has no first name, and another has been
+# silent for over three years.
+records:
+  - key: marenholt
+    fields:
+      first_name: 'Maren'
+      last_name: 'Holt'
+      email: 'maren@haldenprint.example'
+      phone: '+44 1632 960100'
+      company: '@companies.haldenprint'
+      role: 'Office manager'
+      found_in: 'Their website'
+      personal_line: 'I counted fourteen bicycles in front of your workshop on Tuesday.'
+      state: 'In progress'
+      known_since: '{{today-40d}}'
+  - key: jossvane
+    fields:
+      first_name: 'Joss'
+      last_name: 'Vane'
+      email: 'joss@orrinfoods.example'
+      phone: '+44 1632 960101'
+      company: '@companies.orrinfoods'
+      role: 'Director'
+      found_in: 'Referral'
+      state: 'In progress'
+      known_since: '{{today-41d}}'
+      last_written_on: '{{today-4d}}'
+  - key: owenfairley
+    fields:
+      last_name: 'Fairley'
+      email: 'fairley@fenwrightlabs.example'
+      phone: '+44 1632 960106'
+      company: '@companies.fenwrightlabs'
+      role: 'Head of people'
+      found_in: 'Their website'
+      state: 'In progress'
+      known_since: '{{today-46d}}'
+  - key: milosorrel
+    fields:
+      first_name: 'Milo'
+      last_name: 'Sorrel'
+      email: 'milo@dunmeretextiles.example'
+      phone: '+44 1632 960121'
+      company: '@companies.dunmeretextiles'
+      role: 'Director'
+      found_in: 'Directory'
+      state: 'Answered'
+      known_since: '{{today-61d}}'
+      last_heard_on: '{{today-3d}}'
+      last_written_on: '{{today-12d}}'
+  - key: quinnastley
+    fields:
+      first_name: 'Quinn'
+      last_name: 'Astley'
+      email: 'quinn@stonebeckbrewery.example'
+      phone: '+44 1632 960125'
+      company: '@companies.stonebeckbrewery'
+      role: 'Director'
+      found_in: 'Referral'
+      state: 'Interested'
+      known_since: '{{today-65d}}'
+      last_heard_on: '{{today-2d}}'
+      last_written_on: '{{today-12d}}'
+  - key: thealang
+    fields:
+      first_name: 'Thea'
+      last_name: 'Lang'
+      email: 'thea@hollinbridgeschool.example'
+      phone: '+44 1632 960128'
+      company: '@companies.hollinbridgeschool'
+      role: 'Office manager'
+      found_in: 'Met in person'
+      state: 'Later'
+      known_since: '{{today-68d}}'
+      last_heard_on: '{{today-5d}}'
+      write_again_on: '{{today}}'
+      last_written_on: '{{today-12d}}'
+  - key: willacroft
+    fields:
+      first_name: 'Willa'
+      last_name: 'Croft'
+      email: 'willa@stonebeckbrewery.example'
+      phone: '+44 1632 960131'
+      company: '@companies.stonebeckbrewery'
+      role: 'Facilities'
+      found_in: 'Referral'
+      state: 'Not interested'
+      known_since: '{{today-71d}}'
+      last_heard_on: '{{today-3d}}'
+      refused: true
+      last_written_on: '{{today-12d}}'
+  - key: zaraneville
+    fields:
+      first_name: 'Zara'
+      last_name: 'Neville'
+      email: 'zara@haldenprint.example'
+      phone: '+44 1632 960134'
+      company: '@companies.haldenprint'
+      role: 'Head of people'
+      found_in: 'Met in person'
+      state: 'To contact'
+      known_since: '{{today-1200d}}'
+      last_heard_on: '{{today-1194d}}'

@@ -1,0 +1,621 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8973d37f-6d66-4b8d-85ab-b1acfec62c10",
+  "prevIds": [
+    "894e8c89-3153-4c5e-b755-229b94a552ca"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "auth",
+        "phone_code_send"
+      ],
+      "writes": [
+        "s|tbl|auth.phone_code_send",
+        "n|tbl|auth.phone_code_send",
+        "e|tbl|auth.phone_code_send",
+        "n|rel|auth.phone_code_send",
+        "n|type|auth.phone_code_send",
+        "n|rel|auth.phone_code_send_pkey"
+      ],
+      "reads": [
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "auth",
+        "phone_code"
+      ],
+      "writes": [
+        "s|tbl|auth.phone_code",
+        "n|tbl|auth.phone_code",
+        "e|tbl|auth.phone_code",
+        "n|rel|auth.phone_code",
+        "n|type|auth.phone_code",
+        "n|rel|auth.phone_code_pkey"
+      ],
+      "reads": [
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "user",
+        "phone_number"
+      ],
+      "writes": [
+        "s|col|auth.user.phone_number",
+        "n|col|auth.user.phone_number",
+        "e|col|auth.user.phone_number"
+      ],
+      "reads": [
+        "n|tbl|auth.user",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "user",
+        "phone_number_verified"
+      ],
+      "writes": [
+        "s|col|auth.user.phone_number_verified",
+        "n|col|auth.user.phone_number_verified",
+        "e|col|auth.user.phone_number_verified"
+      ],
+      "reads": [
+        "n|tbl|auth.user",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "user",
+        "user_phone_number_confirmed_uidx"
+      ],
+      "writes": [
+        "s|idx|auth.user_phone_number_confirmed_uidx",
+        "n|idx|auth.user_phone_number_confirmed_uidx",
+        "e|idx|auth.user_phone_number_confirmed_uidx",
+        "n|rel|auth.user_phone_number_confirmed_uidx"
+      ],
+      "reads": [
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|auth.user.phone_number"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "phone_code_send",
+        "phoneCodeSend_kind_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|auth.phoneCodeSend_kind_createdAt_idx",
+        "n|idx|auth.phoneCodeSend_kind_createdAt_idx",
+        "e|idx|auth.phoneCodeSend_kind_createdAt_idx",
+        "n|rel|auth.phoneCodeSend_kind_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.phone_code_send",
+        "n|sch|auth",
+        "n|col|auth.phone_code_send.kind",
+        "n|col|auth.phone_code_send.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "phone_code_send",
+        "phoneCodeSend_subjectHash_idx"
+      ],
+      "writes": [
+        "s|idx|auth.phoneCodeSend_subjectHash_idx",
+        "n|idx|auth.phoneCodeSend_subjectHash_idx",
+        "e|idx|auth.phoneCodeSend_subjectHash_idx",
+        "n|rel|auth.phoneCodeSend_subjectHash_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.phone_code_send",
+        "n|sch|auth",
+        "n|col|auth.phone_code_send.subject_hash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "phone_code_send",
+        "phoneCodeSend_clientHash_idx"
+      ],
+      "writes": [
+        "s|idx|auth.phoneCodeSend_clientHash_idx",
+        "n|idx|auth.phoneCodeSend_clientHash_idx",
+        "e|idx|auth.phoneCodeSend_clientHash_idx",
+        "n|rel|auth.phoneCodeSend_clientHash_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.phone_code_send",
+        "n|sch|auth",
+        "n|col|auth.phone_code_send.client_hash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "phone_code",
+        "phoneCode_numberHash_idx"
+      ],
+      "writes": [
+        "s|idx|auth.phoneCode_numberHash_idx",
+        "n|idx|auth.phoneCode_numberHash_idx",
+        "e|idx|auth.phoneCode_numberHash_idx",
+        "n|rel|auth.phoneCode_numberHash_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.phone_code",
+        "n|sch|auth",
+        "n|col|auth.phone_code.number_hash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "phone_code",
+        "phoneCode_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|auth.phoneCode_createdAt_idx",
+        "n|idx|auth.phoneCode_createdAt_idx",
+        "e|idx|auth.phoneCode_createdAt_idx",
+        "n|rel|auth.phoneCode_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.phone_code",
+        "n|sch|auth",
+        "n|col|auth.phone_code.created_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "name": "phone_code_send",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "name": "phone_code",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "user",
+        "name": "phone_number",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "user",
+        "name": "phone_number_verified",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "subject_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "client_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "number_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "code_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "client_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "expires_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "user",
+        "name": "user_phone_number_confirmed_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "phone_number",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"phone_number_verified\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "phoneCodeSend_kind_createdAt_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "phoneCodeSend_subjectHash_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "subject_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "phoneCodeSend_clientHash_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "client_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "phoneCode_numberHash_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "number_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "phoneCode_createdAt_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code_send",
+        "name": "phone_code_send_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "phone_code",
+        "name": "phone_code_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

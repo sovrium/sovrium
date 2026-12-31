@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=workshop-registration-responses-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=Status&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20registration&newSheet=workshop_registration_responses-record&searchLabel=&searchPlaceholder=Search%20registrations&table=workshop_registration_responses&toolbarLabel=Registration%20controls
+name: workshop-registration-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Registration controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search registrations
+    props:
+      aria-label: Search registrations
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: workshop-registration-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: workshop_registration_responses
+      field: status
+    publishes:
+      bindTo: workshop-registration-responses-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: workshop-registration-responses-filter
+    fieldsFrom:
+      table: workshop_registration_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: workshop-registration-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/workshop_registration_responses/export?format=csv
+          filename: workshop_registration_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: workshop-registration-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: workshop_registration_responses
+      - type: button
+        label: New registration
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: workshop-registration-responses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: workshop_registration_responses-record

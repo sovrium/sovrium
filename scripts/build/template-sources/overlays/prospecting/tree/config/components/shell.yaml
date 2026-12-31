@@ -1,0 +1,115 @@
+# The frame of every working page: the navigation on the left, the page's title
+# and its buttons at the top, and the page's own parts below. A page places it
+# once and passes its title, its buttons (`slots.actions`) and its content
+# (`children`), so the navigation is written here and nowhere else.
+#
+# Below the `md` breakpoint (a phone) the navigation leaves the layout and a
+# menu button opens it in a drawer, so a page gets the whole width.
+#
+# Every page also answers Ctrl+K (⌘K on a Mac): type part of a name, a company
+# or an email and open it.
+name: shell
+type: container
+render: transparent
+inputs:
+  heading: { kind: text, required: true }
+  before: { kind: slot }
+  actions: { kind: slot }
+props:
+  className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+children:
+  - type: container
+    element: aside
+    props:
+      className: flex w-60 flex-none flex-col border-r border-border bg-sidebar px-2.5 py-3 max-md:contents
+    children:
+      - type: sidebar
+        drawer:
+          below: md
+          label: '$t:nav.menu'
+        props:
+          className: flex min-h-0 flex-col gap-0.5 md:flex-1
+        header:
+          - type: container
+            props:
+              className: mb-2 flex h-9 items-center gap-2 pl-1.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: bike
+                  size: 16
+                  className: box-content rounded-md bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                props:
+                  className: min-w-0 flex-1 truncate
+                content: Tables Base App
+          - type: link
+            props:
+              href: /people/new
+              className: mx-1 mb-3 inline-flex h-9 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-accent
+            content: '$t:action.add-person'
+        footer:
+          - type: container
+            props:
+              className: flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border px-1 pt-2.5
+            children:
+              - type: language-switcher
+              - type: button
+                variant: ghost
+                size: sm
+                content: '$t:nav.sign-out'
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /sign-in
+        groups:
+          - items:
+              - { label: '$t:today.title', href: /, icon: sun }
+          - label: '$t:nav.people'
+            items:
+              - { label: '$t:people.many', href: /people, icon: users, activeMatch: prefix }
+              - {
+                  label: '$t:companies.many',
+                  href: /companies,
+                  icon: building-2,
+                  activeMatch: prefix,
+                }
+              - { label: '$t:refusals.many', href: /do-not-contact, icon: ban }
+          - label: '$t:nav.writing'
+            items:
+              - { label: '$t:sequences.many', href: /sequences, icon: mails, activeMatch: prefix }
+              - { label: '$t:closed.many', href: /closed-days, icon: calendar-off }
+              - { label: '$t:mailbox.title', href: /my-mailbox, icon: mailbox }
+  - type: container
+    element: main
+    props:
+      className: flex min-w-0 flex-1 flex-col overflow-y-auto
+    children:
+      - type: container
+        props:
+          className: flex min-h-14 flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 py-2 md:px-6
+        children:
+          - type: container
+            props:
+              className: flex min-w-0 flex-col
+            children:
+              - type: container
+                props:
+                  className: contents
+                children: $slots.before
+              - type: text
+                element: h1
+                props:
+                  className: truncate text-lg font-semibold text-foreground
+                content: $heading
+          - type: container
+            element: div
+            props:
+              className: ml-auto flex flex-wrap items-center gap-2
+            children: $slots.actions
+      - type: container
+        props:
+          className: flex flex-col gap-6 px-4 pb-10 pt-5 md:px-6
+        children: $children

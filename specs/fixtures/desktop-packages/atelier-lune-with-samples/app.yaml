@@ -1,0 +1,21 @@
+name: atelier-lune
+description: The orders and clients of Atelier Lune, a ceramics workshop in Lyon.
+auth:
+  strategies:
+    - type: emailAndPassword
+tables:
+  - id: 1
+    name: clients
+    fields:
+      - { id: 1, name: name, type: single-line-text, required: true }
+      - { id: 2, name: email, type: email }
+      - { id: 3, name: city, type: single-line-text }
+    permissions: { read: authenticated }
+  - id: 2
+    name: orders
+    fields:
+      - { id: 1, name: piece, type: single-line-text, required: true }
+      - { id: 2, name: client, type: single-line-text }
+      - { id: 3, name: quantity, type: integer }
+      - { id: 4, name: due, type: date }
+    permissions: { read: authenticated }

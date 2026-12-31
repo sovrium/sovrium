@@ -1,0 +1,256 @@
+# One person: what comes next, what was said, who she is and what she may buy.
+# The buttons at the top open forms that already know whom they are about.
+name: contact
+path: /contacts/:id
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+dataSource: { table: contacts, mode: single, param: id }
+meta:
+  title: $record.name · Quillmoor Solar
+  description: '$t:contacts.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.name }
+    slots:
+      before:
+        - type: link
+          content: '$t:contacts.many'
+          props: { href: /contacts, className: text-xs text-muted-foreground hover:text-foreground }
+      actions:
+        - type: button
+          content: '$t:action.log-call'
+          size: sm
+          visibility: { roles: [admin, member, assistant] }
+          action: { action: openDialog, component: log-dialog }
+        - type: button
+          content: '$t:action.plan'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member, assistant] }
+          action: { action: openDialog, component: plan-dialog }
+        - type: button
+          content: '$t:action.new-deal'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member] }
+          action: { action: openDialog, component: deal-dialog }
+        - type: button
+          content: '$t:action.edit'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member, assistant] }
+          action:
+            {
+              type: navigate,
+              path: '/contacts/$record.id?record=$record.id&drawer=contacts-record',
+            }
+    children:
+      - type: container
+        visibility: { record: { field: company, isNotEmpty: true } }
+        props: { className: -mb-2 flex flex-wrap gap-x-3 text-sm text-muted-foreground }
+        children:
+          - type: link
+            content: $record.company
+            props:
+              {
+                href: /companies/$record.company.raw,
+                className: font-medium text-foreground underline underline-offset-4,
+              }
+          - type: text
+            element: span
+            content: $record.role
+            visibility: { record: { field: role, isNotEmpty: true } }
+      # A refusal is the first thing to read, before the phone number.
+      - type: alert
+        alertVariant: destructive
+        title: '$t:contact.refused-title'
+        visibility: { record: { field: do_not_contact, isNotEmpty: true } }
+        children:
+          - type: container
+            props: { className: flex flex-wrap gap-1 text-sm text-foreground }
+            children:
+              - {
+                  type: text,
+                  element: span,
+                  props: { className: text-foreground },
+                  content: '$t:contact.refused-since',
+                }
+              - {
+                  type: record-field,
+                  props: { field: do_not_contact, className: text-sm },
+                  format: long-date,
+                }
+          - type: text
+            element: p
+            content: '$t:contact.refused-body'
+      - type: alert
+        alertVariant: warning
+        title: '$t:contact.twice-title'
+        visibility: { record: { field: maybe_same_as, isNotEmpty: true } }
+        children:
+          - type: text
+            element: p
+            content: '$t:contact.twice-body'
+          - type: container
+            props: { className: mt-2 flex flex-wrap gap-2 }
+            children:
+              - type: link
+                content: '$t:contact.twice-open'
+                props:
+                  {
+                    href: /contacts/$record.maybe_same_as.raw,
+                    className: text-sm font-medium underline underline-offset-4,
+                  }
+              - type: button
+                content: '$t:contact.twice-no'
+                size: sm
+                variant: outline
+                visibility: { roles: [admin, member, assistant] }
+                action:
+                  { type: crud, operation: update, table: contacts, data: { maybe_same_as: null } }
+      - type: grid
+        props: { className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]' }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-8 max-lg:order-2 }
+            children:
+              - component: next-steps
+                vars:
+                  rows:
+                    {
+                      table: tasks,
+                      view: open_tasks,
+                      filter: [{ field: contact, operator: eq, value: $record.id }],
+                      limit: 20,
+                    }
+              - component: history
+                vars:
+                  rows:
+                    {
+                      table: activities,
+                      view: all_activities,
+                      filter: [{ field: contact, operator: eq, value: $record.id }],
+                      limit: 20,
+                    }
+          - type: container
+            element: aside
+            props: { className: flex min-w-0 flex-col gap-8 max-lg:order-1 }
+            children:
+              - type: description-list
+                items:
+                  - { term: '$t:field.phone', field: phone }
+                  - { term: '$t:field.email', field: email }
+                  - { term: '$t:field.job-title', field: role }
+                  - { term: '$t:field.status', field: status }
+                  - { term: '$t:field.owner', field: owner }
+                  - {
+                      term: '$t:field.last-contacted',
+                      detail: $record.last_contacted,
+                      format: long-date,
+                    }
+                  - { term: '$t:tags.many', field: tags }
+                  - { term: '$t:field.other-companies', field: other_companies }
+                  - { term: '$t:field.person-source', field: source }
+                  - { term: '$t:field.known-since', field: known_since }
+                  - { term: '$t:field.notes', field: notes }
+              - component: deals-short
+                vars:
+                  rows:
+                    {
+                      table: deals,
+                      view: all_deals,
+                      filter: [{ field: contact, operator: eq, value: $record.id }],
+                      limit: 10,
+                    }
+              - type: button
+                content: '$t:action.refused'
+                size: sm
+                variant: ghost
+                visibility:
+                  {
+                    roles: [admin, member, assistant],
+                    record: { field: do_not_contact, isEmpty: true },
+                  }
+                confirm: '$t:action.refused-ask'
+                action:
+                  type: fetch
+                  method: POST
+                  url: /api/tables/activities/records
+                  # Logged with its day, like a call: remembered for as long as the
+                  # person is kept, and a file brought in later cannot wipe it.
+                  body: { fields: { kind: Refusal, contact: $record.id } }
+                  onSuccess: { type: toast, message: '$t:action.refused-done', reload: true }
+      # Last on the page, away from the buttons of every day.
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        visibility: { roles: [admin, member] }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm:
+              title: '$t:contacts.delete-title'
+              message: '$t:contacts.delete-ask'
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: contacts,
+                onSuccess: { type: navigate, navigate: /contacts },
+              }
+          - type: button
+            content: '$t:action.erase'
+            size: sm
+            variant: ghost
+            visibility: { roles: [admin, member] }
+            interactions: { click: { modal: erase-dialog } }
+      # Nobody can undo this one, so it asks for the person's name first.
+      - type: alert-dialog
+        props:
+          id: erase-dialog
+          title: '$t:action.erase-title'
+          description: '$t:action.erase-ask'
+        visibility: { roles: [admin, member] }
+        confirmText: $record.name
+        confirmLabel: '$t:action.erase'
+        action:
+          type: automation
+          name: erase-person
+          await: true
+          inputData: { recordId: $record.id, as: '$t:contact.erased' }
+          onSuccess:
+            { navigate: /contacts, toast: { variant: success, message: '$t:action.erase-done' } }
+          onError: { toast: { variant: error, message: '$t:action.erase-failed' } }
+      - type: dialog
+        props: { id: log-dialog }
+        visibility: { roles: [admin, member, assistant] }
+        title: '$t:log.title'
+        children:
+          - type: form
+            formRef: log-call
+            classes: { parts: { title: hidden } }
+            inlinePrefill: { prefill: { contact: $parent.id }, lockPrefill: true }
+      - type: dialog
+        props: { id: plan-dialog }
+        visibility: { roles: [admin, member, assistant] }
+        title: '$t:action.plan'
+        children:
+          - type: form
+            formRef: plan-task
+            classes: { parts: { title: hidden } }
+            inlinePrefill:
+              { prefill: { contact: $parent.id, company: $parent.company }, lockPrefill: true }
+      - type: dialog
+        props: { id: deal-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.new-deal'
+        children:
+          - type: form
+            formRef: new-deal
+            classes: { parts: { title: hidden } }
+            inlinePrefill:
+              { prefill: { contact: $parent.id, company: $parent.company }, lockPrefill: true }
+      - $ref: ./_contacts-record.yaml
+      - $ref: ./_tasks-record.yaml
+      - $ref: ./_activities-record.yaml

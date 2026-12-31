@@ -1,0 +1,6 @@
+- group:
+  - heading "toggle-group" [level=2]
+  - group:
+    - button "Left"
+    - button "Center"
+    - button "Right"

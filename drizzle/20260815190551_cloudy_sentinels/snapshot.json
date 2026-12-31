@@ -1,0 +1,252 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "389b8093-9bc0-4adc-94ac-5737652f7cd8",
+  "prevIds": [
+    "ed0d7d2b-1080-4c6c-a686-ff3c9776954c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "connection_app_tokens"
+      ],
+      "writes": [
+        "s|tbl|system.connection_app_tokens",
+        "n|tbl|system.connection_app_tokens",
+        "e|tbl|system.connection_app_tokens",
+        "n|rel|system.connection_app_tokens",
+        "n|type|system.connection_app_tokens",
+        "n|rel|system.connection_app_tokens_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "connection_app_tokens",
+        "connection_app_tokens_connection_unique"
+      ],
+      "writes": [
+        "s|idx|system.connection_app_tokens_connection_unique",
+        "n|idx|system.connection_app_tokens_connection_unique",
+        "e|idx|system.connection_app_tokens_connection_unique",
+        "n|rel|system.connection_app_tokens_connection_unique"
+      ],
+      "reads": [
+        "n|tbl|system.connection_app_tokens",
+        "n|sch|system",
+        "n|col|system.connection_app_tokens.connection_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "connection_app_tokens"
+      ],
+      "writes": [
+        "s|fk|system.connection_app_tokens.connection_app_tokens_connection_id_connections_id_fk",
+        "n|fk|system.connection_app_tokens.connection_app_tokens_connection_id_connections_id_fk",
+        "e|fk|system.connection_app_tokens.connection_app_tokens_connection_id_connections_id_fk",
+        "n|con|system.connection_app_tokens.connection_app_tokens_connection_id_connections_id_fk"
+      ],
+      "reads": [
+        "n|tbl|system.connection_app_tokens",
+        "n|sch|system",
+        "n|tbl|system.connections",
+        "n|sch|system",
+        "n|col|system.connection_app_tokens.connection_id",
+        "n|col|system.connections.id",
+        "e|uniqueness|system.connections.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "connection_app_tokens",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "connection_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "access_token",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "refresh_token",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "connection_app_tokens_connection_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "connection_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "connection_app_tokens_connection_id_connections_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "connection_id"
+        ],
+        "schemaTo": "system",
+        "tableTo": "connections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "connection_app_tokens",
+        "name": "connection_app_tokens_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

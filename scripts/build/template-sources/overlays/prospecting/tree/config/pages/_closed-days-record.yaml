@@ -1,0 +1,14 @@
+# A day you do not work.
+type: sheet
+id: closed-days-record
+drawerSide: right
+drawerSize: sm
+dataSource: { table: closed_days }
+recordFields:
+  - { name: day, type: date }
+  - { name: name, type: single-line-text }
+actions:
+  - label: '$t:ui.delete'
+    variant: destructive
+    confirm: '$t:closed.delete-ask'
+    action: { type: crud, operation: delete, table: closed_days }

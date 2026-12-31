@@ -1,0 +1,125 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# The back office of a small furniture supplier: customers with the selected
+# one beside the list, orders with their refund requests, an approvals queue
+# that knows who may decide which amount, a dashboard over the period you
+# pick, and the settings the team changes while the app runs. A workflow asks
+# for each refund decision and writes it back, with every run kept in the
+# app's own database.
+name: alder-and-pine
+displayName: Alder & Pine Supply
+version: 1.0.0
+description: >-
+  The back office of a small furniture supplier: customers, orders, refund
+  requests decided by the right people, a dashboard on the period you pick,
+  and settings, with every way to sign in.
+
+env:
+  $ref: ./config/env.yaml
+
+# English and French: every word of the pages, in both languages.
+languages:
+  $ref: ./config/languages.yaml
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/customers.yaml
+  - $ref: ./config/tables/orders.yaml
+  - $ref: ./config/tables/refunds.yaml
+  - $ref: ./config/tables/settings.yaml
+  - $ref: ./config/tables/statements.yaml
+  - $ref: ./config/tables/stock.yaml
+
+buckets:
+  - $ref: ./config/buckets/documents.yaml
+
+# Each workflow is a trigger and the steps after it, run on the server.
+automations:
+  - $ref: ./config/automations/refund-approval.yaml
+  - $ref: ./config/automations/mark-order-refunded.yaml
+  - $ref: ./config/automations/refund-reminder.yaml
+  - $ref: ./config/automations/refund-failed.yaml
+  - $ref: ./config/automations/return-request.yaml
+  - $ref: ./config/automations/order-intake.yaml
+  - $ref: ./config/automations/stale-orders.yaml
+  - $ref: ./config/automations/monthly-statements.yaml
+  - $ref: ./config/automations/make-invoice.yaml
+  - $ref: ./config/automations/track-shipment.yaml
+  - $ref: ./config/automations/carrier-status.yaml
+  - $ref: ./config/automations/stamp-placed.yaml
+  - $ref: ./config/automations/check-stock.yaml
+  - $ref: ./config/automations/print-labels.yaml
+  - $ref: ./config/automations/welcome.yaml
+  - $ref: ./config/automations/invite-contact.yaml
+  - $ref: ./config/automations/archive-person.yaml
+  - $ref: ./config/automations/restore-person.yaml
+
+# The outside services the workflows reach: the carrier's API, the
+# warehouse's own database (read in place by the Stock page) and its label
+# server. Each reads its address and secret from the environment.
+connections:
+  - $ref: ./config/connections/carrier.yaml
+  - $ref: ./config/connections/warehouse.yaml
+  - $ref: ./config/connections/warehouse-server.yaml
+
+# A form answers at /forms/<name>; new-customer and invite-contact are also
+# placed on app pages.
+forms:
+  - $ref: ./config/forms/return-request.yaml
+  - $ref: ./config/forms/new-customer.yaml
+  - $ref: ./config/forms/invite-contact.yaml
+
+# The support desk's assistant, on the Assistant page.
+agents:
+  - $ref: ./config/agents/support-desk.yaml
+
+# Listed in the order of the sidebar, then the sign-in pages.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/customers.yaml
+  - $ref: ./config/pages/customers-cards.yaml
+  - $ref: ./config/pages/customers-map.yaml
+  - $ref: ./config/pages/customers-new.yaml
+  - $ref: ./config/pages/customer.yaml
+  - $ref: ./config/pages/orders.yaml
+  - $ref: ./config/pages/order-signature.yaml
+  - $ref: ./config/pages/order-actions.yaml
+  - $ref: ./config/pages/deliveries.yaml
+  - $ref: ./config/pages/stock.yaml
+  - $ref: ./config/pages/refunds.yaml
+  - $ref: ./config/pages/approvals.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/portal.yaml
+  - $ref: ./config/pages/team.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/settings.yaml
+  - $ref: ./config/pages/workflows.yaml
+  - $ref: ./config/pages/runs.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/magic-link.yaml
+  - $ref: ./config/pages/sso.yaml
+  - $ref: ./config/pages/two-step.yaml
+
+# No "Built with Sovrium" badge: this is the team's own back office, and the
+# portal its customers sign in to carries the business's name alone.
+badge: false
+
+install:
+  $ref: ./config/install.yaml
+
+# The sign-in pages, and the toolbar above each table: search, a facet, the
+# filter bar, Export CSV, Import CSV and New. Each one is a library block,
+# installed with `sovrium library add`.
+components:
+  - $ref: ./library/block/auth-magic-link.yaml
+  - $ref: ./library/block/auth-sso.yaml
+  - $ref: ./library/block/auth-two-factor.yaml
+  - $ref: ./library/block/customers-toolbar.yaml
+  - $ref: ./library/block/orders-toolbar.yaml
+  - $ref: ./library/block/refunds-toolbar.yaml

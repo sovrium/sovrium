@@ -1,0 +1,18 @@
+# “Sent” or “Done”: you say so, the day is kept, and the next step is prepared.
+name: message-sent
+label: Sent
+description: Note a message as sent, a call or a thing to do as done.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Sent
+  requiredRole: member
+actions:
+  - name: sent
+    type: record
+    operator: update
+    props:
+      table: messages
+      id: '{{trigger.input.recordId}}'
+      data: { state: Done, done_on: '{{today}}' }

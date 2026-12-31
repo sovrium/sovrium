@@ -1,0 +1,367 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { Data, Effect } from 'effect'
+import {
+  hasCreatePermissionForRoles,
+  hasDeletePermissionForRoles,
+  hasUpdatePermissionForRoles,
+} from '@/domain/models/app/auth/permission-evaluator-service'
+import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { judgeTableReadGrant } from '@/domain/models/app/auth/table-read-grant-service'
+import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
+import { forbiddenWriteFields } from '@/domain/models/app/tables/field-write-permission-service'
+import { relatedValuesRefusedTo } from '@/domain/models/app/tables/lookup-link-service'
+import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
+import { viewGrantAdmits } from '@/domain/models/app/tables/view-read-grant-service'
+import { maskViewDefinition } from '@/domain/models/app/tables/views/view-read-service'
+import { tableEffectiveRoles } from './user-groups'
+import type { GetTableResponse } from '@/domain/models/api/tables/tables'
+import type { App } from '@/domain/models/app'
+import type { PermissionCaller } from '@/domain/models/app/auth/permission-evaluation'
+
+/**
+ * Error when table (or a view of it) is not found
+ */
+export class TableNotFoundError extends Data.TaggedError('TableNotFoundError')<{
+  readonly message: string
+}> {}
+
+/**
+ * The caller the table read programs answer: a role, its group memberships and
+ * — on a table with row-level rules, where the records route resolves them —
+ * the `user_access` roles it holds. `anonymous` marks the visitor with no
+ * session, whom a view grant naming signed-in callers does not admit.
+ */
+export type TableCaller = Readonly<{
+  role: string
+  groups: readonly string[]
+  accessRoles?: readonly string[]
+  anonymous?: boolean
+  /** The table passwords a visitor unlocked on a page (`readPassword`); absent, none. */
+  unlockedReadPasswords?: ReadonlySet<string>
+  /**
+   * The caller is admin-equivalent for the app (the built-in `admin` or the
+   * app's top role), so a view grant's admin override admits her. Set by the
+   * caller that holds the app; absent reads as the built-in `admin` only.
+   */
+  adminEquivalent?: boolean
+}>
+
+/** The caller in the shape the field predicates read. */
+export const asPermissionCaller = (caller: TableCaller): PermissionCaller => ({
+  role: caller.role,
+  groups: caller.groups,
+  ...(caller.adminEquivalent === undefined ? {} : { adminEquivalent: caller.adminEquivalent }),
+})
+
+/** `caller`, marked admin-equivalent when the app's role ladder makes her so. */
+const withAdminEquivalence = (caller: TableCaller, app: App): TableCaller => ({
+  ...caller,
+  adminEquivalent: isAdminEquivalent(caller.role, app),
+})
+
+/**
+ * Whether the records route of `table` admits the caller — the ONE table read
+ * gate the table list, the table definition, the view list and every view
+ * without a grant of its own ask, so none of them can name a table, a field or
+ * a view to a caller its records refuse, nor refuse one they serve.
+ *
+ * It is the records route's own verdict (`judgeTableReadGrant`) over her role,
+ * `group:` memberships and, under row-level rules, the `user_access` roles the
+ * row-level guard adds there. A caller marked `anonymous` (no session) reads a
+ * table whose resolved read is `'all'`, or one whose `readPassword` she has
+ * unlocked: a page render reaches this gate with no auth middleware before it.
+ */
+export function tableReadAdmits(
+  app: App,
+  table: NonNullable<App['tables']>[number],
+  caller: TableCaller
+): boolean {
+  const { unlockedReadPasswords } = caller
+  const effectiveRoles = tableEffectiveRoles(table, caller)
+  const asked = { effectiveRoles, signedOut: caller.anonymous === true, unlockedReadPasswords }
+  return judgeTableReadGrant(table, asked, app)._tag === 'Allowed'
+}
+
+/** {@link viewGrantAdmits} with the table's read asked of the records route's own gate. */
+export function viewReadAdmits(
+  app: App,
+  table: NonNullable<App['tables']>[number],
+  view: { readonly permissions?: unknown },
+  caller: TableCaller
+): boolean {
+  return viewGrantAdmits(
+    view,
+    withAdminEquivalence(caller, app),
+    tableReadAdmits(app, table, caller)
+  )
+}
+
+/**
+ * The fields of `table` a definition names to the caller, as a predicate over
+ * their names: the ones its records answer her. She reads the field, and a
+ * lookup, a rollup or a count, or a formula over one, reads a table and a field
+ * she reads too ({@link relatedValuesRefusedTo}).
+ */
+export const fieldsNamedTo = (
+  app: App,
+  table: NonNullable<App['tables']>[number],
+  caller: TableCaller
+): ((field: string) => boolean) => {
+  const refused = relatedValuesRefusedTo(app, table.name, {
+    role: caller.role,
+    groups: caller.groups,
+    signedOut: caller.anonymous === true,
+  })
+  const reader = asPermissionCaller(caller)
+  return (field) => !refused.has(field) && isFieldReadableByCaller(app, table.name, reader, field)
+}
+
+/**
+ * A table's fields and primary key as one caller may see them: a field kept
+ * from the caller is not named in its own table's definition, as it is not
+ * named in the table's views, and the primary key is named only when the
+ * caller reads it. A field read grant naming one of the caller's groups counts
+ * exactly as one naming their role, as it does on the records themselves.
+ */
+function readableTableShape(
+  table: NonNullable<App['tables']>[number],
+  canRead: (field: string) => boolean
+) {
+  const fields = table.fields
+    .filter((field) => canRead(field.name))
+    .map((field) => ({
+      id: String(field.id),
+      name: field.name,
+      type: field.type,
+      required: field.required,
+      unique: field.unique,
+      description: undefined, // Domain model doesn't have description field
+    }))
+  // Convert primaryKey object to string (field name) for API response
+  const declared = table.primaryKey?.field || undefined
+  const primaryKey = declared !== undefined && canRead(declared) ? declared : undefined
+  return { fields, primaryKey }
+}
+
+export function createGetTableProgram(
+  tableId: string,
+  app: App,
+  caller: TableCaller
+): Effect.Effect<GetTableResponse, TableNotFoundError> {
+  return Effect.gen(function* () {
+    const table = findTableByIdOrName(app.tables, tableId)
+
+    if (!table) {
+      return yield* new TableNotFoundError({ message: 'TABLE_NOT_FOUND' })
+    }
+
+    // The definition admits exactly whom the table's records admit, and
+    // refuses the others exactly as a table that does not exist (S1).
+    if (!tableReadAdmits(app, table, caller)) {
+      return yield* new TableNotFoundError({ message: 'TABLE_NOT_FOUND' })
+    }
+
+    const isNamed = fieldsNamedTo(app, table, caller)
+    const { fields, primaryKey: primaryKeyField } = readableTableShape(table, isNamed)
+
+    // The views as the views list answers them: only those the role may open,
+    // each naming only the fields it may read. A second road to the
+    // same definitions must not hand over what the first one masks.
+    const mappedViews = viewDefinitionsFor(app, table, caller, isNamed)
+
+    // Map permissions to API format
+    const permissions = table.permissions
+      ? {
+          read: table.permissions.read,
+          create: table.permissions.create,
+          update: table.permissions.update,
+          delete: table.permissions.delete,
+        }
+      : undefined
+
+    return {
+      table: {
+        id: String(table.id),
+        name: table.name,
+        description: undefined, // Domain model doesn't have table description
+        fields,
+        primaryKey: primaryKeyField,
+        views: mappedViews,
+        permissions,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    }
+  }).pipe(Effect.withSpan('tables.create-get-table-program'))
+}
+
+/**
+ * The permissions map's `fields`: one entry for EVERY field the caller may
+ * read, and none for a field it may not — whose name the map must not hand
+ * over, as the table definition does not (see {@link readableTableShape}).
+ *
+ * Listing every readable field, rather than only those carrying a field rule,
+ * is what lets a reader of the map treat a MISSING entry as "not readable, so
+ * not writable" instead of guessing.
+ *
+ * `read` is the records read's own predicate, groups included. `write` is the
+ * records write's own predicate — the very `forbiddenWriteFields` every write
+ * door asks — so the map can never report `write: true` for a field a write
+ * would refuse (a kanban board trusts it to offer a drag). That predicate
+ * matches a field's `write` audience against the caller's ROLE, and refuses a
+ * field with no `write` audience that the caller may not read — so a field
+ * missing from the map is not readable, and writable only through an explicit
+ * `write` grant naming the caller's role (a write-only field stays out).
+ */
+function readableFieldPermissions(
+  app: App,
+  table: NonNullable<App['tables']>[number],
+  caller: TableCaller
+): Readonly<Record<string, { readonly read: boolean; readonly write: boolean }>> {
+  const isNamed = fieldsNamedTo(app, table, caller)
+  const isWritable = (name: string) =>
+    forbiddenWriteFields(app, table.name, caller, { [name]: true }).length === 0
+  return Object.fromEntries(
+    table.fields
+      .filter((field) => isNamed(field.name))
+      .map((field) => [field.name, { read: true, write: isWritable(field.name) }])
+  )
+}
+
+/**
+ * Whether the records API's own write gate admits the caller for each
+ * operation: the inheritance- and override-aware `has*PermissionForRoles` the
+ * create, update and delete doors call, over the very effective roles they ask
+ * (`tableEffectiveRoles`: assignment roles included under row-level rules,
+ * which then only ever narrow the rows those grants reach). So the map never
+ * reports an operation the API refuses — an `override.admin.delete` the
+ * table's own `delete` grant would otherwise hide — nor refuses one it admits.
+ */
+function writeGatesAdmit(
+  app: App,
+  table: NonNullable<App['tables']>[number],
+  caller: TableCaller
+): Readonly<{ create: boolean; update: boolean; delete: boolean }> {
+  const roles = tableEffectiveRoles(table, caller)
+  return {
+    create: hasCreatePermissionForRoles(table, roles, app),
+    update: hasUpdatePermissionForRoles(table, roles, app),
+    delete: hasDeletePermissionForRoles(table, roles, app),
+  }
+}
+
+/**
+ * Evaluate table and field permissions for a user
+ */
+export function createGetPermissionsProgram(
+  tableId: string,
+  app: App,
+  caller: TableCaller
+): Effect.Effect<
+  {
+    readonly table: {
+      readonly read: boolean
+      readonly create: boolean
+      readonly update: boolean
+      readonly delete: boolean
+    }
+    readonly fields: Record<string, { readonly read: boolean; readonly write: boolean }>
+  },
+  Error
+> {
+  return Effect.gen(function* () {
+    const table = findTableByIdOrName(app.tables, tableId)
+
+    if (!table) {
+      return yield* new TableNotFoundError({ message: 'TABLE_NOT_FOUND' })
+    }
+
+    // A caller refused the table is answered exactly as for a table that does
+    // not exist — same error, so same status and body (S1 anti-enumeration),
+    // as the table definition and its records already answer. The gate is the
+    // records read's own, so the map exists exactly when the records do.
+    if (!tableReadAdmits(app, table, caller)) {
+      return yield* new TableNotFoundError({ message: 'TABLE_NOT_FOUND' })
+    }
+
+    // Past the gate above, the caller reads the table; each write flag is the
+    // records API's own write gate for that operation.
+    return {
+      table: { read: true, ...writeGatesAdmit(app, table, caller) },
+      fields: readableFieldPermissions(app, table, caller),
+    }
+  }).pipe(Effect.withSpan('tables.create-get-permissions-program'))
+}
+
+/**
+ * Map a view to response format; `section` is the heading the Views switcher
+ * lists it under. Shared with the one-view definition (`view-definition-program.ts`).
+ */
+export function mapViewToResponse(view: {
+  readonly id: string | number
+  readonly name: string
+  readonly filters?: unknown
+  readonly sorts?: unknown
+  readonly fields?: unknown
+  readonly groupBy?: unknown
+  readonly isDefault?: boolean
+  readonly section?: string
+}): unknown {
+  return {
+    id: view.id,
+    name: view.name,
+    ...(view.filters !== undefined ? { filters: view.filters } : {}),
+    ...(view.sorts !== undefined ? { sorts: view.sorts } : {}),
+    ...(view.fields !== undefined ? { fields: view.fields } : {}),
+    ...(view.groupBy !== undefined ? { groupBy: view.groupBy } : {}),
+    ...(view.isDefault !== undefined ? { isDefault: view.isDefault } : {}),
+    ...(view.section !== undefined ? { section: view.section } : {}),
+  }
+}
+
+/**
+ * The views of `table` a caller may open, each definition naming only the
+ * fields that caller may read; a view resting on hidden fields is still listed,
+ * without them. Shared by the views list and the table read, which both hand
+ * views out — each only to a caller its own gate has already admitted to the
+ * table, so a view without a grant of its own is one that caller may open.
+ */
+function viewDefinitionsFor(
+  app: App,
+  table: NonNullable<App['tables']>[number],
+  caller: TableCaller,
+  canRead: (field: string) => boolean = fieldsNamedTo(app, table, caller)
+): readonly unknown[] {
+  return (table.views ?? [])
+    .filter((view) => viewGrantAdmits(view, withAdminEquivalence(caller, app), true))
+    .map((view) => mapViewToResponse(maskViewDefinition(view, canRead)))
+}
+
+export function listViewsProgram(
+  tableId: string,
+  app: App,
+  caller: TableCaller
+): Effect.Effect<readonly unknown[], TableNotFoundError> {
+  return Effect.gen(function* () {
+    const table = findTableByIdOrName(app.tables, tableId)
+
+    if (!table) {
+      return yield* new TableNotFoundError({ message: 'Table not found' })
+    }
+
+    // The view list admits exactly whom the table's records admit, and refuses
+    // the others exactly as a table that does not exist (S1). It then names
+    // only the views the caller may open.
+    if (!tableReadAdmits(app, table, caller)) {
+      return yield* new TableNotFoundError({ message: 'TABLE_NOT_FOUND' })
+    }
+
+    return viewDefinitionsFor(app, table, caller)
+  }).pipe(Effect.withSpan('tables.list-views-program'))
+}

@@ -1,0 +1,3 @@
+# The papers the app emails: the invoice as a PDF, and the message around it.
+- path: templates/invoice.html
+- path: templates/invoice-email.html

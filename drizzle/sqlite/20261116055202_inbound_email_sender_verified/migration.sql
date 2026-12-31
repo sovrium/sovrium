@@ -1,0 +1,1 @@
+ALTER TABLE `system_inbound_emails` ADD `sender_verified` integer DEFAULT false NOT NULL;

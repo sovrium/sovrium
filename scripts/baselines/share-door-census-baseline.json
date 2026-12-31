@@ -1,0 +1,4 @@
+{
+  "$comment": "Share Door Census (scripts/drift/check-share-door-census.ts): the routes under /api/tables/:tableId, or holding :recordId, that may have no row in specs/tables/permissions/share-doors.ts. DRAIN-ONLY: an entry whose route gains a row or stops being declared fails until it is removed, and a new route is never added here. The rows are product-specs-architect's to decide. Empty: every such route has its row; the file stays because the gate reads it.",
+  "routes": []
+}

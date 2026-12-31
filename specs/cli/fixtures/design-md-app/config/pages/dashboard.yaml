@@ -1,0 +1,6 @@
+name: dashboard
+path: /app/dashboard
+components:
+  - type: text
+    element: h1
+    content: Your projects

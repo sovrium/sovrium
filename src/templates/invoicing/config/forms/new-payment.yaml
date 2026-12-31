@@ -1,0 +1,30 @@
+# Money received for one invoice. The page passes the invoice and what is left
+# to pay; a smaller amount is a payment in part.
+id: 3
+name: new-payment
+title: '$t:action.record-payment'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: payments
+prefill:
+  paid_on: $now
+display:
+  submitLabel: '$t:action.save-payment'
+fields:
+  - { kind: table-field, column: invoice, hidden: true }
+  - {
+      kind: table-field,
+      column: amount,
+      label: '$t:field.amount-received',
+      required: true,
+      width: half,
+      helpText: '$t:form.amount-help',
+    }
+  - { kind: table-field, column: paid_on, label: '$t:field.received-on', width: half }
+  - { kind: table-field, column: method, label: '$t:field.method', width: half }
+  - { kind: table-field, column: reference, label: '$t:field.payment-reference', width: half }
+onSuccess:
+  type: toast
+  message: '$t:toast.payment-saved'

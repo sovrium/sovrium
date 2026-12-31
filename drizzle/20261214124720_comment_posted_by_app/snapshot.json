@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "456566b8-24fe-4f7b-8eec-048acb5c4656",
+  "prevIds": [
+    "37531d06-824e-4a58-a42f-4b8c3d124516"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "record_comments",
+        "posted_by_app"
+      ],
+      "writes": [
+        "s|col|system.record_comments.posted_by_app",
+        "n|col|system.record_comments.posted_by_app",
+        "e|col|system.record_comments.posted_by_app"
+      ],
+      "reads": [
+        "n|tbl|system.record_comments",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "record_comments",
+        "name": "posted_by_app",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

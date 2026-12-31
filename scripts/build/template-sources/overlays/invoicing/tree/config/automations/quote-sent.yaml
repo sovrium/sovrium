@@ -1,0 +1,17 @@
+# “I have sent it” on a quote: the day is noted, and the quote waits for an answer.
+name: quote-sent
+label: Note that a quote was sent
+description: Mark a quote as sent today.
+enabled: true
+trigger:
+  type: manual
+  label: Note that a quote was sent
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: quotes
+      id: '{{trigger.input.recordId}}'
+      data: { status: sent, sent_on: '{{today}}' }

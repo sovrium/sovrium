@@ -1,0 +1,6 @@
+# A day nobody works: no message is due on it.
+records:
+  - key: workshop
+    fields:
+      day: '{{today+40d}}'
+      name: 'The workshop is closed'

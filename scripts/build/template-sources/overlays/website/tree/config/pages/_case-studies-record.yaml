@@ -1,0 +1,8 @@
+# One case study opened in place. `?record=new` (or the toolbar's New case
+# study button) opens it empty.
+type: sheet
+id: case-studies-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: case_studies

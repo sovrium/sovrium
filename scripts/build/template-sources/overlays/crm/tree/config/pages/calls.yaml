@@ -1,0 +1,33 @@
+# Every call, meeting, email and visit, the latest first: what the whole team
+# said, to whom, and what came of it.
+name: calls
+path: /calls
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+meta:
+  title: '$t:activities.tab'
+  description: '$t:activities.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:activities.many' }
+    children:
+      - component: activities-toolbar
+      - type: table
+        dataSource:
+          { table: activities, view: all_activities, bindTo: activities-filter, sharedFilter: {} }
+        viewSwitcher: false
+        phoneLayout: rows
+        columns:
+          - { field: notes, minWidth: 320 }
+          - { field: date, format: relative-date }
+          - { field: kind }
+          - { field: contact }
+          - { field: company }
+          - { field: deal }
+          - { field: outcome }
+          - { field: owner }
+        pagination: { pageSize: 50 }
+        onRowClick: { action: openSheet, component: activities-record }
+        emptyMessage: '$t:activities.empty'
+        noMatchMessage: '$t:activities.none'
+      - $ref: ./_activities-record.yaml

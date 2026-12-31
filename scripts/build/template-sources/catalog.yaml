@@ -1,0 +1,55 @@
+# The template catalogue, as the generator reads it (see README.md beside this file).
+#
+# order: every slug of src/templates/catalog.json, in the order it is written.
+#   It must equal the overlays (overlays/<slug>/) plus the handWritten entries.
+# handWritten: entries copied into catalog.json verbatim, for the templates that
+#   are still hand-written trees under src/templates/<slug>/ rather than overlays.
+# requireFetchOwners: when true, every fetch scheme sovrium import reads must be
+#   owned by exactly one overlay's importFrom.
+# ready: the templates that passed the ready-to-use bar, one slug per line. The
+#   desktop app calls its apps ready-made once four are listed; none is today.
+# bringIn: the page of a template where a person brings their own data in.
+
+order:
+  - hello-world
+  - crm
+  - prospecting
+  - invoicing
+  - social-media
+  - inventory
+  - expenses
+  - equipment-loans
+  - survey
+  - registrations
+  - client-intake
+  - hiring
+  - staff-requests
+  - automations
+  - projects
+  - website
+  - backend
+  - order-management
+
+handWritten:
+  hello-world:
+    name: 'Hello World'
+    description: 'The one-page starter: the first page after sovrium init.'
+    category: 'starter'
+    topics: ['sovrium', 'template', 'self-hosted', 'starter']
+    jobs:
+      en:
+        name: 'Blank page'
+        does: 'Start from one page, with nothing else yet.'
+      fr:
+        name: 'Page vierge'
+        does: 'Pars d’une seule page, sans rien d’autre pour l’instant.'
+
+requireFetchOwners: true
+
+ready: []
+
+bringIn:
+  crm: /bring-in
+  prospecting: /people
+  invoicing: /clients
+  social-media: /posts

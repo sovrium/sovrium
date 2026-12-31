@@ -1,0 +1,209 @@
+{
+  "rows": [
+    {
+      "class": "business",
+      "key": "Agent.maxTokens",
+      "reason": "an agent’s sampling temperature and answer budget shape what the assistant says, a product choice of its author"
+    },
+    {
+      "class": "business",
+      "key": "Agent.temperature",
+      "reason": "an agent’s sampling temperature and answer budget shape what the assistant says, a product choice of its author"
+    },
+    {
+      "class": "business",
+      "key": "AiGenerateAction.props.maxTokens",
+      "reason": "how long the generated text is, the author’s length intent for the step"
+    },
+    {
+      "class": "business",
+      "key": "AiGenerateAction.props.temperature",
+      "reason": "how inventive the generated text is, the author’s intent for the step"
+    },
+    {
+      "class": "business",
+      "key": "AiGenerateField.maxTokens",
+      "reason": "the length the author intends for the generated value"
+    },
+    {
+      "class": "business",
+      "key": "AiGenerateField.temperature",
+      "reason": "a deterministic label or creative copy, chosen per field by its author"
+    },
+    {
+      "class": "business",
+      "key": "AiSummaryField.maxTokens",
+      "reason": "the length intent of the summary; `maxTokens` caps generation, `maxLength` truncates afterwards"
+    },
+    {
+      "class": "business",
+      "key": "AiSummaryField.temperature",
+      "reason": "the creative intent of the summary, chosen per field by its author"
+    },
+    {
+      "class": "business",
+      "key": "ApiKeyConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "AutomationFloodProtection.withinSeconds",
+      "reason": "the owner’s rule to hold for a human past N runs per period"
+    },
+    {
+      "class": "business",
+      "key": "BasicConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "BearerConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "BrowserRunAction.props.steps[].timeoutMs",
+      "reason": "how slow one step of a third-party site is, a fact about the integration"
+    },
+    {
+      "class": "business",
+      "key": "BrowserRunAction.props.timeouts.runMs",
+      "reason": "how slow a third-party site is, a fact about the integration rather than an engine knob"
+    },
+    {
+      "class": "business",
+      "key": "BrowserRunAction.props.timeouts.stepMs",
+      "reason": "how slow a third-party site is, a fact about the integration rather than an engine knob"
+    },
+    {
+      "class": "business",
+      "key": "CommentTrigger.respectReadPermissions",
+      "reason": "whether an automation sees only comments its readers may read is an access rule of the app"
+    },
+    {
+      "class": "business",
+      "key": "DataBoundComponentDataSource.system.pollIntervalMs",
+      "reason": "a system source has no change feed, so how stale its reader may be is the author’s call"
+    },
+    {
+      "class": "business",
+      "key": "DateAddAction.props.minutes",
+      "reason": "the amount a date-arithmetic step adds or subtracts, a value of the business rule and not a timer"
+    },
+    {
+      "class": "business",
+      "key": "DateAddAction.props.seconds",
+      "reason": "the amount a date-arithmetic step adds or subtracts, a value of the business rule and not a timer"
+    },
+    {
+      "class": "business",
+      "key": "DateSubtractAction.props.minutes",
+      "reason": "the amount a date-arithmetic step adds or subtracts, a value of the business rule and not a timer"
+    },
+    {
+      "class": "business",
+      "key": "DateSubtractAction.props.seconds",
+      "reason": "the amount a date-arithmetic step adds or subtracts, a value of the business rule and not a timer"
+    },
+    {
+      "class": "business",
+      "key": "Form.prefetch",
+      "reason": "prefills the form from the reader’s own record, form behaviour and not a network prefetch"
+    },
+    {
+      "class": "business",
+      "key": "FormTracker.provider",
+      "reason": "which marketing vendor the owner uses, a business choice"
+    },
+    {
+      "class": "business",
+      "key": "FtpConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "KpiDataSource.system.pollIntervalMs",
+      "reason": "a system source has no change feed, so how stale its reader may be is the author’s call"
+    },
+    {
+      "class": "business",
+      "key": "MysqlConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "OAuth2Connection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "OAuth2Props.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "PostgresConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "SftpConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "SshConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "StateSetAction.props.ttl",
+      "reason": "how long a stored value lives, part of the workflow’s semantics"
+    },
+    {
+      "class": "business",
+      "key": "Table.views[].refresh",
+      "reason": "a stored view’s refresh schedule and row key: the staleness its readers accept and its row identity are business choices"
+    },
+    {
+      "class": "business",
+      "key": "TableBoundField.recordAudio.maxDurationSeconds",
+      "reason": "the longest answer a form accepts, a content policy of the form"
+    },
+    {
+      "class": "business",
+      "key": "TokenExchangeConnection.provider",
+      "reason": "which external service a connection talks to is what the connection is"
+    },
+    {
+      "class": "business",
+      "key": "WebhookRateLimit.windowSeconds",
+      "reason": "the legitimate volume a partner sends, a fact of the agreement with that partner"
+    },
+    {
+      "class": "business",
+      "key": "auth.provider",
+      "reason": "which identity provider the page offers its readers"
+    },
+    {
+      "class": "business",
+      "key": "auth.strategy",
+      "reason": "which way in the form offers its readers"
+    },
+    {
+      "class": "business",
+      "key": "automation.onSuccess.reload",
+      "reason": "an in-place refresh of the surface after the action: an outcome the author declares for the action"
+    },
+    {
+      "class": "business",
+      "key": "collapsible.hydrate",
+      "reason": "whether a collapsible section works without JavaScript is a content decision of the page author"
+    },
+    {
+      "class": "business",
+      "key": "toast.reload",
+      "reason": "an in-place refresh of the surface after the action: an outcome the author declares for the action"
+    }
+  ]
+}

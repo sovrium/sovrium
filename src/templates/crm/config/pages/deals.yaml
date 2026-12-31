@@ -1,0 +1,71 @@
+# The deals in play, one column per stage: drag a card to move the deal, or
+# open it and pick the stage there, which is easier on a phone. A card dropped
+# on Lost asks why, at once.
+name: deals
+path: /deals
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+meta:
+  title: '$t:deals.tab'
+  description: '$t:deals.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:deals.many' }
+    slots:
+      actions:
+        - type: link
+          content: '$t:deals.as-list'
+          props:
+            {
+              href: /deals/list,
+              className: text-sm text-muted-foreground underline-offset-4 hover:underline,
+            }
+    children:
+      - component: deals-toolbar
+      # Until the first deal is there, the empty columns do not say how to start.
+      - type: text
+        element: p
+        props: { className: text-sm text-muted-foreground }
+        visibility:
+          roles: [admin, member, assistant]
+          data: { table: deals, exists: false }
+        content: '$t:deals.empty'
+      - type: kanban
+        dataSource:
+          table: deals
+          bindTo: deals-filter
+          sharedFilter: {}
+          sort: [{ field: close_date, direction: asc }]
+        kanbanGroupBy:
+          field: stage
+          collapsed: [Won, Lost]
+          columnSizing: fill
+          columnWidths: { Won: 6rem, Lost: 6rem }
+        drag:
+          enabled: true
+          onDrop:
+            - when: { value: Lost }
+              action: { action: openSheet, component: deal-lost }
+        emptyColumnMessage: '$t:deals.column-empty'
+        card:
+          children:
+            - type: text
+              element: h2
+              props: { className: text-sm font-medium text-foreground }
+              content: $record.name
+            - type: text
+              element: p
+              props: { className: text-xs text-muted-foreground }
+              content: $record.company
+              visibility: { record: { field: company, isNotEmpty: true } }
+            - type: badge
+              badgeVariant: warning
+              content: '$t:deal.unplanned'
+              visibility: { record: { field: next_step_on, isEmpty: true } }
+          footer:
+            - { field: amount_shown }
+            - { field: close_date, format: short-date }
+            - { field: owner, format: avatar }
+          onClick: { type: navigate, path: /deals/$record.id }
+      - $ref: ./_deals-record.yaml
+      - $ref: ./_deal-lost.yaml

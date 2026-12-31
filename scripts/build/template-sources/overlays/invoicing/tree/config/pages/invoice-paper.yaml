@@ -1,0 +1,200 @@
+# The paper of an invoice, as the client reads it. “Download PDF” opens the print window of
+# the browser, where you save it; the bar at the top is not printed.
+name: invoice-paper
+path: /invoices/:id/paper
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+dataSource: { table: invoices, mode: single, param: id }
+meta:
+  title: '$t:invoice.tab'
+  description: '$t:invoices.desc'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props: { className: 'min-h-screen bg-muted text-foreground print:bg-background' }
+    children:
+      - type: container
+        element: nav
+        props:
+          aria-label: '$t:paper.bar'
+          className: mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2 px-4 py-3 print:hidden
+        children:
+          - type: link
+            content: '$t:paper.back-invoice'
+            props:
+              href: /invoices/$record.id
+              className: text-sm text-muted-foreground underline-offset-4 hover:underline
+          - type: button
+            content: '$t:action.download-pdf'
+            size: sm
+            action: { type: print, paper: a4 }
+      - type: container
+        element: main
+        props:
+          className: 'mx-auto flex max-w-[210mm] flex-col gap-8 bg-card px-5 py-8 text-sm shadow-sm sm:px-12 sm:py-12 print:max-w-none print:p-0 print:shadow-none'
+        children:
+          - type: container
+            props: { className: flex flex-wrap items-start justify-between gap-6 }
+            children:
+              - type: container
+                props: { className: flex flex-col gap-1 }
+                children:
+                  - type: text
+                    element: h1
+                    visibility: { record: { field: kind, eq: invoice } }
+                    props: { className: 'text-xl font-semibold' }
+                    content: '$t:paper.invoice'
+                  - type: text
+                    element: h1
+                    visibility: { record: { field: kind, eq: deposit } }
+                    props: { className: 'text-xl font-semibold' }
+                    content: '$t:paper.deposit'
+                  - type: text
+                    element: h1
+                    visibility: { record: { field: kind, eq: balance } }
+                    props: { className: 'text-xl font-semibold' }
+                    content: '$t:paper.balance'
+                  - type: text
+                    element: h1
+                    visibility: { record: { field: kind, eq: credit-note } }
+                    props: { className: 'text-xl font-semibold' }
+                    content: '$t:paper.credit-note'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: status, notIn: [final] } }
+                    props: { className: 'font-medium text-destructive' }
+                    content: '$t:paper.draft'
+                  - type: container
+                    visibility: { record: { field: issued_on, isNotEmpty: true } }
+                    props: { className: flex flex-wrap gap-x-1 text-muted-foreground }
+                    children:
+                      - { type: text, element: span, content: '$t:paper.issued' }
+                      - {
+                          type: record-field,
+                          props: { field: issued_on, className: text-sm },
+                          format: long-date,
+                        }
+                  - type: container
+                    visibility: { record: { field: worked_on, isNotEmpty: true } }
+                    props: { className: flex flex-wrap gap-x-1 text-muted-foreground }
+                    children:
+                      - { type: text, element: span, content: '$t:paper.worked' }
+                      - {
+                          type: record-field,
+                          props: { field: worked_on, className: text-sm },
+                          format: long-date,
+                        }
+                  - type: container
+                    visibility: { record: { field: due_on, isNotEmpty: true } }
+                    props: { className: flex flex-wrap gap-x-1 text-muted-foreground }
+                    children:
+                      - { type: text, element: span, content: '$t:paper.due' }
+                      - {
+                          type: record-field,
+                          props: { field: due_on, className: text-sm },
+                          format: long-date,
+                        }
+                  - type: text
+                    element: p
+                    visibility: { record: { field: corrects_number, isNotEmpty: true } }
+                    props: { className: 'text-muted-foreground' }
+                    content: '$t:paper.corrects'
+              - type: text
+                element: p
+                visibility: { record: { field: seller, isNotEmpty: true } }
+                props: { className: 'whitespace-pre-line sm:text-right' }
+                content: $record.seller
+              # A draft has no seller yet: it takes who you are today.
+              - type: container
+                visibility: { record: { field: seller, isEmpty: true } }
+                props: { className: contents }
+                children:
+                  - component: seller-today
+          - type: container
+            props: { className: flex flex-col gap-0.5 }
+            children:
+              - type: text
+                element: p
+                props: { className: 'text-xs text-muted-foreground' }
+                content: '$t:paper.to'
+              - type: text
+                element: p
+                visibility: { record: { field: status, eq: final } }
+                props: { className: 'font-medium' }
+                content: $record.client_name
+              - type: text
+                element: p
+                visibility: { record: { field: status, eq: final } }
+                props: { className: 'whitespace-pre-line' }
+                content: $record.client_address
+              - type: text
+                element: p
+                visibility: { record: { field: status, notIn: [final] } }
+                props: { className: 'font-medium' }
+                content: $record.name_now
+              - type: text
+                element: p
+                visibility: { record: { field: status, notIn: [final] } }
+                props: { className: '' }
+                content: $record.address_now
+              - type: text
+                element: p
+                visibility: { record: { field: status, notIn: [final] } }
+                props: { className: '' }
+                content: $record.postal_code_now $record.city_now
+              - type: text
+                element: p
+                visibility: { record: { field: client_numbers, isNotEmpty: true } }
+                props: { className: 'text-muted-foreground' }
+                content: $record.client_numbers
+          - type: text
+            element: p
+            visibility: { record: { field: subject, isNotEmpty: true } }
+            props: { className: 'font-medium' }
+            content: $record.subject
+          - component: lines-to-read
+            vars:
+              rows:
+                table: invoice_lines
+                filter: [{ field: invoice, operator: eq, value: $record.id }]
+                sort: [{ field: id, direction: asc }]
+                limit: 100
+          - type: container
+            props:
+              { className: 'ml-auto flex flex-col items-end gap-1 text-right break-inside-avoid' }
+            children:
+              - type: text
+                element: p
+                props: { className: 'tabular-nums' }
+                content: '$t:sum.before-tax'
+              - type: text
+                element: p
+                visibility: { record: { field: tax_20, neq: 0 } }
+                props: { className: 'tabular-nums text-muted-foreground' }
+                content: '$t:paper.tax-20'
+              - type: text
+                element: p
+                visibility: { record: { field: tax_10, neq: 0 } }
+                props: { className: 'tabular-nums text-muted-foreground' }
+                content: '$t:paper.tax-10'
+              - type: text
+                element: p
+                visibility: { record: { field: tax_5_5, neq: 0 } }
+                props: { className: 'tabular-nums text-muted-foreground' }
+                content: '$t:paper.tax-5-5'
+              - type: text
+                element: p
+                props: { className: 'text-lg font-semibold tabular-nums' }
+                content: '$t:sum.total'
+          - type: text
+            element: p
+            visibility: { record: { field: note, isNotEmpty: true } }
+            props: { className: 'whitespace-pre-line' }
+            content: $record.note
+          - type: text
+            element: p
+            visibility: { record: { field: footer, isNotEmpty: true } }
+            props:
+              {
+                className: 'whitespace-pre-line border-t border-border pt-4 text-xs text-muted-foreground',
+              }
+            content: $record.footer

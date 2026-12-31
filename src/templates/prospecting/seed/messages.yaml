@@ -1,0 +1,180 @@
+# What was sent, and what waits. Three are due the day you load this, one of them late.
+records:
+  - key: marenholt-1
+    fields:
+      contact: '@contacts.marenholt'
+      follow_up: '@follow_ups.marenholt'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today}}'
+      state: 'To do'
+      subject: 'Bicycles at Halden Print'
+      words: |-
+        Hello Maren,
+
+        We spend a day at a company, and by the evening every bicycle in the shed has working brakes and lights.
+
+        How many of you ride to Halden Print?
+      foot: |-
+        Nell Ashdown, Brindlecote Cycle Care
+        I found your address on your company's website.
+        If you would rather not hear from me again, just tell me and I will not write to you any more.
+  - key: jossvane-1
+    fields:
+      contact: '@contacts.jossvane'
+      follow_up: '@follow_ups.jossvane'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-4d}}'
+      state: 'Done'
+      subject: 'Bicycles at Orrin Foods'
+      words: |-
+        Hello Joss,
+
+        We spend a day at a company, and by the evening every bicycle in the shed has working brakes and lights.
+
+        How many of you ride to Orrin Foods?
+      foot: |-
+        Nell Ashdown, Brindlecote Cycle Care
+        Someone we both know gave me your address.
+        If you would rather not hear from me again, just tell me and I will not write to you any more.
+      done_on: '{{today-4d}}'
+      answer_checked: true
+  - key: jossvane-2
+    fields:
+      contact: '@contacts.jossvane'
+      follow_up: '@follow_ups.jossvane'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-2'
+      position: 2
+      kind: 'Email'
+      due_on: '{{today}}'
+      state: 'To do'
+      subject: 'One day, about twenty bicycles'
+      words: |-
+        Hello Joss,
+
+        A day covers about twenty bicycles. We bring the stand, the tools and the parts.
+
+        Would a day this month suit you?
+      foot: |-
+        Nell Ashdown, Brindlecote Cycle Care
+        If you would rather not hear from me again, just tell me and I will not write to you any more.
+  - key: owenfairley-1
+    fields:
+      contact: '@contacts.owenfairley'
+      follow_up: '@follow_ups.owenfairley'
+      sequence: '@sequences.fair'
+      step: '@steps.fair-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-1d}}'
+      state: 'To do'
+      subject: 'The bicycles we talked about'
+      words: |-
+        Hello {first name},
+
+        Thank you for stopping at our stand. You told me about the bicycles at Fenwright Labs.
+
+        Shall I come and look at them?
+      foot: |-
+        Nell Ashdown, Brindlecote Cycle Care
+        I found your address on your company's website.
+        If you would rather not hear from me again, just tell me and I will not write to you any more.
+      missing: 'first name'
+  - key: milosorrel-1
+    fields:
+      contact: '@contacts.milosorrel'
+      follow_up: '@follow_ups.milosorrel'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-12d}}'
+      state: 'Done'
+      subject: 'Bicycles at Dunmere Textiles'
+      words: |-
+        Hello Milo,
+
+        We spend a day at a company, and by the evening every bicycle in the shed has working brakes and lights.
+
+        How many of you ride to Dunmere Textiles?
+      foot: |-
+        Nell Ashdown, Brindlecote Cycle Care
+        I found your address in a trade directory.
+        If you would rather not hear from me again, just tell me and I will not write to you any more.
+      done_on: '{{today-12d}}'
+      answer_checked: true
+  - key: quinnastley-1
+    fields:
+      contact: '@contacts.quinnastley'
+      follow_up: '@follow_ups.quinnastley'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-12d}}'
+      state: 'Done'
+      subject: 'Bicycles at Stonebeck Brewery'
+      words: |-
+        Hello Quinn,
+
+        We spend a day at a company, and by the evening every bicycle in the shed has working brakes and lights.
+
+        How many of you ride to Stonebeck Brewery?
+      foot: |-
+        Nell Ashdown, Brindlecote Cycle Care
+        Someone we both know gave me your address.
+        If you would rather not hear from me again, just tell me and I will not write to you any more.
+      done_on: '{{today-12d}}'
+      answer_checked: true
+  - key: thealang-1
+    fields:
+      contact: '@contacts.thealang'
+      follow_up: '@follow_ups.thealang'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-12d}}'
+      state: 'Done'
+      subject: 'Bicycles at Hollin Bridge School'
+      words: |-
+        Hello Thea,
+
+        We spend a day at a company, and by the evening every bicycle in the shed has working brakes and lights.
+
+        How many of you ride to Hollin Bridge School?
+      foot: |-
+        Nell Ashdown, Brindlecote Cycle Care
+        We met in person, and you gave me your address.
+        If you would rather not hear from me again, just tell me and I will not write to you any more.
+      done_on: '{{today-12d}}'
+      answer_checked: true
+  - key: willacroft-1
+    fields:
+      contact: '@contacts.willacroft'
+      follow_up: '@follow_ups.willacroft'
+      sequence: '@sequences.bike-day'
+      step: '@steps.bike-day-1'
+      position: 1
+      kind: 'Email'
+      due_on: '{{today-12d}}'
+      state: 'Done'
+      subject: 'Bicycles at Stonebeck Brewery'
+      words: |-
+        Hello Willa,
+
+        We spend a day at a company, and by the evening every bicycle in the shed has working brakes and lights.
+
+        How many of you ride to Stonebeck Brewery?
+      foot: |-
+        Nell Ashdown, Brindlecote Cycle Care
+        Someone we both know gave me your address.
+        If you would rather not hear from me again, just tell me and I will not write to you any more.
+      done_on: '{{today-12d}}'
+      answer_checked: true

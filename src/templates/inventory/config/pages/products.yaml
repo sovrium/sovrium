@@ -1,0 +1,75 @@
+# Every product as a grid: SKU and name pinned on the left, the stock on hand
+# worked out from the movements, totals under the columns. The Views switcher
+# narrows it to what needs reordering or groups it by category; the board and
+# the gallery are two more pages over the same table.
+#
+# The grid is live: a change a colleague saves shows here without a reload,
+# and the page names who else has it open. The reorder level is edited in
+# place: double-click it, type the new level and press Enter. A click on any
+# other cell opens the product in the sheet.
+name: products
+path: /products
+presence: true
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Products · Copperleaf Tea Co.
+  description: Every product, its stock on hand and when to reorder it.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Products
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: products-toolbar
+              - type: table
+                showRowNumbers: true
+                rowHeight: short
+                dataSource:
+                  table: products
+                  bindTo: products-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: sku, label: SKU, frozen: true }
+                  - { field: name, label: Name, frozen: true }
+                  - { field: category, label: Category }
+                  - { field: on_hand, label: On hand, align: right }
+                  - { field: reorder_level, label: Reorder level, align: right, editable: true }
+                  - { field: stock_state, label: Stock state }
+                  - { field: unit_price, label: Unit price }
+                  - { field: stock_value, label: Stock value, format: currency, align: right }
+                  - { field: supplier, label: Supplier }
+                  - { field: updated_at, label: Last modified, visible: hidden }
+                summary:
+                  - { field: sku, function: count, label: Products }
+                  - { field: on_hand, function: sum, label: Units }
+                  - { field: stock_value, function: sum, label: Value }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: products-record
+                emptyMessage: No products yet.
+                emptyDescription: Add the first product with New product, or bring your existing tables over with sovrium import.
+                noMatchMessage: No products match these filters.
+              - $ref: ./_products-record.yaml

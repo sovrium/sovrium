@@ -1,0 +1,386 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bd162640-c0c4-4001-8252-c1dbc790ee66",
+  "prevIds": [
+    "595a366a-e77e-4680-bb30-fb8f4ebaa55b"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "auth",
+        "device_code"
+      ],
+      "writes": [
+        "s|tbl|auth.device_code",
+        "n|tbl|auth.device_code",
+        "e|tbl|auth.device_code",
+        "n|rel|auth.device_code",
+        "n|type|auth.device_code",
+        "n|rel|auth.device_code_pkey"
+      ],
+      "reads": [
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "device_code",
+        "deviceCode_deviceCode_uidx"
+      ],
+      "writes": [
+        "s|idx|auth.deviceCode_deviceCode_uidx",
+        "n|idx|auth.deviceCode_deviceCode_uidx",
+        "e|idx|auth.deviceCode_deviceCode_uidx",
+        "n|rel|auth.deviceCode_deviceCode_uidx"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth",
+        "n|col|auth.device_code.device_code"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "device_code",
+        "deviceCode_userCode_uidx"
+      ],
+      "writes": [
+        "s|idx|auth.deviceCode_userCode_uidx",
+        "n|idx|auth.deviceCode_userCode_uidx",
+        "e|idx|auth.deviceCode_userCode_uidx",
+        "n|rel|auth.deviceCode_userCode_uidx"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth",
+        "n|col|auth.device_code.user_code"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "device_code",
+        "deviceCode_userId_idx"
+      ],
+      "writes": [
+        "s|idx|auth.deviceCode_userId_idx",
+        "n|idx|auth.deviceCode_userId_idx",
+        "e|idx|auth.deviceCode_userId_idx",
+        "n|rel|auth.deviceCode_userId_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth",
+        "n|col|auth.device_code.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "auth",
+        "device_code"
+      ],
+      "writes": [
+        "s|fk|auth.device_code.device_code_user_id_user_id_fkey",
+        "n|fk|auth.device_code.device_code_user_id_user_id_fkey",
+        "e|fk|auth.device_code.device_code_user_id_user_id_fkey",
+        "n|con|auth.device_code.device_code_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|auth.device_code.user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "name": "device_code",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "device_code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "user_code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "last_polled_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "polling_interval",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "client_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "scope",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "deviceCode_deviceCode_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "device_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "deviceCode_userCode_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "deviceCode_userId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "device_code_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "device_code_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

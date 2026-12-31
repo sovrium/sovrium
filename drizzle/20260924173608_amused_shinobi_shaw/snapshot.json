@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d9b940de-c8a1-42c1-95e7-8f1076ec0119",
+  "prevIds": [
+    "55bc4f49-76c7-4a43-99d1-f2b875ea1b47"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_run_steps",
+        "logs"
+      ],
+      "writes": [
+        "s|col|system.automation_run_steps.logs",
+        "n|col|system.automation_run_steps.logs",
+        "e|col|system.automation_run_steps.logs"
+      ],
+      "reads": [
+        "n|tbl|system.automation_run_steps",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_steps",
+        "name": "logs",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+# Every time-off request as a grid, the way a responses workbook lays it out:
+# who asked and when first, then a column per question, then the decision.
+# The views split it by decision and group it by team; a row opens the whole
+# request in its drawer. Ticked rows can be deleted at once, after a
+# confirmation naming how many. The page header holds two actions: Print the
+# responses (every request in a print document, one per page, that the
+# browser prints or saves as a PDF) and Summarise the requests (the desk's
+# AI assistant writes a summary of the rows you may read, then answers a
+# question about them; shown only once an AI provider is set).
+#
+# The page sits at /<table>, the path `sovrium import --pages` gives a
+# table's page, so the responses of a form brought in later get a page of the
+# same shape at their own /<form>_responses. Only a manager opens it: a member
+# follows their own requests under My requests.
+name: time-off-responses
+path: /time_off_responses
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Time off · Meridian Desk
+  description: Every time-off request, a column per question, with its decision.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Time off
+              - type: container
+                props:
+                  role: group
+                  aria-label: Time-off actions
+                  className: ml-auto flex items-center gap-2
+                children:
+                  - type: button
+                    variant: outline
+                    props:
+                      className: h-8
+                    content: Print the responses
+                    action:
+                      action: openPrint
+                      table: time_off_responses
+                      layout: records
+                      onePerPage: true
+                      title: Time-off requests
+                  - type: button
+                    variant: outline
+                    props:
+                      className: h-8
+                    content: Summarise the requests
+                    action:
+                      action: openAiSummary
+                      table: time_off_responses
+                      view: time_off_all_requests
+                      agent: desk-insights
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: time-off-responses-toolbar
+              - type: table
+                showRowNumbers: true
+                selection:
+                  mode: multiple
+                dataSource:
+                  table: time_off_responses
+                  bindTo: time-off-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: requester, label: Requested by, frozen: true }
+                  - { field: submitted, label: Submitted }
+                  - { field: team, label: Team }
+                  - { field: leave_type, label: Type }
+                  - { field: start_date, label: From }
+                  - { field: end_date, label: To }
+                  - { field: days, label: Days }
+                  - { field: cover, label: Covered by }
+                  - { field: note, label: Note, width: 240 }
+                  - { field: status, label: Decision }
+                  - { field: decided_on, label: Decided on }
+                summary:
+                  - { field: requester, function: count, label: Requests }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: time_off_responses-record
+                emptyMessage: No time-off requests yet.
+                emptyDescription: Share the form at /forms/time-off, or bring your old responses across with sovrium import; every request lands here.
+                noMatchMessage: No requests match these filters.
+              - $ref: ./_time_off_responses-record.yaml

@@ -1,0 +1,14 @@
+# The survey sites of past seasons live in another team's PostgreSQL
+# database. The table config/tables/archive_sites.yaml reads them there, in
+# place, through this connection: nothing is copied. Unset, the connection
+# stays off.
+name: field-archive
+type: postgres
+props:
+  host: $env.FIELD_ARCHIVE_DB_HOST
+  port: 5432
+  database: $env.FIELD_ARCHIVE_DB_NAME
+  username: $env.FIELD_ARCHIVE_DB_USER
+  password: $env.FIELD_ARCHIVE_DB_PASSWORD
+  # Always encrypted, and the server's certificate checked.
+  tls: { mode: verify-full }

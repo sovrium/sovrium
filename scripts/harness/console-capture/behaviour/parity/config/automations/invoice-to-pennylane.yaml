@@ -1,0 +1,40 @@
+# A delivered project sends its invoice to Pennylane. With the Pennylane
+# token expired the call fails, so repeated deliveries pause it on its own.
+# "Delivered" is the trigger's condition, as the boards draw it ("Projects ·
+# status → Delivered"), not a filter step: a step would show its resolved
+# condition on the run page, reading as a field named after its value.
+name: invoice-to-pennylane
+label: Invoice to Pennylane
+description: Sends the invoice of every delivered project to the accountant.
+trigger:
+  type: record
+  table: projects
+  events:
+    - update
+  condition:
+    logic: and
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Delivered
+actions:
+  - name: renderInvoice
+    label: Render invoice
+    type: data
+    operator: set
+    props:
+      value: '{{trigger.data.record.project}}'
+  - name: pushToPennylane
+    label: Push to Pennylane
+    type: connection
+    operator: call
+    props:
+      connection: pennylane
+      operation: create-invoice
+  - name: markInvoiced
+    label: Mark invoiced
+    type: state
+    operator: set
+    props:
+      key: last-invoice
+      value: '{{trigger.data.record.project}}'

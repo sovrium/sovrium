@@ -1,0 +1,82 @@
+# The design system of this app.
+#
+# `baseline: extend` keeps Sovrium's built-in design system, shadcn/ui's
+# neutral palette with the Geist faces, and changes only what is declared
+# here. Type stays on the faces the platform already self-hosts: no family is
+# pulled from a font CDN, which would leak every visitor's address to a third
+# party.
+#
+# A workspace is read as much as it is filled in: wiki pages are prose, and
+# the tables beside them are short lists of projects, tasks and notes. So it
+# runs at the cozy density, with one accent, a larkspur violet, for links, the
+# current page and the main button.
+baseline: extend
+
+# Follow the operating system's light or dark preference.
+colorScheme: system
+
+colors:
+  primary: oklch(0.47 0.15 292)
+  primary-foreground: oklch(0.985 0.005 292)
+  ring: oklch(0.6 0.13 292)
+
+darkColors:
+  primary: oklch(0.78 0.1 292)
+  primary-foreground: oklch(0.18 0.02 292)
+  ring: oklch(0.7 0.1 292)
+
+# A coloured option is an outlined chip with a dot of its colour, so a column
+# of options stays quiet and only the dot tells them apart.
+badgeForm: outline-dot
+
+# The three steps are the platform's own values, written out so one number can
+# be tuned without restating the rest.
+density:
+  default: cozy
+  steps:
+    compact: { rowY: 5px, controlH: 36px, buttonH: 28px, gap: 7px, text: 11px }
+    cozy: { rowY: 8px, controlH: 40px, buttonH: 32px, gap: 10px, text: 13px }
+    roomy: { rowY: 14px, controlH: 44px, buttonH: 36px, gap: 16px, text: 14px }
+
+# Which pages speak to whom. The sign-in page, the published handbook and the
+# forms are read by people outside the team; everything else is the team's
+# working space. A page added later, by hand or by `sovrium import`, falls
+# under "everything else" and needs no new line here.
+zones:
+  - pattern: /sign-in
+    zone: public
+    voice:
+      avoid:
+        - No table, field or view vocabulary on a page a visitor reads once.
+  - pattern: /handbook
+    zone: public
+    voice:
+      avoid:
+        - No table, field or view vocabulary on a page a visitor reads once.
+  - pattern: /forms/*
+    zone: public
+    voice:
+      avoid:
+        - No table, field or view vocabulary on a page a visitor reads once.
+  - pattern: everything else
+    zone: product
+
+# How the app speaks. Nothing reads these at runtime; they are the brief
+# anyone writing a page, a label, an empty state or an error message follows.
+voice:
+  personality:
+    - plain
+    - warm
+    - exact
+  pronoun: you
+  prefer:
+    - 'Lead a button with its verb: New task, Open, Export CSV.'
+    - Every empty state says what the page will hold, then the one action that fills it.
+    - A wiki page opens with one sentence saying who it is for.
+  avoid:
+    - No exclamation marks.
+    - No jargon the reader did not choose.
+  tone:
+    empty: Say what this view will hold, then the one action that fills it.
+    error: State what did not save and the one thing that fixes it.
+    destructive: Name the record and say that it does not come back.

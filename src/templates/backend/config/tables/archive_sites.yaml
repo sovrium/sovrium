@@ -1,0 +1,13 @@
+# Read in place from the archive database; every signed-in person reads it.
+id: 5
+name: archive_sites
+source:
+  connection: field-archive
+  table: survey_sites
+  primaryKey: site_code
+fields:
+  - { id: 1, name: site_code, label: Site code, type: single-line-text }
+  - { id: 2, name: name, label: Name, type: single-line-text }
+  - { id: 3, name: surveyed_in, label: Surveyed in, type: integer }
+permissions:
+  read: authenticated

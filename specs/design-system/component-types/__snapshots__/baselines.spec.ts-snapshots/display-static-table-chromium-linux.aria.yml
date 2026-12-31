@@ -1,0 +1,17 @@
+- group:
+  - heading "static-table" [level=2]
+  - table:
+    - rowgroup:
+      - row "Name Status":
+        - columnheader "Name"
+        - columnheader "Status"
+    - rowgroup:
+      - row "Alice Active":
+        - cell "Alice"
+        - cell "Active"
+      - row "Bob Pending":
+        - cell "Bob"
+        - cell "Pending"
+      - row "Charlie Inactive":
+        - cell "Charlie"
+        - cell "Inactive"

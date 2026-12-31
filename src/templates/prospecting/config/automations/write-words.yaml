@@ -1,0 +1,130 @@
+# The words of one step for the people it goes to: what stands in braces is
+# filled in, and the lines the app keeps under every email are added.
+#
+# It writes nothing itself. It hands the words back to the two automations that
+# need them: prepare-step.yaml for a new message, words-changed.yaml for the
+# ones still waiting.
+#
+# Whatever it cannot fill in is named in `missing`, and a message that misses
+# something cannot leave.
+name: write-words
+label: Write the words of a step
+description: Fill in a step for each person, and name what is missing.
+enabled: true
+confidential: true
+trigger:
+  type: automation-call
+  inputSchema:
+    step: { type: string }
+    # Who for, and the words written for her alone when there are some.
+    people: { type: array }
+actions:
+  - name: compose
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        step: '{{trigger.input.step}}'
+        people: '{{trigger.input.people}}'
+      code: |
+        // Where an address comes from, as the first message says it. “Previous
+        // tool” and “Other” have no sentence: the person's own words are asked for.
+        const SOURCES: any = {
+          English: {
+            'Met in person': 'We met in person, and you gave me your address.',
+            Referral: 'Someone we both know gave me your address.',
+            'Their website': "I found your address on your company's website.",
+            Event: 'We were at the same event, where I got your address.',
+            Directory: 'I found your address in a trade directory.',
+            'They wrote first': 'You wrote to us first.',
+          },
+          French: {
+            'Met in person': 'Nous nous sommes rencontrés, et vous m’avez donné votre adresse.',
+            Referral: 'Une personne que nous connaissons tous les deux m’a donné votre adresse.',
+            'Their website': 'J’ai trouvé votre adresse sur le site de votre entreprise.',
+            Event: 'Nous étions au même événement, où j’ai eu votre adresse.',
+            Directory: 'J’ai trouvé votre adresse dans un annuaire professionnel.',
+            'They wrote first': 'Vous nous avez écrit en premier.',
+          },
+        }
+        const MISSING: any = {
+          English: { address: 'their address', phone: 'their phone number', source: 'where you got their address' },
+          French: { address: 'son adresse', phone: 'son numéro de téléphone', source: 'où tu as trouvé son adresse' },
+        }
+        const BRACES = /\{\{?\s*([^{}]+?)\s*\}?\}/g
+
+        const wordsFor = (person: any, company: any): any => ({
+          'first name': person.first_name,
+          prénom: person.first_name,
+          prenom: person.first_name,
+          'last name': person.last_name,
+          nom: person.last_name,
+          company: company?.name,
+          entreprise: company?.name,
+          'job title': person.role,
+          fonction: person.role,
+          poste: person.role,
+          'my line': person.personal_line,
+          'ma phrase': person.personal_line,
+        })
+
+        function compose(step: any, sequence: any, person: any, company: any, own: string) {
+          const language = sequence.language === 'French' ? 'French' : 'English'
+          const known = wordsFor(person, company)
+          const missing: string[] = []
+          const note = (what: string) => {
+            if (!missing.includes(what)) missing.push(what)
+          }
+          const fill = (text: any, name: (word: string) => void) =>
+            String(text ?? '').replace(BRACES, (whole: string, word: string) => {
+              const value = known[word.trim().toLowerCase()]
+              if (value) return String(value)
+              name(word.trim())
+              return whole
+            })
+
+          if (step.kind !== 'Email') {
+            const words = fill(step.what_to_do || step.text, note)
+            if (step.kind === 'Call' && !person.phone) note(MISSING[language].phone)
+            return { subject: fill(step.subject, note), words, foot: '', missing: missing.join(', ') }
+          }
+
+          const subject = fill(step.subject, note)
+          // Her own words leave as they are: a brace left in them is shown to her.
+          const words = fill(step.text, own === '' ? note : () => undefined)
+          for (const [brace] of own.matchAll(BRACES)) note(brace)
+          const first = Number(step.position) === 1
+          const source = person.found_in_words || SOURCES[language][person.found_in]
+          if (!person.email) note(MISSING[language].address)
+          if (first && !source) note(MISSING[language].source)
+          const foot = [sequence.sender_line, first ? source : '', sequence.refusal_line].filter(Boolean).join('\n')
+          return { subject, words, foot, missing: missing.join(', ') }
+        }
+
+        async function execute(context: CodeContext) {
+          const { step: id, people } = context.inputData as any
+          const record = context.actions.record as any
+          const find = async (table: string, values: any[]) => {
+            const filter = { logic: 'and', conditions: [{ field: 'id', operator: 'in', value: [...new Set(values.map(String))] }] }
+            return values.length === 0 ? [] : (await record.list({ table, filter, limit: 1000 })).records
+          }
+          const [step] = await find('steps', [id])
+          const [sequence] = step ? await find('sequences', [step.sequence]) : []
+          if (!sequence) return { written: '[]' }
+          const contacts = await find('contacts', people.map((one: any) => one.contact))
+          const companies = await find('companies', contacts.map((one: any) => one.company).filter(Boolean))
+          const written = people.flatMap((one: any) => {
+            const person = contacts.find((row: any) => String(row.id) === String(one.contact))
+            if (!person) return []
+            const company = companies.find((row: any) => String(row.id) === String(person.company))
+            const own = String(one.own ?? '').trim()
+            return [{ message: one.message, ...compose(step, sequence, person, company, own) }]
+          })
+          // As text: what an automation hands back is words, not a list.
+          return { written: JSON.stringify(written) }
+        }
+  - name: hand_back
+    type: automation
+    operator: return
+    props:
+      data: { written: '{{compose.written}}' }

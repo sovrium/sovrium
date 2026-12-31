@@ -1,0 +1,1549 @@
+# 142 quotes, DV-2026-0001 to DV-2026-0142. The first nineteen are the rows
+# the records boards draw, with their clients, projects, amounts, statuses,
+# dates, owners and documents; the status mix of the rest makes the
+# pipeline counts (18 draft, 24 sent, 61 signed, 27 declined, 12 expired).
+# Written newest first, so the grid opens on DV-2026-0142 in insertion order.
+records:
+  - key: dv0142
+    fields:
+      quote: 'DV-2026-0142'
+      client: '@clients.lefevre'
+      project: '@projects.pr0311'
+      amount: 12480
+      status: 'Sent'
+      sent: '{{today-1d}}'
+      valid_until: '{{today+29d}}'
+      owner: '@user:camille@atelier-nord.example'
+      files: ['@asset:DV-2026-0142.pdf', '@asset:plan-cuisine-v2.pdf']
+      deposit_paid: false
+      notes: 'Client wants the island 10 cm lower. Visit planned Oct 21.'
+  - key: dv0141
+    fields:
+      quote: 'DV-2026-0141'
+      client: '@clients.tilleuls'
+      project: '@projects.pr0310'
+      amount: 8950
+      status: 'Signed'
+      sent: '{{today-2d}}'
+      valid_until: '{{today+28d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      files: ['@asset:DV-2026-0141.pdf']
+      deposit_paid: false
+  - key: dv0140
+    fields:
+      quote: 'DV-2026-0140'
+      client: '@clients.valombre'
+      project: '@projects.pr0309'
+      amount: 6320
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0139
+    fields:
+      quote: 'DV-2026-0139'
+      client: '@clients.dubois'
+      project: '@projects.pr0306'
+      amount: 4780
+      status: 'Sent'
+      sent: '{{today-3d}}'
+      valid_until: '{{today+27d}}'
+      owner: '@user:camille@atelier-nord.example'
+      files: ['@asset:DV-2026-0139.pdf', '@asset:DV-2026-0139-signe.pdf']
+      deposit_paid: false
+  - key: dv0138
+    fields:
+      quote: 'DV-2026-0138'
+      client: '@clients.loir'
+      project: '@projects.pr0305'
+      amount: 21600
+      status: 'Declined'
+      sent: '{{today-5d}}'
+      valid_until: '{{today+25d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      files: ['@asset:DV-2026-0138.pdf']
+      deposit_paid: false
+  - key: dv0137
+    fields:
+      quote: 'DV-2026-0137'
+      client: '@clients.garnier'
+      project: '@projects.pr0303'
+      amount: 3240
+      status: 'Signed'
+      sent: '{{today-6d}}'
+      valid_until: '{{today+24d}}'
+      owner: '@user:lea@atelier-nord.example'
+      files: ['@asset:DV-2026-0137.pdf', '@asset:cahier-des-charges.pdf', '@asset:plan-placard.pdf']
+      deposit_paid: false
+  - key: dv0136
+    fields:
+      quote: 'DV-2026-0136'
+      client: '@clients.facon'
+      project: '@projects.pr0301'
+      amount: 9870
+      status: 'Sent'
+      sent: '{{today-6d}}'
+      valid_until: '{{today+24d}}'
+      owner: '@user:camille@atelier-nord.example'
+      files: ['@asset:DV-2026-0136.pdf']
+      deposit_paid: false
+  - key: dv0135
+    fields:
+      quote: 'DV-2026-0135'
+      client: '@clients.arnaud'
+      project: '@projects.pr0298'
+      amount: 7450
+      status: 'Expired'
+      sent: '{{today-37d}}'
+      valid_until: '{{today-7d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      files: ['@asset:DV-2026-0135.pdf']
+      deposit_paid: false
+  - key: dv0134
+    fields:
+      quote: 'DV-2026-0134'
+      client: '@clients.vasseur'
+      project: '@projects.pr0297'
+      amount: 5190
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0133
+    fields:
+      quote: 'DV-2026-0133'
+      client: '@clients.portest'
+      project: '@projects.pr0295'
+      amount: 28400
+      status: 'Signed'
+      sent: '{{today-8d}}'
+      valid_until: '{{today+22d}}'
+      owner: '@user:camille@atelier-nord.example'
+      files: ['@asset:DV-2026-0133.pdf', '@asset:releve-fenetres.pdf']
+      deposit_paid: false
+  - key: dv0132
+    fields:
+      quote: 'DV-2026-0132'
+      client: '@clients.lambert'
+      project: '@projects.pr0294'
+      amount: 4120
+      status: 'Sent'
+      sent: '{{today-9d}}'
+      valid_until: '{{today+21d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      files: ['@asset:DV-2026-0132.pdf']
+      deposit_paid: false
+  - key: dv0131
+    fields:
+      quote: 'DV-2026-0131'
+      client: '@clients.moulins'
+      project: '@projects.pr0290'
+      amount: 11300
+      status: 'Sent'
+      sent: '{{today-9d}}'
+      valid_until: '{{today+21d}}'
+      owner: '@user:lea@atelier-nord.example'
+      files: ['@asset:DV-2026-0131.pdf']
+      deposit_paid: false
+  - key: dv0130
+    fields:
+      quote: 'DV-2026-0130'
+      client: '@clients.delattre'
+      project: '@projects.pr0288'
+      amount: 15760
+      status: 'Signed'
+      sent: '{{today-12d}}'
+      valid_until: '{{today+18d}}'
+      owner: '@user:camille@atelier-nord.example'
+      files: ['@asset:DV-2026-0130.pdf', '@asset:plan-terrasse.pdf']
+      deposit_paid: false
+  - key: dv0129
+    fields:
+      quote: 'DV-2026-0129'
+      client: '@clients.brasserie'
+      project: '@projects.pr0287'
+      amount: 18900
+      status: 'Draft'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0128
+    fields:
+      quote: 'DV-2026-0128'
+      client: '@clients.roussel'
+      project: '@projects.pr0285'
+      amount: 6880
+      status: 'Sent'
+      sent: '{{today-13d}}'
+      valid_until: '{{today+17d}}'
+      owner: '@user:lea@atelier-nord.example'
+      files: ['@asset:DV-2026-0128.pdf']
+      deposit_paid: false
+  - key: dv0127
+    fields:
+      quote: 'DV-2026-0127'
+      client: '@clients.fontaine'
+      project: '@projects.pr0280'
+      amount: 3960
+      status: 'Declined'
+      sent: '{{today-15d}}'
+      valid_until: '{{today+15d}}'
+      owner: '@user:camille@atelier-nord.example'
+      files: ['@asset:DV-2026-0127.pdf']
+      deposit_paid: false
+  - key: dv0126
+    fields:
+      quote: 'DV-2026-0126'
+      client: '@clients.moreau'
+      project: '@projects.pr0279'
+      amount: 9240
+      status: 'Signed'
+      sent: '{{today-16d}}'
+      valid_until: '{{today+14d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      files: ['@asset:DV-2026-0126.pdf', '@asset:plan-parquet.pdf']
+      deposit_paid: false
+  - key: dv0125
+    fields:
+      quote: 'DV-2026-0125'
+      client: '@clients.ventdebout'
+      project: '@projects.pr0277'
+      amount: 7020
+      status: 'Sent'
+      sent: '{{today-17d}}'
+      valid_until: '{{today+13d}}'
+      owner: '@user:lea@atelier-nord.example'
+      files: ['@asset:DV-2026-0125.pdf']
+      deposit_paid: false
+  - key: dv0124
+    fields:
+      quote: 'DV-2026-0124'
+      client: '@clients.petit'
+      project: '@projects.pr0272'
+      amount: 2650
+      status: 'Expired'
+      sent: '{{today-46d}}'
+      valid_until: '{{today-16d}}'
+      owner: '@user:camille@atelier-nord.example'
+      files: ['@asset:DV-2026-0124.pdf']
+      deposit_paid: false
+  - key: dv0123
+    fields:
+      quote: 'DV-2026-0123'
+      client: '@clients.c070'
+      project: '@projects.pr0205'
+      amount: 14710
+      status: 'Draft'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0122
+    fields:
+      quote: 'DV-2026-0122'
+      client: '@clients.c015'
+      project: '@projects.pr0254'
+      amount: 916
+      status: 'Signed'
+      sent: '{{today-42d}}'
+      valid_until: '{{today-12d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0121
+    fields:
+      quote: 'DV-2026-0121'
+      client: '@clients.c279'
+      project: '@projects.pr0282'
+      amount: 16820
+      status: 'Declined'
+      sent: '{{today-44d}}'
+      valid_until: '{{today-14d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0120
+    fields:
+      quote: 'DV-2026-0120'
+      client: '@clients.c140'
+      project: '@projects.pr0260'
+      amount: 25520
+      status: 'Expired'
+      sent: '{{today-46d}}'
+      valid_until: '{{today-16d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0119
+    fields:
+      quote: 'DV-2026-0119'
+      client: '@clients.c219'
+      project: '@projects.pr0216'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-48d}}'
+      valid_until: '{{today-18d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0118
+    fields:
+      quote: 'DV-2026-0118'
+      client: '@clients.c273'
+      project: '@projects.pr0274'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-51d}}'
+      valid_until: '{{today-21d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0117
+    fields:
+      quote: 'DV-2026-0117'
+      client: '@clients.c185'
+      project: '@projects.pr0130'
+      amount: 11600
+      status: 'Declined'
+      sent: '{{today-53d}}'
+      valid_until: '{{today-23d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0116
+    fields:
+      quote: 'DV-2026-0116'
+      client: '@clients.c164'
+      project: '@projects.pr0183'
+      amount: 5770
+      status: 'Expired'
+      sent: '{{today-55d}}'
+      valid_until: '{{today-25d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0115
+    fields:
+      quote: 'DV-2026-0115'
+      client: '@clients.c259'
+      project: '@projects.pr0159'
+      amount: 862
+      status: 'Sent'
+      sent: '{{today-57d}}'
+      valid_until: '{{today-27d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0114
+    fields:
+      quote: 'DV-2026-0114'
+      client: '@clients.c210'
+      project: '@projects.pr0234'
+      amount: 1890
+      status: 'Expired'
+      sent: '{{today-59d}}'
+      valid_until: '{{today-29d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0113
+    fields:
+      quote: 'DV-2026-0113'
+      client: '@clients.c161'
+      project: '@projects.pr0176'
+      amount: 14510
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0112
+    fields:
+      quote: 'DV-2026-0112'
+      client: '@clients.c069'
+      project: '@projects.pr0125'
+      amount: 3550
+      status: 'Draft'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0111
+    fields:
+      quote: 'DV-2026-0111'
+      client: '@clients.c205'
+      project: '@projects.pr0233'
+      amount: 27630
+      status: 'Draft'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0110
+    fields:
+      quote: 'DV-2026-0110'
+      client: '@clients.c025'
+      project: '@projects.pr0231'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-68d}}'
+      valid_until: '{{today-38d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0109
+    fields:
+      quote: 'DV-2026-0109'
+      client: '@clients.c145'
+      project: '@projects.pr0278'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-70d}}'
+      valid_until: '{{today-40d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0108
+    fields:
+      quote: 'DV-2026-0108'
+      client: '@clients.c157'
+      project: '@projects.pr0213'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-73d}}'
+      valid_until: '{{today-43d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0107
+    fields:
+      quote: 'DV-2026-0107'
+      client: '@clients.c114'
+      project: '@projects.pr0128'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-75d}}'
+      valid_until: '{{today-45d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0106
+    fields:
+      quote: 'DV-2026-0106'
+      client: '@clients.c032'
+      project: '@projects.pr0258'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-77d}}'
+      valid_until: '{{today-47d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0105
+    fields:
+      quote: 'DV-2026-0105'
+      client: '@clients.c292'
+      project: '@projects.pr0289'
+      amount: 862
+      status: 'Sent'
+      sent: '{{today-79d}}'
+      valid_until: '{{today-49d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0104
+    fields:
+      quote: 'DV-2026-0104'
+      client: '@clients.c142'
+      project: '@projects.pr0144'
+      amount: 8870
+      status: 'Declined'
+      sent: '{{today-81d}}'
+      valid_until: '{{today-51d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0103
+    fields:
+      quote: 'DV-2026-0103'
+      client: '@clients.c253'
+      project: '@projects.pr0281'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-84d}}'
+      valid_until: '{{today-54d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0102
+    fields:
+      quote: 'DV-2026-0102'
+      client: '@clients.c199'
+      project: '@projects.pr0245'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-86d}}'
+      valid_until: '{{today-56d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0101
+    fields:
+      quote: 'DV-2026-0101'
+      client: '@clients.c162'
+      project: '@projects.pr0150'
+      amount: 9190
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0100
+    fields:
+      quote: 'DV-2026-0100'
+      client: '@clients.c237'
+      project: '@projects.pr0243'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-90d}}'
+      valid_until: '{{today-60d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0099
+    fields:
+      quote: 'DV-2026-0099'
+      client: '@clients.c154'
+      project: '@projects.pr0190'
+      amount: 9530
+      status: 'Expired'
+      sent: '{{today-92d}}'
+      valid_until: '{{today-62d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0098
+    fields:
+      quote: 'DV-2026-0098'
+      client: '@clients.c224'
+      project: '@projects.pr0135'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-95d}}'
+      valid_until: '{{today-65d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0097
+    fields:
+      quote: 'DV-2026-0097'
+      client: '@clients.c230'
+      project: '@projects.pr0220'
+      amount: 7890
+      status: 'Expired'
+      sent: '{{today-97d}}'
+      valid_until: '{{today-67d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0096
+    fields:
+      quote: 'DV-2026-0096'
+      client: '@clients.c135'
+      project: '@projects.pr0273'
+      amount: 15700
+      status: 'Expired'
+      sent: '{{today-99d}}'
+      valid_until: '{{today-69d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0095
+    fields:
+      quote: 'DV-2026-0095'
+      client: '@clients.c223'
+      project: '@projects.pr0140'
+      amount: 9810
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0094
+    fields:
+      quote: 'DV-2026-0094'
+      client: '@clients.c229'
+      project: '@projects.pr0225'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-103d}}'
+      valid_until: '{{today-73d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0093
+    fields:
+      quote: 'DV-2026-0093'
+      client: '@clients.c147'
+      project: '@projects.pr0207'
+      amount: 28730
+      status: 'Declined'
+      sent: '{{today-106d}}'
+      valid_until: '{{today-76d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0092
+    fields:
+      quote: 'DV-2026-0092'
+      client: '@clients.c277'
+      project: '@projects.pr0198'
+      amount: 4760
+      status: 'Declined'
+      sent: '{{today-108d}}'
+      valid_until: '{{today-78d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0091
+    fields:
+      quote: 'DV-2026-0091'
+      client: '@clients.c152'
+      project: '@projects.pr0300'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-110d}}'
+      valid_until: '{{today-80d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0090
+    fields:
+      quote: 'DV-2026-0090'
+      client: '@clients.c288'
+      project: '@projects.pr0155'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-112d}}'
+      valid_until: '{{today-82d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0089
+    fields:
+      quote: 'DV-2026-0089'
+      client: '@clients.c111'
+      project: '@projects.pr0141'
+      amount: 28860
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0088
+    fields:
+      quote: 'DV-2026-0088'
+      client: '@clients.c080'
+      project: '@projects.pr0237'
+      amount: 862
+      status: 'Sent'
+      sent: '{{today-117d}}'
+      valid_until: '{{today-87d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0087
+    fields:
+      quote: 'DV-2026-0087'
+      client: '@clients.c053'
+      project: '@projects.pr0202'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-119d}}'
+      valid_until: '{{today-89d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0086
+    fields:
+      quote: 'DV-2026-0086'
+      client: '@clients.c050'
+      project: '@projects.pr0149'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-121d}}'
+      valid_until: '{{today-91d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0085
+    fields:
+      quote: 'DV-2026-0085'
+      client: '@clients.c217'
+      project: '@projects.pr0299'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-123d}}'
+      valid_until: '{{today-93d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0084
+    fields:
+      quote: 'DV-2026-0084'
+      client: '@clients.c191'
+      project: '@projects.pr0192'
+      amount: 5990
+      status: 'Draft'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0083
+    fields:
+      quote: 'DV-2026-0083'
+      client: '@clients.c272'
+      project: '@projects.pr0153'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-128d}}'
+      valid_until: '{{today-98d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0082
+    fields:
+      quote: 'DV-2026-0082'
+      client: '@clients.c281'
+      project: '@projects.pr0196'
+      amount: 13270
+      status: 'Declined'
+      sent: '{{today-130d}}'
+      valid_until: '{{today-100d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0081
+    fields:
+      quote: 'DV-2026-0081'
+      client: '@clients.lefevre'
+      project: '@projects.pr0189'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-132d}}'
+      valid_until: '{{today-102d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0080
+    fields:
+      quote: 'DV-2026-0080'
+      client: '@clients.c184'
+      project: '@projects.pr0226'
+      amount: 31330
+      status: 'Declined'
+      sent: '{{today-134d}}'
+      valid_until: '{{today-104d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0079
+    fields:
+      quote: 'DV-2026-0079'
+      client: '@clients.c020'
+      project: '@projects.pr0172'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-136d}}'
+      valid_until: '{{today-106d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0078
+    fields:
+      quote: 'DV-2026-0078'
+      client: '@clients.c088'
+      project: '@projects.pr0283'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-139d}}'
+      valid_until: '{{today-109d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0077
+    fields:
+      quote: 'DV-2026-0077'
+      client: '@clients.c064'
+      project: '@projects.pr0158'
+      amount: 18680
+      status: 'Declined'
+      sent: '{{today-141d}}'
+      valid_until: '{{today-111d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0076
+    fields:
+      quote: 'DV-2026-0076'
+      client: '@clients.c030'
+      project: '@projects.pr0284'
+      amount: 862
+      status: 'Sent'
+      sent: '{{today-143d}}'
+      valid_until: '{{today-113d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0075
+    fields:
+      quote: 'DV-2026-0075'
+      client: '@clients.c115'
+      project: '@projects.pr0235'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-145d}}'
+      valid_until: '{{today-115d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0074
+    fields:
+      quote: 'DV-2026-0074'
+      client: '@clients.c197'
+      project: '@projects.pr0208'
+      amount: 862
+      status: 'Sent'
+      sent: '{{today-147d}}'
+      valid_until: '{{today-117d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0073
+    fields:
+      quote: 'DV-2026-0073'
+      client: '@clients.c116'
+      project: '@projects.pr0255'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-150d}}'
+      valid_until: '{{today-120d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0072
+    fields:
+      quote: 'DV-2026-0072'
+      client: '@clients.lefevre'
+      project: '@projects.pr0146'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-152d}}'
+      valid_until: '{{today-122d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0071
+    fields:
+      quote: 'DV-2026-0071'
+      client: '@clients.c182'
+      project: '@projects.pr0227'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-154d}}'
+      valid_until: '{{today-124d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0070
+    fields:
+      quote: 'DV-2026-0070'
+      client: '@clients.c238'
+      project: '@projects.pr0133'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-156d}}'
+      valid_until: '{{today-126d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0069
+    fields:
+      quote: 'DV-2026-0069'
+      client: '@clients.c222'
+      project: '@projects.pr0271'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-158d}}'
+      valid_until: '{{today-128d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0068
+    fields:
+      quote: 'DV-2026-0068'
+      client: '@clients.c060'
+      project: '@projects.pr0134'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-161d}}'
+      valid_until: '{{today-131d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0067
+    fields:
+      quote: 'DV-2026-0067'
+      client: '@clients.c236'
+      project: '@projects.pr0206'
+      amount: 28540
+      status: 'Expired'
+      sent: '{{today-163d}}'
+      valid_until: '{{today-133d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0066
+    fields:
+      quote: 'DV-2026-0066'
+      client: '@clients.c256'
+      project: '@projects.pr0148'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-165d}}'
+      valid_until: '{{today-135d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0065
+    fields:
+      quote: 'DV-2026-0065'
+      client: '@clients.c097'
+      project: '@projects.pr0126'
+      amount: 25380
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0064
+    fields:
+      quote: 'DV-2026-0064'
+      client: '@clients.c087'
+      project: '@projects.pr0217'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-169d}}'
+      valid_until: '{{today-139d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0063
+    fields:
+      quote: 'DV-2026-0063'
+      client: '@clients.vasseur'
+      project: '@projects.pr0236'
+      amount: 4600
+      status: 'Declined'
+      sent: '{{today-172d}}'
+      valid_until: '{{today-142d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0062
+    fields:
+      quote: 'DV-2026-0062'
+      client: '@clients.c026'
+      project: '@projects.pr0262'
+      amount: 25720
+      status: 'Declined'
+      sent: '{{today-174d}}'
+      valid_until: '{{today-144d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0061
+    fields:
+      quote: 'DV-2026-0061'
+      client: '@clients.c169'
+      project: '@projects.pr0194'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-176d}}'
+      valid_until: '{{today-146d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0060
+    fields:
+      quote: 'DV-2026-0060'
+      client: '@clients.c249'
+      project: '@projects.pr0170'
+      amount: 27740
+      status: 'Declined'
+      sent: '{{today-178d}}'
+      valid_until: '{{today-148d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0059
+    fields:
+      quote: 'DV-2026-0059'
+      client: '@clients.c002'
+      project: '@projects.pr0200'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-180d}}'
+      valid_until: '{{today-150d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0058
+    fields:
+      quote: 'DV-2026-0058'
+      client: '@clients.c099'
+      project: '@projects.pr0252'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-183d}}'
+      valid_until: '{{today-153d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0057
+    fields:
+      quote: 'DV-2026-0057'
+      client: '@clients.c183'
+      project: '@projects.pr0195'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-185d}}'
+      valid_until: '{{today-155d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0056
+    fields:
+      quote: 'DV-2026-0056'
+      client: '@clients.c280'
+      project: '@projects.pr0151'
+      amount: 21410
+      status: 'Declined'
+      sent: '{{today-187d}}'
+      valid_until: '{{today-157d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0055
+    fields:
+      quote: 'DV-2026-0055'
+      client: '@clients.c065'
+      project: '@projects.pr0139'
+      amount: 23840
+      status: 'Declined'
+      sent: '{{today-189d}}'
+      valid_until: '{{today-159d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0054
+    fields:
+      quote: 'DV-2026-0054'
+      client: '@clients.dubois'
+      project: '@projects.pr0209'
+      amount: 29820
+      status: 'Declined'
+      sent: '{{today-191d}}'
+      valid_until: '{{today-161d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0053
+    fields:
+      quote: 'DV-2026-0053'
+      client: '@clients.c159'
+      project: '@projects.pr0145'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-194d}}'
+      valid_until: '{{today-164d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0052
+    fields:
+      quote: 'DV-2026-0052'
+      client: '@clients.c255'
+      project: '@projects.pr0238'
+      amount: 12900
+      status: 'Declined'
+      sent: '{{today-196d}}'
+      valid_until: '{{today-166d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0051
+    fields:
+      quote: 'DV-2026-0051'
+      client: '@clients.c267'
+      project: '@projects.pr0181'
+      amount: 10820
+      status: 'Declined'
+      sent: '{{today-198d}}'
+      valid_until: '{{today-168d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0050
+    fields:
+      quote: 'DV-2026-0050'
+      client: '@clients.c128'
+      project: '@projects.pr0210'
+      amount: 17110
+      status: 'Declined'
+      sent: '{{today-200d}}'
+      valid_until: '{{today-170d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0049
+    fields:
+      quote: 'DV-2026-0049'
+      client: '@clients.c211'
+      project: '@projects.pr0152'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-202d}}'
+      valid_until: '{{today-172d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0048
+    fields:
+      quote: 'DV-2026-0048'
+      client: '@clients.c045'
+      project: '@projects.pr0223'
+      amount: 22670
+      status: 'Declined'
+      sent: '{{today-205d}}'
+      valid_until: '{{today-175d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0047
+    fields:
+      quote: 'DV-2026-0047'
+      client: '@clients.c037'
+      project: '@projects.pr0212'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-207d}}'
+      valid_until: '{{today-177d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0046
+    fields:
+      quote: 'DV-2026-0046'
+      client: '@clients.c158'
+      project: '@projects.pr0199'
+      amount: 3540
+      status: 'Draft'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0045
+    fields:
+      quote: 'DV-2026-0045'
+      client: '@clients.dubois'
+      project: '@projects.pr0259'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-211d}}'
+      valid_until: '{{today-181d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0044
+    fields:
+      quote: 'DV-2026-0044'
+      client: '@clients.c110'
+      project: '@projects.pr0138'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-213d}}'
+      valid_until: '{{today-183d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0043
+    fields:
+      quote: 'DV-2026-0043'
+      client: '@clients.c077'
+      project: '@projects.pr0247'
+      amount: 862
+      status: 'Sent'
+      sent: '{{today-216d}}'
+      valid_until: '{{today-186d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0042
+    fields:
+      quote: 'DV-2026-0042'
+      client: '@clients.c113'
+      project: '@projects.pr0228'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-218d}}'
+      valid_until: '{{today-188d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0041
+    fields:
+      quote: 'DV-2026-0041'
+      client: '@clients.c109'
+      project: '@projects.pr0164'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-220d}}'
+      valid_until: '{{today-190d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0040
+    fields:
+      quote: 'DV-2026-0040'
+      client: '@clients.c117'
+      project: '@projects.pr0218'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-222d}}'
+      valid_until: '{{today-192d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0039
+    fields:
+      quote: 'DV-2026-0039'
+      client: '@clients.c059'
+      project: '@projects.pr0293'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-224d}}'
+      valid_until: '{{today-194d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0038
+    fields:
+      quote: 'DV-2026-0038'
+      client: '@clients.c078'
+      project: '@projects.pr0165'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-227d}}'
+      valid_until: '{{today-197d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0037
+    fields:
+      quote: 'DV-2026-0037'
+      client: '@clients.c008'
+      project: '@projects.pr0292'
+      amount: 11960
+      status: 'Declined'
+      sent: '{{today-229d}}'
+      valid_until: '{{today-199d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0036
+    fields:
+      quote: 'DV-2026-0036'
+      client: '@clients.dubois'
+      project: '@projects.pr0175'
+      amount: 862
+      status: 'Sent'
+      sent: '{{today-231d}}'
+      valid_until: '{{today-201d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0035
+    fields:
+      quote: 'DV-2026-0035'
+      client: '@clients.c108'
+      project: '@projects.pr0137'
+      amount: 31640
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0034
+    fields:
+      quote: 'DV-2026-0034'
+      client: '@clients.c089'
+      project: '@projects.pr0291'
+      amount: 8530
+      status: 'Declined'
+      sent: '{{today-235d}}'
+      valid_until: '{{today-205d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0033
+    fields:
+      quote: 'DV-2026-0033'
+      client: '@clients.c153'
+      project: '@projects.pr0160'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-238d}}'
+      valid_until: '{{today-208d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0032
+    fields:
+      quote: 'DV-2026-0032'
+      client: '@clients.c124'
+      project: '@projects.pr0143'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-240d}}'
+      valid_until: '{{today-210d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0031
+    fields:
+      quote: 'DV-2026-0031'
+      client: '@clients.c190'
+      project: '@projects.pr0256'
+      amount: 20810
+      status: 'Declined'
+      sent: '{{today-242d}}'
+      valid_until: '{{today-212d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0030
+    fields:
+      quote: 'DV-2026-0030'
+      client: '@clients.c057'
+      project: '@projects.pr0267'
+      amount: 21340
+      status: 'Declined'
+      sent: '{{today-244d}}'
+      valid_until: '{{today-214d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0029
+    fields:
+      quote: 'DV-2026-0029'
+      client: '@clients.c038'
+      project: '@projects.pr0179'
+      amount: 31790
+      status: 'Expired'
+      sent: '{{today-246d}}'
+      valid_until: '{{today-216d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0028
+    fields:
+      quote: 'DV-2026-0028'
+      client: '@clients.c066'
+      project: '@projects.pr0229'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-249d}}'
+      valid_until: '{{today-219d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0027
+    fields:
+      quote: 'DV-2026-0027'
+      client: '@clients.loir'
+      project: '@projects.pr0276'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-251d}}'
+      valid_until: '{{today-221d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0026
+    fields:
+      quote: 'DV-2026-0026'
+      client: '@clients.c174'
+      project: '@projects.pr0244'
+      amount: 7590
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0025
+    fields:
+      quote: 'DV-2026-0025'
+      client: '@clients.c214'
+      project: '@projects.pr0168'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-255d}}'
+      valid_until: '{{today-225d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0024
+    fields:
+      quote: 'DV-2026-0024'
+      client: '@clients.c202'
+      project: '@projects.pr0147'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-257d}}'
+      valid_until: '{{today-227d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0023
+    fields:
+      quote: 'DV-2026-0023'
+      client: '@clients.c187'
+      project: '@projects.pr0221'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-260d}}'
+      valid_until: '{{today-230d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0022
+    fields:
+      quote: 'DV-2026-0022'
+      client: '@clients.c207'
+      project: '@projects.pr0197'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-262d}}'
+      valid_until: '{{today-232d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0021
+    fields:
+      quote: 'DV-2026-0021'
+      client: '@clients.c285'
+      project: '@projects.pr0250'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-264d}}'
+      valid_until: '{{today-234d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0020
+    fields:
+      quote: 'DV-2026-0020'
+      client: '@clients.c090'
+      project: '@projects.pr0185'
+      amount: 19250
+      status: 'Expired'
+      sent: '{{today-266d}}'
+      valid_until: '{{today-236d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0019
+    fields:
+      quote: 'DV-2026-0019'
+      client: '@clients.c282'
+      project: '@projects.pr0127'
+      amount: 862
+      status: 'Sent'
+      sent: '{{today-268d}}'
+      valid_until: '{{today-238d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0018
+    fields:
+      quote: 'DV-2026-0018'
+      client: '@clients.valombre'
+      project: '@projects.pr0201'
+      amount: 6410
+      status: 'Draft'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0017
+    fields:
+      quote: 'DV-2026-0017'
+      client: '@clients.c095'
+      project: '@projects.pr0257'
+      amount: 11680
+      status: 'Declined'
+      sent: '{{today-273d}}'
+      valid_until: '{{today-243d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0016
+    fields:
+      quote: 'DV-2026-0016'
+      client: '@clients.c149'
+      project: '@projects.pr0171'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-275d}}'
+      valid_until: '{{today-245d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0015
+    fields:
+      quote: 'DV-2026-0015'
+      client: '@clients.c039'
+      project: '@projects.pr0203'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-277d}}'
+      valid_until: '{{today-247d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0014
+    fields:
+      quote: 'DV-2026-0014'
+      client: '@clients.c062'
+      project: '@projects.pr0174'
+      amount: 842
+      status: 'Sent'
+      sent: '{{today-279d}}'
+      valid_until: '{{today-249d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0013
+    fields:
+      quote: 'DV-2026-0013'
+      client: '@clients.c175'
+      project: '@projects.pr0132'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-282d}}'
+      valid_until: '{{today-252d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0012
+    fields:
+      quote: 'DV-2026-0012'
+      client: '@clients.c033'
+      project: '@projects.pr0211'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-284d}}'
+      valid_until: '{{today-254d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0011
+    fields:
+      quote: 'DV-2026-0011'
+      client: '@clients.c019'
+      project: '@projects.pr0214'
+      amount: 10590
+      status: 'Expired'
+      sent: '{{today-286d}}'
+      valid_until: '{{today-256d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0010
+    fields:
+      quote: 'DV-2026-0010'
+      client: '@clients.c194'
+      project: '@projects.pr0266'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-288d}}'
+      valid_until: '{{today-258d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0009
+    fields:
+      quote: 'DV-2026-0009'
+      client: '@clients.portest'
+      project: '@projects.pr0184'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-290d}}'
+      valid_until: '{{today-260d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0008
+    fields:
+      quote: 'DV-2026-0008'
+      client: '@clients.c079'
+      project: '@projects.pr0270'
+      amount: 13850
+      status: 'Declined'
+      sent: '{{today-293d}}'
+      valid_until: '{{today-263d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0007
+    fields:
+      quote: 'DV-2026-0007'
+      client: '@clients.c049'
+      project: '@projects.pr0177'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-295d}}'
+      valid_until: '{{today-265d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0006
+    fields:
+      quote: 'DV-2026-0006'
+      client: '@clients.c130'
+      project: '@projects.pr0249'
+      amount: 5180
+      status: 'Draft'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0005
+    fields:
+      quote: 'DV-2026-0005'
+      client: '@clients.c167'
+      project: '@projects.pr0154'
+      amount: 5580
+      status: 'Draft'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0004
+    fields:
+      quote: 'DV-2026-0004'
+      client: '@clients.c148'
+      project: '@projects.pr0187'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-301d}}'
+      valid_until: '{{today-271d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0003
+    fields:
+      quote: 'DV-2026-0003'
+      client: '@clients.c163'
+      project: '@projects.pr0180'
+      amount: 28060
+      status: 'Declined'
+      sent: '{{today-304d}}'
+      valid_until: '{{today-274d}}'
+      owner: '@user:camille@atelier-nord.example'
+      deposit_paid: false
+  - key: dv0002
+    fields:
+      quote: 'DV-2026-0002'
+      client: '@clients.c188'
+      project: '@projects.pr0296'
+      amount: 862
+      status: 'Signed'
+      sent: '{{today-306d}}'
+      valid_until: '{{today-276d}}'
+      owner: '@user:lea@atelier-nord.example'
+      deposit_paid: true
+  - key: dv0001
+    fields:
+      quote: 'DV-2026-0001'
+      client: '@clients.c271'
+      project: '@projects.pr0253'
+      amount: 842
+      status: 'Signed'
+      sent: '{{today-308d}}'
+      valid_until: '{{today-278d}}'
+      owner: '@user:hugo.renard@atelier-nord.example'
+      deposit_paid: false

@@ -1,0 +1,4 @@
+- group:
+  - heading "context-menu" [level=2]
+  - group:
+    - paragraph: Right-click here to open the context menu

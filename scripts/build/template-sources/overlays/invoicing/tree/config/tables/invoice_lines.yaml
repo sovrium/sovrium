@@ -1,0 +1,65 @@
+# The lines of an invoice. They follow the invoice: free while it is a draft,
+# and closed for good once it is final, for everyone.
+id: 7
+name: invoice_lines
+label: '$t:lines.one'
+labelPlural: '$t:lines.many'
+fields:
+  - id: 1
+    name: invoice
+    label: '$t:invoices.one'
+    type: relationship
+    relatedTable: invoices
+    relationType: many-to-one
+    displayField: heading
+    required: true
+  - id: 2
+    name: product
+    label: '$t:field.product'
+    type: relationship
+    relatedTable: products
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  - { id: 3, name: label, label: '$t:field.line-label', type: single-line-text }
+  - { id: 4, name: description, label: '$t:field.description', type: long-text }
+  - { id: 5, name: quantity, label: '$t:field.quantity', type: decimal, precision: 2, default: 1 }
+  - { id: 6, name: unit, label: '$t:field.unit', type: single-line-text }
+  # Before tax. A price below zero takes something off: a discount is a line.
+  - { id: 7, name: price, label: '$t:field.price', type: currency, currency: EUR, precision: 2 }
+  - id: 8
+    name: vat_rate
+    label: '$t:field.vat-rate'
+    type: single-select
+    options:
+      - { value: '20', label: '$t:rate.20' }
+      - { value: '10', label: '$t:rate.10' }
+      - { value: '5.5', label: '$t:rate.5-5' }
+      - { value: '0', label: '$t:rate.0' }
+  - id: 9
+    name: amount
+    label: '$t:field.amount'
+    type: formula
+    formula: ROUND(quantity * price, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+
+rules:
+  - name: line-of-a-draft
+    kind: validate
+    require: { field: invoice.status, operator: eq, value: draft }
+    message: '$t:rule.final-kept'
+  - name: line-kept
+    kind: lock
+    when: { field: invoice.status, operator: neq, value: draft }
+    blocks: [update, delete]
+    message: '$t:rule.final-kept'
+
+legalKeep: { years: 10 }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

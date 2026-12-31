@@ -1,0 +1,23 @@
+# “None of these”: no to the five questions, in one press.
+name: none-of-these
+label: None of these
+description: Answer no to the five questions, in one press.
+enabled: true
+trigger:
+  type: manual
+  label: None of these
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.input.recordId}}'
+      data:
+        answered: true
+        shows_people: false
+        is_paid: false
+        made_by_others: false
+        made_with_ai: false
+        gives_price: false

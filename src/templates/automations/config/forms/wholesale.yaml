@@ -1,0 +1,34 @@
+# The reorder form for the shops that stock Birch & Co. They have no account
+# here, so the form sits behind one password the shop shares with them:
+# WHOLESALE_FORM_PASSWORD. A visitor sees a password prompt and nothing of
+# the form until she types it; the right password opens the form on her
+# browser for seven days. Change the variable and every stockist types the
+# new one. Unset, the form stays shut to everyone.
+#
+# Each answer is a Wholesale order in Orders. It opens at its own address,
+# /forms/wholesale, which is the link the shop sends its stockists.
+id: 2
+name: wholesale
+title: Reorder for your shop
+description: For the shops that stock Birch & Co. Tell us what you need; we confirm by email.
+display:
+  submitLabel: Send the reorder
+access:
+  require: all
+  password: $env.WHOLESALE_FORM_PASSWORD
+submitTo:
+  table: orders
+prefill:
+  channel: Wholesale
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: We have your reorder. Once we have priced it, we confirm by email.
+fields:
+  - { kind: table-field, column: company, label: Company, required: true }
+  - { kind: table-field, column: customer_email, label: Email, required: true }
+  - { kind: table-field, column: order_ref, label: Your reference, required: true }
+  - { kind: table-field, column: items, label: Number of items, required: true }
+  - { kind: table-field, column: channel, hidden: true }
+  - { kind: table-field, column: purchase_order, label: Purchase order }
+  - { kind: table-field, column: notes, label: Anything we should know }

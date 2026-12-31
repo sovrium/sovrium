@@ -1,0 +1,75 @@
+{
+  "tables": [
+    {
+      "id": "tblProjects000001",
+      "name": "Projects",
+      "description": "Client projects",
+      "primaryFieldId": "fldPrjName0000001",
+      "fields": [
+        { "id": "fldPrjName0000001", "name": "Name", "type": "singleLineText" },
+        { "id": "fldPrjNotes000001", "name": "Notes", "type": "multilineText" },
+        { "id": "fldPrjBrief000001", "name": "Brief", "type": "richText" },
+        { "id": "fldPrjStatus00001", "name": "Status", "type": "singleSelect",
+          "options": { "choices": [
+            { "id": "selTodo0000000001", "name": "Todo", "color": "redLight2" },
+            { "id": "selDoing000000001", "name": "Doing", "color": "yellowLight2" },
+            { "id": "selDone0000000001", "name": "Done", "color": "greenLight2" } ] } },
+        { "id": "fldPrjTags0000001", "name": "Tags", "type": "multipleSelects",
+          "options": { "choices": [
+            { "id": "selWeb00000000001", "name": "Web", "color": "blueLight2" },
+            { "id": "selMobile00000001", "name": "Mobile", "color": "purpleLight2" } ] } },
+        { "id": "fldPrjBudget00001", "name": "Budget", "type": "currency", "options": { "precision": 2, "symbol": "€" } },
+        { "id": "fldPrjHours000001", "name": "Hours", "type": "number", "options": { "precision": 1 } },
+        { "id": "fldPrjDone0000001", "name": "Progress", "type": "percent", "options": { "precision": 0 } },
+        { "id": "fldPrjStart000001", "name": "Start", "type": "date", "options": { "dateFormat": { "name": "iso", "format": "YYYY-MM-DD" } } },
+        { "id": "fldPrjKickoff0001", "name": "Kickoff", "type": "dateTime",
+          "options": { "dateFormat": { "name": "iso", "format": "YYYY-MM-DD" }, "timeFormat": { "name": "24hour", "format": "HH:mm" }, "timeZone": "Europe/Paris" } },
+        { "id": "fldPrjActive00001", "name": "Active", "type": "checkbox", "options": { "color": "greenBright", "icon": "check" } },
+        { "id": "fldPrjOwner000001", "name": "Owner", "type": "singleCollaborator", "options": {} },
+        { "id": "fldPrjTeam0000001", "name": "Team", "type": "multipleCollaborators", "options": {} },
+        { "id": "fldPrjFiles000001", "name": "Files", "type": "multipleAttachments", "options": { "isReversed": false } },
+        { "id": "fldPrjClient00001", "name": "Client", "type": "multipleRecordLinks",
+          "options": { "linkedTableId": "tblClients0000001", "inverseLinkFieldId": "fldCliProjects001", "isReversed": false, "prefersSingleRecordLink": true } },
+        { "id": "fldPrjCliCity0001", "name": "Client city", "type": "multipleLookupValues",
+          "options": { "isValid": true, "recordLinkFieldId": "fldPrjClient00001", "fieldIdInLinkedTable": "fldCliCity0000001",
+            "result": { "type": "singleLineText" } } },
+        { "id": "fldPrjCost0000001", "name": "Cost", "type": "formula",
+          "options": { "formula": "{fldPrjHours000001} * 80", "isValid": true, "referencedFieldIds": ["fldPrjHours000001"],
+            "result": { "type": "number", "options": { "precision": 0 } } } },
+        { "id": "fldPrjCode0000001", "name": "Code", "type": "autoNumber" },
+        { "id": "fldPrjSite0000001", "name": "Site", "type": "url" },
+        { "id": "fldPrjCreated0001", "name": "Created", "type": "createdTime",
+          "options": { "result": { "type": "dateTime", "options": { "dateFormat": { "name": "iso", "format": "YYYY-MM-DD" }, "timeFormat": { "name": "24hour", "format": "HH:mm" }, "timeZone": "utc" } } } },
+        { "id": "fldPrjOpen0000001", "name": "Open", "type": "button" }
+      ],
+      "views": [
+        { "id": "viwPrjGrid0000001", "name": "Grid view", "type": "grid" },
+        { "id": "viwPrjKanban00001", "name": "By status", "type": "kanban" },
+        { "id": "viwPrjForm0000001", "name": "New project request", "type": "form" },
+        { "id": "viwPrjGantt000001", "name": "Gantt", "type": "block" }
+      ]
+    },
+    {
+      "id": "tblClients0000001",
+      "name": "Clients",
+      "primaryFieldId": "fldCliName0000001",
+      "fields": [
+        { "id": "fldCliName0000001", "name": "Name", "type": "singleLineText" },
+        { "id": "fldCliEmail000001", "name": "Email", "type": "email" },
+        { "id": "fldCliPhone000001", "name": "Phone", "type": "phoneNumber" },
+        { "id": "fldCliCity0000001", "name": "City", "type": "singleLineText" },
+        { "id": "fldCliRating00001", "name": "Rating", "type": "rating", "options": { "color": "yellowBright", "icon": "star", "max": 5 } },
+        { "id": "fldCliProjects001", "name": "Projects", "type": "multipleRecordLinks",
+          "options": { "linkedTableId": "tblProjects000001", "inverseLinkFieldId": "fldPrjClient00001", "isReversed": false, "prefersSingleRecordLink": false } },
+        { "id": "fldCliNbProj0001", "name": "Project count", "type": "count",
+          "options": { "isValid": true, "recordLinkFieldId": "fldCliProjects001" } },
+        { "id": "fldCliTotal000001", "name": "Total budget", "type": "rollup",
+          "options": { "isValid": true, "recordLinkFieldId": "fldCliProjects001", "fieldIdInLinkedTable": "fldPrjBudget00001",
+            "referencedFieldIds": [], "result": { "type": "currency", "options": { "precision": 2, "symbol": "€" } } } }
+      ],
+      "views": [
+        { "id": "viwCliGrid0000001", "name": "Grid view", "type": "grid" }
+      ]
+    }
+  ]
+}

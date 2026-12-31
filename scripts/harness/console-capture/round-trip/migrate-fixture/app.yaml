@@ -1,0 +1,35 @@
+# The MIGRATED side of the migrate-mode fixture (round-trip.ts --mode migrate):
+# what a converter should write from `source/`. Hand-made — the converter does
+# not exist yet. Two pages, each a section of typed components.
+name: migrate-fixture
+pages:
+  - name: home
+    path: /
+    components:
+      - type: container
+        children:
+          - type: text
+            element: h1
+            content: Harbour supplies
+          - type: text
+            element: p
+            content: Rope, chandlery and fuel, on the quay since 1972.
+          - type: button
+            content: Order online
+      - type: container
+        children:
+          - type: link
+            props:
+              href: /about
+            content: About us
+  - name: about
+    path: /about
+    components:
+      - type: container
+        children:
+          - type: text
+            element: h2
+            content: About us
+          - type: text
+            element: p
+            content: A family business on the north quay.

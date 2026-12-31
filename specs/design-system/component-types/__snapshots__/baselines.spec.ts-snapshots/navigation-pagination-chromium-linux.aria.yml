@@ -1,0 +1,19 @@
+- group:
+  - heading "pagination" [level=2]
+  - navigation "Pagination":
+    - list:
+      - listitem:
+        - button "Previous"
+      - listitem:
+        - button "1"
+      - listitem:
+        - button "2"
+      - listitem:
+        - button "3"
+      - listitem:
+        - button "4"
+      - listitem
+      - listitem:
+        - button /\d+/
+      - listitem:
+        - button "Next"

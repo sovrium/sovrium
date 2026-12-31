@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."organization" ADD COLUMN "erasing_since" timestamp with time zone;

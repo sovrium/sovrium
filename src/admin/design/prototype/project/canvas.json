@@ -1,0 +1,638 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-01-01T00:00:00Z"
+ },
+ "title": "Sovrium operator console — interactive prototype",
+ "launch": {
+  "view": "canvas",
+  "page": "public"
+ },
+ "pages": [
+  {
+   "id": "public",
+   "name": "Public pages"
+  }
+ ],
+ "boards": {
+  "dashboard-overview/DashboardOverview.dc.html": {
+   "x": 0,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-overview",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-profile/DashboardProfile.dc.html": {
+   "x": 1360,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-profile",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-gdpr/DashboardGdpr.dc.html": {
+   "x": 2720,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-gdpr",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-api-keys/DashboardApiKeys.dc.html": {
+   "x": 4080,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-api-keys",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-config-env/DashboardConfigEnv.dc.html": {
+   "x": 5440,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-config-env",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-audit-log/DashboardAuditLog.dc.html": {
+   "x": 6800,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-audit-log",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-report/DashboardReport.dc.html": {
+   "x": 8160,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-report",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-decisions/DashboardDecisions.dc.html": {
+   "x": 9520,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-decisions",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-decision/DashboardDecision.dc.html": {
+   "x": 10880,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-decision",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-glossary/DashboardGlossary.dc.html": {
+   "x": 12240,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-glossary",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-api-docs/DashboardApiDocs.dc.html": {
+   "x": 13600,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-api-docs",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-mcp-docs/DashboardMcpDocs.dc.html": {
+   "x": 14960,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-mcp-docs",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-changelog/DashboardChangelog.dc.html": {
+   "x": 16320,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-changelog",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-changelog-release/DashboardChangelogRelease.dc.html": {
+   "x": 17680,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-changelog-release",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-organisation/DashboardOrganisation.dc.html": {
+   "x": 19040,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-organisation · admin",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-users/DashboardDataUsers.dc.html": {
+   "x": 20400,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-users",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-user-account/DashboardDataUserAccount.dc.html": {
+   "x": 21760,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-user-account",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-organizations/DashboardDataOrganizations.dc.html": {
+   "x": 23120,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-organizations",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-organization/DashboardDataOrganization.dc.html": {
+   "x": 24480,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-organization",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-pages/DashboardDataPages.dc.html": {
+   "x": 25840,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-pages",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-footprint/DashboardDataFootprint.dc.html": {
+   "x": 27200,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-footprint",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-automations/DashboardDataAutomations.dc.html": {
+   "x": 28560,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-automations",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-automation-run/DashboardDataAutomationRun.dc.html": {
+   "x": 29920,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-automation-run",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-tables/DashboardDataTables.dc.html": {
+   "x": 31280,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-tables",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-tables-table/DashboardDataTablesTable.dc.html": {
+   "x": 32640,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-tables-table",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-record/DashboardDataRecord.dc.html": {
+   "x": 34000,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-record",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-forms/DashboardDataForms.dc.html": {
+   "x": 35360,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-forms",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-forms-form/DashboardDataFormsForm.dc.html": {
+   "x": 36720,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-forms-form",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-buckets/DashboardDataBuckets.dc.html": {
+   "x": 38080,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-buckets",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-buckets-system/DashboardDataBucketsSystem.dc.html": {
+   "x": 39440,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-buckets-system",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-buckets-bucket/DashboardDataBucketsBucket.dc.html": {
+   "x": 40800,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-buckets-bucket",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-signatures/DashboardDataSignatures.dc.html": {
+   "x": 42160,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-signatures",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-signature-request/DashboardDataSignatureRequest.dc.html": {
+   "x": 43520,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-signature-request",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-templates/DashboardDataTemplates.dc.html": {
+   "x": 44880,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-templates",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-template-preview/DashboardDataTemplatePreview.dc.html": {
+   "x": 46240,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-template-preview",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-agents/DashboardDataAgents.dc.html": {
+   "x": 47600,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-agents",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-agents-system/DashboardDataAgentsSystem.dc.html": {
+   "x": 48960,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-agents-system",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-agents-agent/DashboardDataAgentsAgent.dc.html": {
+   "x": 50320,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-agents-agent",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-links/DashboardDataLinks.dc.html": {
+   "x": 51680,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-links",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-link-detail/DashboardDataLinkDetail.dc.html": {
+   "x": 53040,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-link-detail",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-data-connections/DashboardDataConnections.dc.html": {
+   "x": 54400,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-data-connections",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "design-system-overview/DesignSystemOverview.dc.html": {
+   "x": 55760,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "design-system-overview",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "design-system-foundations/DesignSystemFoundations.dc.html": {
+   "x": 57120,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "design-system-foundations",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "design-system-brand/DesignSystemBrand.dc.html": {
+   "x": 58480,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "design-system-brand",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "design-system-voice/DesignSystemVoice.dc.html": {
+   "x": 59840,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "design-system-voice",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "design-system-components/DesignSystemComponents.dc.html": {
+   "x": 61200,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "design-system-components",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "design-system-component-detail/DesignSystemComponentDetail.dc.html": {
+   "x": 62560,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "design-system-component-detail",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-login/DashboardLogin.dc.html": {
+   "x": 63920,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-login",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-forgot-password/DashboardForgotPassword.dc.html": {
+   "x": 65280,
+   "y": 120,
+   "w": 1280,
+   "h": 1440,
+   "title": "dashboard-forgot-password",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-reset-password/DashboardResetPassword.dc.html": {
+   "x": 66640,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-reset-password",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-two-factor/DashboardTwoFactor.dc.html": {
+   "x": 68000,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-two-factor",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-accept-invitation/DashboardAcceptInvitation.dc.html": {
+   "x": 69360,
+   "y": 120,
+   "w": 1280,
+   "h": 752,
+   "title": "dashboard-accept-invitation",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-not-found/DashboardNotFound.dc.html": {
+   "x": 70720,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-not-found",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "dashboard-internal-error/DashboardInternalError.dc.html": {
+   "x": 72080,
+   "y": 120,
+   "w": 1280,
+   "h": 720,
+   "title": "dashboard-internal-error",
+   "page": "public",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "dashboard-overview/DashboardOverview.dc.html",
+  "dashboard-profile/DashboardProfile.dc.html",
+  "dashboard-gdpr/DashboardGdpr.dc.html",
+  "dashboard-api-keys/DashboardApiKeys.dc.html",
+  "dashboard-config-env/DashboardConfigEnv.dc.html",
+  "dashboard-audit-log/DashboardAuditLog.dc.html",
+  "dashboard-report/DashboardReport.dc.html",
+  "dashboard-decisions/DashboardDecisions.dc.html",
+  "dashboard-decision/DashboardDecision.dc.html",
+  "dashboard-glossary/DashboardGlossary.dc.html",
+  "dashboard-api-docs/DashboardApiDocs.dc.html",
+  "dashboard-mcp-docs/DashboardMcpDocs.dc.html",
+  "dashboard-changelog/DashboardChangelog.dc.html",
+  "dashboard-changelog-release/DashboardChangelogRelease.dc.html",
+  "dashboard-organisation/DashboardOrganisation.dc.html",
+  "dashboard-data-users/DashboardDataUsers.dc.html",
+  "dashboard-data-user-account/DashboardDataUserAccount.dc.html",
+  "dashboard-data-organizations/DashboardDataOrganizations.dc.html",
+  "dashboard-data-organization/DashboardDataOrganization.dc.html",
+  "dashboard-data-pages/DashboardDataPages.dc.html",
+  "dashboard-data-footprint/DashboardDataFootprint.dc.html",
+  "dashboard-data-automations/DashboardDataAutomations.dc.html",
+  "dashboard-data-automation-run/DashboardDataAutomationRun.dc.html",
+  "dashboard-data-tables/DashboardDataTables.dc.html",
+  "dashboard-data-tables-table/DashboardDataTablesTable.dc.html",
+  "dashboard-data-record/DashboardDataRecord.dc.html",
+  "dashboard-data-forms/DashboardDataForms.dc.html",
+  "dashboard-data-forms-form/DashboardDataFormsForm.dc.html",
+  "dashboard-data-buckets/DashboardDataBuckets.dc.html",
+  "dashboard-data-buckets-system/DashboardDataBucketsSystem.dc.html",
+  "dashboard-data-buckets-bucket/DashboardDataBucketsBucket.dc.html",
+  "dashboard-data-signatures/DashboardDataSignatures.dc.html",
+  "dashboard-data-signature-request/DashboardDataSignatureRequest.dc.html",
+  "dashboard-data-templates/DashboardDataTemplates.dc.html",
+  "dashboard-data-template-preview/DashboardDataTemplatePreview.dc.html",
+  "dashboard-data-agents/DashboardDataAgents.dc.html",
+  "dashboard-data-agents-system/DashboardDataAgentsSystem.dc.html",
+  "dashboard-data-agents-agent/DashboardDataAgentsAgent.dc.html",
+  "dashboard-data-links/DashboardDataLinks.dc.html",
+  "dashboard-data-link-detail/DashboardDataLinkDetail.dc.html",
+  "dashboard-data-connections/DashboardDataConnections.dc.html",
+  "design-system-overview/DesignSystemOverview.dc.html",
+  "design-system-foundations/DesignSystemFoundations.dc.html",
+  "design-system-brand/DesignSystemBrand.dc.html",
+  "design-system-voice/DesignSystemVoice.dc.html",
+  "design-system-components/DesignSystemComponents.dc.html",
+  "design-system-component-detail/DesignSystemComponentDetail.dc.html",
+  "dashboard-login/DashboardLogin.dc.html",
+  "dashboard-forgot-password/DashboardForgotPassword.dc.html",
+  "dashboard-reset-password/DashboardResetPassword.dc.html",
+  "dashboard-two-factor/DashboardTwoFactor.dc.html",
+  "dashboard-accept-invitation/DashboardAcceptInvitation.dc.html",
+  "dashboard-not-found/DashboardNotFound.dc.html",
+  "dashboard-internal-error/DashboardInternalError.dc.html"
+ ],
+ "notes": {
+  "round-trip": {
+   "x": 640,
+   "y": 20,
+   "text": "Before editing, read the project's SOVRIUM.md: what an edit brings back into the app's config, what it keeps, and what it refuses."
+  },
+  "section-public": {
+   "x": 0,
+   "y": 20,
+   "text": "Public pages"
+  }
+ },
+ "designSystems": [
+  {
+   "title": "sovrium-admin-dashboard",
+   "namespace": "sovrium-admin-dashboard",
+   "artifact": null,
+   "version": null,
+   "copiedAt": "2026-01-01T00:00:00Z"
+  }
+ ],
+ "attachments": {}
+}

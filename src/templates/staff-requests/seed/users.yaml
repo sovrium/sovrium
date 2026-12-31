@@ -1,0 +1,23 @@
+# The people of the demo desk, created as sign-in accounts before any table is
+# filled, so the requests below can name who asked. Ines manages the desk
+# (admin); Sara works in HR and reads every response (reviewer); the others
+# are staff (member) and read their own requests only.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: ines.moreau@meridian.example
+    name: Ines Moreau
+    role: admin
+  - email: hugo.brandt@meridian.example
+    name: Hugo Brandt
+    role: member
+  - email: sara.lindqvist@meridian.example
+    name: Sara Lindqvist
+    role: reviewer
+  - email: kofi.mensah@meridian.example
+    name: Kofi Mensah
+    role: member
+  - email: workbook@meridian.example
+    name: Workbook feed
+    role: feed

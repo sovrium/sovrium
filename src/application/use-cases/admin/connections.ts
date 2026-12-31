@@ -1,0 +1,350 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * Use cases for the **App Connections** admin read endpoint family
+ * (`GET /api/admin/connections` + `.../:id`) — the last data page of the pure
+ * operational admin DATA console (`/_admin/data/connections`).
+ *
+ * The application layer owns ALL projection + derivation logic:
+ *   - reading `system.connections` rows + the per-connection secret-free token
+ *     summary (`ConnectionUserSummary[]`) from `system.connection_tokens`,
+ *   - projecting each connection to the HARD ALLOW-LIST (`id`, `name`,
+ *     `provider`, `type`, `tokenCount`, soonest `expiresAt`, derived `status`,
+ *     `createdAt`) — NEVER `credentials` / `accessToken` / `refreshToken` (S4),
+ *   - deriving the connection-level + per-user `status` via the pure domain
+ *     `deriveConnectionStatus` helper,
+ *   - assembling + response-schema-validating both bodies against the
+ *     `.strict()` Zod allow-list (a stray secret key fails the parse).
+ *
+ * Only the raw `connections` / `connection_tokens` reads live in the
+ * infrastructure repositories, reused via {@link ConnectionRepository} +
+ * {@link ConnectionTokenRepository} (their `list` / `findById` /
+ * `listUsersForConnection` methods already return secret-free shapes). The audit
+ * emits (`connection.{list|detail}.queried`) stay in the route after a
+ * successful read.
+ */
+
+import { Effect } from 'effect'
+import {
+  type ConnectionDatabaseError,
+  ConnectionRepository,
+} from '@/application/ports/repositories/connections/connection-repository'
+import {
+  type ConnectionAppTokenSummary,
+  type ConnectionTokenDatabaseError,
+  ConnectionTokenRepository,
+  type ConnectionUserSummary,
+} from '@/application/ports/repositories/connections/connection-token-repository'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import {
+  connectionsListResponseSchema,
+  connectionDetailResponseSchema,
+  type ConnectionListItem,
+  type ConnectionUserToken,
+} from '@/domain/models/api/admin/connections/connections'
+import {
+  deriveConnectionListStatus,
+  deriveConnectionRenewal,
+  deriveConnectionRowAction,
+  deriveTokenStatus,
+  soonestExpiryMs,
+} from '@/domain/models/app/admin/connection-status'
+import {
+  clientCredentialsNamesOf,
+  connectionLabel,
+  declaredLabelsOf,
+  unconfiguredNamesOf,
+  type DeclaredConfig,
+  type DeclaredConnectionLabels,
+} from './connection-declared-facts'
+import { usagesOf, type ConnectionUsage, type UsageServices } from './connection-usages'
+import {
+  aboutPeopleOfOneOrganization,
+  type OneOrganizationCounts,
+} from './overview-of-one-organization'
+import type { OrganizationMemberDatabaseError } from '@/application/ports/repositories/auth/organization-member-repository'
+import type { AdminAutomationsDatabaseError } from '@/application/ports/repositories/automations/admin-automations-repository'
+import type { App } from '@/domain/models/app'
+
+/** No configuration in hand: a connection read outside a request is used by nothing known. */
+const NO_USAGE: ConnectionUsage = { uses: [], lastRun: undefined }
+
+/** The three usage facts a connection row carries. */
+const usageFields = ({ uses, lastRun }: ConnectionUsage) => ({
+  usedBy: uses.map(({ kind, name, label }) => ({ kind, name, label })),
+  lastUsedAt: expiryToIso(lastRun?.startedAt),
+  lastError: lastRun?.status === 'failed' ? (lastRun.error ?? null) : null,
+})
+
+// ─── Pure coercion + projection helpers ──────────────────────────────────────
+
+/** Coerce a dialect-native timestamp to an ISO 8601 string. */
+function toIso(raw: Readonly<Date> | string): string {
+  return raw instanceof Date ? raw.toISOString() : new Date(raw).toISOString()
+}
+
+/** Coerce a dialect-native nullable expiry to an ISO 8601 string, or `null`. */
+function expiryToIso(raw: Readonly<Date> | string | null | undefined): string | null {
+  if (raw === null || raw === undefined) return null
+  return toIso(raw)
+}
+
+/**
+ * Project a raw `system.connections` row + its token summary to the canonical
+ * HARD ALLOW-LIST list item. Reads ONLY the allow-listed columns by name — the
+ * raw row is NEVER spread, so `credentials` (NOT NULL on the table) cannot ride
+ * along (S4). `tokenCount` is the summary length; the connection-level
+ * `expiresAt` is the soonest token expiry (null when no tokens / no expiry); the
+ * `status` derives from that soonest expiry.
+ */
+function buildConnectionItem(
+  row: Readonly<Record<string, unknown>>,
+  tokens: readonly ConnectionUserSummary[],
+  appToken: Readonly<ConnectionAppTokenSummary> | undefined,
+  named: {
+    readonly declared: DeclaredFacts
+    readonly usage: ConnectionUsage
+    readonly unconfigured?: ReadonlySet<string>
+  }
+): ConnectionListItem {
+  const { declared, usage, unconfigured } = named
+  // The count is the UNION of the two stores, derived from which rows actually
+  // exist rather than from the connection's declared `scope`. That matters:
+  // these rows are read from `system.connections`, which is also populated by
+  // paths that have no `app.connections[]` entry at all, so a scope-driven
+  // count would report every such connection as unconnected. "One shared
+  // credential counts as one."
+  const soonestMs = soonestExpiryMs([
+    ...tokens.map((t) => t.expiresAt),
+    ...(appToken === undefined ? [] : [appToken.expiresAt]),
+  ])
+  const type = String(row['type'])
+  const name = String(row['name'])
+  const held = [...tokens, ...(appToken === undefined ? [] : [appToken])]
+  const clientCredentials = declared.clientCredentials.has(name)
+  const status = deriveConnectionListStatus(type, held, Date.now(), {
+    clientCredentials,
+    credentialUnset: unconfigured?.has(name) === true,
+  })
+  const tokenCount = held.length
+  const provider = String(row['provider'])
+  return {
+    id: String(row['id']),
+    name,
+    provider,
+    label: connectionLabel(name, provider, declared.labels.get(name)),
+    type,
+    tokenCount,
+    expiresAt: soonestMs === null ? null : new Date(soonestMs).toISOString(),
+    status,
+    // Server-computed display hint so the dashboard data-table can gate its
+    // connect/reconnect/disconnect buttons with a single-field `visibleWhen`
+    // (the compound rule — type + tokenCount + status — stays here, not config).
+    rowAction: deriveConnectionRowAction(type, tokenCount, status, { clientCredentials }),
+    renewal: deriveConnectionRenewal(type, held, { clientCredentials }),
+    createdAt: toIso(row['createdAt'] as Date | string),
+    ...usageFields(usage),
+  }
+}
+
+/**
+ * Project a secret-free token summary to the canonical per-user token row —
+ * EXACTLY the three allow-listed keys (`userId`, `expiresAt`, `status`). The
+ * summary already excludes the access/refresh-token plaintext (S4).
+ */
+function buildUserToken(summary: Readonly<ConnectionUserSummary>): ConnectionUserToken {
+  return {
+    userId: summary.userId,
+    expiresAt: expiryToIso(summary.expiresAt),
+    status: deriveTokenStatus(summary, Date.now()),
+  }
+}
+
+// ─── List use case ────────────────────────────────────────────────────────────
+
+/**
+ * Outcome of the connection-list build. `Ok` carries the response-schema-
+ * validated body; `ValidationFailed` signals the assembled body failed the
+ * `.strict()` response gate (the route maps this to a 500 + logs the schema decode error —
+ * a stray secret field would fail the parse rather than leak).
+ */
+export type ConnectionsListOutcome =
+  | { readonly _tag: 'Ok'; readonly body: { readonly connections: readonly ConnectionListItem[] } }
+  | { readonly _tag: 'ValidationFailed'; readonly error: unknown }
+
+/** The connections' usage, by name: read from the configuration and the run history, or not at all. */
+type UsageReader<E, R> = (
+  names: readonly string[]
+) => Effect.Effect<ReadonlyMap<string, ConnectionUsage>, E, R>
+
+const noUsage: UsageReader<never, never> = () => Effect.succeed(new Map())
+
+/**
+ * What the list reads off the app's declaration: the label each connection
+ * declares, and which connections use the `clientCredentials` grant.
+ */
+interface DeclaredFacts {
+  readonly labels: DeclaredConnectionLabels
+  readonly clientCredentials: ReadonlySet<string>
+}
+
+/** Read the declared facts off `app.connections[]`. */
+const declaredFactsOf = (connections: DeclaredConfig['connections']): DeclaredFacts => ({
+  labels: declaredLabelsOf(connections),
+  clientCredentials: clientCredentialsNamesOf(connections),
+})
+
+/** The list build, naming each connection as declared where it is. */
+const assembleConnectionsList = <E = never, R = never>(
+  declared: DeclaredFacts,
+  readUsage: UsageReader<E, R>,
+  unconfigured: ReadonlySet<string> = new Set()
+): Effect.Effect<
+  ConnectionsListOutcome,
+  ConnectionDatabaseError | ConnectionTokenDatabaseError | E,
+  ConnectionRepository | ConnectionTokenRepository | R
+> =>
+  Effect.gen(function* () {
+    const connRepo = yield* ConnectionRepository
+    const tokenRepo = yield* ConnectionTokenRepository
+
+    const rows = yield* connRepo.list
+    const usages = yield* readUsage(rows.map((row) => String(row['name'])))
+
+    const connections = yield* Effect.forEach(rows, (row) =>
+      Effect.gen(function* () {
+        const connectionId = String(row['id'])
+        const tokens = yield* tokenRepo.listUsersForConnection({ connectionId })
+        const appToken = yield* tokenRepo.findAppSummary({ connectionId })
+        const usage = usages.get(String(row['name'])) ?? NO_USAGE
+        return buildConnectionItem(row, tokens, appToken, { declared, usage, unconfigured })
+      })
+    )
+
+    const body = { connections }
+    const parsed = decodeSafe(connectionsListResponseSchema)(body)
+    if (!parsed.success) {
+      return { _tag: 'ValidationFailed', error: parsed.error } as const
+    }
+    return { _tag: 'Ok', body: { connections: parsed.data.connections } } as const
+  })
+
+/**
+ * Build the connection-list body. Reads every `system.connections` row, then
+ * the per-connection token summary, projects to the allow-list, and validates
+ * against the `.strict()` list schema. `declared` is the app's declared
+ * `app.connections[]`, read for the `label` each entry declares and for which
+ * entries use the `clientCredentials` grant.
+ */
+export const buildConnectionsListFor = (
+  declared: DeclaredConfig['connections']
+): Effect.Effect<
+  ConnectionsListOutcome,
+  ConnectionDatabaseError | ConnectionTokenDatabaseError,
+  ConnectionRepository | ConnectionTokenRepository
+> =>
+  assembleConnectionsList(declaredFactsOf(declared), noUsage).pipe(
+    Effect.withSpan('admin.build-connections-list-for')
+  )
+
+/**
+ * The connection-list body the admin read answers: each connection named as
+ * declared, with the automations that call it (`usedBy`) and when a call to it
+ * last ran and how (`lastUsedAt`, `lastError`), read from the run history.
+ */
+export const buildConnectionsListWithUsage = (
+  app: App
+): Effect.Effect<
+  ConnectionsListOutcome,
+  ConnectionDatabaseError | ConnectionTokenDatabaseError | AdminAutomationsDatabaseError,
+  ConnectionRepository | ConnectionTokenRepository | UsageServices
+> =>
+  ProcessEnv.pipe(
+    Effect.flatMap((env) =>
+      assembleConnectionsList(
+        declaredFactsOf(app.connections),
+        (names) => usagesOf(app, names),
+        unconfiguredNamesOf(app, env)
+      )
+    ),
+    Effect.withSpan('admin.build-connections-list-with-usage')
+  )
+
+// ─── Detail use case ──────────────────────────────────────────────────────────
+
+/**
+ * Outcome of the connection-detail build. `Ok` carries the response-schema-
+ * validated body; `NotFound` signals an unknown connection id (the route maps
+ * this to the anti-enum 404); `ValidationFailed` signals the assembled body
+ * failed the response gate (route → 500).
+ */
+export type ConnectionDetailOutcome =
+  | {
+      readonly _tag: 'Ok'
+      readonly body: {
+        readonly connection: ConnectionListItem
+        readonly tokens: readonly ConnectionUserToken[]
+      }
+    }
+  | { readonly _tag: 'NotFound' }
+  | { readonly _tag: 'ValidationFailed'; readonly error: unknown }
+
+/**
+ * Build the connection-detail body for a single connection id. A miss
+ * (`findById` returns undefined — unknown id) resolves to `NotFound`. On a hit,
+ * the per-user token roster is loaded (secret-free) and shaped into the
+ * connection header + token rows. A key naming one organisation is told of its
+ * people alone; the header stays the connection's, as on the list.
+ */
+export const buildConnectionDetail = (
+  id: string,
+  app: App
+): Effect.Effect<
+  ConnectionDetailOutcome,
+  | ConnectionDatabaseError
+  | ConnectionTokenDatabaseError
+  | AdminAutomationsDatabaseError
+  | OrganizationMemberDatabaseError,
+  ConnectionRepository | ConnectionTokenRepository | UsageServices | OneOrganizationCounts
+> =>
+  Effect.gen(function* () {
+    const connRepo = yield* ConnectionRepository
+    const tokenRepo = yield* ConnectionTokenRepository
+
+    const row = yield* connRepo.findById(id)
+    if (row === undefined) {
+      return { _tag: 'NotFound' } as const
+    }
+
+    const connectionId = String(row['id'])
+    const summaries = yield* tokenRepo.listUsersForConnection({ connectionId })
+    const appToken = yield* tokenRepo.findAppSummary({ connectionId })
+    const name = String(row['name'])
+    const usage = (yield* usagesOf(app, [name])).get(name) ?? NO_USAGE
+    const body = {
+      // The `tokens` roster stays per-user only: the shared credential has no
+      // user, and inventing one would put a userId in the roster that names
+      // nobody. It still contributes to the header's `tokenCount`/`status`.
+      connection: buildConnectionItem(row, summaries, appToken, {
+        declared: declaredFactsOf(app.connections),
+        usage,
+        unconfigured: unconfiguredNamesOf(app, yield* ProcessEnv),
+      }),
+      tokens: (yield* aboutPeopleOfOneOrganization(summaries)).map(buildUserToken),
+    }
+
+    const parsed = decodeSafe(connectionDetailResponseSchema)(body)
+    if (!parsed.success) {
+      return { _tag: 'ValidationFailed', error: parsed.error } as const
+    }
+    return {
+      _tag: 'Ok',
+      body: { connection: parsed.data.connection, tokens: parsed.data.tokens },
+    } as const
+  }).pipe(Effect.withSpan('admin.build-connection-detail'))

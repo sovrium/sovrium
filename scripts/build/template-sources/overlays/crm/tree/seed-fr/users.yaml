@@ -1,0 +1,26 @@
+# Les cinq personnes de l’équipe de démonstration, créées avant le reste pour que les
+# lignes suivantes puissent les nommer.
+#
+# Aucun mot de passe n’est écrit ici : chaque compte prend `SOVRIUM_SEED_PASSWORD` de
+# l’environnement, et un mot de passe ne finit jamais dans un fichier partagé.
+users:
+  # Dirige les ventes.
+  - email: nora.quill@tables-base-app.example
+    name: Nora Quill
+    role: admin
+  # Vend.
+  - email: tom.marsh@tables-base-app.example
+    name: Tom Marsh
+    role: member
+  # Vend.
+  - email: lena.duval@tables-base-app.example
+    name: Lena Duval
+    role: member
+  # Répond au téléphone et tient le carnet d’adresses ; ne voit pas les montants.
+  - email: omar.keane@tables-base-app.example
+    name: Omar Keane
+    role: assistant
+  # Tient les comptes ; lit, ne change rien.
+  - email: ruth.vance@tables-base-app.example
+    name: Ruth Vance
+    role: viewer

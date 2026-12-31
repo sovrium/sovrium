@@ -1,0 +1,29 @@
+# The `recompute` button on a specimen row runs this against that row: it
+# stamps the progress column and records the event for the analytics page.
+name: specimen-recompute
+label: Recompute a specimen
+description: Run from the Recompute button of a specimen row.
+trigger:
+  type: manual
+  label: Recompute
+actions:
+  - name: stamp
+    type: record
+    operator: update
+    props:
+      table: specimens
+      filter:
+        logic: and
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.id}}'
+      data:
+        completion: 100
+  - name: count
+    type: analytics
+    operator: track
+    props:
+      event: specimen-recomputed
+      properties:
+        id: '{{trigger.data.record.id}}'

@@ -1,0 +1,149 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "487e8c57-405d-4e18-9575-2273466164a6",
+  "prevIds": [
+    "746903e9-a829-4d98-a6fa-de2fbbd93205"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "device_code",
+        "redirect_uri"
+      ],
+      "writes": [
+        "s|col|auth.device_code.redirect_uri",
+        "n|col|auth.device_code.redirect_uri",
+        "e|col|auth.device_code.redirect_uri"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "device_code",
+        "device_name"
+      ],
+      "writes": [
+        "s|col|auth.device_code.device_name",
+        "n|col|auth.device_code.device_name",
+        "e|col|auth.device_code.device_name"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "device_code",
+        "return_code_hash"
+      ],
+      "writes": [
+        "s|col|auth.device_code.return_code_hash",
+        "n|col|auth.device_code.return_code_hash",
+        "e|col|auth.device_code.return_code_hash"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "device_code",
+        "requested_at"
+      ],
+      "writes": [
+        "s|col|auth.device_code.requested_at",
+        "n|col|auth.device_code.requested_at",
+        "e|col|auth.device_code.requested_at"
+      ],
+      "reads": [
+        "n|tbl|auth.device_code",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "redirect_uri",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "device_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "return_code_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "device_code",
+        "name": "requested_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

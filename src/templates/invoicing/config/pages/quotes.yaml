@@ -1,0 +1,78 @@
+# Every quote, the latest first. A row opens the quote and its lines.
+name: quotes
+path: /quotes
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+query:
+  tab: { default: all, enum: [all, drafts, waiting, accepted] }
+meta:
+  title: '$t:quotes.tab'
+  description: '$t:quotes.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:quotes.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-quote'
+          size: sm
+          visibility: { roles: [admin, member] }
+          action: { action: openDialog, component: quote-dialog }
+    children:
+      - type: search-input
+        placeholder: '$t:quotes.search'
+        props: { aria-label: '$t:quotes.search', className: h-8 w-full sm:w-72 }
+        publishes: { bindTo: quotes-filter, param: q }
+      - type: tabs
+        tabsVariant: line
+        defaultTab: $query.tab
+        classes: { parts: { list: overflow-x-auto whitespace-nowrap } }
+        panels:
+          - { id: all, label: '$t:tab.all' }
+          - { id: drafts, label: '$t:standing.drafts' }
+          - { id: waiting, label: '$t:standing.waiting' }
+          - { id: accepted, label: '$t:standing.accepted' }
+        children:
+          - component: quotes-grid
+            vars:
+              rows:
+                table: quotes
+                sort: [{ field: quoted_on, direction: desc }, { field: sequence, direction: desc }]
+                bindTo: quotes-filter
+                sharedFilter: {}
+              empty: '$t:quotes.empty'
+          - component: quotes-grid
+            vars:
+              rows:
+                table: quotes
+                sort: [{ field: quoted_on, direction: desc }, { field: sequence, direction: desc }]
+                filter: [{ field: standing, operator: eq, value: draft }]
+                bindTo: quotes-filter
+                sharedFilter: {}
+              empty: '$t:quotes.empty-tab'
+          - component: quotes-grid
+            vars:
+              rows:
+                table: quotes
+                sort: [{ field: quoted_on, direction: desc }, { field: sequence, direction: desc }]
+                filter: [{ field: standing, operator: eq, value: waiting }]
+                bindTo: quotes-filter
+                sharedFilter: {}
+              empty: '$t:quotes.empty-tab'
+          - component: quotes-grid
+            vars:
+              rows:
+                table: quotes
+                sort: [{ field: quoted_on, direction: desc }, { field: sequence, direction: desc }]
+                filter: [{ field: standing, operator: eq, value: accepted }]
+                bindTo: quotes-filter
+                sharedFilter: {}
+              empty: '$t:quotes.empty-tab'
+      - type: dialog
+        props: { id: quote-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.new-quote'
+        children:
+          - type: form
+            formRef: new-quote
+            classes: { parts: { title: hidden } }

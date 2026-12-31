@@ -1,0 +1,27 @@
+# The deals of a person or a company, in a few lines.
+name: deals-short
+type: container
+element: section
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+props:
+  aria-labelledby: deals-short-title
+  className: flex min-w-0 flex-col gap-3
+children:
+  - type: text
+    element: h2
+    props: { id: deals-short-title, className: text-base font-semibold text-foreground }
+    content: '$t:deals.many'
+  - type: list
+    dataSource: $rows
+    onRowClick: { type: navigate, path: /deals/$record.id }
+    listDisplay:
+      itemLayout: stacked
+      loadMore: button
+      emptyMessage: '$t:deals-short.empty'
+      itemTemplate:
+        title: $record.name
+        metadata:
+          - { field: stage }
+          - { field: amount_shown }

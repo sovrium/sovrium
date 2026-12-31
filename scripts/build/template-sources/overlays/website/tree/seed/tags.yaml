@@ -1,0 +1,10 @@
+# What the posts are about. Each post carries one to three of them.
+records:
+  - key: research
+    fields: { name: Research }
+  - key: interface
+    fields: { name: Interface }
+  - key: writing
+    fields: { name: Writing }
+  - key: process
+    fields: { name: Process }

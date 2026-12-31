@@ -1,0 +1,51 @@
+# Pick a product on a line of a quote: what it says, its unit, its price and its
+# tax fill in. What was already typed on the line is kept. Picking another
+# product instead takes that one's words and price.
+name: fill-quote-line
+label: Fill a line of a quote from its product
+description: When a line names a product, copy its words, unit, price and tax onto the line.
+enabled: true
+trigger:
+  type: record
+  table: quote_lines
+  events: [create, update]
+  watchFields: [product]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.product}}', operator: isNotEmpty }
+actions:
+  # A line copied whole from another one has nothing left to fill.
+  - name: somethingToFill
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: or
+        conditions:
+          - { field: '{{trigger.data.previousRecord.product}}', operator: isNotEmpty }
+          - { field: '{{trigger.data.record.label}}', operator: isEmpty }
+          - { field: '{{trigger.data.record.price}}', operator: isEmpty }
+          - { field: '{{trigger.data.record.vat_rate}}', operator: isEmpty }
+      onFalse: stop
+  - name: product
+    type: record
+    operator: read
+    props: { table: products, id: '{{trigger.data.record.product}}' }
+  - name: business
+    type: record
+    operator: list
+    props: { table: my_business, limit: 1 }
+  - name: fillLine
+    type: record
+    operator: update
+    props:
+      table: quote_lines
+      id: '{{trigger.data.record.id}}'
+      data:
+        label: '{{#if trigger.data.previousRecord.product}}{{product.record.name}}{{else}}{{default trigger.data.record.label product.record.name}}{{/if}}'
+        description: '{{#if trigger.data.previousRecord.product}}{{product.record.description}}{{else}}{{default trigger.data.record.description product.record.description}}{{/if}}'
+        unit: '{{#if trigger.data.previousRecord.product}}{{product.record.unit}}{{else}}{{default trigger.data.record.unit product.record.unit}}{{/if}}'
+        price: '{{#if trigger.data.previousRecord.product}}{{product.record.price}}{{else}}{{default trigger.data.record.price product.record.price}}{{/if}}'
+        # A business that charges no VAT has no tax on its lines, whatever the
+        # product says.
+        vat_rate: '{{#if (eq business.record.charges_vat "no")}}0{{else if trigger.data.previousRecord.product}}{{default product.record.vat_rate (default business.record.usual_vat_rate "20")}}{{else}}{{default trigger.data.record.vat_rate (default product.record.vat_rate (default business.record.usual_vat_rate "20"))}}{{/if}}'

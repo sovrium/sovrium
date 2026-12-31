@@ -1,0 +1,159 @@
+# One record per equipment request, laid out like a responses workbook: who
+# asked and when, a column per question, then the manager's decision. The
+# form (config/forms/equipment.yaml) writes here.
+#
+# Named after its form, `<form>_responses`, as `sovrium import` names the
+# responses of a form it brings across.
+id: 2
+name: equipment_responses
+label: Equipment request
+labelPlural: Equipment requests
+fields:
+  # Filled from the signed-in account by the form.
+  - id: 1
+    name: requester
+    label: Requested by
+    type: user
+  - id: 2
+    name: submitted
+    label: Submitted
+    type: created-at
+  - id: 3
+    name: team
+    label: Team
+    type: single-select
+    required: true
+    options:
+      - Engineering
+      - Design
+      - Finance
+      - Operations
+      - Sales
+  - id: 4
+    name: item
+    label: Item
+    type: single-select
+    required: true
+    options:
+      - Laptop
+      - Monitor
+      - Software licence
+      - Phone
+      - Desk or chair
+  # Asked only for a software licence.
+  - id: 5
+    name: software_name
+    label: Software
+    type: single-line-text
+  # Asked only for a laptop: a supplier's quote, so the manager compares like
+  # with like.
+  - id: 6
+    name: quote
+    label: Quote
+    type: single-attachment
+  - id: 7
+    name: needed_by
+    label: Needed by
+    type: date
+    required: true
+  - id: 8
+    name: estimated_cost
+    label: Estimated cost
+    type: currency
+    currency: EUR
+    precision: 0
+  - id: 9
+    name: justification
+    label: Why it is needed
+    type: long-text
+    required: true
+  - id: 10
+    name: urgency
+    label: Urgency
+    type: rating
+    max: 5
+    required: true
+  - id: 11
+    name: status
+    label: Decision
+    type: single-select
+    required: true
+    options:
+      - Pending
+      - Approved
+      - Declined
+    default: Pending
+  - id: 12
+    name: decided_on
+    label: Decided on
+    type: date
+  - id: 13
+    name: decision_note
+    label: Reason
+    type: long-text
+  - id: 14
+    name: submitted_by
+    label: Filed by
+    type: created-by
+
+views:
+  - id: equipment_all_requests
+    name: All requests
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  # What a manager still has to decide, the most urgent first.
+  - id: equipment_pending
+    name: Pending
+    filters:
+      and:
+        - { field: status, operator: equals, value: Pending }
+    sorts:
+      - { field: urgency, direction: desc }
+      - { field: needed_by, direction: asc }
+  - id: equipment_approved
+    name: Approved
+    filters:
+      and:
+        - { field: status, operator: equals, value: Approved }
+    sorts:
+      - { field: needed_by, direction: asc }
+  - id: equipment_declined
+    name: Declined
+    filters:
+      and:
+        - { field: status, operator: equals, value: Declined }
+    sorts:
+      - { field: submitted, direction: desc }
+  - id: equipment_by_team
+    name: By team
+    sorts:
+      - { field: needed_by, direction: asc }
+    groupBy:
+      field: team
+
+# Anyone signed in asks; only a manager (admin) decides, changes or removes a
+# request.
+permissions:
+  read: authenticated
+  create: [admin, member, reviewer]
+  update: [admin]
+  delete: [admin]
+  fields:
+    - field: status
+      write: [admin]
+    - field: decided_on
+      write: [admin]
+    - field: decision_note
+      write: [admin]
+
+# Each member reads only their own requests. Admins read them all, and so
+# does a reviewer, who decides none of them.
+rowLevelPermissions:
+  read:
+    exemptRoles: [reviewer]
+    when:
+      logic: or
+      conditions:
+        - { field: requester, operator: eq, value: $currentUser.id }
+        - { field: submitted_by, operator: eq, value: $currentUser.id }

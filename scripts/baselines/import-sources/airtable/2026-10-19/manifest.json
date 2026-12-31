@@ -1,0 +1,265 @@
+{
+  "tool": "airtable",
+  "kinds": [
+    "tables",
+    "forms"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The Airtable Web API read contract (Meta API base schema with the 33 field types and formula text, view metadata with form views as metadata only, listRecords pagination, 5 req/s per base and the 30 s 429 wait, 2 h attachment URLs on airtableusercontent.com) and the official MCP server's automation and interface tools as a read surface, unpinned.",
+  "pageContract": "airtable-interfaces/2026-10-19",
+  "account": "An Airtable personal access token (scopes schema.bases:read, data.records:read, workspacesAndBases:read) on a free sandbox base holding two linked tables with every field type, a form view, a rollup, an attachment and one automation; capture the schema, two pages of records, a form view's metadata, a real 429, and the MCP list_automations / get_automation / get_form_schema outputs to replace the synthetic samples and settle c5, d8, f7, f10, f11. Captured 2026-10-20 (samples/*.real.json) from sandbox base sovrium-fixture-airtable; the MCP outputs (f7, f10, f11) are not captured: no Airtable MCP client was connected. Captured 2026-10-20: samples/list-records-collaborators.real.json with Owner and Team set.",
+  "sources": [
+    {
+      "url": "https://airtable.com/developers/web/api/get-base-schema",
+      "what": "Meta API base schema endpoint, scopes, example response"
+    },
+    {
+      "url": "https://airtable.com/developers/web/api/list-records",
+      "what": "listRecords parameters, pagination, cell format, example response, 422 iterator error"
+    },
+    {
+      "url": "https://airtable.com/developers/web/api/field-model",
+      "what": "field type vocabulary, options and cell formats, attachment URL expiry"
+    },
+    {
+      "url": "https://airtable.com/developers/web/api/rate-limits",
+      "what": "5 req/s per base, 50 req/s per PAT user, 429 and 30 s wait"
+    },
+    {
+      "url": "https://airtable.com/developers/web/api/errors",
+      "what": "429 RATE_LIMIT_REACHED body; 503 may carry Retry-After"
+    },
+    {
+      "url": "https://airtable.com/developers/web/api/get-view-metadata",
+      "what": "view type enum including form; form views expose metadata only"
+    },
+    {
+      "url": "https://airtable.com/developers/web/api/authentication",
+      "what": "personal access token and OAuth bearer auth"
+    },
+    {
+      "url": "https://support.airtable.com/docs/airtable-attachment-url-behavior",
+      "what": "airtableusercontent.com download URLs, at least 2 hours"
+    },
+    {
+      "url": "https://airtable.com/developers/agents/mcp/getting-started",
+      "what": "official remote MCP server URL, PAT and OAuth auth, all plans"
+    },
+    {
+      "url": "https://airtable.com/developers/agents/mcp/tools",
+      "what": "MCP tools reference: list_automations, get_automation, list_pages_for_base, get_form_schema, list_views_for_table"
+    },
+    {
+      "url": "https://community.airtable.com/t/access-automation-via-api/47363",
+      "what": "community answer: automations are not part of the REST API (2022, third-party)"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, fetch surface, page-contract link",
+      "bytes": 2198,
+      "sha256": "176376454b8058751f81a6ef225f5e432f1a15d90ad5cb4c33773cd85186548b"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "endpoint, pagination, rate-limit, field-type, attachment, form, automation and interface facts with verdicts",
+      "bytes": 16156,
+      "sha256": "3c618e89f357ac9580ad7ae5136be90ab732c886dc24d9c82325868c36e62ec4"
+    },
+    {
+      "path": "samples/meta-tables-all-types.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://airtable.com/developers/web/api/field-model",
+      "what": "base schema in the Get base schema envelope following the field model: two linked tables with selects, currency, dates, collaborators, attachments, lookup, formula, count, rollup, button, and grid, kanban, form and block views",
+      "bytes": 5370,
+      "sha256": "bc4e92481359e421216ab9836548d55e45586ca4717fa1443c410c94b081ea6e"
+    },
+    {
+      "path": "samples/list-records-all-types.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://airtable.com/developers/web/api/field-model",
+      "what": "three records in the listRecords envelope with cell values per the field model's read cell formats (attachments on v5.airtableusercontent.com, collaborators, links, lookup, formula, button), omitted empty fields, and an offset",
+      "bytes": 3185,
+      "sha256": "414723e374ccb01464dedc9ee9589641e3632f64c2dc7fa454b80a76358658aa"
+    },
+    {
+      "path": "samples/view-metadata-form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://airtable.com/developers/web/api/get-view-metadata",
+      "what": "Get view metadata response for a form view: id, name, type only",
+      "bytes": 83,
+      "sha256": "a80646385162ab0ced325e34a89b4da44e6c74e88f321d49960e09003efcbbc4"
+    },
+    {
+      "path": "samples/meta-tables.real.json",
+      "origin": "captured",
+      "source": "Airtable sandbox base sovrium-fixture-airtable (free workspace), read-only personal access token, captured 2026-10-20: GET /v0/meta/bases/{baseId}/tables",
+      "what": "Base schema of two linked tables covering 32 field types (formula, error formula, rollup, count, lookup, autonumber, created/modified time and by, button, aiText, barcode, duration, rating...) and grid, form and kanban views. Nothing scrubbed (ids are the sandbox's own).",
+      "bytes": 6071,
+      "sha256": "744cb92c9e7f223e7dfa7d77566ecaa5896557d917c78edf646a7fb33e37359c"
+    },
+    {
+      "path": "samples/list-records-page-1.real.json",
+      "origin": "captured",
+      "source": "Airtable sandbox base sovrium-fixture-airtable (free workspace), read-only personal access token, captured 2026-10-20: GET /v0/{baseId}/Projects?pageSize=2",
+      "what": "First page with an offset. Scrubbed: the createdBy collaborator (id, email, name) and the three signature segments of every v5.airtableusercontent.com URL (replaced by SCRUBBED; host, /v3/u/ prefix and expiry segment kept).",
+      "bytes": 2619,
+      "sha256": "5f63d53058964d85ebd50f5bd1cbdf1a0e7d12e5f32b8c3af96da751664b6456"
+    },
+    {
+      "path": "samples/list-records-page-2.real.json",
+      "origin": "captured",
+      "source": "Airtable sandbox base sovrium-fixture-airtable (free workspace), read-only personal access token, captured 2026-10-20: GET /v0/{baseId}/Projects?pageSize=2&offset=...",
+      "what": "Last page: no offset key. Scrubbed: the createdBy collaborator.",
+      "bytes": 586,
+      "sha256": "18174fa2d256fa21b561d7a986adc601288fa209c3d215a1cc349596bec998f4"
+    },
+    {
+      "path": "samples/list-records-cellformat-string.real.json",
+      "origin": "captured",
+      "source": "Airtable sandbox base sovrium-fixture-airtable (free workspace), read-only personal access token, captured 2026-10-20: GET /v0/{baseId}/Projects?cellFormat=string&timeZone=Europe/Paris&userLocale=en-gb",
+      "what": "Every cell as display text. Scrubbed: the createdBy name and the attachment URL signatures.",
+      "bytes": 1737,
+      "sha256": "27b6b9c4fd915002ad49bfe0149895a6a3cf91276d6bcf1f2276b9c2288ffc88"
+    },
+    {
+      "path": "samples/list-records-clients.real.json",
+      "origin": "captured",
+      "source": "Airtable sandbox base sovrium-fixture-airtable (free workspace), read-only personal access token, captured 2026-10-20: GET /v0/{baseId}/Clients",
+      "what": "The linked table's records with the inverse link, count and rollup cells. The phone numbers are from the ranges reserved for fiction; nothing else scrubbed (example.com data).",
+      "bytes": 748,
+      "sha256": "016e0dacdd4f929de135ba962058af09d6206500a42ee8805237ecf44c63c96e"
+    },
+    {
+      "path": "samples/view-metadata-form.real.json",
+      "origin": "captured",
+      "source": "Airtable sandbox base sovrium-fixture-airtable (free workspace), read-only personal access token, captured 2026-10-20: GET /v0/meta/bases/{baseId}/views/{viewId} on the classic form view (token with workspacesAndBases:read)",
+      "what": "A form view's metadata: id, name, type only. Nothing scrubbed.",
+      "bytes": 72,
+      "sha256": "a34c22333129266bd90a3be1d365e99a00fb452d9cf6362d69c931204e5c4980"
+    },
+    {
+      "path": "samples/error-429.real.json",
+      "origin": "captured",
+      "source": "Airtable sandbox base sovrium-fixture-airtable (free workspace), read-only personal access token, captured 2026-10-20: one of 120 parallel GET /v0/{baseId}/Clients requests (22 answered 429)",
+      "what": "The real 429 body, verbatim: an errors array, not the documented error object; the response carried no Retry-After header.",
+      "bytes": 99,
+      "sha256": "1963a9b1253ad2857b3e991e52be7dd4c756fb5f1e35392e9fd200211a35363c"
+    },
+    {
+      "path": "samples/list-records-collaborators.real.json",
+      "origin": "captured",
+      "source": "Airtable sandbox base sovrium-fixture-airtable, read-only token (data.records:read, that base only), GET /v0/{baseId}/Projects, captured 2026-10-20 after Owner and Team were set on one record",
+      "what": "All three Projects records with singleCollaborator (Owner), multipleCollaborators (Team) and createdBy cells filled. Scrubbed: every collaborator id, email and name (usrFixtureOperatr, operator@example.com, Fixture Operator) and the attachment URL signature segments.",
+      "bytes": 3330,
+      "sha256": "74f37736c457c7496e7ca770a01a168684101418cb2fbc08a486fa37a9e03926"
+    }
+  ],
+  "verified": [
+    "a1-a6 endpoints, bearer auth, view metadata endpoint",
+    "b1-b8 pageSize max 100, offset cursor absent on last page, cellFormat, returnFieldsByFieldId, omitted empty fields, 422 iterator expiry",
+    "c1-c4 5 req/s per base, 50 req/s per PAT user, 429 then 30 s wait, RATE_LIMIT_REACHED body",
+    "d1-d7 33 field types, formula text exposed, rollup formula text not exposed, link, lookup, collaborator, button shapes",
+    "e1-e3 attachment shape, 2 h URL expiry, airtableusercontent.com host",
+    "f1-f2 view type enum and form views listed with type form",
+    "f4-f5 forms import as metadata only; no REST automation endpoint",
+    "f8 MCP server accepts PATs on all plans",
+    "Real 429 body is an errors array with no Retry-After",
+    "Formula error cell reads {error: #ERROR!}",
+    "Attachment URL path carries the expiry"
+  ],
+  "unverified": [
+    "f7 MCP list_automations and get_automation output shapes",
+    "f10 whether get_form_schema reads form views or only interface form pages",
+    "f11 scripts exposed anywhere",
+    "f12 no whole-base export file"
+  ],
+  "disproved": [
+    "f3 the REST API exposes a form view's questions",
+    "f6 automations are not exposed by any API (the official MCP server reads them)",
+    "f9 interfaces are not exposed by any API (the official MCP server reads interface pages and form layouts)",
+    "Documented 429 body shape (the server answers an errors array)",
+    "Retry-After on a 429"
+  ],
+  "repull": "Re-read each page facts.md cites and compare it with its row, and with the sandbox PAT capture GET /v0/meta/bases/{baseId}/tables, two pages of GET /v0/{baseId}/{tableId}?returnFieldsByFieldId=true&pageSize=2, GET /v0/meta/bases/{baseId}/views/{formViewId} and a forced 429, replacing the synthetic samples; then restamp bytes and sha256.",
+  "fake": {
+    "realBaseUrl": "https://api.airtable.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "attachmentUrlPattern": "^https://v5\\.airtableusercontent\\.com/",
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": false,
+      "body": {
+        "errors": [
+          {
+            "error": "RATE_LIMIT_REACHED",
+            "message": "Rate limit exceeded. Please try again later"
+          }
+        ]
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v0/meta/bases/{baseId}/tables",
+        "sample": "samples/meta-tables.real.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v0/meta/bases/{baseId}/views/{viewId}",
+        "sample": "samples/view-metadata-form.real.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v0/{baseId}/tbl6qet4MAKNvodU2",
+        "sample": "samples/list-records-collaborators.real.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "records",
+          "sizeParam": "pageSize",
+          "cursorParam": "offset",
+          "nextKey": "offset",
+          "doneValue": "omit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v0/{baseId}/tblI5um7MIlUpD4k5",
+        "sample": "samples/list-records-clients.real.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "records",
+          "sizeParam": "pageSize",
+          "cursorParam": "offset",
+          "nextKey": "offset",
+          "doneValue": "omit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v0/{baseId}/{tableIdOrName}",
+        "sample": "samples/list-records-all-types.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "records",
+          "sizeParam": "pageSize",
+          "cursorParam": "offset",
+          "nextKey": "offset",
+          "doneValue": "omit"
+        }
+      }
+    ]
+  }
+}

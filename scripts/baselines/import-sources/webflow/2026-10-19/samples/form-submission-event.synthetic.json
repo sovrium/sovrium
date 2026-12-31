@@ -1,0 +1,39 @@
+{
+  "triggerType": "form_submission",
+  "payload": {
+    "name": "Contact Us",
+    "siteId": "580e63e98c9a982ac9b8b741",
+    "data": {
+      "First Name": "Ada",
+      "Last Name": "Marsh",
+      "email": "ada@example.com",
+      "Phone Number": 442079460958
+    },
+    "schema": [
+      {
+        "fieldName": "First Name",
+        "fieldType": "FormTextInput",
+        "fieldElementId": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "fieldName": "Last Name",
+        "fieldType": "FormTextInput",
+        "fieldElementId": "00000000-0000-4000-8000-000000000002"
+      },
+      {
+        "fieldName": "email",
+        "fieldType": "FormTextInput",
+        "fieldElementId": "00000000-0000-4000-8000-000000000003"
+      },
+      {
+        "fieldName": "Phone Number",
+        "fieldType": "FormTextInput",
+        "fieldElementId": "00000000-0000-4000-8000-000000000004"
+      }
+    ],
+    "submittedAt": "2026-10-18T07:30:00.000Z",
+    "id": "6a2c00000000000000000001",
+    "formId": "6a2d00000000000000000001",
+    "formElementId": "00000000-0000-4000-8000-000000000010"
+  }
+}

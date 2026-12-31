@@ -1,0 +1,133 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ba415857-4893-4829-ac2e-2d047c79660a",
+  "prevIds": [
+    "bd162640-c0c4-4001-8252-c1dbc790ee66",
+    "444a5654-6c07-41aa-b50a-787a0bb316c8"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "resume_at"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.resume_at",
+        "n|col|system.automation_runs.resume_at",
+        "e|col|system.automation_runs.resume_at"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "resume_cursor"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.resume_cursor",
+        "n|col|system.automation_runs.resume_cursor",
+        "e|col|system.automation_runs.resume_cursor"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_status_resumeAt_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_status_resumeAt_idx",
+        "n|idx|system.automation_runs_status_resumeAt_idx",
+        "e|idx|system.automation_runs_status_resumeAt_idx",
+        "n|rel|system.automation_runs_status_resumeAt_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_runs.status",
+        "n|col|system.automation_runs.resume_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "resume_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "resume_cursor",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_status_resumeAt_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "resume_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

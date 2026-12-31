@@ -1,0 +1,152 @@
+# The stock ledger: one record per delivery, dispatch or count correction.
+# The quantity is signed, positive for what came in and negative for what
+# went out, so a product's "On hand" is simply the sum of its movements.
+id: 4
+name: movements
+label: Stock movement
+labelPlural: Stock movements
+fields:
+  # A short number to say across the warehouse floor: "movement 108".
+  - id: 1
+    name: ref
+    label: Ref
+    type: autonumber
+  - id: 2
+    name: product
+    label: Product
+    type: relationship
+    relatedTable: products
+    relationType: many-to-one
+    displayField: name
+    required: true
+  - id: 3
+    name: kind
+    label: Kind
+    type: single-select
+    required: true
+    # The colour tells a delivery from a dispatch at a glance on the calendar.
+    options:
+      - { value: Received, color: '#2f6f4e' }
+      - { value: Dispatched, color: '#9a6b00' }
+      - { value: Adjustment, color: '#6f6668' }
+    default: Received
+  - id: 4
+    name: quantity
+    label: Quantity
+    type: integer
+    required: true
+  - id: 5
+    name: warehouse
+    label: Warehouse
+    type: relationship
+    relatedTable: warehouses
+    relationType: many-to-one
+    displayField: name
+    required: true
+  - id: 6
+    name: moved_at
+    label: Date
+    type: date
+    required: true
+  - id: 7
+    name: recorded_by
+    label: Recorded by
+    type: user
+    allowMultiple: false
+  - id: 8
+    name: note
+    label: Note
+    type: single-line-text
+  # For a delivery: the day it was ordered from the supplier, so the timeline
+  # draws each delivery from its order to its arrival, and the number on the
+  # supplier's delivery note.
+  - id: 9
+    name: ordered_at
+    label: Ordered on
+    type: date
+  - id: 10
+    name: delivery_note_number
+    label: Delivery note number
+    type: single-line-text
+  # Who checks a dispatch before it leaves: the warehouse's manager, filled in
+  # by config/automations/route-dispatch-check.yaml.
+  - id: 11
+    name: checked_by
+    label: Checked by
+    type: user
+    allowMultiple: false
+  # The batch a delivery's stock belongs to, SKU and arrival day, worked out
+  # by a code step (config/automations/batch-code.yaml).
+  - id: 12
+    name: batch_code
+    label: Batch code
+    type: single-line-text
+  # The moment a delivery reached the dock, kept with its time zone, since the
+  # carriers book their slots in UK time.
+  # What the calendar, the timeline and a product's sheet name a movement by:
+  # the product it moved, read through the link, and a short summary of the
+  # movement itself.
+  - id: 14
+    name: product_name
+    label: Product name
+    type: lookup
+    relationshipField: product
+    relatedField: name
+  - id: 15
+    name: summary
+    label: Summary
+    type: formula
+    formula: "'#' || CAST(ref AS TEXT) || ' · ' || kind || ' ' || CAST(quantity AS TEXT)"
+    resultType: string
+  - id: 13
+    name: arrived_at
+    label: Arrived at
+    type: datetime
+    timeZone: Europe/London
+
+# Every ledger view sorts on the date. The engine reads those sorts and keeps
+# an index on `moved_at` by itself, so the grid stays quick as the years of
+# movements pile up.
+views:
+  - id: all_movements
+    name: Latest first
+    isDefault: true
+    sorts:
+      - { field: moved_at, direction: desc }
+    # Deliveries and corrections stand out from the run of dispatches: each
+    # view fills their records with a soft tint, and the text over it is drawn
+    # in black or white, whichever stays legible.
+    colors:
+      - when: { field: kind, operator: equals, value: Received }
+        color: '#dcfce7'
+      - when: { field: kind, operator: equals, value: Adjustment }
+        color: '#e2e8f0'
+  - id: by_warehouse
+    name: Grouped by warehouse
+    sorts:
+      - { field: moved_at, direction: desc }
+    groupBy:
+      field: warehouse
+    colors:
+      - when: { field: kind, operator: equals, value: Received }
+        color: '#dcfce7'
+      - when: { field: kind, operator: equals, value: Adjustment }
+        color: '#e2e8f0'
+  - id: deliveries
+    name: Deliveries only
+    filters:
+      and:
+        - { field: kind, operator: equals, value: Received }
+    sorts:
+      - { field: moved_at, direction: desc }
+
+# The clerks record movements; a movement already on the ledger is corrected
+# by an admin, or by recording an adjustment, never quietly rewritten. The
+# loading bay (a group, config/auth.yaml) may also take a movement recorded by
+# mistake off the ledger. A deleted movement waits in the trash
+# (/movements/trash) until an admin or a Loading bay member restores it.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin]
+  delete: [admin, 'group:loading-bay']

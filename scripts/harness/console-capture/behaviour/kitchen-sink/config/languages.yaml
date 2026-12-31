@@ -1,0 +1,46 @@
+# English and French. The console has its own translations; the keys below are
+# the app's strings the console also shows — page titles, form titles, the
+# landing copy — so the French pass reads French wherever the app speaks.
+default: en
+supported:
+  - code: en
+    locale: en-GB
+    label: English
+    direction: ltr
+  - code: fr
+    locale: fr-FR
+    label: Français
+    direction: ltr
+fallback: en
+detectBrowser: false
+translations:
+  en:
+    site.name: Kitchen sink
+    landing.title: One of everything
+    landing.lead: A capture host that declares every field, component, trigger and action Sovrium knows.
+    landing.cta: Get in touch
+    members.title: Member area
+    members.lead: What a signed-in person sees.
+    adminOnly.title: Operators only
+    form.contact.title: Contact us
+    form.contact.description: Leave a message and a file; we answer within a day.
+    form.contact.submit: Send
+    form.request.title: Request a change
+    form.request.submit: Submit the request
+    form.signup.title: Sign up for the newsletter
+    form.signup.submit: Sign up
+  fr:
+    site.name: Évier de cuisine
+    landing.title: Un de chaque
+    landing.lead: Un hôte de capture qui déclare chaque champ, composant, déclencheur et action que Sovrium connaît.
+    landing.cta: Écris-nous
+    members.title: Espace membre
+    members.lead: Ce que voit une personne connectée.
+    adminOnly.title: Réservé aux opérateurs
+    form.contact.title: Nous écrire
+    form.contact.description: Laisse un message et un fichier ; on répond sous un jour.
+    form.contact.submit: Envoyer
+    form.request.title: Demander un changement
+    form.request.submit: Envoyer la demande
+    form.signup.title: S'inscrire à la lettre
+    form.signup.submit: S'inscrire

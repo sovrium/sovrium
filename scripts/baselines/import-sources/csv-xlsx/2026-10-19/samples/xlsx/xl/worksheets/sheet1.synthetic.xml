@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <dimension ref="A1:G5"/>
+  <sheetData>
+    <!-- header row: shared strings (t="s", v = index into sharedStrings.xml) -->
+    <row r="1">
+      <c r="A1" t="s"><v>0</v></c>
+      <c r="B1" t="s"><v>1</v></c>
+      <c r="C1" t="s"><v>2</v></c>
+      <c r="D1" t="s"><v>3</v></c>
+      <c r="E1" t="s"><v>4</v></c>
+      <c r="F1" t="s"><v>5</v></c>
+      <c r="G1" t="inlineStr"><is><t>Code</t></is></c>
+    </row>
+    <!-- B2 is a number styled by cellXfs[1] (numFmtId 14, built-in date): 45580 = 2024-10-16 in the 1900 system -->
+    <row r="2">
+      <c r="A2" t="s"><v>6</v></c>
+      <c r="B2" s="1"><v>45580</v></c>
+      <c r="C2" t="s"><v>7</v></c>
+      <c r="D2" t="b"><v>1</v></c>
+      <c r="E2" s="4"><v>49</v></c>
+      <c r="F2" s="4"><f>E2*12</f><v>588</v></c>
+      <c r="G2" s="6" t="s"><v>7</v></c>
+    </row>
+    <!-- B3 uses a custom numFmt (164); a date-time by built-in 22 sits in A5 -->
+    <row r="3">
+      <c r="A3" t="s"><v>8</v></c>
+      <c r="B3" s="2"><v>45601</v></c>
+      <c r="C3" t="inlineStr"><is><t>Team</t></is></c>
+      <c r="D3" t="b"><v>0</v></c>
+      <c r="E3" s="4"><v>199</v></c>
+      <c r="F3" t="str"><f>IF(E3&gt;100,"big","small")</f><v>big</v></c>
+      <c r="G3" s="6" t="inlineStr"><is><t>00042</t></is></c>
+    </row>
+    <!-- A4 is a formula-injection STRING; B4 = 60 is the phantom 1900-02-29; an error (t="e"), a percent, an omitted (blank) C4 -->
+    <row r="4">
+      <c r="A4" t="inlineStr"><is><t>=cmd|' /C calc'!A0</t></is></c>
+      <c r="B4" s="1"><v>60</v></c>
+      <c r="D4" t="b"><v>1</v></c>
+      <c r="E4" s="5"><v>0.1</v></c>
+      <c r="F4" t="e"><f>E4/0</f><v>#DIV/0!</v></c>
+    </row>
+    <row r="5">
+      <c r="A5" s="3"><v>45601.5</v></c>
+      <c r="B5" s="1"><v>1</v></c><!-- 1900-01-01 -->
+      <c r="E5"><v>1.5E-3</v></c>
+    </row>
+  </sheetData>
+  <dataValidations count="1">
+    <dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="C2:C1000">
+      <formula1>Plans</formula1>
+    </dataValidation>
+  </dataValidations>
+</worksheet>

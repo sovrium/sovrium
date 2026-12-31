@@ -1,0 +1,68 @@
+# The pipeline as a board, one column per stage. Dragging a card to another
+# column changes the candidate's stage, the same edit as picking it in the
+# drawer, and dragging one to Reference check emails their referee. Hired and
+# Declined start folded: they hold outcomes, not work in progress.
+name: candidates-board
+path: /candidates/board
+access:
+  require: [admin, member, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Board · Harbor & Co
+  description: Every candidate by stage; drag a card to move a candidate on.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Board
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: candidates-toolbar
+              - type: kanban
+                dataSource:
+                  table: candidates
+                  bindTo: candidates-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: added, direction: asc }
+                kanbanGroupBy:
+                  field: stage
+                  collapsed: [Hired, Declined]
+                  columnSizing: fill
+                  columnWidths: { Hired: 6rem, Declined: 6rem }
+                drag:
+                  enabled: true
+                emptyColumnMessage: Nobody at this stage.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.full_name
+                  footer:
+                    - { field: role }
+                    - { field: interview_at, format: short-date }
+                    - { field: interviewer, format: avatar }
+                  onClick:
+                    action: openSheet
+                    component: candidates-record
+              - $ref: ./_candidates-record.yaml

@@ -1,0 +1,40 @@
+# Invoices as rows, shared by the tabs of their page. A row opens the invoice.
+name: invoices-grid
+type: table
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+  empty: { kind: text, required: true }
+dataSource: $rows
+viewSwitcher: false
+phoneLayout: rows
+columns:
+  # On a phone a row reads as its first three columns: who, where it stands, how much.
+  - { field: client, secondaryField: number, frozen: true }
+  - field: standing
+    valueLabels:
+      draft: '$t:standing.draft'
+      to pay: '$t:standing.to-pay'
+      late: '$t:standing.late'
+      part paid: '$t:standing.part-paid'
+      paid: '$t:standing.paid'
+      in dispute: '$t:standing.in-dispute'
+      corrected: '$t:standing.corrected'
+      credit note: '$t:standing.credit-note'
+      other currency: '$t:standing.other-currency'
+    cellStyle:
+      - { when: { eq: late }, tone: error }
+      - { when: { eq: part paid }, tone: warning }
+      - { when: { eq: in dispute }, tone: warning }
+      - { when: { eq: paid }, tone: success }
+      - { when: { eq: draft }, tone: muted }
+      - { when: { eq: corrected }, tone: muted }
+  - { field: total, align: right }
+  - { field: still_due, align: right }
+  - { field: subject }
+  - { field: issued_on, format: short-date }
+  - { field: due_on, format: short-date }
+pagination: { pageSize: 50 }
+onRowClick: { type: navigate, path: /invoices/$record.id }
+emptyMessage: $empty
+noMatchMessage: '$t:invoices.none'

@@ -1,0 +1,142 @@
+# Every intake, newest first, as a grid with a column per question that
+# matters to the team. The views narrow it to what still waits, group it by
+# status or practitioner, or keep the intakes tagged to call back; a row
+# opens the patient's intake in its drawer, and an intake not opened yet is
+# drawn unread for each teammate. Print intakes opens every intake of the
+# table as a document to print or save as a PDF, one intake per page.
+#
+# The front desk reads the same page as "Patients": a grid of its own, without
+# the clinical columns and without the review views, whose rows open a sheet
+# with no decision on it.
+#
+# The page sits at /<table>, the path `sovrium import --pages` gives a table's
+# page, so the responses of a form brought in later get a page of the same
+# shape at their own /<form>_responses.
+name: patient-intake-responses
+path: /patient_intake_responses
+access:
+  require: [admin, member, receptionist]
+  redirectTo: /sign-in
+meta:
+  title: All intakes · Brightwell Clinic
+  description: Every patient intake received, with its status and practitioner.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                visibility: { roles: [admin, member] }
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: All intakes
+              # The front desk's sidebar calls this page Patients.
+              - type: text
+                element: h1
+                visibility: { roles: [receptionist] }
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Patients
+              # The physiotherapy team's own page, shown to its members only.
+              - type: link
+                visibility: { roles: ['group:physiotherapy'] }
+                props:
+                  href: /physiotherapy
+                  className: text-sm font-medium text-primary underline underline-offset-4
+                content: Physiotherapy intakes
+              # Prints every intake, one to a page, with the answers the reader
+              # may read: the browser prints it or saves it as a PDF.
+              - type: container
+                element: div
+                props:
+                  role: group
+                  aria-label: Intake actions
+                  className: ml-auto flex items-center gap-2
+                children:
+                  - type: button
+                    content: Print intakes
+                    variant: outline
+                    size: sm
+                    action:
+                      {
+                        action: openPrint,
+                        table: patient_intake_responses,
+                        layout: records,
+                        onePerPage: true,
+                      }
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: patient-intake-responses-toolbar
+              # The admin and the practitioners: every column.
+              - type: table
+                visibility: { roles: [admin, member] }
+                showRowNumbers: true
+                dataSource:
+                  table: patient_intake_responses
+                  bindTo: patient-intake-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: full_name, label: Patient, frozen: true }
+                  - { field: reason, label: Reason }
+                  - { field: tags, label: Tags }
+                  - { field: priority, label: Priority }
+                  - { field: pain_band, label: Pain }
+                  - { field: status, label: Status }
+                  - { field: assignee, label: Practitioner }
+                  - { field: age, label: Age }
+                  - { field: returning_patient, label: Returning }
+                  - { field: referral, label: Referral }
+                  - { field: submitted, label: Submitted }
+                summary:
+                  - { field: full_name, function: count, label: Intakes }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: patient_intake_responses-record
+                emptyMessage: No intakes yet.
+                emptyDescription: Share the form at /forms/patient-intake; every completed intake lands here.
+                noMatchMessage: No intakes match these filters.
+              # The front desk: who the patient is and where the intake stands.
+              # No views switcher: the review views are not hers to work.
+              - type: table
+                visibility: { roles: [receptionist] }
+                viewSwitcher: false
+                showRowNumbers: true
+                dataSource:
+                  table: patient_intake_responses
+                  bindTo: patient-intake-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: full_name, label: Patient, frozen: true }
+                  - { field: phone, label: Phone }
+                  - { field: reason, label: Reason }
+                  - { field: tags, label: Tags }
+                  - { field: status, label: Status }
+                  - { field: assignee, label: Practitioner }
+                  - { field: submitted, label: Submitted }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: patient_intake_responses-frontdesk
+                emptyMessage: No intakes yet.
+                emptyDescription: Patients send their intake at /forms/patient-intake; each one lands here.
+                noMatchMessage: No intakes match these filters.
+              - $ref: ./_patient_intake_responses-record.yaml
+              - $ref: ./_patient_intake_responses-frontdesk.yaml
+              - $ref: ./_patient_intake_responses-edit.yaml

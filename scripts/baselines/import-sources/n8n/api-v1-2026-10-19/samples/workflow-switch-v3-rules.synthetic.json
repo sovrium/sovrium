@@ -1,0 +1,259 @@
+{
+  "name": "Route requests",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000000110",
+      "name": "When clicking \"Execute Workflow\"",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "data": [
+          {
+            "stage": "closed",
+            "note": "a closed request"
+          },
+          {
+            "stage": "other",
+            "note": "a other request"
+          },
+          {
+            "stage": "new",
+            "note": "a new request"
+          },
+          {
+            "stage": "open",
+            "note": "a open request"
+          }
+        ]
+      },
+      "id": "00000000-0000-4000-8000-000000000111",
+      "name": "Requests",
+      "type": "n8n-nodes-testing.testData",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000000112",
+      "name": "Greet",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        660,
+        140
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000000113",
+      "name": "Assign",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000000114",
+      "name": "Archive",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        660,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.stage }}",
+                    "rightValue": "new",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "New"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000116",
+                    "leftValue": "={{ $json.stage }}",
+                    "rightValue": "open",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Open"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000117",
+                    "leftValue": "={{ $json.stage }}",
+                    "rightValue": "closed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Closed"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": 2
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000115",
+      "name": "By stage",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        440,
+        300
+      ]
+    }
+  ],
+  "pinData": {
+    "Greet": [
+      {
+        "json": {
+          "stage": "new",
+          "note": "a new request"
+        }
+      }
+    ],
+    "Assign": [
+      {
+        "json": {
+          "stage": "open",
+          "note": "a open request"
+        }
+      }
+    ],
+    "Archive": [
+      {
+        "json": {
+          "stage": "closed",
+          "note": "a closed request"
+        }
+      },
+      {
+        "json": {
+          "stage": "other",
+          "note": "a other request"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When clicking \"Execute Workflow\"": {
+      "main": [
+        [
+          {
+            "node": "Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Requests": {
+      "main": [
+        [
+          {
+            "node": "By stage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "By stage": {
+      "main": [
+        [
+          {
+            "node": "Greet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assign",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Archive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-4000-8000-000000000192",
+  "id": "SyntheticFlow0002",
+  "meta": {
+    "instanceId": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "tags": []
+}

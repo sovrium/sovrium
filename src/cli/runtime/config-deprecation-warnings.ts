@@ -1,0 +1,183 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { escapeRegExp } from '@/domain/kernel/sanitize/escape-regexp'
+import {
+  DEPRECATED_KEYS,
+  collectDeprecationWarnings,
+  type DeprecatedKey,
+} from '@/domain/models/app/app-deprecated-keys'
+import { collectAttachmentTokenWarnings } from '@/domain/models/app/attachment-token-validation'
+import { collectConditionRelativeDateWarnings } from '@/domain/models/app/automations/condition-relative-date-validation'
+import { collectStoreSettingNameWarnings } from '@/domain/models/app/env-store-setting-name-validation'
+import { collectRedirectHostWarnings } from '@/domain/models/app/forms/form-redirect-host-validation'
+import { collectStandaloneColumnWarnings } from '@/domain/models/app/forms/form-standalone-column-validation'
+import { collectUntitledLinkedBoxWarnings } from '@/domain/models/app/pages/linked-box-controls-validation'
+import { collectLinkedFieldTokenWarnings } from '@/domain/models/app/pages/linked-field-token-validation'
+import { collectNavigationDepthWarnings } from '@/domain/models/app/pages/navigation-menu-depth-validation'
+import { collectSharedChannelWarnings } from '@/domain/models/app/pages/shared-channel-warnings-validation'
+import { collectTemplateWarnings } from '@/domain/models/app/pages/template-warnings-validation'
+import { collectEngineDateNameWarnings } from '@/domain/models/app/tables/engine-date-name-validation'
+import { collectDateDefaultWarnings } from '@/domain/models/app/tables/fields/field-types/date-time/date-default-validation'
+import {
+  collectCurrentUserLookalikeWarnings,
+  collectCurrentUserReferenceDeprecations,
+  collectCurrentUserReferenceProblems,
+} from '@/domain/models/app/tables/row-rule-reference-validation'
+import { printStderr } from '@/infrastructure/logging/cli-output'
+
+/**
+ * The environment variable that ADDS entries to the deprecation table.
+ *
+ * The production table is empty until a key is deprecated under ADR-039; this
+ * lets a spec exercise the warning path with a key the production table does
+ * not name, without waiting for one to be deprecated. The value is a JSON array
+ * of `{ node, discriminant?, key, replacement, deprecatedIn, removedIn }`. `node` is the dotted path with its indices left
+ * empty — `tables[].fields[]` — never a regular expression, so a value from the
+ * environment cannot carry a backtracking pattern. It can only ever add
+ * warnings: it never changes what decodes or the exit code.
+ */
+const EXTRA_DEPRECATIONS_ENV = 'SOVRIUM_DEPRECATED_KEYS_FIXTURE'
+
+const isString = (value: unknown): value is string => typeof value === 'string'
+
+/** `tables[].fields[]` → `/^tables\[\d+\]\.fields\[\d+\]$/`: escaped, then `[]` widened to any index. */
+const nodePattern = (path: string): RegExp =>
+  new RegExp(`^${escapeRegExp(path).replaceAll('\\[\\]', '\\[\\d+\\]')}$`)
+
+/** One raw entry, or `undefined` when it is malformed (a bad entry is skipped, never fatal). */
+const toDeprecatedKey = (raw: unknown): DeprecatedKey | undefined => {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const entry = raw as Readonly<Record<string, unknown>>
+  const { node, key, replacement, deprecatedIn, removedIn, discriminant } = entry
+  if (![node, key, replacement, deprecatedIn, removedIn].every(isString)) return undefined
+  return {
+    node: nodePattern(node as string),
+    key: key as string,
+    replacement: replacement as string,
+    deprecatedIn: deprecatedIn as string,
+    removedIn: removedIn as string,
+    ...(isString(discriminant) && { discriminant }),
+  }
+}
+
+/** The entries the environment adds; `[]` when unset or unparseable. */
+const extraDeprecations = (): readonly DeprecatedKey[] => {
+  const value = process.env[EXTRA_DEPRECATIONS_ENV]
+  if (value === undefined || value.trim() === '') return []
+  const parsed = parseJsonText(value)
+  return Array.isArray(parsed)
+    ? parsed.map(toDeprecatedKey).filter((entry) => entry !== undefined)
+    : []
+}
+
+/**
+ * Every warning the RAW config earns, in the order `sovrium validate` prints them.
+ *
+ * Pure, so the stdio config tools return the very list the CLI prints: a
+ * deprecated key still decodes, so nothing downstream would ever mention it,
+ * and two copies of this list would be free to disagree.
+ */
+export const collectConfigDeprecationWarnings = (
+  config: unknown
+): readonly { readonly message: string }[] => [
+  ...collectDeprecationWarnings(config, [...DEPRECATED_KEYS, ...extraDeprecations()]),
+  // A bare attachment token inside a files address: still accepted, now an address.
+  ...collectAttachmentTokenWarnings(config),
+  // A page's text naming a field through a link: it prints nothing, a lookup prints the value.
+  ...collectLinkedFieldTokenWarnings(config),
+  // A shared-filter channel with one side only, and the id-based search box.
+  ...collectSharedChannelWarnings(config),
+  // A template named like the console's own, and guidance a transparent one never draws.
+  ...collectTemplateWarnings(config),
+  // A navigation menu nesting a third level, which it never draws.
+  ...collectNavigationDepthWarnings(config),
+  // A clickable card or item holding controls with no title: the keyboard cannot open it.
+  ...collectUntitledLinkedBoxWarnings(config),
+  // A field named after an engine-kept date with another type: that date, refused from 0.54.0.
+  ...collectEngineDateNameWarnings(config),
+  // A date or datetime default that names no date: kept as written.
+  ...collectDateDefaultWarnings(config),
+  // An automation's condition on a value that starts like a relative date and is not one: compared as text.
+  ...collectConditionRelativeDateWarnings(config),
+  // A form redirect quoting an answer in its host name: sent home, refused in a later release.
+  ...collectRedirectHostWarnings(config),
+  // A value that reads like the signed-in person but is compared as text.
+  ...collectCurrentUserLookalikeWarnings(config),
+  // A misspelled $currentUser in a selection or collection filter: refused in a later release.
+  ...collectCurrentUserReferenceDeprecations(config),
+  // A standalone question named like a column the mapping does not name: its answer is not written there.
+  ...collectStandaloneColumnWarnings(config),
+  // A variable read from the store under the name of a server setting: refused from 0.54.0.
+  ...collectStoreSettingNameWarnings(config),
+]
+
+/**
+ * Print one `Warning:` line per warning {@link collectConfigDeprecationWarnings}
+ * finds, on stderr.
+ *
+ * Called by `validate`, `start` and `build` on the parsed config BEFORE it is
+ * decoded. Stderr, so a caller piping stdout still reads only the verdict; the
+ * exit code is untouched, because a deprecated key is still accepted.
+ */
+export const printConfigDeprecationWarnings = (config: unknown): void => {
+  const warnings = collectConfigDeprecationWarnings(config)
+  if (warnings.length === 0) return
+  printStderr(warnings.map((warning) => `Warning: ${warning.message}`).join('\n'))
+}
+
+/**
+ * Print one `Warning:` line per value naming `$currentUser` in a spelling the
+ * engine does not resolve, on stderr. `sovrium validate` REFUSES the same
+ * values, from the same collector; `start`, `build` and a watch reload keep
+ * serving an instance upgraded in place, where each such value admits no row.
+ *
+ * `withDeprecations` adds the positions that are only warned about in this
+ * release: a watch reload asks for them, because it prints nothing else, while
+ * `start` and `build` already print them with the deprecations.
+ */
+export const printConfigReferenceWarnings = (
+  config: unknown,
+  options: { readonly withDeprecations?: boolean } = {}
+): void => {
+  const problems = [
+    ...collectCurrentUserReferenceProblems(config),
+    ...(options.withDeprecations === true ? collectCurrentUserReferenceDeprecations(config) : []),
+  ]
+  if (problems.length === 0) return
+  printStderr(problems.map((problem) => `Warning: ${problem.message}`).join('\n'))
+}
+
+/**
+ * {@link printConfigDeprecationWarnings} and {@link printConfigReferenceWarnings}
+ * on a loaded schema, handing it back: `start` and `build` warn on the raw `app`
+ * before it reaches the decoder.
+ */
+export const warnDeprecatedKeys = <T extends { readonly app: unknown }>(resolved: T): T => {
+  printConfigDeprecationWarnings(resolved.app)
+  printConfigReferenceWarnings(resolved.app)
+  return resolved
+}
+
+/**
+ * The `notices` the stdio config tools return: the decoder's own notices, then
+ * every warning {@link collectConfigDeprecationWarnings} finds on the raw
+ * config, then `validateWarnings` (what `sovrium validate` prints after the
+ * decode), each message once. `[]` when there is nothing to say.
+ */
+export const configToolNotices = (
+  decoderNotices: readonly string[],
+  config: unknown,
+  validateWarnings: readonly string[] = []
+): readonly string[] => [
+  ...new Set([
+    ...decoderNotices,
+    ...collectConfigDeprecationWarnings(config).map((warning) => warning.message),
+    ...validateWarnings,
+  ]),
+]

@@ -1,0 +1,92 @@
+# The "Follow up as a deal" button on an enquiry: the person becomes a contact,
+# her business a company when she named one, and a new deal opens for whoever
+# pressed (the default of `owner` in both tables). A company already on file under the same name is used as it is.
+name: follow-enquiry
+label: Follow an enquiry as a deal
+description: From an enquiry, add the contact, the company and a new deal.
+enabled: true
+# Its runs keep what was done, never the names or the words.
+confidential: true
+trigger:
+  type: manual
+  label: Follow up as a deal
+  requiredRole: member
+actions:
+  - name: enquiry
+    type: record
+    operator: read
+    props: { table: enquiries, id: '{{trigger.input.recordId}}' }
+  - name: withACompany
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Named
+          condition:
+            conditions:
+              - { field: '{{enquiry.record.company_name}}', operator: isNotEmpty }
+          actions:
+            - name: company
+              type: record
+              operator: upsert
+              props:
+                table: companies
+                filter:
+                  conditions:
+                    - { field: name, operator: equals, value: '{{enquiry.record.company_name}}' }
+                data: { name: '{{enquiry.record.company_name}}' }
+        - name: Private person
+          actions: []
+  - name: contact
+    type: record
+    operator: create
+    props:
+      table: contacts
+      data:
+        name: '{{enquiry.record.name}}'
+        email: '{{enquiry.record.email}}'
+        phone: '{{enquiry.record.phone}}'
+        company: '{{company.id}}'
+        source: '{{enquiry.record.source}}'
+  # The call to make for this enquiry (config/automations/new-enquiry.yaml) now
+  # belongs to the person, who holds the phone number: the copy in it goes.
+  - name: tieTheCall
+    type: record
+    operator: update
+    props:
+      table: tasks
+      filter:
+        conditions:
+          - {
+              field: title,
+              operator: equals,
+              value: '{{enquiry.record.name}}{{#if enquiry.record.company_name}} · {{enquiry.record.company_name}}{{/if}}',
+            }
+          - { field: contact, operator: isEmpty }
+      data:
+        contact: '{{contact.result.id}}'
+        company: '{{company.id}}'
+        notes: ''
+  - name: deal
+    type: record
+    operator: create
+    props:
+      table: deals
+      data:
+        name: '{{#if enquiry.record.company_name}}{{enquiry.record.company_name}}{{else}}{{enquiry.record.name}}{{/if}}'
+        stage: New
+        company: '{{company.id}}'
+        contact: '{{contact.result.id}}'
+        source: '{{enquiry.record.source}}'
+        notes: '{{enquiry.record.message}}'
+  - name: closeEnquiry
+    type: record
+    operator: update
+    props:
+      table: enquiries
+      id: '{{trigger.input.recordId}}'
+      data:
+        status: Followed
+        contact: '{{contact.result.id}}'
+        deal: '{{deal.result.id}}'

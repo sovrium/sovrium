@@ -1,0 +1,42 @@
+# One line per month, for your accountant: a sheet of what was invoiced and what
+# was received, and the papers in one download. These are lists, not accounts.
+id: 11
+name: months
+label: '$t:months.one'
+labelPlural: '$t:months.many'
+fields:
+  # The year and the month, 2027-03 for March.
+  - { id: 1, name: month, label: '$t:months.one', type: single-line-text, required: true }
+  # A day of the month is enough: the list shows its month.
+  - id: 8
+    name: named
+    label: '$t:months.one'
+    type: formula
+    formula: SUBSTR(month, 1, 7)
+    resultType: string
+  - { id: 2, name: missing_files, label: '$t:field.missing-files', type: integer }
+  - { id: 3, name: missing_names, label: '$t:field.missing-names', type: long-text }
+  - { id: 4, name: sheet, label: '$t:field.sheet', type: single-attachment, bucket: months }
+  - { id: 5, name: papers, label: '$t:field.papers', type: single-attachment, bucket: months }
+  - { id: 6, name: prepared_on, label: '$t:field.prepared-on', type: date }
+  - id: 7
+    name: prepare
+    type: button
+    label: '$t:action.prepare-month'
+    action: automation
+    automation: prepare-month
+
+views:
+  - id: all_months
+    name: All months
+    isDefault: true
+    sorts:
+      - { field: month, direction: desc }
+
+legalKeep: { years: 10 }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

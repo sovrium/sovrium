@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2bd03e17-3591-46ae-bd64-bd757a061949",
+  "prevIds": [
+    "0936e7a8-71f2-4986-ad73-c94c0d20457c"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "inbound_emails",
+        "inbound_emails_automation_message_idx"
+      ],
+      "writes": [
+        "s|idx|system.inbound_emails_automation_message_idx",
+        "n|idx|system.inbound_emails_automation_message_idx",
+        "e|idx|system.inbound_emails_automation_message_idx",
+        "n|rel|system.inbound_emails_automation_message_idx"
+      ],
+      "reads": [
+        "e|tbl|system.inbound_emails",
+        "n|sch|system",
+        "e|col|system.inbound_emails.automation_name",
+        "e|col|system.inbound_emails.message_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "inbound_emails",
+        "inbound_emails_automation_message_key"
+      ],
+      "writes": [
+        "s|idx|system.inbound_emails_automation_message_key",
+        "n|idx|system.inbound_emails_automation_message_key",
+        "e|idx|system.inbound_emails_automation_message_key",
+        "n|rel|system.inbound_emails_automation_message_key"
+      ],
+      "reads": [
+        "n|tbl|system.inbound_emails",
+        "n|sch|system",
+        "n|col|system.inbound_emails.automation_name",
+        "n|col|system.inbound_emails.message_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "inbound_emails",
+        "name": "inbound_emails_automation_message_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "automation_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "message_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"system\",\"inbound_emails_automation_message_idx\"]"
+    }
+  ]
+}

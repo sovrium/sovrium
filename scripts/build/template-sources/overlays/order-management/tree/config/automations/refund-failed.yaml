@@ -1,0 +1,22 @@
+# When a refund approval still fails after its three attempts, the support
+# inbox hears which request and why, so a customer is never left waiting on
+# a run nobody saw fail.
+name: refund-failed
+label: Refund approval failed
+description: Tell the support inbox when a refund approval fails for good.
+enabled: true
+trigger:
+  type: automation-failure
+  automations: [refund-approval]
+actions:
+  - name: settings
+    type: record
+    operator: list
+    props: { table: settings, limit: 1 }
+  - name: tell
+    type: email
+    operator: send
+    props:
+      to: '{{settings.records.0.support_email}}'
+      subject: 'A refund approval failed'
+      body: 'The refund approval stopped after three attempts: {{trigger.data.error}}. Open Run history to replay it.'

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dacecb8a-81d6-4261-99e1-345a25ba2496",
+  "prevIds": [
+    "1e6849a6-6c1e-4a90-98bf-cd2a6c3c3164"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_run_steps",
+        "client_error"
+      ],
+      "writes": [
+        "s|col|system.automation_run_steps.client_error",
+        "n|col|system.automation_run_steps.client_error",
+        "e|col|system.automation_run_steps.client_error"
+      ],
+      "reads": [
+        "n|tbl|system.automation_run_steps",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_steps",
+        "name": "client_error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

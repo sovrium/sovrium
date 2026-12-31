@@ -1,0 +1,35 @@
+# The businesses you deal with. A row opens the company's own page, with its
+# people, its deals and everything that was said.
+name: companies
+path: /companies
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+meta:
+  title: '$t:companies.tab'
+  description: '$t:companies.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:companies.many' }
+    children:
+      - component: companies-toolbar
+      - type: table
+        dataSource:
+          { table: companies, view: all_companies, bindTo: companies-filter, sharedFilter: {} }
+        viewSwitcher: false
+        phoneLayout: rows
+        columns:
+          - { field: name, frozen: true }
+          - { field: industry }
+          - { field: city }
+          - { field: phone }
+          - { field: status }
+          - { field: open_deals, align: right }
+          - { field: last_contacted, format: relative-date }
+          - { field: owner }
+          - { field: website, visible: hidden }
+          - { field: size, visible: hidden }
+        pagination: { pageSize: 50 }
+        onRowClick: { type: navigate, path: /companies/$record.id }
+        emptyMessage: '$t:companies.empty'
+        noMatchMessage: '$t:companies.none'
+      - $ref: ./_companies-record.yaml

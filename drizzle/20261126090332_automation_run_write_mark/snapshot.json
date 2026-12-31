@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "919653e3-c238-4dce-9075-6a156533f0bb",
+  "prevIds": [
+    "e9eea5ac-fde6-4f37-b6d1-d30e35bf8568"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "write_mark"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.write_mark",
+        "n|col|system.automation_runs.write_mark",
+        "e|col|system.automation_runs.write_mark"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "write_mark",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

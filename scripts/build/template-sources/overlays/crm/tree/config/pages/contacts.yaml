@@ -1,0 +1,81 @@
+# Everyone you deal with. Each tab narrows the list and has an address of its
+# own (/contacts?tab=silent), so one of them can be bookmarked or sent.
+name: contacts
+path: /contacts
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+query:
+  tab: { default: all, enum: [all, mine, twice, silent, refused] }
+meta:
+  title: '$t:contacts.tab'
+  description: '$t:contacts.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:contacts.many' }
+    children:
+      - type: tabs
+        tabsVariant: line
+        classes: { parts: { list: overflow-x-auto whitespace-nowrap } }
+        defaultTab: $query.tab
+        panels:
+          - { id: all, label: '$t:contacts.all' }
+          - { id: mine, label: '$t:contacts.mine' }
+          - { id: twice, label: '$t:contacts.twice' }
+          - { id: silent, label: '$t:contacts.silent' }
+          - { id: refused, label: '$t:contacts.refused' }
+        children:
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - component: contacts-toolbar
+              - component: contacts-list
+                vars:
+                  rows:
+                    {
+                      table: contacts,
+                      view: all_contacts,
+                      bindTo: contacts-filter,
+                      sharedFilter: {},
+                    }
+                  empty: '$t:contacts.empty'
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - component: contacts-list
+                vars:
+                  rows: { table: contacts, view: mine }
+                  empty: '$t:contacts.mine-empty'
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - type: text
+                element: p
+                props: { className: max-w-prose text-sm text-muted-foreground }
+                content: '$t:contacts.twice-why'
+              - component: contacts-list
+                vars:
+                  rows: { table: contacts, view: maybe_twice }
+                  empty: '$t:contacts.twice-empty'
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - type: text
+                element: p
+                props: { className: max-w-prose text-sm text-muted-foreground }
+                content: '$t:contacts.silent-why'
+              - component: contacts-list
+                vars:
+                  rows: { table: contacts, view: three_years_silent }
+                  empty: '$t:contacts.silent-empty'
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - type: text
+                element: p
+                props: { className: max-w-prose text-sm text-muted-foreground }
+                content: '$t:contacts.refused-why'
+              - component: contacts-list
+                vars:
+                  rows: { table: contacts, view: do_not_contact }
+                  empty: '$t:contacts.refused-empty'
+      - $ref: ./_contacts-record.yaml

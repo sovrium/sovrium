@@ -1,0 +1,5 @@
+{
+  "cited": 1328,
+  "implemented": 1628,
+  "note": "User Story -> Docs Coverage ratchet. `cited` may never DECREASE. Refreeze only when it has gone UP, and never to accommodate a deletion."
+}

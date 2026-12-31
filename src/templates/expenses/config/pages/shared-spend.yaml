@@ -1,0 +1,61 @@
+# The budget of each line, published for whoever holds the link (the
+# studio's partners, its accountant): read only, no sign-in, no expense or
+# person named. It is not in the sidebar; share its address to publish it.
+#
+# It shows the budgets, not what was spent: Spent adds up expenses, and a
+# visitor may read no expense, so a public page is never given a figure built
+# from them.
+name: shared-spend
+path: /shared/budgets
+meta:
+  title: Budget by category · Harbourline Studio
+  description: What Harbourline Studio budgets each month for each line.
+  favicon: ./favicon.svg
+  noindex: true
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-4 bg-background px-5 py-8 text-foreground
+    children:
+      - type: text
+        element: p
+        props:
+          className: text-sm font-semibold text-muted-foreground
+        content: Harbourline Studio
+      - type: text
+        element: h1
+        props:
+          className: text-2xl font-semibold text-foreground
+        content: Budget by category
+      - type: text
+        element: p
+        props:
+          className: max-w-[68ch] text-sm text-muted-foreground
+        content: What the studio sets aside each month for each budget line. Updated whenever a budget changes.
+      - type: container
+        element: section
+        props:
+          aria-label: Budget by category
+          className: flex min-w-0 flex-col gap-2.5
+        children:
+          - type: chart
+            chartType: bar
+            dataSource:
+              table: budgets
+              view: published_spend
+            xAxis: { field: category }
+            yAxis: { field: monthly_budget, format: currency }
+            emptyMessage: Nothing published yet.
+          # The same lines as figures, for exact amounts and for a screen
+          # reader, which reads a table where a chart has only bars.
+          - type: table
+            readOnly: true
+            viewSwitcher: false
+            dataSource:
+              table: budgets
+              view: published_spend
+            columns:
+              - { field: category, label: Budget line }
+              - { field: monthly_budget, label: Monthly budget, format: currency, align: right }
+            emptyMessage: Nothing published yet.

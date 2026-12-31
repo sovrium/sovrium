@@ -1,0 +1,75 @@
+# When a time-off request is declined WITH its reason, the person who asked
+# (`requester`) is told by email, with that reason. The mail goes once, whichever way the
+# manager works:
+# - the decision and the reason saved together in the request's sheet;
+# - Decline in Approvals first, then the reason written in the sheet;
+# - the reason written first, then the request declined.
+# A decline with no reason yet sends nothing until the reason is written.
+# An approval sends nothing: My requests shows it the same day.
+name: tell-why-declined
+label: Time off — explain a decline
+description: Email the person who asked once their time-off request is declined and its reason is written.
+enabled: true
+trigger:
+  type: record
+  table: time_off_responses
+  events:
+    - update
+  watchFields:
+    - status
+    - decision_note
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: in
+        value: [Declined]
+actions:
+  # Decide whether this change is the one that completes the decline, and
+  # write the dates the way the desk shows them (23 Nov 2026), in UTC as the
+  # app's pages read them when SOVRIUM_TIMEZONE is unset.
+  - name: decide
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        status: '{{trigger.data.record.status}}'
+        previousStatus: '{{trigger.data.previousRecord.status}}'
+        note: '{{trigger.data.record.decision_note}}'
+        previousNote: '{{trigger.data.previousRecord.decision_note}}'
+        from: '{{trigger.data.record.start_date}}'
+        to: '{{trigger.data.record.end_date}}'
+      code: |
+        async function execute(context) {
+          const { status, previousStatus, note, previousNote, from, to } = context.inputData
+          const hasNote = typeof note === 'string' && note.trim() !== ''
+          const hadNote = typeof previousNote === 'string' && previousNote.trim() !== ''
+          const send = status === 'Declined' && hasNote && (previousStatus !== 'Declined' || !hadNote)
+          const day = (iso) =>
+            new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+              timeZone: 'UTC',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })
+          return { send: send ? 'yes' : 'no', fromDay: day(from), toDay: day(to) }
+        }
+  - name: onlyWhenComplete
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '{{decide.send}}', operator: equals, value: 'yes' }
+      onFalse: stop
+  - name: tellThem
+    type: email
+    operator: send
+    props:
+      to: '{{trigger.data.record.requester.email}}'
+      subject: 'Your time off request was declined'
+      body: |
+        <p>Hello {{trigger.data.record.requester.name}},</p>
+        <p>Your {{trigger.data.record.leave_type}} from {{decide.fromDay}} to {{decide.toDay}}
+        was declined.</p>
+        <p>The reason: {{trigger.data.record.decision_note}}</p>
+        <p>Talk to your manager, or ask again for other dates from Meridian Desk.</p>

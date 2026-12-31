@@ -1,0 +1,30 @@
+# Each expense submitted for approval is emailed to the studio's admin, so
+# nothing waits unseen. The address comes from the environment
+# (`APPROVALS_INBOX`); unset, the automation stops before sending anything.
+name: expense-submitted
+label: 'Expense submitted: email the admin'
+description: Email APPROVALS_INBOX each expense submitted, with its amount and who paid it.
+enabled: true
+trigger:
+  type: record
+  table: expenses
+  events: [create]
+actions:
+  - name: onlyWithAnInbox
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.APPROVALS_INBOX
+            operator: isNotEmpty
+      onFalse: stop
+  - name: tellTheAdmin
+    type: email
+    operator: send
+    props:
+      to: $env.APPROVALS_INBOX
+      subject: 'Expense to approve: {{trigger.data.record.merchant}}, €{{trigger.data.record.amount}}'
+      body: |
+        <p>{{trigger.data.record.merchant}}, €{{trigger.data.record.amount}}, waits for your approval.</p>
+        <p>Open the To approve view of the expense sheet to approve or reject it.</p>

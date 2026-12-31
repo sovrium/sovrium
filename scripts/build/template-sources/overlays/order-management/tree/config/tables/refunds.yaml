@@ -1,0 +1,120 @@
+# The refund requests: one per order to pay back, with the amount and why.
+# Ops file one from the order it is about; the refund-approval workflow then
+# asks the right people to decide it and writes the decision back here. Who
+# may decide depends on the amount and on the threshold kept in Settings.
+id: 3
+name: refunds
+label: '$t:ui.refund-request'
+labelPlural: '$t:ui.refund-requests'
+fields:
+  - id: 1
+    name: ref
+    label: '$t:ui.request'
+    type: autonumber
+  - id: 2
+    name: for_order
+    label: '$t:ui.order'
+    type: relationship
+    relatedTable: orders
+    relationType: many-to-one
+    displayField: reference
+    required: true
+  - id: 3
+    name: amount
+    label: '$t:ui.amount'
+    type: currency
+    currency: EUR
+    precision: 2
+    required: true
+  - id: 4
+    name: reason
+    label: '$t:ui.reason'
+    type: long-text
+    required: true
+  - id: 5
+    name: decision
+    label: '$t:ui.decision'
+    type: single-select
+    required: true
+    options:
+      - { value: Pending, label: '$t:ui.opt-pending', color: '#A15C07' }
+      - { value: Approved, label: '$t:ui.opt-approved', color: '#2F6F57' }
+      - { value: Rejected, label: '$t:ui.opt-rejected', color: '#B42318' }
+    default: Pending
+  - id: 6
+    name: requested_by
+    label: '$t:ui.requested-by'
+    type: created-by
+  - id: 7
+    name: requested_at
+    label: '$t:ui.requested'
+    type: datetime
+  - id: 8
+    name: decided_by
+    label: '$t:ui.decided-by'
+    type: user
+    allowMultiple: false
+  - id: 9
+    name: decided_at
+    label: '$t:ui.decided'
+    type: datetime
+  # Sorted from the reason by a code step of the approval workflow, so the
+  # overview can tell damage from late deliveries.
+  - id: 10
+    name: category
+    label: '$t:ui.category'
+    type: single-select
+    options:
+      - { value: Damaged, label: '$t:ui.opt-damaged', color: '#B42318' }
+      - { value: Late, label: '$t:ui.opt-late', color: '#A15C07' }
+      - { value: Other, label: '$t:ui.opt-other', color: '#7A7F8C' }
+  # One line saying what went wrong, written by the AI provider the operator
+  # sets (AI_PROVIDER); empty until one is set.
+  - id: 11
+    name: summary
+    label: '$t:ui.summary'
+    type: single-line-text
+  # The person who wrote in through the public return form, when it was not
+  # filed by the team.
+  - id: 12
+    name: contact_email
+    label: '$t:ui.customer-email'
+    type: email
+
+views:
+  - id: refunds_all
+    name: All requests
+    isDefault: true
+    sorts:
+      - { field: requested_at, direction: desc }
+  - id: refunds_pending
+    name: Waiting for a decision
+    filters:
+      and:
+        - { field: decision, operator: equals, value: Pending }
+    sorts:
+      - { field: requested_at, direction: asc }
+  - id: refunds_decided
+    name: Decided
+    filters:
+      and:
+        - { field: decision, operator: notEquals, value: Pending }
+    sorts:
+      - { field: decided_at, direction: desc }
+
+# Ops file requests; the decision is written by the workflow, so nobody but an
+# admin edits one by hand, and only an admin deletes one.
+permissions:
+  read: [admin, finance, ops, viewer]
+  create: [admin, finance, ops]
+  update: [admin, finance]
+  delete: [admin]
+  # The decision is the workflow's to write: ops filing a request never set
+  # it, so a new request always waits for the person its amount calls for.
+  fields:
+    - field: decision
+      write: [admin, finance]
+    - field: decided_by
+      write: [admin, finance]
+    - field: decided_at
+      write: [admin, finance]

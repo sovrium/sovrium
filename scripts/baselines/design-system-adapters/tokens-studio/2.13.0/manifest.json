@@ -1,0 +1,113 @@
+{
+  "provider": "Tokens Studio for Figma (also the token format Penpot reads)",
+  "version": "plugin 2.13.0, repository tokens-studio/figma-plugin at 89e49cda6937b96ada2a81c184fefb5a91e99de5",
+  "retrieved": "2026-10-17",
+  "pins": "Tokens Studio's multi-set model: token sets as files (multi-file sync) or as top-level keys (single file), $themes as a list of {id, name, group?, selectedTokenSets: {set: 'enabled'|'source'|'disabled'}}, $metadata as {tokenSetOrder: [...]}, {a.b} aliases, legacy value/type or W3C DTCG $value/$type.",
+  "sources": [
+    {
+      "url": "https://github.com/tokens-studio/figma-plugin/blob/89e49cda6937b96ada2a81c184fefb5a91e99de5/packages/tokens-studio-for-figma/src/types/ThemeObject.ts",
+      "what": "The ThemeObject type (id, name, group, selectedTokenSets, $figma* references)."
+    },
+    {
+      "url": "https://github.com/tokens-studio/figma-plugin/blob/89e49cda6937b96ada2a81c184fefb5a91e99de5/packages/tokens-studio-for-figma/src/constants/TokenSetStatus.ts",
+      "what": "TokenSetStatus: disabled | source | enabled, with their meaning."
+    },
+    {
+      "url": "https://github.com/tokens-studio/figma-plugin/blob/89e49cda6937b96ada2a81c184fefb5a91e99de5/packages/tokens-studio-for-figma/token-transformer/",
+      "what": "The plugin's own token-transformer fixtures, read on 2026-10-17 for the shapes. The samples here are ours, in those shapes."
+    },
+    {
+      "url": "https://docs.tokens.studio/token-storage/remote-multi-file-sync",
+      "what": "Multi-file sync: one JSON file per token set, plus plugin data files such as the themes configuration."
+    },
+    {
+      "url": "https://docs.tokens.studio/manage-settings/token-format",
+      "what": "W3C DTCG vs legacy: DTCG prefixes value, type and description with $; legacy is the default."
+    }
+  ],
+  "files": [
+    {
+      "path": "export-sample/$metadata.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "The tokenSetOrder file of the folder.",
+      "bytes": 126,
+      "sha256": "9de6f035e6a1c77601fdde5cea14ec68c1384de2274ceabd88240663f467217c"
+    },
+    {
+      "path": "export-sample/$themes.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "A light and a dark theme: two sets read as sources, two enabled. Both carry one id, which the plugin does write, so an importer keys on the name.",
+      "bytes": 519,
+      "sha256": "1efb43addd0690bbec230829f3e5822905acce561388ce4900b9e31501f35b6c"
+    },
+    {
+      "path": "export-sample/base/options.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "A colour ramp, legacy value/type form.",
+      "bytes": 421,
+      "sha256": "071c4d35585c9892476e142c73891386d51f5966b7a34ecbaf2878deeb00defa"
+    },
+    {
+      "path": "export-sample/base/sizing.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "Unitless sizing and a math expression ($sizing.base * 2).",
+      "bytes": 232,
+      "sha256": "c5e82d75be1f06ef608a5ca77c6eb15ae88853de5c99fd9385005b41e054c308"
+    },
+    {
+      "path": "export-sample/core/shadows.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "boxShadow tokens: one shadow, a list of two, and an alias of each.",
+      "bytes": 846,
+      "sha256": "32585d965d74d87e91b17a5bfe2d359d66515f56d8b4449c009c2acc21063944"
+    },
+    {
+      "path": "export-sample/themes/dark.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "The dark set: aliases, a 'modify' colour extension and a composition token.",
+      "bytes": 988,
+      "sha256": "096388aae65c710edc3002d5e2fadf92d3bae7d27b7d0d7cd8662241124fb68b"
+    },
+    {
+      "path": "export-sample/themes/light.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "The light set: an alias, an alias inside rgba(), a sizing alias.",
+      "bytes": 439,
+      "sha256": "cb5936a2df63e6b5d40e7526439db7726a0a722f391748076e1e2797de04a526"
+    },
+    {
+      "path": "import-contract/emit-sample.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, in the single-file shape above",
+      "what": "What the Tokens Studio adapter is to emit: a global set plus light and dark sets, two themes, a tokenSetOrder, in the $value/$type form. Illustrative values.",
+      "bytes": 1600,
+      "sha256": "57cc0c18eb05a9060bf7e9c5925b572f30a523ae7528f042fac037bdc1c249dd"
+    },
+    {
+      "path": "import-contract/single-file.sample.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "The single-file shape, sets as top-level keys beside $themes and $metadata, legacy value/type: an alias chain across sets, a dark set restating two values.",
+      "bytes": 1225,
+      "sha256": "2f6a231f590ce8cc6dade6e74a182389c13b8402ca7830d27fbfcb0da30cd030"
+    }
+  ],
+  "verified": [
+    "The $themes, TokenSetStatus and $metadata shapes, from the plugin's own source and fixtures, read at the pinned commit.",
+    "That the plugin offers both legacy and W3C DTCG token formats, from its documentation."
+  ],
+  "unverified": [
+    "The emit sample uses the $value/$type form, which needs the plugin's token format set to W3C DTCG; it has not been loaded into the plugin.",
+    "Penpot's reading of this format is described by Penpot's own guide (https://penpot.app/blog/a-practical-guide-to-the-design-tokens-json-format/), not pinned here; its flavour is a known ambiguity of the plan.",
+    "The Tokens Studio type names used in the emit sample (borderRadius, spacing, fontFamilies) follow the plugin's token types and were not decoded by the plugin.",
+    "No sample here was saved by the plugin: they are written to the shape its source and fixtures state."
+  ],
+  "repull": "Read the source files and fixtures named in sources at the new version and compare them with the samples here; a new plugin version whose shape differs gets a NEW folder tokens-studio/<version>/ with its own samples."
+}

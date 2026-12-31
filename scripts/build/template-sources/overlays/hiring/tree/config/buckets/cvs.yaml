@@ -1,0 +1,11 @@
+name: cvs
+public: false
+maxFileSize: 10485760
+allowedMimeTypes:
+  - application/pdf
+  - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+  - image/png
+  - image/jpeg
+permissions:
+  upload: authenticated
+  download: authenticated

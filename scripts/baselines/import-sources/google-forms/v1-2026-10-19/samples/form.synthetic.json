@@ -1,0 +1,241 @@
+{
+  "formId": "1FAIpQLSexampleFormId0000000000000000000000",
+  "info": {
+    "title": "Workshop sign-up",
+    "description": "Tell us about you and pick a session.",
+    "documentTitle": "Workshop sign-up (form)"
+  },
+  "settings": {
+    "quizSettings": {
+      "isQuiz": true
+    },
+    "emailCollectionType": "RESPONDER_INPUT"
+  },
+  "revisionId": "00000042",
+  "responderUri": "https://docs.google.com/forms/d/e/1FAIpQLSexampleResponder000000000000000000/viewform",
+  "linkedSheetId": "1exampleLinkedSheetId0000000000000000000000",
+  "publishSettings": {
+    "publishState": {
+      "isPublished": true,
+      "isAcceptingResponses": true
+    }
+  },
+  "items": [
+    {
+      "itemId": "1a2b3c01",
+      "title": "Your name",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a01",
+          "required": true,
+          "textQuestion": {}
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c02",
+      "title": "Which track?",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a02",
+          "required": true,
+          "choiceQuestion": {
+            "type": "RADIO",
+            "options": [
+              { "value": "Beginner", "goToSectionId": "1a2b3c10" },
+              { "value": "Advanced", "goToSectionId": "1a2b3c20" },
+              { "value": "Just browsing", "goToAction": "SUBMIT_FORM" }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c10",
+      "title": "Beginner track",
+      "description": "A few questions for first-timers.",
+      "pageBreakItem": {}
+    },
+    {
+      "itemId": "1a2b3c11",
+      "title": "What do you hope to learn?",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a11",
+          "textQuestion": {
+            "paragraph": true
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c12",
+      "title": "Which of these have you used?",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a12",
+          "choiceQuestion": {
+            "type": "CHECKBOX",
+            "options": [
+              { "value": "Spreadsheets" },
+              { "value": "Databases" },
+              { "isOther": true }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c20",
+      "title": "Advanced track",
+      "pageBreakItem": {}
+    },
+    {
+      "itemId": "1a2b3c21",
+      "title": "Years of experience",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a21",
+          "choiceQuestion": {
+            "type": "DROP_DOWN",
+            "options": [
+              { "value": "1-2" },
+              { "value": "3-5" },
+              { "value": "6+" }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c22",
+      "title": "Quiz: which keyword declares a constant in JavaScript?",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a22",
+          "required": true,
+          "grading": {
+            "pointValue": 2,
+            "correctAnswers": {
+              "answers": [{ "value": "const" }]
+            },
+            "whenRight": { "text": "Correct." },
+            "whenWrong": { "text": "It is const." }
+          },
+          "choiceQuestion": {
+            "type": "RADIO",
+            "options": [
+              { "value": "var" },
+              { "value": "let" },
+              { "value": "const" }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c30",
+      "title": "Logistics",
+      "pageBreakItem": {}
+    },
+    {
+      "itemId": "1a2b3c31",
+      "title": "How confident are you?",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a31",
+          "scaleQuestion": {
+            "low": 1,
+            "high": 5,
+            "lowLabel": "Not at all",
+            "highLabel": "Very"
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c32",
+      "title": "Preferred date",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a32",
+          "dateQuestion": {
+            "includeTime": true,
+            "includeYear": true
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c33",
+      "title": "Arrival time",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a33",
+          "timeQuestion": {
+            "duration": false
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c34",
+      "title": "Rate last year's workshop",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a34",
+          "ratingQuestion": {
+            "ratingScaleLevel": 5,
+            "iconType": "STAR"
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c35",
+      "title": "Rate each session",
+      "questionGroupItem": {
+        "questions": [
+          {
+            "questionId": "4e5f6a35",
+            "rowQuestion": { "title": "Morning" }
+          },
+          {
+            "questionId": "4e5f6a36",
+            "rowQuestion": { "title": "Afternoon" }
+          }
+        ],
+        "grid": {
+          "columns": {
+            "type": "RADIO",
+            "options": [
+              { "value": "Poor" },
+              { "value": "Good" },
+              { "value": "Great" }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c37",
+      "title": "Upload your CV",
+      "questionItem": {
+        "question": {
+          "questionId": "4e5f6a37",
+          "fileUploadQuestion": {
+            "folderId": "1exampleDriveFolderId000000000000",
+            "types": ["PDF", "DOCUMENT"],
+            "maxFiles": 1,
+            "maxFileSize": "10485760"
+          }
+        }
+      }
+    },
+    {
+      "itemId": "1a2b3c38",
+      "title": "Thanks! See you there.",
+      "textItem": {}
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+- group:
+  - heading "breadcrumb" [level=2]
+  - navigation "Breadcrumb":
+    - list:
+      - listitem:
+        - link "Home":
+          - /url: /
+      - listitem:
+        - link "Products":
+          - /url: /products
+      - listitem:
+        - link "Widgets":
+          - /url: /products/widgets
+      - listitem: Widget Pro

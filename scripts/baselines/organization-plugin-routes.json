@@ -1,0 +1,133 @@
+{
+  "$comment": "Organization Door Census (scripts/drift/check-organization-door-census.ts), ADR-185 D3: what tenant mode does with each route of Better Auth's organization plugin. One hand-written row per route the installed plugin declares, never regenerated.",
+  "routes": {
+    "(server only) addMember": {
+      "tenantMode": "server-only",
+      "reason": "No address to close: the engine calls it to seed the first owner."
+    },
+    "/organization/accept-invitation": {
+      "tenantMode": "wrapped",
+      "reason": "The invited address only."
+    },
+    "/organization/add-team-member": {
+      "tenantMode": "groups",
+      "reason": "Staff set a person's groups in the console."
+    },
+    "/organization/cancel-invitation": {
+      "tenantMode": "wrapped",
+      "reason": "Owners only."
+    },
+    "/organization/check-slug": {
+      "tenantMode": "closed",
+      "reason": "It tells whether a slug is taken; the engine picks slugs."
+    },
+    "/organization/create": {
+      "tenantMode": "wrapped",
+      "reason": "Checks who may create one, writes the business record beside it, and the engine picks the slug."
+    },
+    "/organization/create-team": {
+      "tenantMode": "groups",
+      "reason": "Groups are the config's."
+    },
+    "/organization/delete": {
+      "tenantMode": "replaced",
+      "reason": "Closing and erasing are the engine's own; the plugin is told to refuse deletion."
+    },
+    "/organization/get-active-member": {
+      "tenantMode": "closed",
+      "reason": "The boundary reads the member row on every request."
+    },
+    "/organization/get-active-member-role": {
+      "tenantMode": "closed",
+      "reason": "The boundary reads the member row on every request."
+    },
+    "/organization/get-full-organization": {
+      "tenantMode": "closed",
+      "reason": "It answers members, invitations and groups in one body, past the role checks."
+    },
+    "/organization/get-invitation": {
+      "tenantMode": "closed",
+      "reason": "The accept step answers what the invited person needs."
+    },
+    "/organization/get-organization": {
+      "tenantMode": "closed",
+      "reason": "The list and the business record answer it."
+    },
+    "/organization/has-permission": {
+      "tenantMode": "closed",
+      "reason": "It answers from the plugin's own roles, which the engine does not use."
+    },
+    "/organization/invite-member": {
+      "tenantMode": "wrapped",
+      "reason": "Owners only; the engine's mailer sends it."
+    },
+    "/organization/leave": {
+      "tenantMode": "wrapped",
+      "reason": "The caller herself, unless she is the last owner."
+    },
+    "/organization/list": {
+      "tenantMode": "wrapped",
+      "reason": "Lists the caller's own organisations, never the reserved one."
+    },
+    "/organization/list-invitations": {
+      "tenantMode": "wrapped",
+      "reason": "Owners only."
+    },
+    "/organization/list-members": {
+      "tenantMode": "wrapped",
+      "reason": "Members of the caller's own organisation."
+    },
+    "/organization/list-team-members": {
+      "tenantMode": "groups",
+      "reason": "Staff read a group's people in the console."
+    },
+    "/organization/list-teams": {
+      "tenantMode": "groups",
+      "reason": "Reads the active organisation, which never holds a group."
+    },
+    "/organization/list-user-invitations": {
+      "tenantMode": "closed",
+      "reason": "An invitation reaches its person by mail."
+    },
+    "/organization/list-user-teams": {
+      "tenantMode": "groups",
+      "reason": "Groups are the config's; staff read them in the console."
+    },
+    "/organization/reject-invitation": {
+      "tenantMode": "closed",
+      "reason": "An invitation left alone expires; an owner may cancel it."
+    },
+    "/organization/remove-member": {
+      "tenantMode": "wrapped",
+      "reason": "Owners only; ends the person's access at once."
+    },
+    "/organization/remove-team": {
+      "tenantMode": "groups",
+      "reason": "Groups are the config's."
+    },
+    "/organization/remove-team-member": {
+      "tenantMode": "groups",
+      "reason": "Staff set a person's groups in the console."
+    },
+    "/organization/set-active": {
+      "tenantMode": "wrapped",
+      "reason": "Checks the member row, then remembers the choice."
+    },
+    "/organization/set-active-team": {
+      "tenantMode": "groups",
+      "reason": "The engine has no active group."
+    },
+    "/organization/update": {
+      "tenantMode": "wrapped",
+      "reason": "Renames only; the slug and the free metadata are not accepted."
+    },
+    "/organization/update-member-role": {
+      "tenantMode": "wrapped",
+      "reason": "Owners only; the last owner is held in one transaction."
+    },
+    "/organization/update-team": {
+      "tenantMode": "groups",
+      "reason": "Groups are the config's."
+    }
+  }
+}

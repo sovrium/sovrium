@@ -1,0 +1,18 @@
+# One quote in a short list: its number, what it is for, where it stands and
+# its total.
+name: quote-row
+type: container
+render: transparent
+props: { className: flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm }
+children:
+  - type: link
+    content: $record.reference
+    props:
+      href: /quotes/$record.id
+      className: font-medium text-foreground underline-offset-4 hover:underline
+  - component: quote-standing
+  - type: text
+    element: span
+    props: { className: min-w-0 text-muted-foreground }
+    content: $record.subject
+  - { type: record-field, props: { field: total, className: ml-auto text-sm tabular-nums } }

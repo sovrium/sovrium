@@ -1,0 +1,384 @@
+{
+  "page": 1,
+  "limit": 50,
+  "hasMore": false,
+  "totalNumberOfSubmissionsPerFilter": {
+    "all": 3,
+    "completed": 3,
+    "partial": 0
+  },
+  "questions": [
+    {
+      "id": "3EKz4n",
+      "type": "INPUT_TEXT",
+      "title": "Your name",
+      "isTitleModifiedByUser": true,
+      "formId": "wMd2pX",
+      "isDeleted": false,
+      "numberOfResponses": 3,
+      "createdAt": "2026-09-02T08:00:00.000Z",
+      "updatedAt": "2026-10-01T10:15:00.000Z",
+      "fields": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000003",
+          "type": "INPUT_TEXT",
+          "blockGroupUuid": "00000000-0000-4000-8000-000000000003",
+          "title": "Your name"
+        }
+      ]
+    },
+    {
+      "id": "w4Q4Xn",
+      "type": "INPUT_EMAIL",
+      "title": "Email",
+      "isTitleModifiedByUser": true,
+      "formId": "wMd2pX",
+      "isDeleted": false,
+      "numberOfResponses": 3,
+      "createdAt": "2026-09-02T08:00:00.000Z",
+      "updatedAt": "2026-10-01T10:15:00.000Z",
+      "fields": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000005",
+          "type": "INPUT_EMAIL",
+          "blockGroupUuid": "00000000-0000-4000-8000-000000000005",
+          "title": "Email"
+        }
+      ]
+    },
+    {
+      "id": "3qL4Gm",
+      "type": "MULTIPLE_CHOICE_OPTION",
+      "title": "Which session will you attend?",
+      "isTitleModifiedByUser": true,
+      "formId": "wMd2pX",
+      "isDeleted": false,
+      "numberOfResponses": 3,
+      "createdAt": "2026-09-02T08:00:00.000Z",
+      "updatedAt": "2026-10-01T10:15:00.000Z",
+      "fields": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000007",
+          "type": "MULTIPLE_CHOICE_OPTION",
+          "blockGroupUuid": "00000000-0000-4000-8000-000000000007",
+          "title": "Which session will you attend?"
+        }
+      ]
+    },
+    {
+      "id": "nr5yNw",
+      "type": "INPUT_NUMBER",
+      "title": "How many guests are you bringing?",
+      "isTitleModifiedByUser": true,
+      "formId": "wMd2pX",
+      "isDeleted": false,
+      "numberOfResponses": 2,
+      "createdAt": "2026-09-02T08:00:00.000Z",
+      "updatedAt": "2026-10-01T10:15:00.000Z",
+      "fields": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000012",
+          "type": "INPUT_NUMBER",
+          "blockGroupUuid": "00000000-0000-4000-8000-000000000012",
+          "title": "How many guests are you bringing?"
+        }
+      ]
+    },
+    {
+      "id": "nW2ONw",
+      "type": "FILE_UPLOAD",
+      "title": "Upload your workshop slides",
+      "isTitleModifiedByUser": true,
+      "formId": "wMd2pX",
+      "isDeleted": false,
+      "numberOfResponses": 1,
+      "createdAt": "2026-09-02T08:00:00.000Z",
+      "updatedAt": "2026-10-01T10:15:00.000Z",
+      "fields": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000016",
+          "type": "FILE_UPLOAD",
+          "blockGroupUuid": "00000000-0000-4000-8000-000000000016",
+          "title": "Upload your workshop slides"
+        }
+      ]
+    },
+    {
+      "id": "mVGEg3",
+      "type": "HIDDEN_FIELDS",
+      "title": "utm_source",
+      "isTitleModifiedByUser": true,
+      "formId": "wMd2pX",
+      "isDeleted": false,
+      "numberOfResponses": 2,
+      "createdAt": "2026-09-02T08:00:00.000Z",
+      "updatedAt": "2026-10-01T10:15:00.000Z",
+      "fields": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000022",
+          "type": "HIDDEN_FIELDS",
+          "blockGroupUuid": "00000000-0000-4000-8000-000000000020",
+          "title": "utm_source"
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000023",
+          "type": "HIDDEN_FIELDS",
+          "blockGroupUuid": "00000000-0000-4000-8000-000000000020",
+          "title": "ref"
+        }
+      ]
+    },
+    {
+      "id": "nPpjVn",
+      "type": "CALCULATED_FIELDS",
+      "title": "price",
+      "isTitleModifiedByUser": true,
+      "formId": "wMd2pX",
+      "isDeleted": false,
+      "numberOfResponses": 3,
+      "createdAt": "2026-09-02T08:00:00.000Z",
+      "updatedAt": "2026-10-01T10:15:00.000Z",
+      "fields": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000024",
+          "type": "CALCULATED_FIELDS",
+          "blockGroupUuid": "00000000-0000-4000-8000-000000000021",
+          "title": "price"
+        }
+      ]
+    }
+  ],
+  "submissions": [
+    {
+      "id": "2wgx4n",
+      "formId": "wMd2pX",
+      "isCompleted": true,
+      "submittedAt": "2026-10-01T10:00:00.000Z",
+      "previewUrl": "https://tally.so/forms/wMd2pX/submissions/2wgx4n/preview?accessToken=TOKEN&signature=SIGNATURE",
+      "pdfUrl": "https://api.tally.so/forms/wMd2pX/submissions/2wgx4n/pdf?accessToken=TOKEN&signature=SIGNATURE",
+      "responses": [
+        {
+          "id": "2wgx4n-r0",
+          "formId": "wMd2pX",
+          "questionId": "3EKz4n",
+          "respondentId": "r2wgx4n",
+          "submissionId": "2wgx4n",
+          "sessionUuid": "00000000-0000-4000-8000-000000000900",
+          "answer": "Alice Example",
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "2wgx4n-r1",
+          "formId": "wMd2pX",
+          "questionId": "w4Q4Xn",
+          "respondentId": "r2wgx4n",
+          "submissionId": "2wgx4n",
+          "sessionUuid": "00000000-0000-4000-8000-000000000901",
+          "answer": "alice@example.com",
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "2wgx4n-r2",
+          "formId": "wMd2pX",
+          "questionId": "3qL4Gm",
+          "respondentId": "r2wgx4n",
+          "submissionId": "2wgx4n",
+          "sessionUuid": "00000000-0000-4000-8000-000000000902",
+          "answer": [
+            "00000000-0000-4000-8000-000000000007"
+          ],
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "2wgx4n-r3",
+          "formId": "wMd2pX",
+          "questionId": "nr5yNw",
+          "respondentId": "r2wgx4n",
+          "submissionId": "2wgx4n",
+          "sessionUuid": "00000000-0000-4000-8000-000000000903",
+          "answer": 1,
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "2wgx4n-r4",
+          "formId": "wMd2pX",
+          "questionId": "nW2ONw",
+          "respondentId": "r2wgx4n",
+          "submissionId": "2wgx4n",
+          "sessionUuid": "00000000-0000-4000-8000-000000000904",
+          "answer": [
+            {
+              "id": "5mDNqw",
+              "name": "slides.pdf",
+              "url": "https://storage.googleapis.com/tally-response-assets/wMd2pX/00000000-0000-4000-8000-000000000501/slides.pdf",
+              "mimeType": "application/pdf",
+              "size": 482113
+            }
+          ],
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "2wgx4n-r5",
+          "formId": "wMd2pX",
+          "questionId": "mVGEg3",
+          "respondentId": "r2wgx4n",
+          "submissionId": "2wgx4n",
+          "sessionUuid": "00000000-0000-4000-8000-000000000905",
+          "answer": "newsletter",
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "2wgx4n-r6",
+          "formId": "wMd2pX",
+          "questionId": "nPpjVn",
+          "respondentId": "r2wgx4n",
+          "submissionId": "2wgx4n",
+          "sessionUuid": "00000000-0000-4000-8000-000000000906",
+          "answer": 20,
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "8Jx1aB",
+      "formId": "wMd2pX",
+      "isCompleted": true,
+      "submittedAt": "2026-10-02T10:01:00.000Z",
+      "previewUrl": "https://tally.so/forms/wMd2pX/submissions/8Jx1aB/preview?accessToken=TOKEN&signature=SIGNATURE",
+      "pdfUrl": "https://api.tally.so/forms/wMd2pX/submissions/8Jx1aB/pdf?accessToken=TOKEN&signature=SIGNATURE",
+      "responses": [
+        {
+          "id": "8Jx1aB-r0",
+          "formId": "wMd2pX",
+          "questionId": "3EKz4n",
+          "respondentId": "r8Jx1aB",
+          "submissionId": "8Jx1aB",
+          "sessionUuid": "00000000-0000-4000-8000-000000000900",
+          "answer": "Bob Example",
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "8Jx1aB-r1",
+          "formId": "wMd2pX",
+          "questionId": "w4Q4Xn",
+          "respondentId": "r8Jx1aB",
+          "submissionId": "8Jx1aB",
+          "sessionUuid": "00000000-0000-4000-8000-000000000901",
+          "answer": "bob@example.com",
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "8Jx1aB-r2",
+          "formId": "wMd2pX",
+          "questionId": "3qL4Gm",
+          "respondentId": "r8Jx1aB",
+          "submissionId": "8Jx1aB",
+          "sessionUuid": "00000000-0000-4000-8000-000000000902",
+          "answer": [
+            "00000000-0000-4000-8000-000000000008"
+          ],
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "8Jx1aB-r3",
+          "formId": "wMd2pX",
+          "questionId": "nPpjVn",
+          "respondentId": "r8Jx1aB",
+          "submissionId": "8Jx1aB",
+          "sessionUuid": "00000000-0000-4000-8000-000000000903",
+          "answer": 0,
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "8Jx1aB-r4",
+          "formId": "wMd2pX",
+          "questionId": "mVGEg3",
+          "respondentId": "r8Jx1aB",
+          "submissionId": "8Jx1aB",
+          "sessionUuid": "00000000-0000-4000-8000-000000000904",
+          "answer": "partner",
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "k3Pq9Z",
+      "formId": "wMd2pX",
+      "isCompleted": true,
+      "submittedAt": "2026-10-03T10:02:00.000Z",
+      "previewUrl": "https://tally.so/forms/wMd2pX/submissions/k3Pq9Z/preview?accessToken=TOKEN&signature=SIGNATURE",
+      "pdfUrl": "https://api.tally.so/forms/wMd2pX/submissions/k3Pq9Z/pdf?accessToken=TOKEN&signature=SIGNATURE",
+      "responses": [
+        {
+          "id": "k3Pq9Z-r0",
+          "formId": "wMd2pX",
+          "questionId": "3EKz4n",
+          "respondentId": "rk3Pq9Z",
+          "submissionId": "k3Pq9Z",
+          "sessionUuid": "00000000-0000-4000-8000-000000000900",
+          "answer": "Chloe Example",
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "k3Pq9Z-r1",
+          "formId": "wMd2pX",
+          "questionId": "w4Q4Xn",
+          "respondentId": "rk3Pq9Z",
+          "submissionId": "k3Pq9Z",
+          "sessionUuid": "00000000-0000-4000-8000-000000000901",
+          "answer": "chloe@example.com",
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "k3Pq9Z-r2",
+          "formId": "wMd2pX",
+          "questionId": "3qL4Gm",
+          "respondentId": "rk3Pq9Z",
+          "submissionId": "k3Pq9Z",
+          "sessionUuid": "00000000-0000-4000-8000-000000000902",
+          "answer": [
+            "00000000-0000-4000-8000-000000000009"
+          ],
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "k3Pq9Z-r3",
+          "formId": "wMd2pX",
+          "questionId": "nr5yNw",
+          "respondentId": "rk3Pq9Z",
+          "submissionId": "k3Pq9Z",
+          "sessionUuid": "00000000-0000-4000-8000-000000000903",
+          "answer": 3,
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        },
+        {
+          "id": "k3Pq9Z-r4",
+          "formId": "wMd2pX",
+          "questionId": "nPpjVn",
+          "respondentId": "rk3Pq9Z",
+          "submissionId": "k3Pq9Z",
+          "sessionUuid": "00000000-0000-4000-8000-000000000904",
+          "answer": 20,
+          "createdAt": "2026-10-01T10:00:00.000Z",
+          "updatedAt": "2026-10-01T10:00:00.000Z"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+# sovrium-library: block/data-table-toolbar@0.51.0
+# sovrium-library-params: channel=deals-filter&exportLabel=%24t%3Atools.export&facetField=stage&facetLabel=%24t%3Afield.stage&hideExportWhenEmpty=&importLabel=%24t%3Atools.import&moreLabel=%24t%3Atools.more&newLabel=%24t%3Aaction.new-deal&newSheet=deals-record&searchLabel=&searchPlaceholder=%24t%3Adeals.search&table=deals&toolbarLabel=%24t%3Adeals.tools
+name: deals-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: $t:deals.tools
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: $t:deals.search
+    props:
+      aria-label: $t:deals.search
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: deals-filter
+      param: q
+  - type: select
+    props:
+      placeholder: $t:field.stage
+      aria-label: $t:field.stage
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: deals
+      field: stage
+    publishes:
+      bindTo: deals-filter
+      field: stage
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: deals-filter
+    fieldsFrom:
+      table: deals
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: dropdown-menu
+        triggerLabel: $t:tools.more
+        menuItems:
+          - label: $t:tools.export
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/deals/export?format=csv
+              filename: deals.csv
+            disabledWhenRead:
+              channel: deals-filter
+              state: failed
+          - label: $t:tools.import
+            action:
+              action: openImport
+              table: deals
+            disabledWhenRead:
+              channel: deals-filter
+              state: failed
+      - type: button
+        label: $t:action.new-deal
+        variant: default
+        disabledWhenRead:
+          channel: deals-filter
+          state: failed
+        action:
+          action: openSheet
+          component: deals-record

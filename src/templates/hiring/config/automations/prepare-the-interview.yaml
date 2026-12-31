@@ -1,0 +1,29 @@
+# When a candidate reaches Interview, the person interviewing them gets a
+# task on /tasks to prepare it, due the day before.
+name: prepare-the-interview
+label: Interview — give the interviewer a task
+description: Add a "Prepare the interview" task for the interviewer when a candidate reaches Interview.
+enabled: true
+trigger:
+  type: record
+  table: candidates
+  events:
+    - update
+  watchFields:
+    - stage
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.stage}}'
+        operator: equals
+        value: Interview
+actions:
+  - name: addTask
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Prepare the interview with {{trigger.data.record.full_name}}'
+        assignee: '{{trigger.data.record.interviewer}}'
+        candidate: '{{trigger.data.record.id}}'
+        done: false

@@ -1,0 +1,16 @@
+# Fires on every sign-in and sign-up and counts it as an analytics event, so
+# the Analytics page has events beside its page views.
+name: account-events
+label: Sign-in → analytics event
+description: Counts sign-ins and sign-ups.
+trigger:
+  type: auth
+  events:
+    - signIn
+    - signUp
+actions:
+  - name: track
+    type: analytics
+    operator: track
+    props:
+      event: account-signed-in

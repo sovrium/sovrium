@@ -1,0 +1,39 @@
+# The past jobs an applicant lists on the experience step, one record per row
+# she adds with "Add a past job", each linked to her application. A form's
+# repeated rows always land in a table of their own like this one.
+id: 5
+name: past_jobs
+label: Past job
+labelPlural: Past jobs
+fields:
+  - id: 1
+    name: employer
+    label: Employer
+    type: single-line-text
+  - id: 2
+    name: role
+    label: Role
+    type: single-line-text
+  - id: 3
+    name: years
+    label: Years
+    type: integer
+    min: 0
+    max: 40
+  - id: 4
+    name: application
+    label: Application
+    type: relationship
+    relatedTable: application_responses
+    relationType: many-to-one
+    displayField: full_name
+  # Who sent the row: the respondent's export and erasure follow it.
+  - id: 5
+    name: created_by
+    label: Sent by
+    type: created-by
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

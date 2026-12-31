@@ -1,0 +1,8 @@
+# What the app does and does not do, said where you publish and where you name
+# your networks. Keep it true.
+name: by-hand
+type: text
+render: transparent
+element: p
+props: { className: max-w-prose text-sm text-muted-foreground }
+content: '$t:by-hand'

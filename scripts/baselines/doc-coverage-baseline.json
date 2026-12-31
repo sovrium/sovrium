@@ -1,0 +1,5 @@
+{
+  "covered": 105,
+  "total": 105,
+  "note": "Doc File Presence census ratchet. The covered count may never DECREASE. Refreeze with `bun run scripts/drift/check-doc-coverage.ts --update-baseline` only when it has gone UP."
+}

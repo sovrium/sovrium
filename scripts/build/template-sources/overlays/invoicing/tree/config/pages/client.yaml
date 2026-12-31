@@ -1,0 +1,210 @@
+# One client, or one supplier: what they owe, their invoices, their quotes, the
+# bills they sent and the reminders already written.
+name: client
+path: /clients/:id
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+dataSource: { table: companies, mode: single, param: id }
+meta:
+  title: $record.name · Tables Base App
+  description: '$t:clients.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.name }
+    slots:
+      before:
+        - type: link
+          content: '$t:clients.many'
+          props: { href: /clients, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      # What can be done next, first on the page.
+      - type: container
+        props: { className: 'flex flex-wrap items-center gap-2 empty:hidden' }
+        children:
+          - type: button
+            content: '$t:action.remind'
+            size: sm
+            visibility: { roles: [admin, member], record: { field: to_remind, gt: 0 } }
+            action:
+              type: automation
+              name: prepare-reminder
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.reminder-ready' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.new-quote'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member] }
+            action: { action: openDialog, component: quote-dialog }
+          - type: button
+            content: '$t:action.new-invoice'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member] }
+            action: { action: openDialog, component: invoice-dialog }
+          - type: button
+            content: '$t:action.edit'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member] }
+            action:
+              {
+                type: navigate,
+                path: '/clients/$record.id?record=$record.id&drawer=companies-record',
+              }
+      - type: grid
+        props: { className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]' }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-8 }
+            children:
+              - type: container
+                element: section
+                props: { aria-labelledby: client-invoices, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      { id: client-invoices, className: text-base font-semibold text-foreground }
+                    content: '$t:invoices.many'
+                  - type: list
+                    dataSource:
+                      table: invoices
+                      sort: [{ field: listed_on, direction: desc }, { field: id, direction: desc }]
+                      filter: [{ field: client, operator: eq, value: $record.id }]
+                      limit: 20
+                    onRowClick: { type: navigate, path: /invoices/$record.id }
+                    listDisplay: { emptyMessage: '$t:client.no-invoice', loadMore: button }
+                    children:
+                      - component: invoice-row
+              - type: container
+                element: section
+                props: { aria-labelledby: client-quotes, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props: { id: client-quotes, className: text-base font-semibold text-foreground }
+                    content: '$t:quotes.many'
+                  - type: list
+                    dataSource:
+                      table: quotes
+                      sort:
+                        [
+                          { field: quoted_on, direction: desc },
+                          { field: sequence, direction: desc },
+                        ]
+                      filter: [{ field: client, operator: eq, value: $record.id }]
+                      limit: 20
+                    onRowClick: { type: navigate, path: /quotes/$record.id }
+                    listDisplay: { emptyMessage: '$t:client.no-quote', loadMore: button }
+                    children:
+                      - component: quote-row
+              - type: container
+                element: section
+                visibility: { record: { field: bill_count, gt: 0 } }
+                props: { aria-labelledby: client-bills, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props: { id: client-bills, className: text-base font-semibold text-foreground }
+                    content: '$t:bills.many'
+                  - component: bills-grid
+                    vars:
+                      rows:
+                        table: bills
+                        sort:
+                          [{ field: settled, direction: asc }, { field: due_on, direction: asc }]
+                        filter: [{ field: supplier, operator: eq, value: $record.id }]
+                      empty: '$t:bills.none'
+          - type: container
+            element: aside
+            props: { className: flex min-w-0 flex-col gap-8 max-lg:order-first }
+            children:
+              - type: description-list
+                items:
+                  - { term: '$t:field.owed', field: owed }
+                  - { term: '$t:field.late', field: late }
+                  - { term: '$t:field.address', field: address }
+                  - { term: '$t:field.city', detail: $record.postal_code $record.city }
+                  - { term: '$t:field.email', field: email }
+                  - { term: '$t:field.phone', field: phone }
+                  - { term: '$t:field.registration-number', field: registration_number }
+                  - { term: '$t:field.vat-number', field: vat_number }
+                  - { term: '$t:field.notes', field: notes }
+              - type: text
+                element: p
+                visibility: { record: { field: no_reminders, eq: true } }
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:client.no-reminders'
+              - type: container
+                element: section
+                props: { aria-labelledby: client-reminders, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      { id: client-reminders, className: text-base font-semibold text-foreground }
+                    content: '$t:reminders.many'
+                  - type: list
+                    dataSource:
+                      table: reminders
+                      sort: [{ field: id, direction: desc }]
+                      filter: [{ field: client, operator: eq, value: $record.id }]
+                      limit: 20
+                    listDisplay: { emptyMessage: '$t:client.no-reminder', loadMore: button }
+                    children:
+                      - type: container
+                        props: { className: flex flex-col gap-0.5 py-2 text-sm }
+                        children:
+                          - type: record-field
+                            props: { field: subject, className: font-medium }
+                          - type: text
+                            element: p
+                            visibility: { record: { field: sent_on, isEmpty: true } }
+                            props: { className: text-muted-foreground }
+                            content: '$t:reminders.not-sent'
+                          - type: record-field
+                            props: { field: sent_on, className: text-muted-foreground }
+                            format: long-date
+                            visibility: { record: { field: sent_on, isNotEmpty: true } }
+      # Last on the page, away from the buttons of every day. A client named on a
+      # quote, an invoice or a bill stays (config/tables/companies.yaml).
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        visibility: { roles: [admin, member] }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm: { title: '$t:clients.delete-title', message: '$t:clients.delete-ask' }
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: companies,
+                onSuccess: { type: navigate, navigate: /clients },
+              }
+      - type: dialog
+        props: { id: quote-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.new-quote'
+        children:
+          - type: form
+            formRef: new-quote
+            classes: { parts: { title: hidden } }
+            inlinePrefill: { prefill: { client: $parent.id } }
+      - type: dialog
+        props: { id: invoice-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.new-invoice'
+        children:
+          - type: form
+            formRef: new-invoice
+            classes: { parts: { title: hidden } }
+            inlinePrefill: { prefill: { client: $parent.id } }
+      - $ref: ./_companies-record.yaml
+      - $ref: ./_bills-record.yaml

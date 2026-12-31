@@ -1,0 +1,16 @@
+# The site's own address, and the landing after sign-in (`landingPath` in
+# config/auth.yaml). Nobody reads this page: a signed-in person is sent on to
+# her role's own page, and a visitor to the sign-in page, so a bookmark of the
+# bare address always leads somewhere.
+name: start
+path: /
+access: { require: authenticated, redirectTo: /sign-in }
+meta:
+  title: Quillmoor Solar
+  description: '$t:start.desc'
+  favicon: ./favicon.svg
+components:
+  - type: text
+    element: p
+    props: { className: p-6 text-sm text-muted-foreground }
+    content: '$t:start.desc'

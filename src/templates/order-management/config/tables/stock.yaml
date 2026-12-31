@@ -1,0 +1,19 @@
+# What the warehouse holds, read in place from the warehouse's own database
+# (config/connections/warehouse.yaml): nothing is copied into this app, and
+# the figures are the warehouse system's. Read only: a figure changes in the
+# warehouse system.
+id: 6
+name: stock
+label: '$t:ui.stock-line'
+labelPlural: '$t:ui.stock'
+source:
+  connection: warehouse
+  table: warehouse.stock_levels
+  primaryKey: sku
+fields:
+  - { id: 1, name: sku, label: '$t:ui.sku', type: single-line-text }
+  - { id: 2, name: product, label: '$t:ui.product', type: single-line-text }
+  - { id: 3, name: on_hand, label: '$t:ui.on-hand', type: integer }
+  - { id: 4, name: bin, label: '$t:ui.bin', type: single-line-text }
+permissions:
+  read: [admin, finance, ops]

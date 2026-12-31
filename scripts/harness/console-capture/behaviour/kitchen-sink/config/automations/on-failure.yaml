@@ -1,0 +1,15 @@
+# Runs whenever another automation fails for good, and writes it down in the
+# audit trail, so a failure has a visible consequence inside the app.
+name: on-failure
+label: Any failure → audit entry
+description: Writes each final failure into the audit trail.
+trigger:
+  type: automation-failure
+actions:
+  - name: log
+    type: record
+    operator: create
+    props:
+      table: audit
+      data:
+        subject: 'Automation {{trigger.data.body.automationName}} failed'

@@ -1,0 +1,75 @@
+# The loans by status, one column per step: Requested, Out, Returned,
+# Declined. This is where the kit changes hands: an admin drags a request to
+# Out to approve it and a card to Returned when the item is back, and the two
+# automations stamp the times. A member can read the board but not move a
+# card, because the status is an admin's field.
+name: loans-board
+path: /loans/board
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Loan board · Fieldnote Studios
+  description: Approve requests and mark returns by moving the cards.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Loan board
+              - type: text
+                element: span
+                props:
+                  className: text-xs text-muted-foreground max-sm:hidden
+                content: Drag a card to approve a request or mark a return
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: loans-toolbar
+              - type: kanban
+                dataSource:
+                  table: loans
+                  bindTo: loans-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: due_back, direction: asc }
+                kanbanGroupBy:
+                  field: status
+                  columnSizing: fill
+                drag:
+                  enabled: true
+                emptyColumnMessage: No loans in this state.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.equipment
+                    - type: text
+                      element: p
+                      props:
+                        className: text-xs text-muted-foreground
+                      content: Loan $record.ref · back by $record.due_back
+                  footer:
+                    - { field: crew_member }
+                  onClick:
+                    action: openSheet
+                    component: loans-record
+              - $ref: ./_loans-record.yaml

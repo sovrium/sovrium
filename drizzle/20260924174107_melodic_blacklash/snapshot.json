@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "86278c9e-1548-438b-b9b8-73d265554599",
+  "prevIds": [
+    "55bc4f49-76c7-4a43-99d1-f2b875ea1b47"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "user",
+        "notify_automation_alerts"
+      ],
+      "writes": [
+        "s|col|auth.user.notify_automation_alerts",
+        "n|col|auth.user.notify_automation_alerts",
+        "e|col|auth.user.notify_automation_alerts"
+      ],
+      "reads": [
+        "n|tbl|auth.user",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "user",
+        "notify_weekly_digest"
+      ],
+      "writes": [
+        "s|col|auth.user.notify_weekly_digest",
+        "n|col|auth.user.notify_weekly_digest",
+        "e|col|auth.user.notify_weekly_digest"
+      ],
+      "reads": [
+        "n|tbl|auth.user",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "user",
+        "name": "notify_automation_alerts",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "user",
+        "name": "notify_weekly_digest",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

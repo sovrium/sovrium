@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=movements-filter&exportLabel=Export%20CSV&facetField=kind&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20movement&newSheet=movements-record&searchLabel=&searchPlaceholder=Search%20movements&table=movements&toolbarLabel=Movement%20controls
+name: movements-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Movement controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search movements
+    props:
+      aria-label: Search movements
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: movements-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Kind
+      aria-label: Kind
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: movements
+      field: kind
+    publishes:
+      bindTo: movements-filter
+      field: kind
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: movements-filter
+    fieldsFrom:
+      table: movements
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: movements-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/movements/export?format=csv
+          filename: movements.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: movements-filter
+          state: failed
+        action:
+          action: openImport
+          table: movements
+      - type: button
+        label: New movement
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: movements-filter
+          state: failed
+        action:
+          action: openSheet
+          component: movements-record

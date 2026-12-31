@@ -1,0 +1,18 @@
+# What this app does not do, said where someone may look for it. Keep it true: a
+# line leaves this list only when the app really does the thing.
+name: left-out
+type: container
+render: transparent
+element: section
+props:
+  aria-labelledby: left-out-title
+  className: flex max-w-2xl flex-col gap-2 border-t border-border pt-6 text-sm text-muted-foreground
+children:
+  - type: text
+    element: h2
+    props: { id: left-out-title, className: text-base font-semibold text-foreground }
+    content: '$t:left-out.title'
+  - { type: text, element: p, content: '$t:left-out.platform' }
+  - { type: text, element: p, content: '$t:left-out.words' }
+  - { type: text, element: p, content: '$t:left-out.accounts' }
+  - { type: text, element: p, content: '$t:left-out.others' }

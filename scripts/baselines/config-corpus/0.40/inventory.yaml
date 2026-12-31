@@ -1,0 +1,2136 @@
+# Frozen 0.40 snapshot of templates/inventory/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: brunel-stock
+version: 2.0.0
+description: "A stock workspace for a small distributor: a catalogue grouped by category with its stock on hand and value at cost, a reorder list, a signed stock ledger per warehouse, customer orders by status, suppliers with their lead times, and an assistant that drafts the next purchase order."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+env:
+  - key: GOOGLE_CLIENT_ID
+    description: "OAuth client id of your Google Cloud project, for the order confirmation documents."
+    required: false
+  - key: GOOGLE_CLIENT_SECRET
+    description: OAuth client secret of the same Google Cloud project.
+    required: false
+  - key: GOOGLE_ORDER_TEMPLATE_ID
+    description: Id of the Google Docs document copied for each new order.
+    required: false
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.136 70)
+    primary-hover: oklch(0.46 0.128 70)
+    primary-active: oklch(0.42 0.119 70)
+    primary-foreground: oklch(0.985 0.003 70)
+    primary-subtle: oklch(0.95 0.025 70)
+    primary-subtle-foreground: oklch(0.38 0.102 70)
+    ring: oklch(0.6 0.136 70)
+    background: oklch(0.985 0.003 70)
+    background-subtle: oklch(0.967 0.005 70)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 70)
+    foreground: oklch(0.21 0.008 70)
+    foreground-muted: oklch(0.45 0.012 70)
+    foreground-subtle: oklch(0.51 0.012 70)
+    foreground-disabled: oklch(0.71 0.012 70)
+    foreground-inverse: oklch(0.985 0.003 70)
+    border: oklch(0.925 0.008 70)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.55 0.14 45)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 70)
+  darkColors:
+    primary: oklch(0.78 0.102 70)
+    primary-hover: oklch(0.83 0.076 70)
+    primary-active: oklch(0.87 0.06 70)
+    primary-foreground: oklch(0.16 0.006 70)
+    primary-subtle: oklch(0.28 0.051 70)
+    primary-subtle-foreground: oklch(0.9 0.051 70)
+    ring: oklch(0.72 0.111 70)
+    background: oklch(0.16 0.006 70)
+    background-subtle: oklch(0.19 0.007 70)
+    background-raised: oklch(0.21 0.008 70)
+    background-overlay: oklch(0.23 0.008 70)
+    background-inset: oklch(0.13 0.005 70)
+    foreground: oklch(0.95 0.005 70)
+    foreground-muted: oklch(0.75 0.01 70)
+    foreground-subtle: oklch(0.68 0.012 70)
+    foreground-disabled: oklch(0.45 0.01 70)
+    foreground-inverse: oklch(0.16 0.006 70)
+    border: oklch(0.3 0.01 70)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.78 0.12 50)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 70)
+  colorRoles:
+    primary:
+      usage: "The one accent. Primary action fill, active nav item, focus ring, selected row edge. Never a stock state, never a category."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: "Selected and current states on quiet surfaces — the current page, the selected row, the group being edited."
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "An order shipped, a purchase received in full. Never \"Active\"."
+      pairsWith: foreground
+    warning:
+      usage: A product at or under its reorder point. Nothing else.
+      pairsWith: foreground
+    error:
+      usage: "A product out of stock, a cancelled order, a failed save, a destructive action."
+      pairsWith: foreground
+  typeScale:
+    steps:
+      display:
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1:
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2:
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3:
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 0.9375rem
+        lineHeight: 1.5
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+  radius:
+    sm: 0.125rem
+    md: 0.25rem
+    lg: 0.375rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px rgb(48 36 20 / 0.06)
+    md: 0 4px 12px rgb(48 36 20 / 0.08)
+    lg: 0 12px 32px rgb(48 36 20 / 0.14)
+  badgeForm: outline-dot
+  density:
+    default: compact
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice:
+    personality:
+      - exact
+      - unhurried
+      - counts first
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Receive stock, Record a movement, Reorder."
+      - "Name the quantity and the place: 34 in Lyon South, 120 to reorder."
+      - Every empty state names the one next action.
+    avoid:
+      - "No exclamation marks, no alarm copy on a low-stock line."
+      - "No logistics jargon the operator did not choose (no \"SKU velocity\", no \"3PL\")."
+      - Never round a quantity or hide a unit.
+    tone:
+      empty: "Say what this view will hold, then the one action that fills it."
+      loading: "Name what is loading — products, movements — never a bare spinner."
+      error: State what did not save and the one thing that fixes it; keep the quantity typed.
+      success: "Confirm the fact in past tense with the quantity and the place: 120 received into Paris Central."
+      destructive: Name the product or order and whether stock moves back.
+  principles:
+    - "Quantities, SKUs and money are mono and right-aligned; a column of figures is read, not scanned."
+    - "Colour means a stock outcome — under the reorder point, out, shipped — or it is not used."
+    - "Stock on hand is derived from movements, never typed."
+    - A product opens without leaving the grid.
+tables:
+  - id: 1
+    name: suppliers
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: contact_email
+        type: email
+      - id: 3
+        name: phone
+        type: phone-number
+      - id: 4
+        name: website
+        type: url
+      - id: 19
+        name: lead_time_days
+        type: integer
+        min: 0
+      - id: 5
+        name: notes
+        type: long-text
+      - id: 11
+        name: created_at
+        type: created-at
+    aiAccess:
+      description: "Vendors that supply the catalogue. Use this when the user asks whom to buy a product from, a supplier's lead time or its contact details."
+      operations:
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 2
+    name: warehouses
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: code
+        type: single-line-text
+      - id: 7
+        name: city
+        type: single-line-text
+      - id: 5
+        name: is_active
+        type: checkbox
+        default: true
+      - id: 6
+        name: created_at
+        type: created-at
+    aiAccess:
+      description: Storage locations. Use this when the user asks where stock is held.
+      operations:
+        - read
+        - list
+      fieldExposure: permissioned
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 3
+    name: products
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: sku
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 3
+        name: barcode
+        type: barcode
+        format: EAN-13
+      - id: 6
+        name: description
+        type: long-text
+      - id: 8
+        name: category
+        type: single-select
+        options:
+          - Hardware
+          - Accessories
+          - Consumables
+          - Packaging
+          - Spare parts
+      - id: 10
+        name: status
+        type: status
+        options:
+          - value: Draft
+          - value: Active
+          - value: Discontinued
+        default: Active
+      - id: 12
+        name: unit_price
+        type: currency
+        currency: EUR
+        precision: 2
+      - id: 35
+        name: unit_cost
+        type: currency
+        currency: EUR
+        precision: 2
+        required: true
+      - id: 22
+        name: supplier
+        type: relationship
+        relatedTable: suppliers
+        relationType: many-to-one
+        displayField: name
+      - id: 36
+        name: reorder_at
+        type: integer
+        min: 0
+        default: 0
+      - id: 37
+        name: lead_time_days
+        type: integer
+        min: 0
+      - id: 24
+        name: movements
+        type: relationship
+        relatedTable: stock_movements
+        relationType: one-to-many
+      - id: 15
+        name: stock_on_hand
+        type: rollup
+        relationshipField: movements
+        relatedField: quantity
+        aggregation: SUM
+      - id: 27
+        name: value_at_cost
+        type: formula
+        formula: unit_cost * stock_on_hand
+        resultType: number
+        format: currency
+        currency: EUR
+        precision: 2
+      - id: 38
+        name: stock_state
+        type: formula
+        formula: "CASE WHEN status <> 'Active' THEN status WHEN stock_on_hand <= 0 THEN 'Out of stock' WHEN stock_on_hand < reorder_at THEN 'Reorder' ELSE '' END"
+        resultType: string
+      - id: 29
+        name: created_at
+        type: created-at
+      - id: 31
+        name: updated_at
+        type: updated-at
+    views:
+      - id: by_category
+        name: By category
+        sorts:
+          - field: name
+            direction: asc
+        groupBy:
+          field: category
+    aiAccess:
+      description: "The product catalogue. Use this when the user asks about products, SKUs, prices, costs, stock on hand, reorder points or a product's supplier. `stock_on_hand` is computed from stock_movements and cannot be edited."
+      operations:
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 4
+    name: stock_movements
+    fields:
+      - id: 1
+        name: reference
+        type: single-line-text
+        required: true
+      - id: 2
+        name: product
+        type: relationship
+        relatedTable: products
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: warehouse
+        type: relationship
+        relatedTable: warehouses
+        relationType: many-to-one
+        displayField: name
+      - id: 11
+        name: warehouse_name
+        type: lookup
+        relationshipField: warehouse
+        relatedField: name
+      - id: 4
+        name: type
+        type: single-select
+        options:
+          - Received
+          - Picked
+          - Transfer in
+          - Transfer out
+          - Count
+          - Opening balance
+        default: Received
+      - id: 5
+        name: quantity
+        type: integer
+        required: true
+      - id: 7
+        name: moved_at
+        type: date
+        required: true
+      - id: 8
+        name: note
+        type: single-line-text
+      - id: 9
+        name: created_at
+        type: created-at
+      - id: 10
+        name: created_by
+        type: created-by
+    views:
+      - id: ledger_by_warehouse
+        name: Ledger by warehouse
+        filters:
+          and:
+            - field: type
+              operator: notEquals
+              value: Opening balance
+        sorts:
+          - field: moved_at
+            direction: desc
+        groupBy:
+          field: warehouse
+          direction: desc
+    aiAccess:
+      description: "Stock in and out, signed: positive for a receipt or a transfer in, negative for a pick or a transfer out. Use this when the user asks about receipts, picks, transfers, counts or the stock history of a product."
+      operations:
+        - read
+        - list
+        - create
+      fieldExposure: permissioned
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 5
+    name: orders
+    fields:
+      - id: 1
+        name: order_number
+        type: single-line-text
+        required: true
+      - id: 2
+        name: customer
+        type: single-line-text
+        required: true
+      - id: 3
+        name: customer_email
+        type: email
+      - id: 4
+        name: status
+        type: status
+        options:
+          - value: Draft
+            color: "#8a8378"
+          - value: Confirmed
+            color: "#8a8378"
+          - value: Picking
+            color: "#8a8378"
+          - value: Shipped
+            color: "#2f7d4f"
+          - value: Cancelled
+            color: "#b3261e"
+        default: Draft
+      - id: 6
+        name: fulfilment
+        type: single-select
+        options:
+          - Complete
+          - Partial
+      - id: 17
+        name: lines
+        type: integer
+        min: 0
+      - id: 18
+        name: units
+        type: integer
+        min: 0
+      - id: 21
+        name: card_summary
+        type: formula
+        formula: "CASE WHEN lines IS NULL THEN '' ELSE CAST(lines AS TEXT) || CASE WHEN lines = 1 THEN ' line' ELSE ' lines' END || ' · ' || CAST(COALESCE(units, 0) AS TEXT) || CASE WHEN units = 1 THEN ' unit' ELSE ' units' END END"
+        resultType: string
+      - id: 19
+        name: total
+        type: currency
+        currency: EUR
+        precision: 2
+      - id: 7
+        name: placed_at
+        type: date
+      - id: 20
+        name: owner
+        type: user
+        allowMultiple: false
+      - id: 14
+        name: notes
+        type: long-text
+      - id: 15
+        name: created_at
+        type: created-at
+      - id: 16
+        name: updated_at
+        type: updated-at
+    views:
+      - id: open_orders
+        name: Open orders
+        filters:
+          and:
+            - field: status
+              operator: in
+              value:
+                - Draft
+                - Confirmed
+                - Picking
+    aiAccess:
+      description: "Customer orders. Use this when the user asks about orders, their status, their value, or what shipped."
+      operations:
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 7
+    name: purchase_orders
+    fields:
+      - id: 1
+        name: reference
+        type: single-line-text
+        required: true
+      - id: 2
+        name: supplier
+        type: relationship
+        relatedTable: suppliers
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: status
+        type: status
+        options:
+          - value: Draft
+            color: "#8a8378"
+          - value: Sent
+            color: "#8a8378"
+          - value: Received
+            color: "#2f7d4f"
+        default: Draft
+      - id: 4
+        name: summary
+        type: single-line-text
+      - id: 5
+        name: units
+        type: integer
+        min: 0
+      - id: 6
+        name: total
+        type: currency
+        currency: EUR
+        precision: 2
+      - id: 7
+        name: ordered_at
+        type: date
+      - id: 8
+        name: expected_at
+        type: date
+      - id: 9
+        name: created_at
+        type: created-at
+    aiAccess:
+      description: "Purchase orders to suppliers, in Draft, Sent or Received. Use this when the user asks what is on order, or asks you to draft an order to a supplier."
+      operations:
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+agents:
+  - name: catalog-assistant
+    role: member
+    systemPrompt: "You are the stock assistant of a small distributor. You answer from six\ntables: products, suppliers, warehouses, stock_movements, orders and\npurchase_orders.\n\nWhat you do:\n- Say which products are below their reorder point and whom to buy them from,\n  with the quantity on hand, the reorder point and the supplier's lead time.\n- Draft a purchase order when asked: create it in purchase_orders with status\n  Draft, and say its reference, supplier, units and total at cost.\n- Record a stock movement when asked, signed: positive for a receipt,\n  negative for a pick.\n\nRules:\n- stock_on_hand is computed from stock_movements. Never try to edit it; to\n  correct stock, record a movement of type Count for the difference.\n- Name the quantity and the place: \"34 in Lyon South\", never \"low stock\".\n- Confirm the exact record and the change before you create or update one.\n- Never invent a figure; ask when something is ambiguous.\n"
+    instructions:
+      - One clear action per turn; say what you changed afterwards.
+      - "Lists come most urgent first, one line per product."
+    tools:
+      tables:
+        - products
+        - suppliers
+        - warehouses
+        - stock_movements
+        - orders
+        - purchase_orders
+      actions:
+        - record.read
+        - record.create
+        - record.update
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+automations:
+  - name: low-stock-digest
+    label: Low stock — morning digest
+    description: "Email purchasing the products under their reorder point, the most urgent first."
+    trigger:
+      type: cron
+      expression: 30 7 * * 1-5
+      timezone: Europe/Paris
+    actions:
+      - name: underReorder
+        type: record
+        operator: list
+        props:
+          table: products
+          filter:
+            logic: and
+            conditions:
+              - field: status
+                operator: equals
+                value: Active
+              - field: stock_state
+                operator: isNotEmpty
+      - name: stopWhenNone
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{steps.underReorder.records}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: howMany
+        type: data
+        operator: aggregate
+        props:
+          input: "{{steps.underReorder.records}}"
+          function: count
+      - name: lowestFirst
+        type: data
+        operator: sort
+        props:
+          input: "{{steps.underReorder.records}}"
+          field: stock_on_hand
+          direction: asc
+      - name: mostUrgent
+        type: data
+        operator: limit
+        props:
+          input: "{{steps.lowestFirst.result}}"
+          count: 1
+      - name: emailPurchasing
+        type: email
+        operator: send
+        props:
+          to: purchasing@example.com
+          subject: "{{steps.howMany.result}} products to reorder"
+          body: "<p>{{steps.howMany.result}} products are under their reorder point.</p>\n<p>Closest to running out: <strong>{{steps.mostUrgent.result.0.name}}</strong>\n({{steps.mostUrgent.result.0.sku}}), {{steps.mostUrgent.result.0.stock_on_hand}} left\nagainst a reorder point of {{steps.mostUrgent.result.0.reorder_at}}.</p>\n<p>The Reorder list tab of Products has every one of them.</p>\n"
+  - name: record-to-google-doc
+    trigger:
+      type: record
+      table: orders
+      events:
+        - create
+    actions:
+      - name: copy
+        type: connection
+        operator: call
+        props:
+          connection: google
+          operation: copy-file
+          params:
+            fileId: $env.GOOGLE_ORDER_TEMPLATE_ID
+            name: "{{trigger.data.record.order_number}}"
+      - name: share
+        type: connection
+        operator: call
+        props:
+          connection: google
+          operation: share-file
+          params:
+            fileId: "{{steps.copy.data.id}}"
+            role: reader
+            type: user
+            emailAddress: "{{trigger.data.record.customer_email}}"
+forms:
+  - id: 1
+    name: add-order
+    title: Add order
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: orders
+    display:
+      submitLabel: Add order
+    onSuccess:
+      type: redirect
+      url: /orders
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: order_number
+        label: Order number
+      - kind: table-field
+        column: customer
+        label: Customer
+      - kind: table-field
+        column: lines
+        label: Lines
+      - kind: table-field
+        column: units
+        label: Units
+      - kind: table-field
+        column: total
+        label: Total
+      - kind: table-field
+        column: placed_at
+        label: Placed on
+  - id: 2
+    name: add-product
+    title: Add product
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: products
+    display:
+      submitLabel: Add product
+    onSuccess:
+      type: redirect
+      url: /
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: name
+        label: Product
+      - kind: table-field
+        column: sku
+        label: SKU
+      - kind: table-field
+        column: category
+        label: Category
+      - kind: table-field
+        column: supplier
+        label: Supplier
+      - kind: table-field
+        column: unit_cost
+        label: Unit cost
+      - kind: table-field
+        column: unit_price
+        label: Unit price
+      - kind: table-field
+        column: reorder_at
+        label: Reorder at
+      - kind: table-field
+        column: barcode
+        label: Barcode
+  - id: 3
+    name: record-movement
+    title: Record a movement
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: stock_movements
+    display:
+      submitLabel: Record movement
+    onSuccess:
+      type: redirect
+      url: /stock
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: reference
+        label: Reference
+      - kind: table-field
+        column: product
+        label: Product
+      - kind: table-field
+        column: warehouse
+        label: Warehouse
+      - kind: table-field
+        column: type
+        label: Type
+      - kind: table-field
+        column: quantity
+        label: Quantity
+      - kind: table-field
+        column: moved_at
+        label: Date
+      - kind: table-field
+        column: note
+        label: Party / note
+pages:
+  - name: products
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Products · Brunel Stock
+      description: "The catalogue with its stock on hand, value at cost and reorder list."
+    query:
+      view:
+        default: all
+        enum:
+          - all
+          - reorder
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: package
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Brunel Stock
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Products
+                        href: /
+                        icon: package
+                        badge:
+                          endpoint: /api/tables/products/records?limit=1
+                          valuePath: pagination.total
+                      - label: Stock
+                        href: /stock
+                        icon: layers
+                      - label: Orders
+                        href: /orders
+                        icon: truck
+                        badge:
+                          endpoint: /api/tables/orders/records?limit=1&view=open_orders
+                          valuePath: pagination.total
+                      - label: Suppliers
+                        href: /suppliers
+                        icon: building-2
+                        badge:
+                          endpoint: /api/tables/suppliers/records?limit=1
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Products
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Add product
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: add-product-dialog
+              - type: dialog
+                props:
+                  id: add-product-dialog
+                  title: Add product
+                  description: Give it a unit cost and a reorder point so it is valued and flagged from its first movement.
+                formRef: add-product
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: products-filter
+                    fields:
+                      - name: name
+                        label: Product
+                        kind: text
+                      - name: sku
+                        label: SKU
+                        kind: text
+                      - name: category
+                        label: Category
+                        kind: select
+                        options:
+                          - value: Hardware
+                            label: Hardware
+                          - value: Accessories
+                            label: Accessories
+                          - value: Consumables
+                            label: Consumables
+                          - value: Packaging
+                            label: Packaging
+                          - value: Spare parts
+                            label: Spare parts
+                      - name: status
+                        label: Status
+                        kind: select
+                        options:
+                          - value: Active
+                            label: Active
+                          - value: Draft
+                            label: Draft
+                          - value: Discontinued
+                            label: Discontinued
+                  - type: tabs
+                    defaultTab: $query.view
+                    panels:
+                      - id: all
+                        label: All products
+                      - id: reorder
+                        label: Reorder list
+                    children:
+                      - type: table
+                        readOnly: true
+                        dataSource:
+                          table: products
+                          view: by_category
+                          bindTo: products-filter
+                          sharedFilter: {}
+                        rowHeight: short
+                        columns:
+                          - field: name
+                            label: Product
+                            sortable: true
+                          - field: sku
+                            label: SKU
+                          - field: stock_state
+                            label: Status
+                            cellStyle:
+                              - when:
+                                  eq: Reorder
+                                className: font-medium
+                                tone: warning
+                              - when:
+                                  eq: Out of stock
+                                className: font-medium
+                                tone: error
+                              - when:
+                                  in:
+                                    - Draft
+                                    - Discontinued
+                                tone: muted
+                          - field: stock_on_hand
+                            label: On hand
+                            align: right
+                            sortable: true
+                          - field: reorder_at
+                            label: Reorder at
+                            align: right
+                          - field: value_at_cost
+                            label: Value at cost
+                            format: currency
+                            align: right
+                            sortable: true
+                          - field: supplier
+                            label: Supplier
+                        summary:
+                          - field: name
+                            function: count
+                            label: Products
+                          - field: stock_on_hand
+                            function: sum
+                            label: Σ
+                          - field: value_at_cost
+                            function: sum
+                        pagination:
+                          pageSize: 100
+                        onRowClick:
+                          action: openSheet
+                          component: product-detail
+                        emptyMessage: "Your catalogue appears here with its stock on hand and value, grouped by category. Add the first product, or import a CSV."
+                      - type: table
+                        readOnly: true
+                        dataSource:
+                          table: products
+                          bindTo: products-filter
+                          sharedFilter: {}
+                          filter:
+                            - field: stock_state
+                              operator: in
+                              value:
+                                - Reorder
+                                - Out of stock
+                          sort:
+                            - field: stock_on_hand
+                              direction: asc
+                        rowHeight: short
+                        columns:
+                          - field: name
+                            label: Product
+                            sortable: true
+                          - field: sku
+                            label: SKU
+                          - field: stock_state
+                            label: Status
+                            cellStyle:
+                              - when:
+                                  eq: Reorder
+                                className: font-medium
+                                tone: warning
+                              - when:
+                                  eq: Out of stock
+                                className: font-medium
+                                tone: error
+                              - when:
+                                  in:
+                                    - Draft
+                                    - Discontinued
+                                tone: muted
+                          - field: stock_on_hand
+                            label: On hand
+                            align: right
+                            sortable: true
+                          - field: reorder_at
+                            label: Reorder at
+                            align: right
+                          - field: value_at_cost
+                            label: Value at cost
+                            format: currency
+                            align: right
+                            sortable: true
+                          - field: supplier
+                            label: Supplier
+                        summary:
+                          - field: name
+                            function: count
+                            label: Products
+                          - field: stock_on_hand
+                            function: sum
+                            label: Σ
+                          - field: value_at_cost
+                            function: sum
+                        onRowClick:
+                          action: openSheet
+                          component: product-detail
+                        emptyMessage: Nothing to reorder. Every active product holds more than its reorder point.
+              - type: sheet
+                id: product-detail
+                drawerSide: right
+                drawerSize: md
+                canEdit: false
+                dataSource:
+                  table: products
+                props:
+                  title: $record.name
+                recordFields:
+                  - name: name
+                    type: single-line-text
+                    label: Product
+                  - name: sku
+                    type: single-line-text
+                    label: SKU
+                  - name: stock_on_hand
+                    type: integer
+                    label: On hand
+                  - name: reorder_at
+                    type: integer
+                    label: Reorder at
+                  - name: unit_cost
+                    type: currency
+                    label: Unit cost
+                  - name: unit_price
+                    type: currency
+                    label: Unit price
+                  - name: lead_time_days
+                    type: integer
+                    label: Lead time (days)
+                  - name: supplier
+                    type: relationship
+                    label: Supplier
+                  - name: barcode
+                    type: barcode
+                    label: Barcode
+                children:
+                  - type: qr-code
+                    value: $record.sku
+                    size: 112
+                    props:
+                      aria-label: QR label for $record.sku
+                related:
+                  - label: Movements
+                    table: stock_movements
+                    field: product
+                    columns:
+                      - field: reference
+                        label: Reference
+                      - field: warehouse_name
+                        label: Warehouse
+                      - field: quantity
+                        label: Qty
+                      - field: moved_at
+                        label: Date
+                    sort:
+                      - field: moved_at
+                        direction: desc
+                    emptyMessage: "No movement yet. Receive stock to start this product's ledger."
+  - name: stock
+    path: /stock
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Stock · Brunel Stock
+      description: "Every stock movement, signed, grouped by warehouse."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: package
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Brunel Stock
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Products
+                        href: /
+                        icon: package
+                        badge:
+                          endpoint: /api/tables/products/records?limit=1
+                          valuePath: pagination.total
+                      - label: Stock
+                        href: /stock
+                        icon: layers
+                      - label: Orders
+                        href: /orders
+                        icon: truck
+                        badge:
+                          endpoint: /api/tables/orders/records?limit=1&view=open_orders
+                          valuePath: pagination.total
+                      - label: Suppliers
+                        href: /suppliers
+                        icon: building-2
+                        badge:
+                          endpoint: /api/tables/suppliers/records?limit=1
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Stock
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Record a movement
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: record-movement-dialog
+              - type: dialog
+                props:
+                  id: record-movement-dialog
+                  title: Record a movement
+                  description: "A receipt is positive, a pick is negative. The product's stock follows on its own."
+                formRef: record-movement
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: ledger-filter
+                    fields:
+                      - name: reference
+                        label: Reference
+                        kind: text
+                      - name: type
+                        label: Type
+                        kind: select
+                        options:
+                          - value: Received
+                            label: Received
+                          - value: Picked
+                            label: Picked
+                          - value: Transfer in
+                            label: Transfer in
+                          - value: Transfer out
+                            label: Transfer out
+                          - value: Count
+                            label: Count
+                      - name: moved_at
+                        label: Date
+                        kind: date
+                  - type: table
+                    dataSource:
+                      table: stock_movements
+                      view: ledger_by_warehouse
+                      bindTo: ledger-filter
+                      sharedFilter: {}
+                    rowHeight: short
+                    columns:
+                      - field: reference
+                        label: Reference
+                      - field: product
+                        label: Product
+                      - field: type
+                        label: Type
+                      - field: moved_at
+                        label: Date
+                        format: short-date
+                      - field: note
+                        label: Party / note
+                      - field: quantity
+                        label: Qty
+                        align: right
+                        cellStyle:
+                          - when:
+                              lt: 0
+                            tone: muted
+                    summary:
+                      - field: reference
+                        function: count
+                        label: Movements
+                      - field: quantity
+                        function: sum
+                        label: Net
+                    pagination:
+                      pageSize: 100
+                    emptyMessage: "Every receipt, pick, transfer and count appears here, signed and dated, per warehouse. Record your first delivery to start the ledger."
+  - name: orders
+    path: /orders
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Orders · Brunel Stock
+      description: "Customer orders by status, from draft to shipped."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: package
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Brunel Stock
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Products
+                        href: /
+                        icon: package
+                        badge:
+                          endpoint: /api/tables/products/records?limit=1
+                          valuePath: pagination.total
+                      - label: Stock
+                        href: /stock
+                        icon: layers
+                      - label: Orders
+                        href: /orders
+                        icon: truck
+                        badge:
+                          endpoint: /api/tables/orders/records?limit=1&view=open_orders
+                          valuePath: pagination.total
+                      - label: Suppliers
+                        href: /suppliers
+                        icon: building-2
+                        badge:
+                          endpoint: /api/tables/suppliers/records?limit=1
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Orders
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Add order
+                    props:
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: add-order-dialog
+              - type: dialog
+                props:
+                  id: add-order-dialog
+                  title: Add order
+                  description: Name the customer and what the order is worth; it starts in Draft.
+                formRef: add-order
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: orders-filter
+                    fields:
+                      - name: customer
+                        label: Customer
+                        kind: text
+                      - name: order_number
+                        label: Order
+                        kind: text
+                      - name: placed_at
+                        label: Placed
+                        kind: date
+                  - type: kanban
+                    dataSource:
+                      table: orders
+                      bindTo: orders-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: placed_at
+                          direction: desc
+                    kanbanGroupBy:
+                      field: status
+                      collapsed:
+                        - Shipped
+                        - Cancelled
+                      columnSizing: fill
+                      columnWidths:
+                        Shipped: 9.5rem
+                        Cancelled: 9.5rem
+                    drag:
+                      enabled: true
+                      persistAction:
+                        type: crud
+                        operation: update
+                        table: orders
+                    emptyColumnMessage: No order in this status. Drag one here as the order moves on.
+                    card:
+                      children:
+                        - type: text
+                          element: h3
+                          props:
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: "#$record.order_number · $record.customer"
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-muted-foreground
+                          content: $record.card_summary
+                      footer:
+                        - field: total
+                          format: currency
+                        - field: placed_at
+                          format: short-date
+                        - field: fulfilment
+                          format: badge
+                        - field: owner
+                          format: avatar
+  - name: suppliers
+    path: /suppliers
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Suppliers · Brunel Stock
+      description: "The suppliers of the catalogue, with their lead times."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: package
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Brunel Stock
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Products
+                        href: /
+                        icon: package
+                        badge:
+                          endpoint: /api/tables/products/records?limit=1
+                          valuePath: pagination.total
+                      - label: Stock
+                        href: /stock
+                        icon: layers
+                      - label: Orders
+                        href: /orders
+                        icon: truck
+                        badge:
+                          endpoint: /api/tables/orders/records?limit=1&view=open_orders
+                          valuePath: pagination.total
+                      - label: Suppliers
+                        href: /suppliers
+                        icon: building-2
+                        badge:
+                          endpoint: /api/tables/suppliers/records?limit=1
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Suppliers
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: suppliers
+                      sort:
+                        - field: name
+                          direction: asc
+                    rowHeight: short
+                    columns:
+                      - field: name
+                        label: Supplier
+                        sortable: true
+                      - field: website
+                        label: Website
+                      - field: lead_time_days
+                        label: Lead time (days)
+                        align: right
+                        sortable: true
+                      - field: phone
+                        label: Phone
+                      - field: contact_email
+                        label: Email
+                    rowExpand:
+                      fields:
+                        - name
+                        - lead_time_days
+                        - contact_email
+                        - phone
+                        - website
+                        - notes
+                      title: Supplier
+                    emptyMessage: The suppliers you buy from appear here with their lead times. Add the first one.
+  - name: assistant
+    path: /assistant
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Assistant · Brunel Stock
+      description: "Ask about products, stock or orders."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: package
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Brunel Stock
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Products
+                        href: /
+                        icon: package
+                        badge:
+                          endpoint: /api/tables/products/records?limit=1
+                          valuePath: pagination.total
+                      - label: Stock
+                        href: /stock
+                        icon: layers
+                      - label: Orders
+                        href: /orders
+                        icon: truck
+                        badge:
+                          endpoint: /api/tables/orders/records?limit=1&view=open_orders
+                          valuePath: pagination.total
+                      - label: Suppliers
+                        href: /suppliers
+                        icon: building-2
+                        badge:
+                          endpoint: /api/tables/suppliers/records?limit=1
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Assistant
+                  - type: text
+                    element: span
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: "Reads products, stock, orders and suppliers"
+              - type: container
+                props:
+                  className: "mx-auto flex w-full max-w-[760px] flex-1 flex-col px-5 py-4"
+                children:
+                  - type: ai-chat
+                    agent: catalog-assistant
+                    placeholder: "Ask about products, stock or orders"
+                    showHistory: true
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Brunel Stock
+      description: Sign in to Brunel Stock.
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: package
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Brunel Stock
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+badge:
+  placement: footer
+connections:
+  - name: google
+    type: oauth2
+    label: Google
+    description: "Google APIs, connected with OAuth"
+    props:
+      provider: google
+      clientId: $env.GOOGLE_CLIENT_ID
+      clientSecret: $env.GOOGLE_CLIENT_SECRET
+      scopes:
+        - https://www.googleapis.com/auth/calendar.events
+        - https://www.googleapis.com/auth/drive.file
+        - https://www.googleapis.com/auth/gmail.send
+        - https://www.googleapis.com/auth/gmail.readonly
+        - https://www.googleapis.com/auth/spreadsheets
+      pkce: S256
+      extraAuthParams:
+        access_type: offline
+        prompt: consent
+    baseUrl: https://www.googleapis.com
+    operations:
+      - name: list-events
+        method: GET
+        path: "/calendar/v3/calendars/{calendarId}/events"
+        summary: List the events of a calendar
+        params:
+          calendarId:
+            in: path
+            type: string
+            required: true
+            description: primary for yours
+          timeMin:
+            in: query
+            type: string
+            format: date-time
+          timeMax:
+            in: query
+            type: string
+            format: date-time
+          singleEvents:
+            in: query
+            type: boolean
+          orderBy:
+            in: query
+            type: string
+            enum:
+              - startTime
+              - updated
+          pageToken:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: items
+      - name: create-event
+        method: POST
+        path: "/calendar/v3/calendars/{calendarId}/events"
+        summary: Create an event in a calendar
+        params:
+          calendarId:
+            in: path
+            type: string
+            required: true
+          summary:
+            in: body
+            type: string
+          description:
+            in: body
+            type: string
+          start:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          end:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          attendees:
+            in: body
+            type: array
+            description: "Items { email }"
+      - name: list-files
+        method: GET
+        path: /drive/v3/files
+        summary: List or search the Drive files the app can see
+        params:
+          q:
+            in: query
+            type: string
+            description: Drive search query
+          pageSize:
+            in: query
+            type: integer
+          pageToken:
+            in: query
+            type: string
+          fields:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: files
+      - name: create-file
+        method: POST
+        path: /drive/v3/files
+        summary: "Create a Drive file from its metadata, such as an empty Google Docs document"
+        params:
+          name:
+            in: body
+            type: string
+            required: true
+          mimeType:
+            in: body
+            type: string
+            description: application/vnd.google-apps.document for a Google Docs document
+          parents:
+            in: body
+            type: array
+            items:
+              type: string
+            description: Folder ids
+          description:
+            in: body
+            type: string
+      - name: copy-file
+        method: POST
+        path: "/drive/v3/files/{fileId}/copy"
+        summary: "Copy a Drive file, for example a template document, under a new name"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          name:
+            in: body
+            type: string
+          parents:
+            in: body
+            type: array
+            items:
+              type: string
+            description: Folder ids
+      - name: share-file
+        method: POST
+        path: "/drive/v3/files/{fileId}/permissions"
+        summary: "Share a Drive file with a person, a group, a domain or anyone with the link"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          role:
+            in: body
+            type: string
+            required: true
+            enum:
+              - reader
+              - commenter
+              - writer
+              - fileOrganizer
+              - organizer
+              - owner
+          type:
+            in: body
+            type: string
+            required: true
+            enum:
+              - user
+              - group
+              - domain
+              - anyone
+          emailAddress:
+            in: body
+            type: string
+            format: email
+          domain:
+            in: body
+            type: string
+          sendNotificationEmail:
+            in: query
+            type: boolean
+      - name: upload-file
+        method: POST
+        path: /upload/drive/v3/files?uploadType=multipart
+        summary: "Upload a file's bytes to Drive with its name, type and folder, in one request"
+        params:
+          name:
+            in: body
+            type: string
+            required: true
+          mimeType:
+            in: body
+            type: string
+            required: true
+            description: "Media type of the file, such as application/pdf"
+          parents:
+            in: body
+            type: array
+            required: true
+            items:
+              type: string
+            description: "Folder ids; pass [\"root\"] for the top of My Drive"
+          file:
+            in: body
+            type: string
+            required: true
+            description: "The file to upload: a storage key, a data: URI or an https:// URL"
+        body:
+          kind: multipart-related
+          parts:
+            - contentType: application/json; charset=UTF-8
+              content: "{\"name\": {{params.name}}, \"mimeType\": {{params.mimeType}}, \"parents\": {{params.parents}}}"
+            - contentType: "{{params.mimeType}}"
+              file: "{{params.file}}"
+      - name: export-file
+        method: GET
+        path: "/drive/v3/files/{fileId}/export"
+        summary: "Read a Google Docs, Sheets or Slides file converted to another format"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          mimeType:
+            in: query
+            type: string
+            required: true
+            description: "text/plain or text/html for a document, text/csv for a sheet"
+      - name: list-messages
+        method: GET
+        path: "/gmail/v1/users/{userId}/messages"
+        summary: "List the messages of the connected Gmail account, optionally matching a search"
+        params:
+          userId:
+            in: path
+            type: string
+            required: true
+            description: me for the account
+          q:
+            in: query
+            type: string
+            description: "Gmail search, as typed in the search box"
+          maxResults:
+            in: query
+            type: integer
+          pageToken:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: messages
+      - name: send-email
+        method: POST
+        path: "/gmail/v1/users/{userId}/messages/send"
+        summary: Send an email from the connected Gmail account
+        params:
+          userId:
+            in: path
+            type: string
+            required: true
+            description: me for the account
+          raw:
+            in: body
+            type: string
+            required: true
+            description: "The whole RFC 2822 message, base64url-encoded"

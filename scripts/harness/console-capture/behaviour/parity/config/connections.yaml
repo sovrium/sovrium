@@ -1,0 +1,49 @@
+# Four connections, one per token state the Connections page tells apart.
+#
+# - pennylane: per-user OAuth against a stand-in provider. The engine no
+#   longer seeds tokens on sign-up (the E2E harness does, for specs only), so
+#   this connection holds no token in a capture; the "Expired · 1 user" state
+#   the boards draw would need the capture harness to write the token row.
+# - google-calendar: per-user OAuth through the google preset.
+# - brevo: an API key read from the environment, active by design.
+# - qonto: OAuth nobody has authorised yet, so it holds no token.
+- name: pennylane
+  label: Pennylane
+  type: oauth2
+  props:
+    clientId: $env.PENNYLANE_CLIENT_ID
+    clientSecret: $env.PENNYLANE_CLIENT_SECRET
+    authorizationUrl: $env.OAUTH_MOCK_URL/oauth/authorize
+    tokenUrl: $env.OAUTH_MOCK_URL/oauth/token
+    scopes: [invoices]
+    scope: user
+  baseUrl: https://app.pennylane.com/api/external/v2
+  operations:
+    - name: create-invoice
+      method: POST
+      path: /customer_invoices
+- name: google-calendar
+  label: Google
+  type: oauth2
+  props:
+    provider: google
+    clientId: $env.GOOGLE_CLIENT_ID
+    clientSecret: $env.GOOGLE_CLIENT_SECRET
+    scopes: [https://www.googleapis.com/auth/calendar.events]
+    scope: user
+- name: brevo
+  label: Brevo
+  type: apiKey
+  props:
+    key: $env.BREVO_API_KEY
+    header: api-key
+- name: qonto
+  label: Qonto
+  type: oauth2
+  props:
+    clientId: $env.QONTO_CLIENT_ID
+    clientSecret: $env.QONTO_CLIENT_SECRET
+    authorizationUrl: $env.OAUTH_MOCK_URL/oauth/authorize
+    tokenUrl: $env.OAUTH_MOCK_URL/oauth/token
+    scopes: [read]
+    scope: app

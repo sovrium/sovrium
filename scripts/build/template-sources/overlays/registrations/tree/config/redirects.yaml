@@ -1,0 +1,4 @@
+# A short address for a poster or a message: /register opens the form.
+- from: /register
+  to: /forms/workshop-registration
+  status: 302

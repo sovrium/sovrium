@@ -1,0 +1,18 @@
+# One assistant that reads and edits specimens. It needs an AI provider at
+# runtime (AI_PROVIDER and friends); without one the Conversations page shows
+# it with no conversation, which is a state worth photographing too.
+name: specimen-helper
+role: member
+systemPrompt: >-
+  You help people find and update specimens. Answer briefly, and say which
+  rows you changed.
+tools:
+  tables:
+    - specimens
+  actions:
+    - record.read
+    - record.list
+    - record.update
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

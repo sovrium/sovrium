@@ -1,0 +1,112 @@
+# One case study. A single page serves every one of them (`collection`), read
+# at /work/<slug>: the client, the result, the cover, the story, and a way to
+# the next conversation. An address whose slug matches no case study answers
+# 404, with the page at /404.
+name: case-study
+path: /work/:slug
+# Served in English only: a case study's story is written once, in English,
+# so its page has no French twin. The French work page lists it with its
+# French result and links here, labelled as English.
+languages: [en]
+collection:
+  table: case_studies
+  slugField: slug
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  analytics:
+    $ref: ./_site-analytics.yaml
+  title: $record.client · Kestrel & Finch
+  description: $record.summary
+  # `./` is read from the page's own address, /work/<slug>: `./../` reaches
+  # the icon at the root of `public/`.
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: article
+        props:
+          className: mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-10 pt-14 pb-16 max-md:px-4 max-md:pt-8
+        children:
+          - type: container
+            element: nav
+            props:
+              aria-label: '$t:nav.breadcrumb'
+              className: flex items-center gap-1.5 text-sm text-muted-foreground
+            children:
+              - type: link
+                props:
+                  href: /work
+                  className: text-muted-foreground no-underline hover:text-foreground
+                content: '$t:nav.work'
+              - type: text
+                element: span
+                props:
+                  aria-hidden: 'true'
+                content: /
+              - type: text
+                element: span
+                props:
+                  className: text-foreground
+                content: $record.client
+          - type: text
+            element: p
+            props:
+              className: text-xs font-medium uppercase tracking-wider text-muted-foreground
+            content: $record.industry · $record.year
+          - type: text
+            element: h1
+            props:
+              className: text-4xl font-semibold tracking-tight text-foreground max-md:text-3xl
+            content: $record.client
+          - type: text
+            element: p
+            props:
+              className: text-xl font-medium text-primary
+            content: $record.result
+          - type: text
+            element: p
+            props:
+              className: text-lg text-pretty text-muted-foreground
+            content: $record.summary
+          - type: image
+            props:
+              src: $record.cover_url
+              alt: ''
+              className: aspect-video w-full rounded-lg border border-border bg-muted object-cover
+          # The story itself: the stored HTML, sanitised and rendered as prose.
+          - type: record-field
+            props:
+              field: body
+              className: flex flex-col gap-3 text-base leading-7 text-foreground
+            classes:
+              parts:
+                heading2: mt-4 text-2xl font-semibold tracking-tight
+                heading3: mt-2 text-lg font-semibold
+                list: m-0 flex list-disc flex-col gap-1 pl-6
+                quote: my-2 border-l-4 border-border py-1 pl-4 text-lg
+                link: text-primary underline underline-offset-4
+          - type: container
+            props:
+              className: mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-6
+            children:
+              - type: text
+                element: p
+                props:
+                  className: grow text-base text-foreground
+                content: '$t:caseStudy.cta'
+              - type: link
+                props:
+                  href: /contact
+                  className: inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground no-underline hover:bg-primary-hover
+                content: '$t:cta.getInTouch'
+              - type: link
+                props:
+                  href: /work
+                  className: inline-flex h-9 items-center rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground no-underline hover:bg-muted
+                content: '$t:work.all'
+      - $ref: ./_site-footer.yaml

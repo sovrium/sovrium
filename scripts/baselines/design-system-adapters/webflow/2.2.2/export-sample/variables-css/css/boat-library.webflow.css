@@ -1,0 +1,228 @@
+@font-face {
+  font-family: "Example Sans 400";
+  src: url('../fonts/ExampleSans-Regular.woff') format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --mooring-desk---font--display-desktop: "Example Sans 700", sans-serif;
+  --mooring-desk---font-size--display-desktop: 64px;
+  --mooring-desk---line-height--display-desktop: 72px;
+  --mooring-desk---font--display-mobile: "Example Sans 700", sans-serif;
+  --mooring-desk---font-size--display-mobile: 48px;
+  --mooring-desk---font--title-1-desktop: "Example Sans 700", sans-serif;
+  --mooring-desk---font-size--title-1-desktop: 40px;
+  --mooring-desk---line-height--title-1-desktop: 48px;
+  --mooring-desk---font--title-1-mobile: "Example Sans 700", sans-serif;
+  --mooring-desk---font-size--title-1-mobile: 30px;
+  --mooring-desk---font--title-2-desktop: "Example Sans 700", sans-serif;
+  --mooring-desk---font-size--title-2-desktop: 32px;
+  --mooring-desk---line-height--title-2-desktop: 40px;
+  --mooring-desk---font--title-2-mobile: "Example Sans 700", sans-serif;
+  --mooring-desk---font-size--title-2-mobile: 24px;
+  --mooring-desk---font--title-3-desktop: "Example Sans 500", sans-serif;
+  --mooring-desk---font-size--title-3-desktop: 24px;
+  --mooring-desk---line-height--title-3-desktop: 32px;
+  --mooring-desk---font--title-3-mobile: "Example Sans 500", sans-serif;
+  --mooring-desk---font-size--title-3-mobile: 18px;
+  --mooring-desk---font--subtitle-desktop: "Example Sans 500", sans-serif;
+  --mooring-desk---font-size--subtitle-desktop: 20px;
+  --mooring-desk---line-height--subtitle-desktop: 28px;
+  --mooring-desk---font--subtitle-mobile: "Example Sans 500", sans-serif;
+  --mooring-desk---font-size--subtitle-mobile: 15px;
+  --mooring-desk---font--body-1-desktop: "Example Sans 400", sans-serif;
+  --mooring-desk---font-size--body-1-desktop: 18px;
+  --mooring-desk---line-height--body-1-desktop: 28px;
+  --mooring-desk---font--body-1-mobile: "Example Sans 400", sans-serif;
+  --mooring-desk---font-size--body-1-mobile: 14px;
+  --mooring-desk---font--body-2-desktop: "Example Sans 400", sans-serif;
+  --mooring-desk---font-size--body-2-desktop: 16px;
+  --mooring-desk---line-height--body-2-desktop: 24px;
+  --mooring-desk---font--body-2-mobile: "Example Sans 400", sans-serif;
+  --mooring-desk---font-size--body-2-mobile: 12px;
+  --mooring-desk---font--caption-desktop: "Example Sans 400", sans-serif;
+  --mooring-desk---font-size--caption-desktop: 14px;
+  --mooring-desk---line-height--caption-desktop: 20px;
+  --mooring-desk---font--caption-mobile: "Example Sans 400", sans-serif;
+  --mooring-desk---font-size--caption-mobile: 12px;
+  --mooring-desk---font--button-l-desktop: "Example Sans 700", sans-serif;
+  --mooring-desk---font-size--button-l-desktop: 16px;
+  --mooring-desk---line-height--button-l-desktop: 20px;
+  --mooring-desk---font--button-l-mobile: "Example Sans 700", sans-serif;
+  --mooring-desk---font-size--button-l-mobile: 12px;
+  --mooring-desk---font--button-s-desktop: "Example Sans 500", sans-serif;
+  --mooring-desk---font-size--button-s-desktop: 14px;
+  --mooring-desk---line-height--button-s-desktop: 16px;
+  --mooring-desk---font--button-s-mobile: "Example Sans 500", sans-serif;
+  --mooring-desk---font-size--button-s-mobile: 12px;
+  --mooring-desk---white: white;
+  --mooring-desk---10: #eef3f5;
+  --mooring-desk---5: #f7fafb;
+  --mooring-desk---gray--10: #e8e9ea;
+  --mooring-desk---gray--30: #b9bdbf;
+  --mooring-desk---gray--50: #8a9195;
+  --mooring-desk---gray--75: #4f5960;
+  --mooring-desk---gray--90: #2c3840;
+  --mooring-desk---brand-colors--deep-water: #0b3b4f;
+  --mooring-desk---brand-colors--slate: #22303a;
+  --mooring-desk---brand-colors--buoy: #ff6b35;
+  --mooring-desk---brand-colors--sand: #f3e3c3;
+  --mooring-desk---brand-colors--lantern: #ffd166;
+  --mooring-desk---brand-colors--reed: #3f7d58;
+  --mooring-desk---blue-palette--blue-5: #f3f6f8;
+  --mooring-desk---blue-palette--blue-10: #e6edf0;
+  --mooring-desk---blue-palette--blue-20: #cddbe1;
+  --mooring-desk---blue-palette--blue-30: #b4c9d3;
+  --mooring-desk---blue-palette--blue-40: #9bb7c4;
+  --mooring-desk---blue-palette--blue-50: #83a5b5;
+  --mooring-desk---blue-palette--blue-60: #6a92a6;
+  --mooring-desk---blue-palette--blue-70: #518097;
+  --mooring-desk---blue-palette--blue-80: #386e89;
+  --mooring-desk---blue-palette--blue-90: #1f5c7a;
+  --spacing--0: 0px;
+  --spacing--1: 4px;
+  --spacing--2: 8px;
+  --spacing--3: 12px;
+  --spacing--4: 16px;
+  --spacing--5: 20px;
+  --spacing--6: 24px;
+  --spacing--7: 28px;
+  --spacing--8: 32px;
+  --spacing--9: 36px;
+  --spacing--10: 40px;
+  --spacing--11: 44px;
+  --spacing--12: 48px;
+  --spacing--13: 52px;
+  --spacing--14: 56px;
+  --spacing--15: 60px;
+  --spacing--16: 64px;
+  --spacing--18: 72px;
+  --spacing--20: 80px;
+  --spacing--25: 100px;
+  --spacing--30: 120px;
+  --spacing--36: 144px;
+  --gray-palette--5: #f3f4f4;
+  --gray-palette--10: #e7e8e9;
+  --gray-palette--15: #dbddde;
+  --gray-palette--20: #cfd2d3;
+  --gray-palette--25: #c3c6c8;
+  --gray-palette--30: #b7bbbd;
+  --gray-palette--35: #abb0b2;
+  --gray-palette--40: #9fa4a7;
+  --gray-palette--45: #93999c;
+  --gray-palette--50: #888e92;
+  --gray-palette--55: #7c8287;
+  --gray-palette--60: #70777c;
+  --gray-palette--65: #646b71;
+  --gray-palette--70: #586066;
+  --gray-palette--80: #404950;
+  --gray-palette--90: #28333a;
+  --gray-palette--100: #101c24;
+  --status-colors--success-10: #e8f2ec;
+  --status-colors--success-50: #8bc09e;
+  --status-colors--success-100: #16803d;
+  --status-colors--warning-10: #f8eee6;
+  --status-colors--warning-50: #daa984;
+  --status-colors--warning-100: #b45309;
+  --status-colors--danger-10: #f8e8e8;
+  --status-colors--danger-50: #dc8e8e;
+  --status-colors--danger-100: #b91c1c;
+  --status-colors--info-10: #e6f0f6;
+  --status-colors--info-50: #81b4d0;
+  --status-colors--info-100: #0369a1;
+  --brand-colors--deep-water: #0b3b4f;
+  --brand-colors--slate: #22303a;
+  --brand-colors--buoy: #ff6b35;
+  --brand-colors--sand: #f3e3c3;
+  --brand-colors--lantern: #ffd166;
+  --brand-colors--reed: #3f7d58;
+  --brand-colors--ink: black;
+  --border-radius--none: 0px;
+  --border-radius--xs: 2px;
+  --border-radius--s: 4px;
+  --border-radius--m: 8px;
+  --border-radius--l: 12px;
+  --border-radius--xl: 24px;
+  --border-radius--full: 128px;
+  --body-m-light: "Example Sans 300", sans-serif;
+  --body-s-light: "Example Sans 300", sans-serif;
+  --heading-gap: 26px;
+  --page-width: 1144px;
+  --hairline: 1px;
+  --paper: white;
+}
+
+.w-layout-vflex {
+  flex-direction: column;
+  align-items: flex-start;
+  display: flex;
+}
+
+.w-layout-hflex {
+  flex-direction: row;
+  align-items: flex-start;
+  display: flex;
+}
+
+.body {
+  background-color: var(--paper);
+  color: var(--brand-colors--slate);
+  font-family: var(--mooring-desk---font--body-1-desktop);
+  font-size: var(--mooring-desk---font-size--body-1-desktop);
+  line-height: var(--mooring-desk---line-height--body-1-desktop);
+}
+
+.section {
+  grid-row-gap: var(--spacing--10);
+  flex-direction: column;
+  padding-top: var(--spacing--20);
+  padding-bottom: var(--spacing--20);
+  display: flex;
+}
+
+.heading {
+  color: var(--mooring-desk---brand-colors--deep-water);
+  font-family: var(--mooring-desk---font--title-1-desktop);
+  font-size: var(--mooring-desk---font-size--title-1-desktop);
+  line-height: var(--mooring-desk---line-height--title-1-desktop);
+}
+
+.button {
+  background-color: var(--brand-colors--buoy);
+  color: var(--mooring-desk---white);
+  border-radius: var(--border-radius--m);
+  padding: var(--spacing--3) var(--spacing--6);
+  font-family: var(--mooring-desk---font--button-l-desktop);
+}
+
+.button:hover {
+  background-color: var(--brand-colors--deep-water);
+}
+
+.card {
+  grid-row-gap: var(--spacing--4);
+  border: var(--hairline) solid var(--gray-palette--20);
+  border-radius: var(--border-radius--l);
+  padding: var(--spacing--6);
+}
+
+.notice {
+  background-color: var(--status-colors--warning-10);
+  color: var(--status-colors--warning-100);
+}
+
+@media screen and (max-width: 991px) {
+  .section {
+    padding-top: var(--spacing--12);
+    padding-bottom: var(--spacing--12);
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .heading {
+    font-family: var(--mooring-desk---font--title-1-mobile);
+    font-size: var(--mooring-desk---font-size--title-1-mobile);
+  }
+}

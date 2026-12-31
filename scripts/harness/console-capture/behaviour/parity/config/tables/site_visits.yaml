@@ -1,0 +1,69 @@
+# Measurements and fittings on site. Each visit points at its quote, which is
+# the reverse link the quote drawer shows, and at a crew.
+id: 4
+name: site_visits
+label: $t:table.site_visits.one
+labelPlural: $t:table.site_visits.many
+fields:
+  - id: 1
+    name: title
+    label: Visit
+    type: single-line-text
+    required: true
+  - id: 2
+    name: starts_at
+    label: Starts
+    type: datetime
+  - id: 3
+    name: client
+    label: Client
+    type: relationship
+    relatedTable: clients
+    relationType: many-to-one
+    displayField: name
+  - id: 4
+    name: quote
+    label: Quote
+    type: relationship
+    relatedTable: quotes
+    relationType: many-to-one
+    displayField: quote
+  - id: 5
+    name: crew
+    label: Crew
+    type: single-select
+    options:
+      - Équipe A
+      - Équipe B
+      - Atelier
+  - id: 6
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - Planned
+      - Done
+      - Cancelled
+    default: Planned
+  - id: 7
+    name: kind
+    label: Kind
+    type: single-select
+    options:
+      - On site
+      - Workshop
+    default: On site
+
+views:
+  - id: all_visits
+    name: All visits
+    isDefault: true
+    sorts:
+      - field: starts_at
+        direction: desc
+
+permissions:
+  read: [admin, member, viewer]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

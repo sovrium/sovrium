@@ -1,0 +1,21 @@
+# The people of the demo, created as sign-in accounts before any table is
+# filled, so the loans below can name who asked for them: the equipment
+# manager (admin), two crew members, and the producer of an outside
+# production that hires kit (client). Sol is the one an admin puts in the
+# Camera team group from the console: the seed cannot place anyone in a group.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: marco.bellini@fieldnote.example
+    name: Marco Bellini
+    role: admin
+  - email: ana.ruiz@fieldnote.example
+    name: Ana Ruiz
+    role: member
+  - email: sol.haddad@fieldnote.example
+    name: Sol Haddad
+    role: member
+  - email: jo@harbourfilms.example
+    name: Jo Whitfield
+    role: client

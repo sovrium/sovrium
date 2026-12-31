@@ -1,0 +1,153 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f972c294-e709-400a-92aa-56264a756a91",
+  "prevIds": [
+    "9a543734-8b1b-49f7-8922-3831f033ae50"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "user_saved_views"
+      ],
+      "writes": [
+        "s|tbl|system.user_saved_views",
+        "n|tbl|system.user_saved_views",
+        "e|tbl|system.user_saved_views",
+        "n|rel|system.user_saved_views",
+        "n|type|system.user_saved_views"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "user_table_preferences"
+      ],
+      "writes": [
+        "s|tbl|system.user_table_preferences",
+        "n|tbl|system.user_table_preferences",
+        "e|tbl|system.user_table_preferences",
+        "n|rel|system.user_table_preferences",
+        "n|type|system.user_table_preferences"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"system\",\"user_saved_views\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"system\",\"user_table_preferences\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_saved_views\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_saved_views\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_saved_views\",\"table_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_saved_views\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_saved_views\",\"config\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_saved_views\",\"is_default\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_saved_views\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_saved_views\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"table_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"column_widths\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"column_order\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"row_density\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"default_view_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"frozen_columns\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"user_table_preferences\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"system\",\"user_saved_views_user_table_name_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"system\",\"user_table_preferences_user_table_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"system\",\"user_saved_views\",\"user_saved_views_user_id_user_id_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"system\",\"user_table_preferences\",\"user_table_preferences_user_id_user_id_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"system\",\"user_saved_views\",\"user_saved_views_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"system\",\"user_table_preferences\",\"user_table_preferences_pkey\"]"
+    }
+  ]
+}

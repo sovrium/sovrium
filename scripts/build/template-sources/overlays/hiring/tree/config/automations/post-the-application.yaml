@@ -1,0 +1,35 @@
+# Each new application is also posted, as JSON, to the address the operator
+# sets in HIRING_WEBHOOK_URL: a chat channel's incoming webhook, a
+# spreadsheet's script, a tool of your own. Leave the variable empty and
+# nothing is sent.
+name: post-the-application
+label: New application — post it to your own tool
+description: Post each new application to the address in HIRING_WEBHOOK_URL.
+enabled: true
+trigger:
+  type: record
+  table: application_responses
+  events:
+    - create
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.HIRING_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: postApplication
+    type: http
+    operator: post
+    props:
+      url: $env.HIRING_WEBHOOK_URL
+      headers:
+        Content-Type: application/json
+      body:
+        full_name: '{{trigger.data.record.full_name}}'
+        email: '{{trigger.data.record.email}}'
+        role: '{{trigger.data.record.role}}'
+        source: '{{trigger.data.record.source}}'

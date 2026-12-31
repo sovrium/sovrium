@@ -1,0 +1,40 @@
+{
+  "webhooks": [
+    {
+      "id": "6a2b00000000000000000001",
+      "triggerType": "form_submission",
+      "url": "https://webhook.site/7f7f7f7f-7f7f-7f7f-7f7f-7f7f7f7f7f7f",
+      "workspaceId": "580e63fc8c9a982ac9b8b744",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "filter": {
+        "name": "Email Form"
+      },
+      "lastTriggered": "2026-10-18T07:30:00.000Z",
+      "createdOn": "2026-05-04T09:00:00.000Z"
+    },
+    {
+      "id": "6a2b00000000000000000002",
+      "triggerType": "form_submission",
+      "url": "https://webhook.site/7f7f7f7f-7f7f-7f7f-7f7f-7f7f7f7f7f7f",
+      "workspaceId": "580e63fc8c9a982ac9b8b744",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "filter": {
+        "name": "Email Form"
+      },
+      "lastTriggered": "2026-10-18T07:30:01.000Z",
+      "createdOn": "2026-05-04T09:05:00.000Z"
+    },
+    {
+      "id": "6a2b00000000000000000003",
+      "triggerType": "form_submission",
+      "url": "https://webhook.site/7f7f7f7f-7f7f-7f7f-7f7f-7f7f7f7f7f7f",
+      "workspaceId": "580e63fc8c9a982ac9b8b744",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "filter": {
+        "name": "Email Form"
+      },
+      "lastTriggered": "2026-10-18T07:30:02.000Z",
+      "createdOn": "2026-05-04T09:10:00.000Z"
+    }
+  ]
+}

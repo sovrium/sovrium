@@ -1,0 +1,13 @@
+# The two people of the demo, created as sign-in accounts before the rest.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD` from the
+# environment, so a password never lands in a file you might commit.
+users:
+  # Owns the nursery, writes most of the posts and looks after the accounts.
+  - email: ines.corbray@tables-base-app.example
+    name: Ines Corbray
+    role: admin
+  # Takes the pictures and publishes on some days.
+  - email: teo.lindahl@tables-base-app.example
+    name: Teo Lindahl
+    role: member

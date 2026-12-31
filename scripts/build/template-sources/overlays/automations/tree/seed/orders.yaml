@@ -1,0 +1,91 @@
+# Six orders over the last five days, each linked to its buyer, and the
+# wholesale and market-stall ones to the person who follows them up (see
+# follow_up_rules.yaml), with the packing note and label capture-order
+# would have written. Dates are relative to the day you seed: the oldest order
+# is shipped, the market-stall one packed, the last two days' still to pack.
+# Two are wholesale orders, which name their company and are large enough to
+# email the owner.
+records:
+  - key: bc1034
+    fields:
+      order_ref: BC-1034
+      customer_email: orders@paperbarn.example
+      total: 310.00
+      items: 40
+      channel: Wholesale
+      delivery: Courier
+      status: Shipped
+      buyer: '@buyers.orders_paperbarn'
+      owner: '@user:ari.cohen@birchandco.example'
+      packing_note: Pack 40 items in a carton
+      packing_label: 'BC-1034 · WHOLESALE · 40 items'
+      company: Paper Barn
+      received_at: '{{today-5d 11:30}}'
+  - key: bc1040
+    fields:
+      order_ref: BC-1040
+      customer_email: june.park@example.com
+      total: 31.00
+      items: 2
+      channel: Market stall
+      delivery: Collected
+      status: Packed
+      buyer: '@buyers.june_park_example'
+      owner: '@user:lou.martin@birchandco.example'
+      packing_note: Pack 2 items in an envelope
+      packing_label: 'BC-1040 · MARKET STALL · 2 items'
+      received_at: '{{today-3d 17:30}}'
+  - key: bc1041
+    fields:
+      order_ref: BC-1041
+      customer_email: omar.haddad@example.com
+      total: 52.70
+      items: 3
+      channel: Web shop
+      delivery: Letter post
+      status: New
+      buyer: '@buyers.omar_haddad_example'
+      packing_note: Pack 3 items in an envelope
+      packing_label: 'BC-1041 · WEB SHOP · 3 items'
+      received_at: '{{today-2d 09:44}}'
+  - key: bc1042
+    fields:
+      order_ref: BC-1042
+      customer_email: claire.moreau@example.com
+      total: 14.20
+      items: 1
+      channel: Web shop
+      delivery: Letter post
+      status: New
+      buyer: '@buyers.claire_moreau_example'
+      packing_note: Pack 1 items in an envelope
+      packing_label: 'BC-1042 · WEB SHOP · 1 item'
+      received_at: '{{today-2d 12:10}}'
+  - key: bc1043
+    fields:
+      order_ref: BC-1043
+      customer_email: buying@deskandco.example
+      total: 265.00
+      items: 30
+      channel: Wholesale
+      delivery: Courier
+      status: New
+      buyer: '@buyers.buying_deskandco'
+      owner: '@user:ari.cohen@birchandco.example'
+      packing_note: Pack 30 items in a carton
+      packing_label: 'BC-1043 · WHOLESALE · 30 items'
+      company: Desk & Co
+      received_at: '{{today-1d 18:55}}'
+  - key: bc1044
+    fields:
+      order_ref: BC-1044
+      customer_email: eva.lind@example.com
+      total: 38.60
+      items: 2
+      channel: Web shop
+      delivery: Letter post
+      status: New
+      buyer: '@buyers.eva_lind_example'
+      packing_note: Pack 2 items in an envelope
+      packing_label: 'BC-1044 · WEB SHOP · 2 items'
+      received_at: '{{today-1d 20:15}}'

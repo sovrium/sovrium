@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: reaudit-after-vendor-release
+expected_outcome: |
+  The re-audit mode, in the notes folder: re-read every source of the record and re-stamp its Read
+  date, re-read the problems, add rows for new features after the last id of their area, correct the Tools
+  cells (which moves Weight and Scope), withdraw rather than delete, regrade at one commit, recompute the
+  figures, and name the rows and the figures before and after in the commit message of the notes, or in the report. The last audit
+  date is the oldest Read date of the sources table. The exit is the core jobs still working; phase 3 is
+  reopened for the delta if one broke or the score fell.

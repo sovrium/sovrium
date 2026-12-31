@@ -1,0 +1,45 @@
+# The way in. Sign-up is closed (config/auth.yaml): an admin adds each person.
+name: sign-in
+path: /sign-in
+meta:
+  title: '$t:signin.tab'
+  description: '$t:signin.desc'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      {
+        className: flex min-h-screen flex-col items-center justify-center gap-6 bg-muted px-5 py-12,
+      }
+    children:
+      - type: container
+        props:
+          {
+            className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm,
+          }
+        children:
+          - type: container
+            props: { className: flex items-center gap-2.5 text-sm font-semibold text-foreground }
+            children:
+              - type: icon
+                props:
+                  {
+                    name: receipt-text,
+                    size: 16,
+                    className: box-content rounded-md bg-primary p-1 text-primary-foreground,
+                  }
+              - { type: text, element: span, content: Tables Base App }
+          - type: text
+            element: h1
+            props: { className: text-2xl font-semibold tracking-tight text-foreground }
+            content: '$t:signin.title'
+          - type: form
+            props: { id: sign-in-form }
+            action:
+              type: auth
+              method: login
+              strategy: email
+              # Each role lands on its own page (config/auth.yaml).
+              onSuccess: { type: role-landing }
+      - { type: language-switcher }

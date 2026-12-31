@@ -1,0 +1,44 @@
+{
+  "shadows": {
+    "card": {
+      "value": {
+        "color": "{colors.gray.900}",
+        "type": "dropShadow",
+        "x": "0",
+        "y": "1",
+        "blur": "3",
+        "spread": "0"
+      },
+      "type": "boxShadow"
+    },
+    "menu": {
+      "value": [
+        {
+          "color": "{colors.gray.900}",
+          "type": "dropShadow",
+          "x": "0",
+          "y": "2",
+          "blur": "4",
+          "spread": "0"
+        },
+        {
+          "color": "{colors.gray.900}",
+          "type": "dropShadow",
+          "x": "0",
+          "y": "0",
+          "blur": "8",
+          "spread": "0"
+        }
+      ],
+      "type": "boxShadow"
+    },
+    "card-again": {
+      "value": "{shadows.card}",
+      "type": "boxShadow"
+    },
+    "menu-again": {
+      "value": "{shadows.menu}",
+      "type": "boxShadow"
+    }
+  }
+}

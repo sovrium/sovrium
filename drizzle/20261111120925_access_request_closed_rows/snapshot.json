@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "97c2b0c1-5def-4464-8d90-d9ae9d77263d",
+  "prevIds": [
+    "a7f32cd8-465b-4264-965b-a902fc9ac5b1"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "access_request",
+        "state"
+      ],
+      "writes": [
+        "s|col|auth.access_request.state",
+        "n|col|auth.access_request.state",
+        "e|col|auth.access_request.state"
+      ],
+      "reads": [
+        "n|tbl|auth.access_request",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "access_request",
+        "closed_at"
+      ],
+      "writes": [
+        "s|col|auth.access_request.closed_at",
+        "n|col|auth.access_request.closed_at",
+        "e|col|auth.access_request.closed_at"
+      ],
+      "reads": [
+        "n|tbl|auth.access_request",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "access_request",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "access_request",
+        "name": "closed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+# Every invoice and credit note, the drafts first. “Import” brings in the
+# invoices of the tool used before: each keeps its own number, date and amounts.
+name: invoices
+path: /invoices
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+query:
+  tab: { default: all, enum: [all, drafts, to-pay, late] }
+meta:
+  title: '$t:invoices.tab'
+  description: '$t:invoices.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:invoices.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-invoice'
+          size: sm
+          visibility: { roles: [admin, member] }
+          action: { action: openDialog, component: invoice-dialog }
+        - type: button
+          content: '$t:tools.import'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member] }
+          action: { action: openImport, table: past_invoices }
+        - type: button
+          content: '$t:tools.export'
+          size: sm
+          variant: outline
+          action:
+            {
+              type: fetch,
+              mode: download,
+              url: '/api/tables/invoices/export?format=csv',
+              filename: invoices.csv,
+            }
+    children:
+      - type: search-input
+        placeholder: '$t:invoices.search'
+        props: { aria-label: '$t:invoices.search', className: h-8 w-full sm:w-72 }
+        publishes: { bindTo: invoices-filter, param: q }
+      - type: tabs
+        tabsVariant: line
+        defaultTab: $query.tab
+        classes: { parts: { list: overflow-x-auto whitespace-nowrap } }
+        panels:
+          - { id: all, label: '$t:tab.all' }
+          - { id: drafts, label: '$t:standing.drafts' }
+          - { id: to-pay, label: '$t:tab.to-pay' }
+          - { id: late, label: '$t:standing.late' }
+        children:
+          - component: invoices-grid
+            vars:
+              rows:
+                table: invoices
+                sort: [{ field: listed_on, direction: desc }, { field: id, direction: desc }]
+                bindTo: invoices-filter
+                sharedFilter: {}
+              empty: '$t:invoices.empty'
+          - component: invoices-grid
+            vars:
+              rows:
+                table: invoices
+                sort: [{ field: listed_on, direction: desc }, { field: id, direction: desc }]
+                filter: [{ field: standing, operator: eq, value: draft }]
+                bindTo: invoices-filter
+                sharedFilter: {}
+              empty: '$t:invoices.empty-tab'
+          - component: invoices-grid
+            vars:
+              rows:
+                table: invoices
+                sort: [{ field: listed_on, direction: desc }, { field: id, direction: desc }]
+                filter: [{ field: still_due, operator: gt, value: 0 }]
+                bindTo: invoices-filter
+                sharedFilter: {}
+              empty: '$t:invoices.empty-tab'
+          - component: invoices-grid
+            vars:
+              rows:
+                table: invoices
+                sort: [{ field: listed_on, direction: desc }, { field: id, direction: desc }]
+                filter: [{ field: standing, operator: eq, value: late }]
+                bindTo: invoices-filter
+                sharedFilter: {}
+              empty: '$t:invoices.empty-tab'
+      - type: dialog
+        props: { id: invoice-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.new-invoice'
+        children:
+          - type: form
+            formRef: new-invoice
+            classes: { parts: { title: hidden } }

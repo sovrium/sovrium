@@ -1,0 +1,111 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Harbor & Co hires its summer team: a careers page lists the openings, each
+# with its own application link; the application, the reference, the offer
+# answer, an interview booking and a short barista quiz need no account; the
+# team works the pipeline behind a sign-in, from the first answer to the hire.
+name: forms-app
+displayName: Forms App
+version: 1.0.0
+description: >-
+  Seasonal hiring for a group of three cafés: a careers page, public forms for
+  the application, the reference, the offer and the interview, and the
+  pipeline that moves every candidate on.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# The application is offered in English and French. The words the platform
+# draws itself (buttons, errors) follow the visitor's language; the forms'
+# own words are listed in config/languages.yaml.
+languages:
+  $ref: ./config/languages.yaml
+
+env:
+  $ref: ./config/env.yaml
+
+# Uploaded files: the CVs and voice notes sent with an application, and the
+# offer letters the app writes. Each attachment field names its bucket, so
+# each keeps its own list of allowed file types. Reading any needs a session.
+buckets:
+  - $ref: ./config/buckets/cvs.yaml
+  - $ref: ./config/buckets/voice-notes.yaml
+  - $ref: ./config/buckets/offer-letters.yaml
+
+tables:
+  - $ref: ./config/tables/application_responses.yaml
+  - $ref: ./config/tables/candidates.yaml
+  - $ref: ./config/tables/reference_responses.yaml
+  - $ref: ./config/tables/offer_acceptance_responses.yaml
+  - $ref: ./config/tables/past_jobs.yaml
+  - $ref: ./config/tables/staff_referrals.yaml
+  - $ref: ./config/tables/team_members.yaml
+  - $ref: ./config/tables/barista_quiz_responses.yaml
+  - $ref: ./config/tables/interviews.yaml
+  - $ref: ./config/tables/tasks.yaml
+  - $ref: ./config/tables/candidate_links.yaml
+
+# A form answers at /forms/<name>. Every form but the staff referral needs
+# no account.
+forms:
+  - $ref: ./config/forms/application.yaml
+  - $ref: ./config/forms/reference.yaml
+  - $ref: ./config/forms/offer-acceptance.yaml
+  - $ref: ./config/forms/book-an-interview.yaml
+  - $ref: ./config/forms/barista-quiz.yaml
+  - $ref: ./config/forms/staff-referral.yaml
+  - $ref: ./config/forms/summer-2026.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/add-candidate.yaml
+  - $ref: ./config/automations/welcome-the-application.yaml
+  - $ref: ./config/automations/transcribe-the-voice-note.yaml
+  - $ref: ./config/automations/post-the-application.yaml
+  - $ref: ./config/automations/prepare-the-interview.yaml
+  - $ref: ./config/automations/request-reference.yaml
+  - $ref: ./config/automations/link-the-reference.yaml
+  - $ref: ./config/automations/send-the-offer.yaml
+  - $ref: ./config/automations/link-the-offer-answer.yaml
+  - $ref: ./config/automations/approve-the-hire.yaml
+  - $ref: ./config/automations/write-the-offer-letter.yaml
+
+# Listed in the order of the sidebar: the summary is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/candidates.yaml
+  - $ref: ./config/pages/candidates-board.yaml
+  - $ref: ./config/pages/interviews.yaml
+  - $ref: ./config/pages/tasks.yaml
+  - $ref: ./config/pages/application-responses.yaml
+  - $ref: ./config/pages/reference-responses.yaml
+  - $ref: ./config/pages/offer-acceptance-responses.yaml
+  - $ref: ./config/pages/all-forms.yaml
+  - $ref: ./config/pages/new-hires.yaml
+  - $ref: ./config/pages/quiz-answers.yaml
+  - $ref: ./config/pages/careers.yaml
+  - $ref: ./config/pages/privacy.yaml
+  - $ref: ./config/pages/security.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/sign-in.yaml
+
+# The forms carry the cafés' own logo, so the "Built with Sovrium" badge is
+# switched off: an applicant reads Harbor & Co, and nothing else.
+badge: false
+
+consent:
+  $ref: ./config/consent.yaml
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/candidates-toolbar.yaml
+  - $ref: ./library/block/application-responses-toolbar.yaml
+  - $ref: ./library/block/reference-responses-toolbar.yaml
+  - $ref: ./library/block/offer-acceptance-responses-toolbar.yaml

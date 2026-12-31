@@ -1,0 +1,17 @@
+# One supplier bill, to put right or to pay.
+type: sheet
+id: bills-record
+drawerSide: right
+drawerSize: md
+title: $record.supplier_name
+dataSource: { table: bills }
+recordFields:
+  - { name: supplier, type: relationship }
+  - { name: number, type: single-line-text }
+  - { name: total, type: currency }
+  - { name: tax, type: currency }
+  - { name: received_on, type: date }
+  - { name: due_on, type: date }
+  - { name: paid_on, type: date }
+  - { name: scan, type: single-attachment }
+  - { name: note, type: long-text }

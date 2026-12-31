@@ -1,0 +1,107 @@
+# Send one order to the warehouse again, from the Resend to warehouse button
+# on the order. The button is a field of the Orders table; pressing it starts
+# this workflow with that order.
+#
+# A manual trigger is what lets a person start a workflow; `requiredRole:
+# member` lets the whole team press the button, not only an admin.
+#
+# Every press leaves a dated line on the order, Warehouse last asked and
+# Warehouse answer, whatever happens:
+#
+# 1. A button run is handed the order's id, not the order: it is read first.
+# 2. Until the warehouse is set up (WAREHOUSE_WEBHOOK_URL and
+#    WAREHOUSE_API_KEY), nothing is sent: the order reads "Not sent" and what
+#    an admin sets, and nothing goes to Failures, since nothing broke.
+# 3. Before it calls, the run writes "Not answered": if the warehouse does
+#    not answer, the run fails (log-failure files it) and that line stays.
+# 4. The order is sent, and "Sent again" replaces it.
+name: resend-to-warehouse
+label: Resend an order to the warehouse
+description: Send one order to the warehouse again, from the button on the order.
+enabled: true
+trigger:
+  type: manual
+  requiredRole: member
+# An AI client connected over MCP (MCP_ENABLED=true) may press it too, as the
+# person whose key it uses: "send BC-1044 to the warehouse again".
+actions:
+  - name: readOrder
+    type: record
+    operator: read
+    props:
+      table: orders
+      id: '{{trigger.input.recordId}}'
+  - name: warehouseSetUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: not-set-up
+          condition:
+            logic: or
+            conditions:
+              - field: $env.WAREHOUSE_WEBHOOK_URL
+                operator: isEmpty
+              - field: $env.WAREHOUSE_API_KEY
+                operator: isEmpty
+          actions:
+            - name: noteNotSent
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{readOrder.record.id}}'
+                data:
+                  warehouse_asked_at: '{{now}}'
+                  warehouse_answer: 'Not sent: the warehouse is not set up yet. An admin sets WAREHOUSE_WEBHOOK_URL and WAREHOUSE_API_KEY.'
+            - name: sayNotSent
+              type: data
+              operator: set
+              props:
+                fields:
+                  message: 'Nothing sent: the warehouse is not set up yet. An admin sets WAREHOUSE_WEBHOOK_URL and WAREHOUSE_API_KEY.'
+        - name: set-up
+          actions:
+            - name: noteSending
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{readOrder.record.id}}'
+                data:
+                  warehouse_asked_at: '{{now}}'
+                  warehouse_answer: 'Not answered: the warehouse did not answer.'
+            - name: sendToWarehouse
+              type: http
+              operator: request
+              props:
+                method: POST
+                url: $env.WAREHOUSE_WEBHOOK_URL
+                connection: warehouse
+                body:
+                  ref: '{{readOrder.record.order_ref}}'
+                  items: '{{readOrder.record.items}}'
+                  email: '{{readOrder.record.customer_email}}'
+                  resent: true
+            - name: noteSent
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{readOrder.record.id}}'
+                data:
+                  warehouse_answer: Sent again.
+            - name: saySent
+              type: data
+              operator: set
+              props:
+                fields:
+                  message: '{{readOrder.record.order_ref}} was sent to the warehouse again.'
+  # What the run answers, whichever branch ran (an AI client over MCP reads it).
+  - name: answer
+    type: data
+    operator: set
+    props:
+      fields:
+        message: '{{default saySent.result.message sayNotSent.result.message}}'

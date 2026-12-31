@@ -1,0 +1,56 @@
+# The stock counts planned across the warehouses: each one runs from a first
+# to a last day, and may wait on the count before it, since the same team
+# counts both floors. When a count runs late and its last day moves, every
+# count waiting on it moves with it, keeping its own length.
+id: 5
+name: stock_counts
+label: Stock count
+labelPlural: Stock counts
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: warehouse
+    label: Warehouse
+    type: relationship
+    relatedTable: warehouses
+    relationType: many-to-one
+    displayField: name
+  - id: 3
+    name: starts_on
+    label: First day
+    type: date
+  - id: 4
+    name: ends_on
+    label: Last day
+    type: date
+  # The counts that must finish before this one starts.
+  - id: 5
+    name: after
+    label: After
+    type: relationship
+    relatedTable: stock_counts
+    relationType: many-to-many
+    displayField: name
+
+# A count starts the day after the last one it waits on ends.
+dateDependencies:
+  start: starts_on
+  end: ends_on
+  predecessors: after
+
+views:
+  - id: all_counts
+    name: All counts
+    isDefault: true
+    sorts:
+      - { field: starts_on, direction: asc }
+
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

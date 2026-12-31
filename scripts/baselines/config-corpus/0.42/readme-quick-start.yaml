@@ -1,0 +1,21 @@
+# app.yaml
+name: my-crm
+
+tables:
+  - id: 1
+    name: contacts
+    fields:
+      - { id: 1, name: name, type: single-line-text, required: true }
+      - { id: 2, name: email, type: email, unique: true }
+      - { id: 3, name: status, type: single-select, options: [Lead, Active, Lost] }
+
+auth:
+  strategies:
+    - type: emailAndPassword
+
+pages:
+  - name: home
+    path: /
+    components:
+      - { type: text, element: h1, content: My CRM }
+      - { type: table, dataSource: { table: contacts } }

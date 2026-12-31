@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "default": {
+          "type": "string",
+          "title": "Language Code",
+          "description": "Short language code (2 letters) for URLs and routing",
+          "examples": [
+            "en",
+            "fr",
+            "es",
+            "de",
+            "ar",
+            "he"
+          ],
+          "pattern": "^[a-z]{2}$"
+        },
+        "supported": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "Language Code",
+                "description": "Short language code used for URLs and routing (ISO 639-1, 2 letters)",
+                "examples": [
+                  "en",
+                  "fr",
+                  "es",
+                  "de",
+                  "ar",
+                  "he"
+                ],
+                "pattern": "^[a-z]{2}$"
+              },
+              "locale": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "title": "Language Locale",
+                    "description": "Full locale code used for HTML lang attribute and locale-specific formatting",
+                    "examples": [
+                      "en-US",
+                      "fr-FR",
+                      "es-ES",
+                      "de-DE",
+                      "ar-SA",
+                      "he-IL"
+                    ],
+                    "pattern": "^[a-z]{2}-[A-Z]{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Full locale code (optional - defaults to short code if not specified). Used for HTML lang attribute and hreflang links, and every date and number the pages format."
+              },
+              "label": {
+                "type": "string",
+                "title": "Language Label",
+                "description": "Human-readable language name",
+                "examples": [
+                  "English",
+                  "Français",
+                  "Español",
+                  "العربية"
+                ]
+              },
+              "direction": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "ltr",
+                      "rtl"
+                    ],
+                    "title": "Text Direction",
+                    "description": "Text direction (left-to-right or right-to-left)"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "flag": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "title": "Language Flag",
+                    "description": "Flag emoji or icon path",
+                    "examples": [
+                      "🇺🇸",
+                      "🇫🇷",
+                      "🇪🇸",
+                      "/flags/us.svg"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "label"
+            ],
+            "additionalProperties": false,
+            "title": "Language Configuration",
+            "description": "Configuration for a single supported language"
+          },
+          "title": "Supported Languages",
+          "description": "List of supported languages",
+          "minItems": 1
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "type": "string",
+              "title": "Language Code",
+              "description": "Short language code (2 letters) for URLs and routing",
+              "examples": [
+                "en",
+                "fr",
+                "es",
+                "de",
+                "ar",
+                "he"
+              ],
+              "pattern": "^[a-z]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detectBrowser": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "title": "Detect Browser Language",
+              "description": "Picks the language from the reader's browser on a first visit, when the address itself does not name one."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "translations": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Translation Dictionary",
+                "description": "Maps translation keys to localized strings for a single language",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9._-]+$"
+                }
+              },
+              "title": "Centralized Translations",
+              "description": "Translation dictionaries for all supported languages (keyed by short codes: en, fr, es). Use $t:key syntax to reference translations.",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z]{2}$"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "translation": {
+          "anyOf": [
+            {
+              "$ref": "_defs.json#/$defs/TranslationSettings"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "default",
+        "supported"
+      ],
+      "additionalProperties": false,
+      "title": "Languages Configuration",
+      "description": "Multi-language support configuration for the entire application"
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

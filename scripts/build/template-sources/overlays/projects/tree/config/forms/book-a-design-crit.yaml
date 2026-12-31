@@ -1,0 +1,31 @@
+# The public booking page for a design crit with Ama: anyone, inside the
+# company or not, picks a free half-hour in her week, in their own time zone.
+# The times come from Ama's afternoons below, in London time. The visitor
+# is mailed a confirmation with the event and a private link to cancel or
+# move it; the booking lands in the crits table.
+id: 2
+name: book-a-design-crit
+title: Book a design crit
+description: Thirty minutes with Ama Owusu to show work in progress and get a designer's eye on it.
+submitTo: { table: crits }
+display:
+  submitLabel: Book this time
+fields:
+  - { kind: table-field, column: visitor_name, label: Your name, required: true }
+  - { kind: table-field, column: email, label: Email, required: true }
+  - { kind: table-field, column: work, label: What you will show }
+  - kind: appointment
+    name: slot
+    label: Choose a time
+    bind: { start: starts_at, end: ends_at, seat: seat, status: status, timezone: visitor_timezone }
+    email: email
+    timezone: Europe/London
+    duration: 30m
+    bufferAfter: 15m
+    weeklyHours:
+      monday: [{ from: '14:00', to: '17:00' }]
+      tuesday: [{ from: '14:00', to: '17:00' }]
+      wednesday: [{ from: '14:00', to: '17:00' }]
+      thursday: [{ from: '14:00', to: '17:00' }]
+      friday: [{ from: '14:00', to: '17:00' }]
+    manage: { cancel: true, reschedule: true, until: 2h }

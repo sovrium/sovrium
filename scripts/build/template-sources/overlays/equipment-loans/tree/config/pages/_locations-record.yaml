@@ -1,0 +1,7 @@
+# One location opened in place, with the kit kept there.
+type: sheet
+id: locations-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: locations

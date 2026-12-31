@@ -1,0 +1,69 @@
+# “Send from here”, offered once a mailbox is connected (SMTP_* in `.env`): the
+# one message on the page leaves, and the day is noted. This is the only place
+# in the app that sends anything to anyone, and it runs only on that press.
+#
+# When the mail server refuses, the run fails before the message is noted as
+# sent: it stays to do.
+name: message-send
+label: Send from here
+description: Send one message by email, on a press, and note the day.
+enabled: true
+confidential: true
+# One at a time: two presses in a row send one message.
+concurrency: { limit: 1 }
+trigger:
+  type: manual
+  label: Send from here
+  requiredRole: member
+actions:
+  - name: message
+    type: record
+    operator: read
+    props: { table: messages, id: '{{trigger.input.recordId}}' }
+  - name: person
+    type: record
+    operator: read
+    props: { table: contacts, id: '{{message.record.contact}}' }
+  # The page offers the button only when the message is ready. Asked again here,
+  # for a press that comes late, or from somewhere else than the page.
+  - name: may_leave
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Not ready
+          condition:
+            logic: or
+            conditions:
+              - { field: '{{message.record.ready}}', operator: notEquals, value: 'yes' }
+              - { field: '{{message.record.kind}}', operator: notEquals, value: Email }
+              - { field: '{{person.record.refused}}', operator: equals, value: true }
+          actions:
+            - name: stay
+              type: flow
+              operator: stop
+              props: { status: error, message: 'This message cannot leave yet.' }
+        - name: Ready
+          actions: []
+  - name: mail
+    type: email
+    operator: send
+    props:
+      to: '{{person.record.email}}'
+      subject: '{{message.record.subject}}'
+      # Line by line, so that the message arrives laid out as it was read on the
+      # page, whatever the mail program does with styles.
+      template:
+        inline: "<div>{{#each (split text '\n')}}{{this}}<br>{{/each}}</div>"
+      text:
+        inline: '{{{text}}}'
+      data:
+        text: '{{message.record.text}}'
+  - name: sent
+    type: record
+    operator: update
+    props:
+      table: messages
+      id: '{{trigger.input.recordId}}'
+      data: { state: Done, done_on: '{{today}}' }

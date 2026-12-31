@@ -1,0 +1,85 @@
+# What worked, from the figures you typed and nothing else. A post without one is
+# listed apart: unknown is not zero.
+name: results
+path: /results
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:results.tab'
+  description: '$t:results.help'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:results.title' }
+    children:
+      - type: text
+        element: p
+        props: { className: max-w-prose text-sm text-muted-foreground }
+        content: '$t:results.help'
+      - type: container
+        element: section
+        props: { aria-labelledby: with-title, className: flex min-w-0 flex-col gap-3 }
+        children:
+          - type: text
+            element: h2
+            props: { id: with-title, className: text-base font-semibold text-foreground }
+            content: '$t:results.with'
+          - type: table
+            dataSource:
+              table: versions
+              filter:
+                - { field: state, operator: eq, value: Published }
+                - { field: has_figures, operator: eq, value: 'yes' }
+              sort: [{ field: likes, direction: desc }]
+            viewSwitcher: false
+            readOnly: true
+            # On a phone it stays a table, with the post held in place: figures are
+            # read side by side.
+            columns:
+              - { field: post, frozen: true }
+              - { field: likes, align: right }
+              - { field: comments, align: right }
+              - { field: views, align: right }
+              - { field: shares, align: right }
+              - { field: clicks, align: right }
+              - { field: network }
+              # The theme is read from the post, so the list is told its words.
+              - field: theme
+                valueLabels:
+                  News: '$t:theme.news'
+                  Advice: '$t:theme.advice'
+                  Behind the scenes: '$t:theme.behind'
+                  Events: '$t:theme.events'
+                  Customers: '$t:theme.customers'
+              - { field: published_on, format: short-date }
+            pagination: { pageSize: 50 }
+            onRowClick: { type: navigate, path: /publish/$record.id }
+            emptyMessage: '$t:results.empty'
+            noMatchMessage: '$t:posts.none'
+      - type: container
+        element: section
+        props: { aria-labelledby: without-title, className: flex min-w-0 flex-col gap-3 }
+        children:
+          - type: text
+            element: h2
+            props: { id: without-title, className: text-base font-semibold text-foreground }
+            content: '$t:results.without'
+          - type: table
+            dataSource:
+              table: versions
+              filter:
+                - { field: state, operator: eq, value: Published }
+                - { field: has_figures, operator: eq, value: 'no' }
+                # Not the ones still to publish elsewhere: figures come after.
+                - { field: post_state, operator: eq, value: Published }
+              sort: [{ field: published_on, direction: desc }]
+            viewSwitcher: false
+            readOnly: true
+            phoneLayout: rows
+            columns:
+              - { field: post, frozen: true }
+              - { field: network }
+              - { field: published_on, format: short-date }
+            pagination: { pageSize: 50 }
+            onRowClick: { type: navigate, path: /publish/$record.id }
+            emptyMessage: '$t:results.all-typed'
+            noMatchMessage: '$t:posts.none'

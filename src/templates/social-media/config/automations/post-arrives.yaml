@@ -1,0 +1,66 @@
+# A post has just been added, on a page or by a file: name it when it has no
+# title, give it the day the file says, then prepare a version for each of its
+# networks.
+#
+# A file gives the day and the hour as they read on the clock of your town, and
+# `SOVRIUM_TIMEZONE` says which clock that is. Ten in the morning stays ten in
+# the morning after the clocks change.
+name: post-arrives
+label: Name a new post and give it its day
+description: On a new post, fill the title and the day, then prepare its networks.
+enabled: true
+trigger:
+  type: record
+  table: posts
+  events: [create]
+actions:
+  - name: arrive
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        id: '{{trigger.data.record.id}}'
+        language: '{{trigger.user.language}}'
+        # For someone who never picked a language at the bottom of the menu.
+        otherwise: en
+      code: |
+        async function execute(context: CodeContext) {
+          const { language, otherwise } = context.inputData
+          const id = String(context.inputData.id)
+          const { record } = context.actions
+          const found = await record.read({ table: 'posts', id })
+          const post = found.record
+          const french = String(language || otherwise).startsWith('fr')
+          const data: Record<string, unknown> = {}
+
+          if (!post.title) {
+            const words = String(post.text ?? '').trim().split(/\s+/).slice(0, 8).join(' ').slice(0, 80)
+            data['title'] = words || (french ? 'Une publication sans texte' : 'A post without words')
+          }
+
+          if (!post.planned_for && post.day_in_the_file) {
+            const [hour = '10', minute = '00'] = String(post.hour_in_the_file || '10:00').split(/[:h]/)
+            const clock = `${hour.trim().padStart(2, '0')}:${(minute.trim() || '00').padEnd(2, '0')}`
+            const day = String(post.day_in_the_file).trim()
+            const pattern = day.includes('/') ? 'dd/MM/yyyy HH:mm' : 'yyyy-MM-dd HH:mm'
+            const read = await context.actions.date.parse({ input: `${day} ${clock}`, pattern })
+            if (read.valid) data['planned_for'] = read.instant
+          }
+
+          // The file said that it is out, so it is: the day is the one it gave.
+          if (post.state === 'Published' && !post.published_on) {
+            const day = data['planned_for'] ?? post.planned_for
+            if (day) data['published_on'] = day
+          }
+
+          if (Object.keys(data).length > 0) await record.update({ table: 'posts', id, data })
+          return { filled: Object.keys(data) }
+        }
+  - name: prepare
+    type: automation
+    operator: call
+    props:
+      name: prepare-versions
+      inputData:
+        recordId: '{{trigger.data.record.id}}'
+        language: '{{trigger.user.language}}'

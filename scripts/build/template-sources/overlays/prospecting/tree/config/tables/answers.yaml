@@ -1,0 +1,37 @@
+# What somebody answered, and what you decided. Saving one stops the rest of
+# her sequence and makes her colleagues' messages wait
+# (config/automations/answer-noted.yaml).
+id: 7
+name: answers
+label: '$t:answers.one'
+labelPlural: '$t:answers.many'
+fields:
+  - id: 1
+    name: contact
+    label: '$t:people.one'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+    required: true
+    onDelete: cascade
+  - { id: 2, name: received_on, label: '$t:field.received-on', type: date }
+  - { id: 3, name: what_they_said, label: '$t:field.what-they-said', type: long-text }
+  - id: 4
+    name: what_next
+    label: '$t:field.what-next'
+    type: single-select
+    required: true
+    options:
+      - { value: They answered, label: '$t:next.answered', color: '#fef3c7' }
+      - { value: Interested, label: '$t:next.interested', color: '#dcfce7' }
+      - { value: Write again later, label: '$t:next.later', color: '#f3e8ff' }
+      - { value: Not interested, label: '$t:next.not-interested', color: '#fee2e2' }
+      - { value: Do not write to me again, label: '$t:next.refused', color: '#fee2e2' }
+  - { id: 5, name: write_again_on, label: '$t:field.write-again-on', type: date }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

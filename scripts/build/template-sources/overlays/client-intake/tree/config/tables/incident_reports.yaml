@@ -1,0 +1,52 @@
+# Incidents the staff report from /forms/incident-report: a fall in the gym,
+# a faulty couch, a patient taken unwell. Read by the admin on /follow-ups.
+id: 9
+name: incident_reports
+label: Incident report
+labelPlural: Incident reports
+fields:
+  - id: 1
+    name: reporter_name
+    label: Reported by
+    type: single-line-text
+  - id: 2
+    name: reporter_email
+    label: Reporter's email
+    type: email
+  - id: 3
+    name: happened_on
+    label: Date
+    type: date
+    required: true
+  - id: 4
+    name: room
+    label: Where
+    type: single-select
+    options:
+      - Room 1
+      - Room 2
+      - Gym
+      - Waiting room
+      - Elsewhere
+  - id: 5
+    name: what_happened
+    label: What happened
+    type: long-text
+    required: true
+  - id: 6
+    name: someone_hurt
+    label: Someone was hurt
+    type: checkbox
+  - id: 7
+    name: submitted
+    label: Reported
+    type: created-at
+  - id: 8
+    name: created_by
+    label: Account
+    type: created-by
+permissions:
+  read: [admin]
+  create: [admin, member, receptionist]
+  update: [admin]
+  delete: [admin]

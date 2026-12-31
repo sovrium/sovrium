@@ -1,0 +1,170 @@
+# The businesses you sell to, buy from or work with. One record per business;
+# its people, its deals, its calls and its tasks link back to it, and the
+# figures at the end are read through those links, never typed in.
+#
+# Nothing but the name is asked for: a company often starts as one word heard
+# on the phone, and the rest comes later.
+id: 1
+name: companies
+label: '$t:companies.one'
+labelPlural: '$t:companies.many'
+fields:
+  - id: 1
+    name: name
+    label: '$t:field.name'
+    type: single-line-text
+    required: true
+  # Free text on purpose: every address book has its own words for a trade, and
+  # a closed list would turn half of them away.
+  - id: 2
+    name: industry
+    label: '$t:field.industry'
+    type: single-line-text
+  - id: 3
+    name: city
+    label: '$t:field.city'
+    type: single-line-text
+  # Text rather than a web address field, which refuses `halden.example`: people
+  # write a website the way they say it. `website_address` below completes it.
+  - id: 4
+    name: website
+    label: '$t:field.website'
+    type: single-line-text
+  - id: 5
+    name: notes
+    label: '$t:field.notes'
+    type: long-text
+  # The reverse side of `contacts.company`, `deals.company`, `activities.company`
+  # and `tasks.company`: the figures below read through them.
+  - id: 6
+    name: contacts
+    label: '$t:contacts.many'
+    type: relationship
+    relatedTable: contacts
+    relationType: one-to-many
+    foreignKey: company
+  - id: 7
+    name: deals
+    label: '$t:deals.many'
+    type: relationship
+    relatedTable: deals
+    relationType: one-to-many
+    foreignKey: company
+  # How many deals are still in play here: every stage before Won or Lost.
+  - id: 10
+    name: open_deals
+    label: '$t:field.open-deals'
+    type: rollup
+    relationshipField: deals
+    relatedField: name
+    aggregation: count
+    filters: { field: stage, operator: notIn, value: [Won, Lost] }
+  - id: 11
+    name: created_at
+    label: '$t:field.added'
+    type: created-at
+  # A branch and its head office, or a farm and its cooperative: a link back
+  # to this same table.
+  - id: 12
+    name: part_of
+    label: '$t:field.part-of'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+  # What the business is to you. It becomes a customer by itself when its first
+  # deal is won (config/automations/deal-won.yaml).
+  - id: 15
+    name: status
+    label: '$t:field.status'
+    type: single-select
+    options:
+      - { value: Prospect, label: '$t:status.prospect', color: '#e2e8f0' }
+      - { value: Customer, label: '$t:status.customer', color: '#dcfce7' }
+      - { value: Partner, label: '$t:status.partner', color: '#dbeafe' }
+      - { value: Supplier, label: '$t:status.supplier', color: '#fef3c7' }
+      - { value: Past customer, label: '$t:status.past', color: '#fee2e2' }
+    default: Prospect
+  - id: 16
+    name: phone
+    label: '$t:field.phone'
+    type: phone-number
+  - id: 17
+    name: email
+    label: '$t:field.email'
+    type: email
+  - id: 18
+    name: address
+    label: '$t:field.address'
+    type: long-text
+  - id: 19
+    name: country
+    label: '$t:field.country'
+    type: single-line-text
+  - id: 20
+    name: size
+    label: '$t:field.size'
+    type: single-line-text
+  - id: 21
+    name: owner
+    label: '$t:field.owner'
+    type: user
+    allowMultiple: false
+  - id: 22
+    name: activities
+    label: '$t:activities.many'
+    type: relationship
+    relatedTable: activities
+    relationType: one-to-many
+    foreignKey: company
+  - id: 23
+    name: tasks
+    label: '$t:tasks.many'
+    type: relationship
+    relatedTable: tasks
+    relationType: one-to-many
+    foreignKey: company
+  # The day of the latest call or meeting with anyone there.
+  - id: 24
+    name: last_contacted
+    label: '$t:field.last-contacted'
+    type: rollup
+    relationshipField: activities
+    relatedField: date
+    aggregation: max
+  # The website as an address a browser opens: `https://` is added when it was
+  # left out, and words that are no address give nothing to open.
+  - id: 25
+    name: website_address
+    label: '$t:field.website-address'
+    type: formula
+    formula: >-
+      CASE WHEN SUBSTR(LOWER(website), 1, 7) = 'http://' OR SUBSTR(LOWER(website), 1, 8) = 'https://' THEN website
+      WHEN REPLACE(website, '.', '') <> website AND REPLACE(website, ' ', '') = website AND REPLACE(website, '@', '') = website
+      THEN 'https://' || website ELSE '' END
+    resultType: string
+
+# Bringing a file in fills the table and nothing else: no automatic action runs
+# on an imported row.
+import:
+  fireEvents: false
+
+views:
+  - id: all_companies
+    name: All companies
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+
+# The team reads and edits companies; only an admin deletes one, because its
+# people and its deals point at it. The bookkeeper reads.
+#
+# A field rule is what opens a table's columns to the viewer role: without
+# one, a viewer reads names only.
+permissions:
+  read: [admin, member, assistant, viewer]
+  create: [admin, member, assistant]
+  update: [admin, member, assistant]
+  delete: [admin]
+  fields:
+    - { field: notes, read: [admin, member, assistant, viewer] }

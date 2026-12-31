@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: adapter-merges-with-overlay
+expected_outcome: |
+  Not alone: the catalogue requires every fetch source to be claimed by exactly one overlay's
+  importFrom (requireFetchOwners), and an overlay cannot claim a tool the import does not read, so the
+  adapter and a minimal crm overlay claiming importFrom [pipedrive] merge together on the integration
+  branch through integrate-lanes. The category's other tools join the same list as their adapters land.

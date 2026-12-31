@@ -1,0 +1,12 @@
+# The kinds of notification the app sends, each listed in the recipient's
+# Inbox and bell. A reminder is also emailed, unless she turns that off.
+kinds:
+  - name: mention
+    label: Mentions
+    channels: { inApp: true }
+  - name: assigned
+    label: Tasks assigned to you
+    channels: { inApp: true }
+  - name: reminder
+    label: Reminders
+    channels: { inApp: true, email: true }

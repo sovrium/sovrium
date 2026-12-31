@@ -1,0 +1,22 @@
+# One of the five questions was answered with a yes: the answers are kept, and
+# the post does not ask again.
+name: five-answered
+label: Keep the five answers
+description: On a yes to one of the five questions, note that they are answered.
+enabled: true
+trigger:
+  type: record
+  table: posts
+  events: [update]
+  watchFields: [shows_people, is_paid, made_by_others, made_with_ai, gives_price]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.answered}}', operator: equals, value: false }
+actions:
+  - name: keep
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.data.record.id}}'
+      data: { answered: true }

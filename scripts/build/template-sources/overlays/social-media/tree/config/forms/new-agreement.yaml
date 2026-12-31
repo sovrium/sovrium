@@ -1,0 +1,23 @@
+# Somebody who agreed to be seen. For a child, the parent who agreed is named.
+id: 4
+name: new-agreement
+title: '$t:action.new-agreement'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: agreements
+display:
+  submitLabel: '$t:action.add-person'
+fields:
+  - { kind: table-field, column: who, label: '$t:field.who', required: true }
+  - { kind: table-field, column: for_what, label: '$t:field.for-what' }
+  - { kind: table-field, column: ends_on, label: '$t:field.until' }
+  - { kind: table-field, column: under_18, label: '$t:field.under-18' }
+  - kind: table-field
+    column: parent
+    label: '$t:field.parent'
+    required: true
+    visibleWhen: { field: under_18, operator: eq, value: true }
+  - { kind: table-field, column: paper, label: '$t:field.paper' }
+onSuccess: { type: redirect, url: /agreements/$record.id }

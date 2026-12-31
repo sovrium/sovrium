@@ -1,0 +1,6 @@
+name: loan-slips
+maxFileSize: 2097152
+allowedMimeTypes: [application/pdf]
+permissions:
+  upload: [admin, member]
+  download: [admin, member, client]

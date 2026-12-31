@@ -1,0 +1,54 @@
+# The page a patient opens from their email. It needs no account: the link
+# carries a token, the server trades it for a short signing session, and the
+# page reads only what the flow exposes (the patient's name, the statement,
+# the frozen consent PDF). Opened without a valid link, it shows a neutral
+# not-found page that names nothing.
+#
+# The `signature-pad` signs for the flow, as the patient the link was sent to:
+# it shows the statement and a link to the PDF, and offers Decline to sign
+# beside Sign.
+name: consent-signing
+path: /consent/:token
+meta:
+  title: Sign your consent · Brightwell Clinic
+  description: Read and sign your consent to treatment.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-lg flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: clipboard-list
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Brightwell Clinic
+          - type: container
+            props:
+              className: flex flex-col gap-1.5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[22px] font-semibold tracking-tight text-foreground
+                content: Consent to treatment
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: For $signing.record.full_name. Read the consent form, then sign below.
+          - type: signature-pad
+            field: consent_signature
+            statement: $signing.statement

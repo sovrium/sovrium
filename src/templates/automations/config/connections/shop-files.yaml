@@ -1,0 +1,14 @@
+# The shop's file server, reached over its own SSH server. The account signs in
+# with a key, and the server is recognised by its host key fingerprint before
+# anything is sent (`ssh-keyscan -t ed25519 <host> | ssh-keygen -lf -` prints
+# it). Every value is the operator's: set them in the environment. Give the
+# account only what its one command needs.
+name: shop-files
+label: Shop file server
+description: The shop's file server, where open-order-folders opens each wholesale order's folder.
+type: ssh
+props:
+  host: $env.SHOP_FILES_HOST
+  username: $env.SHOP_FILES_USER
+  privateKey: $env.SHOP_FILES_KEY
+  hostKeyFingerprint: $env.SHOP_FILES_FINGERPRINT

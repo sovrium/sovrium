@@ -1,0 +1,51 @@
+# Registration for younger makers, still being written. `draft: true` keeps it
+# offline: to a visitor its address answers exactly as a form that does not
+# exist, while a signed-in admin previews it there under a notice, and a
+# preview submission is checked and never kept. Remove the key to publish it.
+id: 6
+name: junior-workshops
+title: Workshops for 12 to 16 year olds
+description: Saturday mornings at the bench, with a parent or on your own. A parent fills this in.
+access:
+  require: all
+availability:
+  draft: true
+submitTo:
+  table: workshop_registration_responses
+display:
+  submitLabel: Register
+fields:
+  - kind: table-field
+    column: email
+    label: A parent's email
+    autocomplete: email
+    required: true
+  - kind: table-field
+    column: full_name
+    label: The young maker's name
+    required: true
+  - kind: table-field
+    column: phone
+    label: A number to call on the day
+    helpText: Country code first, as in +44 20 7946 0958.
+    required: true
+  - kind: table-field
+    column: track
+    label: Which workshop?
+    required: true
+  - kind: table-field
+    column: session
+    label: Pick a date
+    required: true
+    optionsSource:
+      table: workshops
+      displayField: choice_label
+      filter: [{ field: status, operator: eq, value: Open }]
+      sort: [{ field: starts_at, direction: asc }]
+  - kind: table-field
+    column: accessibility_needs
+    label: Anything we should know?
+onSuccess:
+  type: successPage
+  title: You are registered
+  message: We will write to the parent's address with the details of the morning.

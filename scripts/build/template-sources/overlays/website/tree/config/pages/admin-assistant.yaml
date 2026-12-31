@@ -1,0 +1,57 @@
+# Ask the site-help agent how to do something on the site, or what the site
+# already says. It answers from the Sovrium manual and from the posts, case
+# studies, services and team, reads them as an editor does, and changes
+# nothing. Without an AI provider (AI_PROVIDER) the chat says what to set
+# instead of answering.
+name: admin-assistant
+path: /admin/assistant
+access:
+  require: [admin, editor]
+  redirectTo: /sign-in
+meta:
+  title: Assistant · Kestrel & Finch
+  description: Ask how to do something on the site, or what it already says.
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Assistant
+              - type: text
+                element: span
+                props:
+                  className: text-xs text-muted-foreground max-sm:hidden
+                content: Answers from the Sovrium manual and the site's content
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-[760px] flex-col
+                children:
+                  - type: ai-chat
+                    agent: site-help
+                    placeholder: Ask how to do something on the site
+                    showHistory: true
+                    chatHeight: 520
+                    props:
+                      suggestions:
+                        - How do I schedule a post for next Monday?
+                        - Which case studies are in Health?
+                        - How do I change the site's accent colour?

@@ -1,0 +1,1025 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirected-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-board",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/products/board"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-board-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products/board"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-gallery",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/products/gallery"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-gallery-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products/gallery"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-movements",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/movements"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-movements-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/movements"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-movements-calendar",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/movements/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-movements-calendar-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/movements/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-suppliers",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/suppliers"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-suppliers-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/suppliers"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-warehouses",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/warehouses"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-warehouses-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/warehouses"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-view-below-reorder",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Below reorder level\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Below reorder level\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "below-reorder",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-view-by-category",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Grouped by category\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Grouped by category\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-category",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-movements-view-deliveries",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/movements"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Deliveries only\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Deliveries only\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "deliveries",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-movements-view-by-warehouse",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/movements"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Grouped by warehouse\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Grouped by warehouse\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-warehouse",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-search",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "main input[type=search]:visible"
+            },
+            "value": "zz-no-match"
+          }
+        },
+        {
+          "shot": {
+            "state": "no-match",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-add-filter",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"Add filter\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=sku]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-new",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"New product\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-movements-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/movements"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=ref]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-board-card",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products/board"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-column=\"Black tea\"] [data-card]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-gallery-card",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products/gallery"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-role=\"gallery-card\"]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-products-import",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"Import CSV\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-pages",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "shot": {
+            "state": "products",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/movements"
+          }
+        },
+        {
+          "shot": {
+            "state": "movements",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/forms/record-delivery"
+          }
+        },
+        {
+          "shot": {
+            "state": "record-delivery",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-products-record",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/products"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=sku]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "record-delivery-validation",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/record-delivery"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[aria-invalid=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "validation",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "form-record-delivery-anonymous",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/record-delivery",
+            "expectStatus": 401
+          }
+        },
+        {
+          "shot": {
+            "state": "refused",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-in-wrong-password",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "form[data-action-method=login] input[type=email]"
+            },
+            "value": "sam.whitlow@copperleaf.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "form[data-action-method=login] input[type=password]"
+            },
+            "value": "not-the-password-1"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "form[data-action-method=login] button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "wrong-password",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-out",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "repeatSideEffects": true,
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button:visible:text-is(\"Sign out\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "form[data-action-method]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "signed-out",
+            "mode": "viewport"
+          }
+        }
+      ]
+    }
+  ]
+}

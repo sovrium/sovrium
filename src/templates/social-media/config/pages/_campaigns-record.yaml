@@ -1,0 +1,16 @@
+# One campaign to read or to change. A post joins it from its own page.
+type: sheet
+id: campaigns-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: campaigns }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: aim, type: long-text }
+  - { name: starts_on, type: date }
+  - { name: ends_on, type: date }
+actions:
+  - label: '$t:ui.delete'
+    variant: destructive
+    confirm: '$t:campaigns.delete-ask'
+    action: { type: crud, operation: delete, table: campaigns }

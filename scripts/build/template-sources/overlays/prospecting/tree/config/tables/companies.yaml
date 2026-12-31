@@ -1,0 +1,29 @@
+# The businesses the people work for. Only the name is asked for: it is what a
+# message calls them by. A company named in a file you bring in, and not here
+# yet, is added on its own.
+id: 1
+name: companies
+label: '$t:companies.one'
+labelPlural: '$t:companies.many'
+fields:
+  - { id: 1, name: name, label: '$t:field.name', type: single-line-text, required: true }
+  # Free text on purpose, like the trade below: people write “wickhow.example”,
+  # and an address field would refuse it for the missing https://.
+  - { id: 2, name: website, label: '$t:field.website', type: single-line-text }
+  - { id: 3, name: sector, label: '$t:field.sector', type: single-line-text }
+  - { id: 4, name: place, label: '$t:field.place', type: single-line-text }
+  - { id: 5, name: notes, label: '$t:field.notes', type: long-text }
+  - id: 6
+    name: people
+    label: '$t:people.many'
+    type: relationship
+    relatedTable: contacts
+    relationType: one-to-many
+    foreignKey: company
+  - { id: 7, name: people_count, label: '$t:people.many', type: count, relationshipField: people }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

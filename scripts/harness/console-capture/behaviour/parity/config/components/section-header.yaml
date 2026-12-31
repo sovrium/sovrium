@@ -1,0 +1,16 @@
+# A title and one line under it, at the top of a section.
+name: section-header
+type: container
+props:
+  className: flex flex-col gap-1
+children:
+  - type: text
+    element: h2
+    props:
+      className: text-xl font-semibold
+    content: $title
+  - type: text
+    element: p
+    props:
+      className: text-sm text-muted-foreground
+    content: $text

@@ -1,0 +1,20 @@
+# Two groups that asked for a session of their own, sent through the group
+# registration.
+records:
+  - key: g1
+    fields:
+      organisation: 'Millbrook School'
+      contact_name: 'Ruth Adeyemi'
+      email: ruth.adeyemi@millbrook-school.example
+      track: Electronics
+      people: 24
+      notes: 'Two classes of twelve, ages 14 and 15. A Friday would suit us best.'
+      created_at: '{{today-9d 15:20}}'
+  - key: g2
+    fields:
+      organisation: 'Harbour Seniors Club'
+      contact_name: 'Mateo Rossi'
+      email: mateo.rossi@harbour-seniors.example
+      track: Woodworking
+      people: 7
+      created_at: '{{today-3d 10:05}}'

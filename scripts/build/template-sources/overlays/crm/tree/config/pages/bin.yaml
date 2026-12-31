@@ -1,0 +1,74 @@
+# What was deleted, for an administrator: bring it back, or erase it for good.
+name: bin
+path: /bin
+access: { require: [admin], redirectTo: /sign-in }
+query:
+  tab: { default: contacts, enum: [contacts, companies, deals, tasks, calls, enquiries] }
+meta:
+  title: '$t:bin.tab'
+  description: '$t:bin.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:bin.title' }
+    children:
+      - type: tabs
+        tabsVariant: line
+        classes: { parts: { list: overflow-x-auto whitespace-nowrap } }
+        defaultTab: $query.tab
+        panels:
+          - { id: contacts, label: '$t:contacts.many' }
+          - { id: companies, label: '$t:companies.many' }
+          - { id: deals, label: '$t:nav.board' }
+          - { id: tasks, label: '$t:tasks.many' }
+          - { id: calls, label: '$t:activities.many' }
+          - { id: enquiries, label: '$t:enquiries.many' }
+        children:
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - component: bin-list
+                vars:
+                  rows: { system: { endpoint: /api/tables/contacts/trash, rowsKey: records } }
+                  one: /api/tables/contacts/records
+                  shown: name
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - component: bin-list
+                vars:
+                  rows: { system: { endpoint: /api/tables/companies/trash, rowsKey: records } }
+                  one: /api/tables/companies/records
+                  shown: name
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - component: bin-list
+                vars:
+                  rows: { system: { endpoint: /api/tables/deals/trash, rowsKey: records } }
+                  one: /api/tables/deals/records
+                  shown: name
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - component: bin-list
+                vars:
+                  rows: { system: { endpoint: /api/tables/tasks/trash, rowsKey: records } }
+                  one: /api/tables/tasks/records
+                  shown: title
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - component: bin-list
+                vars:
+                  rows: { system: { endpoint: /api/tables/activities/trash, rowsKey: records } }
+                  one: /api/tables/activities/records
+                  shown: notes
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - component: bin-list
+                vars:
+                  rows: { system: { endpoint: /api/tables/enquiries/trash, rowsKey: records } }
+                  one: /api/tables/enquiries/records
+                  shown: name

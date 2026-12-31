@@ -1,0 +1,168 @@
+{
+  "responseCode": 200,
+  "message": "success",
+  "content": {
+    "1": {
+      "name": "eventRegistration",
+      "order": "1",
+      "qid": "1",
+      "text": "Event Registration",
+      "type": "control_head"
+    },
+    "2": {
+      "labelAlign": "Auto",
+      "middle": "No",
+      "name": "fullName",
+      "order": "2",
+      "prefix": "No",
+      "qid": "2",
+      "readonly": "No",
+      "required": "Yes",
+      "shrink": "Yes",
+      "sublabels": {
+        "prefix": "Prefix",
+        "first": "First Name",
+        "middle": "Middle Name",
+        "last": "Last Name",
+        "suffix": "Suffix"
+      },
+      "suffix": "No",
+      "text": "Full Name",
+      "type": "control_fullname"
+    },
+    "3": {
+      "labelAlign": "Auto",
+      "name": "email",
+      "order": "3",
+      "qid": "3",
+      "required": "Yes",
+      "text": "E-mail",
+      "type": "control_email",
+      "validation": "Email"
+    },
+    "4": {
+      "emptyText": "Please Select",
+      "labelAlign": "Auto",
+      "name": "ticketType",
+      "options": "Standard|VIP|Student",
+      "order": "4",
+      "qid": "4",
+      "required": "Yes",
+      "special": "None",
+      "text": "Ticket type",
+      "type": "control_dropdown"
+    },
+    "5": {
+      "hint": " ",
+      "labelAlign": "Auto",
+      "name": "studentId",
+      "order": "5",
+      "qid": "5",
+      "readonly": "No",
+      "required": "No",
+      "size": "20",
+      "text": "Student ID",
+      "type": "control_textbox",
+      "validation": "None"
+    },
+    "6": {
+      "allowOther": "Yes",
+      "labelAlign": "Auto",
+      "name": "workshops",
+      "options": "Design|Engineering|Growth",
+      "order": "6",
+      "otherText": "Other",
+      "qid": "6",
+      "required": "No",
+      "special": "None",
+      "spreadCols": "1",
+      "text": "Workshops",
+      "type": "control_checkbox"
+    },
+    "7": {
+      "backText": "Back",
+      "name": "pageBreak",
+      "nextText": "Next",
+      "order": "7",
+      "qid": "7",
+      "text": "Page Break",
+      "type": "control_pagebreak"
+    },
+    "8": {
+      "labelAlign": "Auto",
+      "maxsize": "1024",
+      "name": "number",
+      "order": "8",
+      "qid": "8",
+      "required": "No",
+      "text": "Guests",
+      "type": "control_number"
+    },
+    "9": {
+      "labelAlign": "Auto",
+      "name": "total",
+      "order": "9",
+      "qid": "9",
+      "readonly": "Yes",
+      "required": "No",
+      "size": "20",
+      "text": "Total (EUR)",
+      "type": "control_textbox",
+      "validation": "Numeric"
+    },
+    "10": {
+      "inputType": "Radio Button",
+      "labelAlign": "Top",
+      "mcolumns": "Very Satisfied|Satisfied|Not Satisfied",
+      "mrows": "Venue|Speakers",
+      "name": "satisfaction",
+      "order": "10",
+      "qid": "10",
+      "required": "No",
+      "text": "Last year's event",
+      "type": "control_matrix"
+    },
+    "11": {
+      "allowMultiple": "Yes",
+      "buttonText": "Upload a File",
+      "extensions": "pdf, jpg, jpeg, png",
+      "labelAlign": "Auto",
+      "maxFileSize": "10240",
+      "name": "badgePhoto",
+      "order": "11",
+      "qid": "11",
+      "required": "No",
+      "text": "Badge photo",
+      "type": "control_fileupload"
+    },
+    "12": {
+      "height": "200",
+      "labelAlign": "Auto",
+      "name": "signature",
+      "order": "12",
+      "qid": "12",
+      "required": "Yes",
+      "text": "Signature",
+      "type": "control_signature",
+      "width": "400"
+    },
+    "13": {
+      "labelAlign": "Auto",
+      "name": "termsWidget",
+      "order": "13",
+      "qid": "13",
+      "required": "No",
+      "text": "Terms & Conditions",
+      "type": "control_widget"
+    },
+    "14": {
+      "buttonAlign": "Auto",
+      "name": "submit",
+      "order": "14",
+      "qid": "14",
+      "text": "Submit",
+      "type": "control_button"
+    }
+  },
+  "limit-left": 9983
+}

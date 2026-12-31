@@ -1,0 +1,118 @@
+# Every form of the clinic, with its address and how many answers it holds:
+# the patient intake and the short call-back form, the booking, the partner
+# doctors' referral, the seasonal sports clinics, the staff forms. A draft
+# (the follow-up questionnaire) is listed for the admin, who alone sees it.
+name: all-forms
+path: /all-forms
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Forms · Brightwell Clinic
+  description: The clinic's forms and their answers.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Forms
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3
+                children:
+                  - type: kpi
+                    label: Patient intake
+                    description: /forms/patient-intake, four steps, no account needed.
+                    dataSource:
+                      system:
+                        endpoint: /api/tables/patient_intake_responses/records?limit=1
+                        valueTemplate: '{pagination.total} intakes'
+                  - type: kpi
+                    label: Call-back requests
+                    description: /forms/quick-intake, one question per screen.
+                    dataSource:
+                      table: quick_intake_responses
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Sports clinic sign-ups
+                    description: Winter 2026 (closed) and summer 2027 (opens 1 May).
+                    dataSource:
+                      table: sports_clinic_signups
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+              - type: container
+                element: section
+                props:
+                  aria-label: Every form
+                  className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Every form
+                  - type: link
+                    props:
+                      href: /forms/patient-intake
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Patient intake, for new patients
+                  - type: link
+                    props:
+                      href: /forms/quick-intake
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Ask us to call you back
+                  - type: link
+                    props:
+                      href: /forms/book-a-visit
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Book a visit
+                  - type: link
+                    props:
+                      href: /forms/gp-referral
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Refer a patient (partner doctors, behind a password)
+                  - type: link
+                    props:
+                      href: /forms/summer-sports-2027
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Summer sports clinic 2027
+                  - type: link
+                    props:
+                      href: /forms/winter-sports-2026
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Winter sports clinic 2026 (closed)
+                  - type: link
+                    props:
+                      href: /forms/follow-up
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: How is your recovery going? (draft, admins only)
+                  - type: link
+                    props:
+                      href: /forms/incident-report
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Report an incident (staff)
+                  - type: link
+                    props:
+                      href: /room-check
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Monthly room safety check (practitioners)

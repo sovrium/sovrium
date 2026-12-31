@@ -1,0 +1,20 @@
+# One task opened in place: what it is, who does it, by when, the project
+# and the sprint it belongs to, and under its fields the smaller tasks it was
+# broken into, each opening in the same drawer.
+type: sheet
+id: tasks-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: tasks
+related:
+  - label: Sub-tasks
+    table: tasks
+    field: parent_task
+    columns:
+      - { field: title, label: Task }
+      - { field: status, label: Status }
+      - { field: assignee, label: Assignee }
+    sort: [{ field: due_date, direction: asc }]
+    emptyMessage: Not broken down. Add a sub-task to split this one up.
+    onRowClick: { action: openSheet, component: tasks-record }

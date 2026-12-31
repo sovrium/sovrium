@@ -1,0 +1,48 @@
+# Where you publish, by the names you give. The app opens your page there and
+# never signs in to it.
+name: networks
+path: /networks
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:networks.tab'
+  description: '$t:networks.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:networks.mine' }
+    children:
+      - component: by-hand
+      - type: table
+        dataSource: { table: networks, sort: [{ field: name, direction: asc }] }
+        viewSwitcher: false
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: name, frozen: true }
+          - { field: address }
+          - { field: longest_text, align: right }
+          - { field: notes }
+        pagination: { pageSize: 50 }
+        onRowClick: { action: openSheet, component: networks-record }
+        emptyMessage: '$t:networks.empty'
+        noMatchMessage: '$t:networks.none'
+      - type: text
+        element: p
+        props: { className: max-w-xl text-sm text-muted-foreground }
+        content: '$t:networks.change'
+      - type: container
+        element: section
+        props: { aria-labelledby: add-title, className: flex w-full max-w-xl flex-col gap-3 }
+        children:
+          - type: text
+            element: h2
+            props: { id: add-title, className: text-base font-semibold text-foreground }
+            content: '$t:networks.new'
+          - type: text
+            element: p
+            props: { className: text-sm text-muted-foreground }
+            content: '$t:networks.help'
+          - type: form
+            formRef: new-network
+            classes: { parts: { title: hidden, submit: self-start } }
+      - $ref: ./_networks-record.yaml

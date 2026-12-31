@@ -1,0 +1,12 @@
+# The three things that may still be written on a final invoice: they are notes
+# about it, and none of them is on its paper.
+type: sheet
+id: invoices-notes
+drawerSide: right
+drawerSize: md
+title: $record.heading
+dataSource: { table: invoices }
+recordFields:
+  - { name: sent_on, type: date }
+  - { name: disputed, type: checkbox }
+  - { name: file, type: single-attachment }

@@ -1,0 +1,5 @@
+tables_record_id,tables_created_at,tables_updated_at,Name,Email,Signed up,Seats,Price,Active,Website,Notes,Status
+01M5B6T7Z28TREMX4S45H2ANJQ,2026-10-19T23:09:14.594000+00:00,2026-10-19T23:09:14.592875+00:00,Ada,ada@example.com,10/01/26,12.0,49.9,True,https://acme.example.com,"Line one
+Line two",Pro
+01M5B6T7Z28TREMX4S45H2ANJR,2026-10-19T23:09:14.594000+00:00,2026-10-19T23:09:14.592875+00:00,Bob,bob@example.com,09/15/26,3.0,9.0,False,https://globex.example.com,"Says ""hi"", twice",Free
+01M5B6T7Z28TREMX4S45H2ANJS,2026-10-19T23:09:14.594000+00:00,2026-10-19T23:09:14.592875+00:00,Carol,carol@example.com,,0.0,,True,,,Team

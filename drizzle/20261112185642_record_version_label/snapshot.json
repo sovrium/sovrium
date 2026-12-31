@@ -1,0 +1,50 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2a9483ae-896c-4c31-bf61-30c327197146",
+  "prevIds": [
+    "7b81dcef-1609-45be-96bd-cc2430a39eb9",
+    "a9ec8655-ac61-4500-8ae8-7e51d88b97bd",
+    "23f7edce-70a2-4478-b73b-4fd83ecb2f2c",
+    "3c38c485-8012-4599-bcf7-508b5bae759b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "activity_logs",
+        "label"
+      ],
+      "writes": [
+        "s|col|system.activity_logs.label",
+        "n|col|system.activity_logs.label",
+        "e|col|system.activity_logs.label"
+      ],
+      "reads": [
+        "n|tbl|system.activity_logs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "activity_logs",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

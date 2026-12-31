@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "444a5654-6c07-41aa-b50a-787a0bb316c8",
+  "prevIds": [
+    "595a366a-e77e-4680-bb30-fb8f4ebaa55b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "file_storage_metadata",
+        "generated_by"
+      ],
+      "writes": [
+        "s|col|system.file_storage_metadata.generated_by",
+        "n|col|system.file_storage_metadata.generated_by",
+        "e|col|system.file_storage_metadata.generated_by"
+      ],
+      "reads": [
+        "n|tbl|system.file_storage_metadata",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "file_storage_metadata",
+        "name": "generated_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

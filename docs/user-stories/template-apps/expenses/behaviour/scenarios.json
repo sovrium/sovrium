@@ -1,0 +1,756 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirected-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-budgets",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/budgets"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-budgets-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/budgets"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-view-to-approve",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"To approve\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"To approve\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "to-approve",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-view-to-repay",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"To repay\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"To repay\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "to-repay",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-view-by-category",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"By category\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"By category\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-category",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-view-by-person",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"By person\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"By person\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-person",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-search",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "main input[type=search]:visible"
+            },
+            "value": "zz-no-match"
+          }
+        },
+        {
+          "shot": {
+            "state": "no-match",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-add-filter",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"Add filter\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-cell-cursor",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=merchant]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main tbody td[aria-selected=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "cursor",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible [data-row-number]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-new",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"New expense\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-expenses-import",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"Import CSV\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-budgets-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/budgets"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible [data-row-number]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-budgets-new",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/budgets"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"New budget\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-pages",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "shot": {
+            "state": "expenses",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/budgets"
+          }
+        },
+        {
+          "shot": {
+            "state": "budgets",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-expenses-record",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/expenses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible [data-row-number]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-in-wrong-password",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "form[data-action-method=login] input[type=email]"
+            },
+            "value": "nadia.okafor@harbourline.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "form[data-action-method=login] input[type=password]"
+            },
+            "value": "not-the-password-1"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "form[data-action-method=login] button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "wrong-password",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-out",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "repeatSideEffects": true,
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button:visible:text-is(\"Sign out\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "form[data-action-method]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "signed-out",
+            "mode": "viewport"
+          }
+        }
+      ]
+    }
+  ]
+}

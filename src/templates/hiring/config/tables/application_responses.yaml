@@ -1,0 +1,216 @@
+# One record per application sent through the public form
+# (config/forms/application.yaml): a column per question, the two hidden
+# fields filled from the link the candidate opened, and a fit score worked out
+# from the answers. An automation turns each one into a candidate the team
+# moves through the stages (config/automations/add-candidate.yaml).
+#
+# The table is named after the form, `<form>_responses`, the name
+# `sovrium import` gives the responses of a form it brings across, so an
+# imported form sits beside this one under the same rule.
+id: 1
+name: application_responses
+label: Application
+labelPlural: Applications
+fields:
+  - id: 1
+    name: full_name
+    label: Full name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+    # One application per address: a second one from the same email is
+    # refused, so a candidate who applies twice does not appear twice.
+    unique: true
+  - id: 3
+    name: phone
+    label: Phone
+    type: phone-number
+  - id: 4
+    name: city
+    label: City
+    type: single-line-text
+  # Filled from the link: /forms/application?role=Barista opens the form with
+  # the role already chosen. The candidate can still change it.
+  - id: 5
+    name: role
+    label: Role
+    type: single-select
+    required: true
+    options:
+      - Barista
+      - Kitchen porter
+      - Shift lead
+      - Weekend server
+  - id: 6
+    name: availability
+    label: Availability
+    type: multi-select
+    required: true
+    options:
+      - Weekday mornings
+      - Weekday evenings
+      - Weekends
+  - id: 7
+    name: worked_in_cafe
+    label: Café experience
+    type: checkbox
+  # Asked only of someone who has worked in a café or a restaurant.
+  - id: 8
+    name: years_experience
+    label: Years of experience
+    type: integer
+    min: 0
+    max: 40
+  - id: 9
+    name: cv
+    label: CV
+    type: single-attachment
+    bucket: cvs
+    allowedFileTypes:
+      - application/pdf
+      - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+      - image/png
+      - image/jpeg
+    maxFileSize: 10485760
+  - id: 10
+    name: why_us
+    label: Why us
+    type: long-text
+  # Who can speak for the candidate. The reference request goes to this
+  # address once the candidate reaches the Reference check stage.
+  - id: 11
+    name: referee_name
+    label: Referee
+    type: single-line-text
+  - id: 12
+    name: referee_email
+    label: Referee email
+    type: email
+  # A hidden field, filled from the link: ?source=jobboard. Never asked.
+  - id: 13
+    name: source
+    label: Source
+    type: single-line-text
+  # The fit score adds up the same answers for every application, so it is a
+  # formula rather than a number someone types: four points for café
+  # experience, plus one per year of it up to six, from 0 to 10.
+  - id: 14
+    name: fit_score
+    label: Fit score
+    type: formula
+    formula: 'IF(worked_in_cafe, 4, 0) + LEAST(COALESCE(years_experience, 0), 6)'
+    resultType: number
+    precision: 0
+  - id: 15
+    name: submitted
+    label: Submitted
+    type: created-at
+
+  # The questions added for the season. The address is kept as one value
+  # with its parts (street, city, postal code, country); `city` above stays
+  # for the applications that came in before it was asked.
+  - id: 16
+    name: home_address
+    label: Home address
+    type: json
+  - id: 17
+    name: travel_from
+    label: Travels from
+    type: geolocation
+  - id: 18
+    name: start_time
+    label: First-day start time
+    type: time
+  - id: 19
+    name: away_from
+    label: Away from
+    type: date
+  - id: 20
+    name: away_until
+    label: Away until
+    type: date
+  - id: 21
+    name: hourly_rate
+    label: Hoped-for hourly rate
+    type: currency
+    currency: EUR
+  - id: 22
+    name: best_drink
+    label: Best drink
+    type: single-select
+    options:
+      - Espresso
+      - Flat white
+      - Cappuccino
+      - Filter
+  - id: 23
+    name: cafe_ranking
+    label: Cafés in order of preference
+    type: multi-select
+    options:
+      - Old Port
+      - Lighthouse
+      - Fish Market
+  - id: 24
+    name: cover_letter
+    label: Cover letter
+    type: rich-text
+  - id: 25
+    name: voice_note
+    label: Voice note
+    type: single-attachment
+    bucket: voice-notes
+    allowedFileTypes:
+      - audio/*
+    maxFileSize: 20971520
+  - id: 26
+    name: voice_transcript
+    label: Voice note transcript
+    type: long-text
+
+views:
+  - id: all_applications
+    name: All applications
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  - id: applications_best_fit
+    name: Best fit first
+    sorts:
+      - { field: fit_score, direction: desc }
+      - { field: submitted, direction: desc }
+  - id: applications_by_role
+    name: By role
+    sorts:
+      - { field: submitted, direction: desc }
+    groupBy:
+      field: role
+  - id: applications_by_source
+    name: By source
+    sorts:
+      - { field: submitted, direction: desc }
+    groupBy:
+      field: source
+
+# The form writes an application for a visitor with no account; inside the app
+# the team reads them all, and only an admin deletes one.
+permissions:
+  read: [admin, member, viewer]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  # A café owner (viewer) reads the applications and the pipeline in full;
+  # references, offer answers, interviews and tasks stay with the hiring
+  # team. The two rules below let every reader of the results summary at
+  # /forms/application/results read what it counts; the rows themselves stay
+  # with the roles in `read` above. A rule here that left out signed-out
+  # visitors would take its question off the public application.
+  fields:
+    - field: role
+      read: all
+    - field: availability
+      read: all

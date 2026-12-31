@@ -1,0 +1,29 @@
+# Who the demo business is. There is only ever one line here, and it is the page
+# My business. Its old tool stopped at 124, so its first number here was F-0125.
+# `sample: false`: removing the sample data leaves this line, which holds your own
+# identity and your last invoice number once you have written them.
+sample: false
+records:
+  - key: business
+    fields:
+      name: 'Tables Base App'
+      address: '3 passage des Fougères'
+      postal_code: '00000'
+      city: 'Vertmont'
+      country: 'France'
+      email: 'bonjour@tables-base-app.example'
+      phone: '+33 1 99 00 12 34'
+      registration_number: '000 000 000 00000'
+      vat_number: 'FR00000000000'
+      charges_vat: 'yes'
+      usual_vat_rate: '20'
+      no_vat_line: 'No VAT charged on this invoice.'
+      sells_to: 'companies'
+      payment_days: 30
+      invoice_footer: |-
+        To pay: bank transfer, within 30 days.
+        Your bank details and the lines your accountant asks for go here: write them on My business.
+      last_invoice_number: 124
+      last_credit_note_number: 0
+      invoice_prefix: 'F-'
+      credit_note_prefix: 'A-'

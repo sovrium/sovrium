@@ -1,0 +1,1068 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirected-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-my-loans",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/my-loans"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-my-loans-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/my-loans"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-assistant",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/assistant"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-catalogue",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment/catalogue"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-catalogue-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment/catalogue"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-board",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans/board"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-board-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans/board"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-late",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans/late"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-late-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans/late"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-crew",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/crew"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-crew-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/crew"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-locations",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/locations"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-locations-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/locations"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-view-available",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Available now\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Available now\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "available",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-view-by-category",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Grouped by category\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Grouped by category\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-category",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-view-requests",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Requests to approve\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Requests to approve\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "requests",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-view-returned",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Returned\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Returned\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "returned",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-view-all",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"All loans\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"All loans\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "all",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-search",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "main input[type=search]:visible"
+            },
+            "value": "zz-no-match"
+          }
+        },
+        {
+          "shot": {
+            "state": "no-match",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=asset_tag]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-new",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"New item\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=ref]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-catalogue-card",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment/catalogue"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-role=\"gallery-card\"]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-loans-board-card",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/loans/board"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-column=\"Requested\"] [data-card]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-request",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main section[aria-label=\"Requests to approve\"] li:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-pages",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/my-loans"
+          }
+        },
+        {
+          "shot": {
+            "state": "my-loans",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/equipment/catalogue"
+          }
+        },
+        {
+          "shot": {
+            "state": "catalogue",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/forms/request-gear"
+          }
+        },
+        {
+          "shot": {
+            "state": "request-gear",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-my-loans-record",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/my-loans"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main section[aria-label=\"Your loans\"] li:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "request-gear-validation",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/request-gear"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[aria-invalid=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "validation",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-in-wrong-password",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "form[data-action-method=login] input[type=email]"
+            },
+            "value": "marco.bellini@fieldnote.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "form[data-action-method=login] input[type=password]"
+            },
+            "value": "not-the-password-1"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "form[data-action-method=login] button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "wrong-password",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-out",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "repeatSideEffects": true,
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button:visible:text-is(\"Sign out\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "form[data-action-method]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "signed-out",
+            "mode": "viewport"
+          }
+        }
+      ]
+    }
+  ]
+}

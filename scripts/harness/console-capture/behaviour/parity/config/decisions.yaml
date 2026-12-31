@@ -1,0 +1,66 @@
+# Six decisions in the three states the Decisions page tells apart: one
+# superseded, the accepted one that replaced it, and one still proposed.
+- id: ADR-003
+  title: Clients are created from the quote form
+  status: superseded
+  date: '2026-02-08'
+  deciders: [Camille Martin]
+  supersededBy: ADR-007
+  touches: [forms › quote-request]
+  context: Quote requests arrived by email and were retyped by hand.
+  decision: The quote-request form creates the client record.
+  consequences: The salesperson still opens a blank quote for every request.
+- id: ADR-004
+  title: Quotes are numbered per year
+  status: accepted
+  date: '2026-03-02'
+  deciders: [Camille Martin]
+  touches: [tables › quotes]
+  context: A single running number told clients how few quotes the workshop sends.
+  decision: A quote number reads DV-<year>-<four digits>, restarting each January.
+  consequences: Two quotes in two years can share the last four digits.
+- id: ADR-005
+  title: Pennylane receives invoices, not quotes
+  status: accepted
+  date: '2026-04-14'
+  deciders: [Camille Martin, Léa Bernard]
+  touches: [automations › invoice-to-pennylane]
+  context: The accountant only books invoices; quotes in Pennylane were noise.
+  decision: Only a delivered project sends an invoice to Pennylane.
+  consequences: A signed quote stays in Atelier Nord until the project is delivered.
+- id: ADR-006
+  title: Site visits sync to Google Calendar
+  status: accepted
+  date: '2026-04-22'
+  deciders: [Léa Bernard]
+  touches: [connections › google-calendar]
+  context: Crews read their week on their phones, in Google Calendar.
+  decision: calendar-sync copies every planned site visit to the crew's calendar every 15 minutes.
+  consequences: A visit moved in the calendar is not moved back here.
+- id: ADR-007
+  title: Quote requests create a client and a draft quote
+  status: accepted
+  date: '2026-06-03'
+  deciders: [Camille Martin, Léa Bernard]
+  supersedes: ADR-003
+  touches: [forms › quote-request, automations › quote-request-to-client]
+  context: >-
+    Requests arrived by email and were retyped into Clients and Quotes, a day
+    late on average. ADR-003 created the client only, so the salesperson still
+    opened a blank quote.
+  decision: >-
+    The quote-request form writes a Client, then quote-request-to-client opens
+    a Draft quote linked to it and assigns the owner of the postcode’s zone.
+  consequences: >-
+    Every public request creates two records. Spam is filtered by the form’s
+    anti-spam before either exists. A duplicate client is merged by email, not
+    by name.
+- id: ADR-008
+  title: Viewers do not read client notes
+  status: proposed
+  date: '2026-10-01'
+  deciders: [Camille Martin]
+  touches: [tables › clients]
+  context: Client notes hold payment habits and private remarks.
+  decision: The notes field of Clients is readable by admins and members only.
+  consequences: The accountant reads clients without their notes.

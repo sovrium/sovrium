@@ -1,0 +1,67 @@
+[
+  {
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "customers_pkey",
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "customers",
+    "constraint_type": "PRIMARY KEY",
+    "is_deferrable": "NO",
+    "initially_deferred": "NO",
+    "enforced": "YES",
+    "nulls_distinct": null
+  },
+  {
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "customers_email_key",
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "customers",
+    "constraint_type": "UNIQUE",
+    "is_deferrable": "NO",
+    "initially_deferred": "NO",
+    "enforced": "YES",
+    "nulls_distinct": "YES"
+  },
+  {
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "orders_pkey",
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "orders",
+    "constraint_type": "PRIMARY KEY",
+    "is_deferrable": "NO",
+    "initially_deferred": "NO",
+    "enforced": "YES",
+    "nulls_distinct": null
+  },
+  {
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "orders_customer_id_fkey",
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "orders",
+    "constraint_type": "FOREIGN KEY",
+    "is_deferrable": "NO",
+    "initially_deferred": "NO",
+    "enforced": "YES",
+    "nulls_distinct": null
+  },
+  {
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "orders_code_key",
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "orders",
+    "constraint_type": "UNIQUE",
+    "is_deferrable": "NO",
+    "initially_deferred": "NO",
+    "enforced": "YES",
+    "nulls_distinct": "YES"
+  }
+]

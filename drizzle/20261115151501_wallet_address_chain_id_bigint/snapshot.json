@@ -1,0 +1,39 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c468aff8-67a0-4235-99a6-9b73254b18b5",
+  "prevIds": [
+    "6ba35aab-a142-4ae2-ac9b-fa4fe0d18ea5"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "wallet_address",
+        "chain_id"
+      ],
+      "writes": [
+        "s|colprop|auth.wallet_address.chain_id.type",
+        "s|colprop|auth.wallet_address.chain_id.default"
+      ],
+      "reads": [
+        "n|tbl|auth.wallet_address",
+        "n|sch|auth",
+        "n|col|auth.wallet_address.chain_id"
+      ],
+      "sqlHash": "7f806039cef3ac4e"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"auth\",\"wallet_address\",\"chain_id\"]",
+      "set": {
+        "type": "bigint"
+      }
+    }
+  ]
+}

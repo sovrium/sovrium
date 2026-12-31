@@ -1,0 +1,915 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirected-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/forms/patient-intake"
+          }
+        },
+        {
+          "shot": {
+            "state": "intake-first-step",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/consent/not-a-real-token-0000000000",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "consent-link-invalid",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-review",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/review"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-review-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/review"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-intakes",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/patient_intake_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-intakes-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/patient_intake_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-appointments",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/appointments"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-appointments-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/appointments"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-appointments-calendar",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/appointments/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-appointments-calendar-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/appointments/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-intakes-view-by-status",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/patient_intake_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"By status\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"By status\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-status",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-intakes-view-by-practitioner",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/patient_intake_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"By practitioner\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"By practitioner\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-practitioner",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-intakes-view-to-review",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/patient_intake_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"To review\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"To review\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "to-review",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-intakes-search",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/patient_intake_responses"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "main input[type=search]:visible"
+            },
+            "value": "zz-no-match"
+          }
+        },
+        {
+          "shot": {
+            "state": "no-match",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-review-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/review"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=reason]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-intakes-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/patient_intake_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=reason]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-review-decline-confirm",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/review"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible button:text-is(\"Decline\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog], [role=dialog]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "decline-confirm",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-pages",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/review"
+          }
+        },
+        {
+          "shot": {
+            "state": "review",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/patient_intake_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "intakes",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/appointments"
+          }
+        },
+        {
+          "shot": {
+            "state": "appointments",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/appointments/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "appointments-calendar",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "intake-step-validation",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/patient-intake"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert], [aria-invalid=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "required-answer",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "intake-visit-pain-scale",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/patient-intake?referral=GP-REF"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"full_name\"]"
+            },
+            "value": "Noah Lindgren"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "role": "textbox",
+              "name": "Date of birth"
+            },
+            "value": "03/14/1991"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"email\"]"
+            },
+            "value": "noah.lindgren@example.com"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"phone\"]"
+            },
+            "value": "+44 20 7946 0101"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step=\"visit\"][data-step-active=\"true\"]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"reason\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "Sports injury"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [aria-invalid=true][name=\"pain_level\"]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "pain-scale-required",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "intake-returning-skip",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/patient-intake"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"full_name\"]"
+            },
+            "value": "Noah Lindgren"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "role": "textbox",
+              "name": "Date of birth"
+            },
+            "value": "03/14/1991"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"email\"]"
+            },
+            "value": "noah.lindgren@example.com"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"phone\"]"
+            },
+            "value": "+44 20 7946 0101"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step=\"visit\"][data-step-active=\"true\"]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"reason\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "General check-up"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "checkbox",
+              "name": "I have been treated at Brightwell before"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step=\"before-visit\"][data-step-active=\"true\"]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "before-visit",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-in-wrong-password",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[type=email]"
+            },
+            "value": "ines.marchetti@brightwell.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[type=password]"
+            },
+            "value": "not-the-password"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "wrong-password",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-out",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "repeatSideEffects": true,
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button:visible:text-is(\"Sign out\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "form[data-action-method]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "signed-out",
+            "mode": "viewport"
+          }
+        }
+      ]
+    }
+  ]
+}

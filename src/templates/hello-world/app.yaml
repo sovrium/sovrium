@@ -1,0 +1,29 @@
+# Hello World — the first page after `sovrium init`.
+#
+# This file holds the app's name and the list of its files. Each page and each
+# workflow has a file of its own under config/, named after it, and so has the
+# design. What you add goes to its own place the same way: a table called
+# `clients` is config/tables/clients.yaml, with a `$ref` line here.
+#
+# The page it serves is config/pages/home.yaml. It says the app runs, shows
+# the lines that make it, and links the documentation and the templates. It
+# goes away the moment you write a page of your own at `/`.
+name: my-app
+version: 2.0.0
+description: The one-page starter — the first page after sovrium init.
+
+design:
+  $ref: ./config/design.yaml
+
+# The page at `/`, and the one any address that answers nothing gets.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/not-found.yaml
+
+automations:
+  - $ref: ./config/automations/nightly-reset.yaml
+
+# "Built with Sovrium" once, as a small line after the page rather than a
+# floating pill over it. Set `badge: false` to remove it.
+badge:
+  placement: footer

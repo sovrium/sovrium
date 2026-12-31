@@ -1,0 +1,8 @@
+{
+  "count": 2,
+  "crew": "Équipe A",
+  "visits": [
+    { "time": "09:00", "title": "Lefèvre — pose cuisine" },
+    { "time": "14:00", "title": "Roussel" }
+  ]
+}

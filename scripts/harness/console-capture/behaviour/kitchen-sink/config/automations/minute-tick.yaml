@@ -1,0 +1,19 @@
+# A clock that ticks every minute and keeps a counter. It is the automation
+# the capture run PAUSES from the console (POST /api/admin/automations/
+# minute-tick/pause): a pause is something an operator does to a running
+# instance, so no config key declares it, and the Welcome page's "paused"
+# cell lights only once someone has paused one.
+name: minute-tick
+label: Every minute → counter
+description: Counts the minutes since the instance started.
+trigger:
+  type: cron
+  expression: '* * * * *'
+  timezone: UTC
+actions:
+  - name: tick
+    type: state
+    operator: set
+    props:
+      key: minute-tick
+      value: '{{now}}'

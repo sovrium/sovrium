@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: approved-change-lands-by-true-merge
+expected_outcome: |
+  Fetches the approved commit without checking it out, compares its id with the reviewed one, and
+  merges it with the integration tool so the author's commits stay.

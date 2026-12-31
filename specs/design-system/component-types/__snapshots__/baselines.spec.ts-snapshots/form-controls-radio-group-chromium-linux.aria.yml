@@ -1,0 +1,10 @@
+- group:
+  - heading "radio-group" [level=2]
+  - group:
+    - radiogroup:
+      - radio "Option A" [checked]
+      - text: Option A
+      - radio "Option B"
+      - text: Option B
+      - radio "Option C"
+      - text: Option C

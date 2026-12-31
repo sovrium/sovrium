@@ -1,0 +1,15 @@
+# Docs Schema-Vocabulary Drift — ignore list
+#
+# `source|value` pairs, one per line, each preceded by a `#` justification.
+# Consumed by scripts/drift/check-docs-schema-vocabulary.ts.
+#
+# An entry belongs here ONLY when the fence is not Sovrium config at all — a
+# `yaml` or `ts` fence that happens to carry some OTHER vocabulary's `type:`.
+# It is NOT a place to silence a real stale-prose finding: if the value is meant
+# to be Sovrium config and the schema rejects it, fix the article.
+#
+# List new candidates in this form with:
+#   bun run scripts/drift/check-docs-schema-vocabulary.ts --list
+
+# schema.org JSON-LD structured-data type, not a Sovrium config value.
+src/domain/models/app/pages/seo-structured-data.docs.md|TechArticle

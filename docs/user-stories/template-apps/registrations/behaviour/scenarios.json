@@ -1,0 +1,779 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirected-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/forms/workshop-registration"
+          }
+        },
+        {
+          "shot": {
+            "state": "form-first-step",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-registrations",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshop_registration_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-registrations-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshop_registration_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-workshops",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshops"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-workshops-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshops"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-workshops-calendar",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshops/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-workshops-calendar-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshops/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-registrations-view-waitlist",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshop_registration_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Waitlist\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Waitlist\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "waitlist",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-registrations-view-accessibility-notes",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshop_registration_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Accessibility notes\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Accessibility notes\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "accessibility-notes",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-registrations-view-by-session",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshop_registration_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"By session\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"By session\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-session",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-workshops-view-by-track",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshops"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"By track\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"By track\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-track",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-registrations-search",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshop_registration_responses"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "main input[type=search]:visible"
+            },
+            "value": "zz-no-match"
+          }
+        },
+        {
+          "shot": {
+            "state": "no-match",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-registrations-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshop_registration_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=full_name]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-workshops-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/workshops"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=title]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-pages",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/workshop_registration_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "registrations",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/workshops"
+          }
+        },
+        {
+          "shot": {
+            "state": "workshops",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/workshops/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "workshops-calendar",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "form-step-validation",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/workshop-registration"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert], [aria-invalid=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "required-answer",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "form-electronics-branch",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/workshop-registration"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"email\"]"
+            },
+            "value": "alex.reed@mail.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"full_name\"]"
+            },
+            "value": "Alex Reed"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"track\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "Electronics"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step=\"electronics\"][data-step-active=\"true\"]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "electronics-kit",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "form-woodworking-grid",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/workshop-registration"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"email\"]"
+            },
+            "value": "alex.reed@mail.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"full_name\"]"
+            },
+            "value": "Alex Reed"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"track\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "Woodworking"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step=\"woodworking\"][data-step-active=\"true\"]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "tool-grid",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-in-wrong-password",
+      "as": "anonymous",
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[type=email]"
+            },
+            "value": "sam.achebe@riverside-makers.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[type=password]"
+            },
+            "value": "not-the-password"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "wrong-password",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-out",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "repeatSideEffects": true,
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button:visible:text-is(\"Sign out\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "form[data-action-method]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "signed-out",
+            "mode": "viewport"
+          }
+        }
+      ]
+    }
+  ]
+}

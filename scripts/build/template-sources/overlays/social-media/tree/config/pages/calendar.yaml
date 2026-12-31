@@ -1,0 +1,30 @@
+# The week, each post at its hour. Ideas and cancelled posts are not on it. An
+# empty day is an empty day: the app does not fill it.
+name: calendar
+path: /calendar
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:calendar.tab'
+  description: '$t:calendar.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:calendar.title' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-post'
+          size: sm
+          action: { type: navigate, path: /posts/new }
+    children:
+      - type: event-calendar
+        dataSource:
+          table: posts
+          filter:
+            - { field: state, operator: in, value: [Draft, Planned, On hold, Published] }
+        dateField: planned_for
+        labelField: title
+        colorField: state
+        defaultView: week
+        calendarEvent:
+          onEventClick: { type: navigate, path: /posts/$record.id }

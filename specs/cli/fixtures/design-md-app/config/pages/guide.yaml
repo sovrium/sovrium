@@ -1,0 +1,6 @@
+name: guide
+path: /docs/getting-started
+components:
+  - type: text
+    element: h1
+    content: Getting started

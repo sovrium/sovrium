@@ -1,0 +1,9 @@
+- group:
+  - heading "form" [level=2]
+  - group:
+    - text: Email
+    - textbox "you@example.com"
+  - group:
+    - text: Name
+    - textbox "Your full name"
+  - button "Submit"

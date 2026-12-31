@@ -1,0 +1,32 @@
+# The first deal won makes a customer of the company and of the person.
+name: deal-won
+label: Deal won, they are now a customer
+description: Mark the company and the contact of a won deal as customers.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [update]
+  watchFields: [stage]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.stage}}', operator: equals, value: Won }
+actions:
+  - name: company
+    type: record
+    operator: update
+    props:
+      table: companies
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.company}}' }
+      data: { status: Customer }
+  - name: contact
+    type: record
+    operator: update
+    props:
+      table: contacts
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.contact}}' }
+      data: { status: Customer }

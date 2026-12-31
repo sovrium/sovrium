@@ -1,0 +1,103 @@
+# What people ask for before you know them: the website form writes here, and so
+# does whoever picks up the phone. A person may have no business, and a caller
+# may leave no email, so only a name is asked for.
+#
+# One press turns an enquiry worth following into a contact and a deal
+# (config/automations/follow-enquiry.yaml).
+id: 6
+name: enquiries
+label: '$t:enquiries.one'
+labelPlural: '$t:enquiries.many'
+fields:
+  - id: 2
+    name: name
+    label: '$t:field.name'
+    type: single-line-text
+    required: true
+  - id: 1
+    name: company_name
+    label: '$t:companies.one'
+    type: single-line-text
+  - id: 3
+    name: email
+    label: '$t:field.email'
+    type: email
+  - id: 9
+    name: phone
+    label: '$t:field.phone'
+    type: phone-number
+  - id: 4
+    name: city
+    label: '$t:field.city'
+    type: single-line-text
+  - id: 5
+    name: message
+    label: '$t:field.message'
+    type: long-text
+  - id: 6
+    name: status
+    label: '$t:field.status'
+    type: single-select
+    options:
+      - { value: New, label: '$t:enquiry.new', color: '#dbeafe' }
+      - { value: Answered, label: '$t:enquiry.answered', color: '#fef3c7' }
+      - { value: Followed, label: '$t:enquiry.followed', color: '#dcfce7' }
+      - { value: Declined, label: '$t:enquiry.declined', color: '#e2e8f0' }
+    default: New
+  - id: 10
+    name: source
+    label: '$t:field.deal-source'
+    type: single-line-text
+  - id: 8
+    name: received
+    label: '$t:field.received'
+    type: created-at
+  - id: 11
+    name: contact
+    label: '$t:contacts.one'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+  - id: 12
+    name: deal
+    label: '$t:deals.one'
+    type: relationship
+    relatedTable: deals
+    relationType: many-to-one
+    displayField: name
+
+import:
+  fireEvents: false
+
+views:
+  - id: waiting
+    name: Waiting
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: equals, value: New }
+    sorts:
+      - { field: received, direction: desc }
+  - id: all_enquiries
+    name: All enquiries
+    sorts:
+      - { field: received, direction: desc }
+  - id: over_three_years
+    name: Over three years old
+    filters:
+      and:
+        - { field: received, operator: lessThan, value: $today-1096d }
+    sorts:
+      - { field: received, direction: asc }
+
+permissions:
+  read: [admin, member, assistant, viewer]
+  create: [admin, member, assistant]
+  update: [admin, member, assistant]
+  delete: [admin, member, assistant]
+  # Said for everyone, or the form on your website would leave these two out:
+  # a visitor may write an answer, and only the four roles above read the table.
+  fields:
+    - { field: message, read: all }
+    - { field: source, read: all }

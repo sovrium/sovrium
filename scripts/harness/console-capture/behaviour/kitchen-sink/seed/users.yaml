@@ -1,0 +1,39 @@
+# One account per role the app knows, created before any table is filled so
+# the rows below can name their owners.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment of the run, so nothing secret lands in this file.
+#
+# - `opsviewer` holds `admin-viewer`, the console's read-only tier: every
+#   operator page, no change anywhere.
+# - `invited` is a pending invitation, so the Welcome page's "invitations
+#   pending" cell and the Invitations tab both have something to show.
+# - `banned` is a plain member kept aside for the console's ban action, so
+#   banning someone never takes away an account another step signs in with.
+users:
+  - email: admin@ks.local
+    name: Ada Admin
+    role: admin
+  - email: member@ks.local
+    name: Milo Member
+    role: member
+  - email: viewer@ks.local
+    name: Vera Viewer
+    role: viewer
+  - email: editor@ks.local
+    name: Eden Editor
+    role: editor
+  - email: auditor@ks.local
+    name: Audra Auditor
+    role: auditor
+  - email: opsviewer@ks.local
+    name: Otto Ops
+    role: admin-viewer
+  - email: banned@ks.local
+    name: Bram Banned
+    role: member
+  - email: invited@ks.local
+    name: Ines Invited
+    role: member
+    invited: true
+    invitedBy: admin@ks.local

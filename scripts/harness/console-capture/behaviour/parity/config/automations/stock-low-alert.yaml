@@ -1,0 +1,30 @@
+# A stock line falling under its threshold emails the workshop. The capture
+# pauses it from the console, the way an operator would.
+name: stock-low-alert
+label: Low stock alert
+description: Emails the workshop when a stock line falls under its threshold.
+trigger:
+  type: record
+  table: stock
+  events:
+    - update
+actions:
+  - name: underThreshold
+    label: Under threshold
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: and
+        conditions:
+          - field: '{{trigger.data.record.quantity}}'
+            operator: lessThan
+            value: '{{trigger.data.record.threshold}}'
+      onFalse: stop
+  - name: emailWorkshop
+    label: Email workshop
+    type: state
+    operator: set
+    props:
+      key: low-stock
+      value: '{{trigger.data.record.item}}'

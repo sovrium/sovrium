@@ -1,0 +1,1563 @@
+# Frozen 0.32 snapshot of templates/assets/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: arden-assets
+version: 2.0.0
+description: "An asset register for a small firm: everything it owns grouped by category, with the tag, the holder and the place of each asset, check-outs with their return dates, the assets missing at the last count, a lifecycle board, cards to walk the floor with, and the locations."
+auth: 
+  allowSignUp: false
+  defaultRole: member
+  strategies: 
+    - type: emailAndPassword
+      minPasswordLength: 8
+env: 
+  - key: MICROSOFT_CLIENT_ID
+    description: "Client id of your Microsoft Entra app registration, for the Teams posts."
+    required: false
+  - key: MICROSOFT_CLIENT_SECRET
+    description: Client secret of the same app registration.
+    required: false
+  - key: TEAMS_TEAM_ID
+    description: Id of the team whose channel receives each asset event.
+    required: false
+  - key: TEAMS_CHANNEL_ID
+    description: Id of that channel.
+    required: false
+design: 
+  baseline: extend
+  colorScheme: system
+  colors: 
+    primary: oklch(0.33 0.012 255)
+    primary-hover: oklch(0.27 0.01 255)
+    primary-active: oklch(0.22 0.008 255)
+    primary-foreground: oklch(0.985 0.002 255)
+    primary-subtle: oklch(0.92 0.006 255)
+    primary-subtle-foreground: oklch(0.27 0.01 255)
+    ring: oklch(0.55 0.02 255)
+    background: oklch(0.985 0.002 255)
+    background-subtle: oklch(0.967 0.003 255)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.004 255)
+    foreground: oklch(0.21 0.004 255)
+    foreground-muted: oklch(0.45 0.006 255)
+    foreground-subtle: oklch(0.51 0.006 255)
+    foreground-disabled: oklch(0.71 0.006 255)
+    foreground-inverse: oklch(0.985 0.002 255)
+    border: oklch(0.925 0.004 255)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.55 0.12 70)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.002 255)
+  darkColors: 
+    primary: oklch(0.88 0.008 255)
+    primary-hover: oklch(0.93 0.006 255)
+    primary-active: oklch(0.96 0.004 255)
+    primary-foreground: oklch(0.16 0.003 255)
+    primary-subtle: oklch(0.3 0.01 255)
+    primary-subtle-foreground: oklch(0.93 0.006 255)
+    ring: oklch(0.7 0.02 255)
+    background: oklch(0.16 0.003 255)
+    background-subtle: oklch(0.19 0.004 255)
+    background-raised: oklch(0.21 0.004 255)
+    background-overlay: oklch(0.23 0.004 255)
+    background-inset: oklch(0.13 0.003 255)
+    foreground: oklch(0.95 0.003 255)
+    foreground-muted: oklch(0.75 0.005 255)
+    foreground-subtle: oklch(0.68 0.006 255)
+    foreground-disabled: oklch(0.45 0.005 255)
+    foreground-inverse: oklch(0.16 0.003 255)
+    border: oklch(0.3 0.005 255)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.003 255)
+  colorRoles: 
+    primary: 
+      usage: "The one accent — graphite. Primary action fill, active nav item, focus ring, selected row edge. Never a lifecycle state."
+      pairsWith: primary-foreground
+    primary-subtle: 
+      usage: "Selected and current states on quiet surfaces — the current page, the selected asset, the column a card is dragged over."
+      pairsWith: primary-subtle-foreground
+    success: 
+      usage: "An asset checked back in, a count that found everything. Never \"In use\"."
+      pairsWith: foreground
+    warning: 
+      usage: "A check-out due back today, a warranty ending within 30 days, a service due."
+      pairsWith: foreground
+    error: 
+      usage: "An asset overdue, missing at a count, or retired; a failed save; a destructive action."
+      pairsWith: foreground
+  typeScale: 
+    families: 
+      sans: 
+        family: "'IBM Plex Sans Variable', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+      mono: 
+        family: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps: 
+      display: 
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1: 
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2: 
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3: 
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead: 
+        size: 0.9375rem
+        lineHeight: 1.5
+      body: 
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall: 
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption: 
+        size: 0.75rem
+        lineHeight: 1.4
+      overline: 
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  radius: 
+    sm: 0.125rem
+    md: 0.25rem
+    lg: 0.375rem
+    full: 9999px
+  elevation: 
+    none: none
+    sm: 0 1px 2px rgb(24 26 30 / 0.06)
+    md: 0 4px 12px rgb(24 26 30 / 0.08)
+    lg: 0 12px 32px rgb(24 26 30 / 0.14)
+  badgeForm: outline-dot
+  density: 
+    default: compact
+    steps: 
+      compact: 
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy: 
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy: 
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice: 
+    personality: 
+      - plain
+      - careful
+      - accountable
+    pronoun: you
+    prefer: 
+      - "Lead a button with its verb: Check out, Check in, Register asset."
+      - "Name the holder and the date: with Nadia Benali since 10 Aug."
+      - Every empty state names the one next action.
+    avoid: 
+      - "No exclamation marks, no blame on a missing asset."
+      - "No IT jargon the office manager did not choose (no \"CMDB\", no \"CI\")."
+      - "Never put a person's name in an asset's name."
+    tone: 
+      empty: "Say what this view will hold, then the one action that fills it."
+      loading: "Name what is loading — assets, check-outs — never a bare spinner."
+      error: State what did not save and the one thing that fixes it.
+      success: "Confirm the fact in past tense with the asset and the person: MacBook Pro 14\" checked out to Tomás Ferreira."
+      destructive: Name the asset and say whether its history is kept.
+  principles: 
+    - "Every asset has a tag, a place and, when out, a holder and a return date."
+    - "Colour means a consequence — overdue, missing, ending, back — or it is not used."
+    - The register is the home page; everything else is a view of it.
+    - A label is printable from the asset itself.
+tables: 
+  - id: 1
+    name: locations
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 2
+        name: address
+        type: long-text
+      - id: 4
+        name: kind
+        type: single-select
+        options: 
+          - Office
+          - Storeroom
+          - Remote
+          - Repair shop
+      - id: 3
+        name: created_at
+        type: created-at
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+      update: 
+        - admin
+      delete: 
+        - admin
+  - id: 2
+    name: assets
+    fields: 
+      - id: 11
+        name: asset_tag
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 3
+        name: category
+        type: single-select
+        options: 
+          - Laptop
+          - Monitor
+          - Phone
+          - Vehicle
+          - Furniture
+          - Other
+      - id: 4
+        name: status
+        type: status
+        options: 
+          - value: In storage
+          - value: In use
+          - value: In repair
+          - value: Retired
+        default: In storage
+      - id: 12
+        name: serial
+        type: single-line-text
+      - id: 2
+        name: barcode
+        type: barcode
+        format: EAN-13
+        unique: true
+      - id: 7
+        name: photo
+        type: single-attachment
+      - id: 8
+        name: location
+        type: relationship
+        relatedTable: locations
+        relationType: many-to-one
+        displayField: name
+      - id: 19
+        name: location_name
+        type: lookup
+        relationshipField: location
+        relatedField: name
+      - id: 9
+        name: assigned_to
+        type: user
+        allowMultiple: false
+      - id: 18
+        name: holder_note
+        type: single-line-text
+      - id: 5
+        name: purchased_on
+        type: date
+      - id: 6
+        name: value
+        type: currency
+        currency: EUR
+        precision: 0
+      - id: 13
+        name: warranty_end
+        type: date
+      - id: 20
+        name: warranty_reminder_on
+        type: date
+      - id: 14
+        name: missing_at_last_count
+        type: checkbox
+        default: false
+      - id: 15
+        name: check_outs
+        type: relationship
+        relatedTable: check_outs
+        relationType: one-to-many
+      - id: 16
+        name: due_back
+        type: rollup
+        relationshipField: check_outs
+        relatedField: due_back
+        aggregation: MAX
+        filters: 
+          field: checked_in_at
+          operator: isEmpty
+      - id: 17
+        name: flag
+        type: formula
+        formula: "CASE WHEN missing_at_last_count THEN 'Missing at count' WHEN due_back < CURRENT_DATE THEN 'Overdue' WHEN due_back = CURRENT_DATE THEN 'Due back today' WHEN warranty_end >= CURRENT_DATE AND warranty_reminder_on <= CURRENT_DATE THEN 'Warranty ending' ELSE '' END"
+        resultType: string
+      - id: 21
+        name: needs_attention
+        type: formula
+        formula: "CASE WHEN missing_at_last_count OR status = 'In repair' THEN 1 ELSE 0 END"
+        resultType: number
+      - id: 22
+        name: warranty_ending
+        type: formula
+        formula: CASE WHEN warranty_end >= CURRENT_DATE AND warranty_reminder_on <= CURRENT_DATE THEN 1 ELSE 0 END
+        resultType: number
+      - id: 10
+        name: created_at
+        type: created-at
+    views: 
+      - id: register_by_category
+        name: Register by category
+        sorts: 
+          - field: asset_tag
+            direction: asc
+        groupBy: 
+          field: category
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 3
+    name: check_outs
+    fields: 
+      - id: 1
+        name: asset
+        type: relationship
+        relatedTable: assets
+        relationType: many-to-one
+        displayField: name
+      - id: 2
+        name: holder
+        type: user
+        allowMultiple: false
+      - id: 3
+        name: checked_out_at
+        type: date
+        required: true
+      - id: 4
+        name: due_back
+        type: date
+      - id: 5
+        name: checked_in_at
+        type: date
+      - id: 6
+        name: note
+        type: single-line-text
+      - id: 7
+        name: created_by
+        type: created-by
+      - id: 8
+        name: created_at
+        type: created-at
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 4
+    name: asset_events
+    fields: 
+      - id: 1
+        name: asset
+        type: relationship
+        relatedTable: assets
+        relationType: many-to-one
+        displayField: name
+      - id: 2
+        name: happened_on
+        type: date
+        required: true
+      - id: 3
+        name: event
+        type: single-line-text
+        required: true
+      - id: 4
+        name: detail
+        type: single-line-text
+      - id: 5
+        name: created_by
+        type: created-by
+      - id: 6
+        name: created_at
+        type: created-at
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+      delete: 
+        - admin
+automations: 
+  - name: register-export
+    label: Asset register — monthly CSV
+    description: Write the register to a dated CSV file in storage on the first of each month.
+    trigger: 
+      type: cron
+      expression: 0 7 1 * *
+      timezone: Europe/Paris
+    actions: 
+      - name: register
+        type: record
+        operator: list
+        props: 
+          table: assets
+          sort: 
+            - field: asset_tag
+              direction: asc
+      - name: csv
+        type: file
+        operator: generateCsv
+        props: 
+          data: "{{steps.register.records}}"
+          filename: "asset-register-{{formatDate (now) \"yyyy-MM\"}}.csv"
+          destination: "exports/asset-register-{{formatDate (now) \"yyyy-MM\"}}.csv"
+          columns: 
+            - field: asset_tag
+              header: Tag
+            - field: name
+              header: Asset
+            - field: category
+              header: Category
+            - field: status
+              header: Status
+            - field: serial
+              header: Serial number
+            - field: location_name
+              header: Location
+            - field: purchased_on
+              header: Purchased on
+            - field: value
+              header: Value
+            - field: warranty_end
+              header: Warranty ends
+  - name: record-to-teams-channel
+    trigger: 
+      type: record
+      table: asset_events
+      events: 
+        - create
+    actions: 
+      - name: announce
+        type: connection
+        operator: call
+        props: 
+          connection: microsoft-365
+          operation: post-channel-message
+          params: 
+            team_id: $env.TEAMS_TEAM_ID
+            channel_id: $env.TEAMS_CHANNEL_ID
+            body: 
+              contentType: text
+              content: "New in asset_events: {{trigger.data.record.event}}"
+forms: 
+  - id: 1
+    name: register-asset
+    title: Register asset
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo: 
+      table: assets
+    display: 
+      submitLabel: Register asset
+    onSuccess: 
+      type: redirect
+      url: /
+      delaySeconds: 0
+    fields: 
+      - kind: table-field
+        column: asset_tag
+        label: Asset tag
+      - kind: table-field
+        column: name
+        label: Asset
+      - kind: table-field
+        column: category
+        label: Category
+      - kind: table-field
+        column: location
+        label: Location
+      - kind: table-field
+        column: serial
+        label: Serial
+      - kind: table-field
+        column: barcode
+        label: Barcode
+      - kind: table-field
+        column: purchased_on
+        label: Purchased
+      - kind: table-field
+        column: value
+        label: Value
+      - kind: table-field
+        column: warranty_end
+        label: Warranty ends
+pages: 
+  - name: register
+    path: /
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Register · Arden Assets
+      description: "Everything the firm owns, with its holder, its place and what needs attention."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: box
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Arden Assets
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Register
+                        href: /
+                        icon: box
+                        badge: 
+                          endpoint: /api/tables/assets/records?limit=1
+                          valuePath: pagination.total
+                      - label: Lifecycle
+                        href: /lifecycle
+                        icon: kanban
+                      - label: Gallery
+                        href: /gallery
+                        icon: image
+                      - label: Locations
+                        href: /locations
+                        icon: map-pin
+                        badge: 
+                          endpoint: /api/tables/locations/records?limit=1
+                          valuePath: pagination.total
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Register
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Register asset
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: register-asset-dialog
+              - type: dialog
+                props: 
+                  id: register-asset-dialog
+                  title: Register asset
+                  description: "Give it the tag printed on its label, so it can be found and counted."
+                formRef: register-asset
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: grid
+                    props: 
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children: 
+                      - type: kpi
+                        label: Register value
+                        dataSource: 
+                          table: assets
+                          filter: 
+                            - field: status
+                              operator: neq
+                              value: Retired
+                        kpiAggregate: 
+                          function: sum
+                          field: value
+                        kpiFormat: 
+                          type: currency
+                          options: 
+                            currency: EUR
+                      - type: kpi
+                        label: In use
+                        dataSource: 
+                          table: assets
+                          filter: 
+                            - field: status
+                              operator: eq
+                              value: In use
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                      - type: kpi
+                        label: Needs attention
+                        dataSource: 
+                          table: assets
+                        kpiAggregate: 
+                          function: sum
+                          field: needs_attention
+                        kpiFormat: 
+                          type: number
+                      - type: kpi
+                        label: Warranties ending
+                        dataSource: 
+                          table: assets
+                        kpiAggregate: 
+                          function: sum
+                          field: warranty_ending
+                        kpiFormat: 
+                          type: number
+                  - type: filter-bar
+                    publishes: 
+                      bindTo: register-filter
+                    fields: 
+                      - name: name
+                        label: Asset
+                        kind: text
+                      - name: asset_tag
+                        label: Tag
+                        kind: text
+                      - name: status
+                        label: Status
+                        kind: select
+                        options: 
+                          - value: In storage
+                            label: In storage
+                          - value: In use
+                            label: In use
+                          - value: In repair
+                            label: In repair
+                          - value: Retired
+                            label: Retired
+                      - name: location_name
+                        label: Location
+                        kind: select
+                        options: 
+                          - value: Paris HQ
+                            label: Paris HQ
+                          - value: Lyon office
+                            label: Lyon office
+                          - value: Storeroom
+                            label: Storeroom
+                          - value: Remote
+                            label: Remote
+                          - value: Ateliers Rémi
+                            label: Ateliers Rémi
+                  - type: table
+                    readOnly: true
+                    dataSource: 
+                      table: assets
+                      view: register_by_category
+                      bindTo: register-filter
+                      sharedFilter: 
+                        {}
+                    rowHeight: short
+                    columns: 
+                      - field: asset_tag
+                        label: Tag
+                        sortable: true
+                      - field: name
+                        label: Asset
+                        sortable: true
+                      - field: flag
+                        label: Attention
+                        cellStyle: 
+                          - when: 
+                              in: 
+                                - Missing at count
+                                - Overdue
+                            className: font-medium
+                            tone: error
+                          - when: 
+                              in: 
+                                - Due back today
+                                - Warranty ending
+                            className: font-medium
+                            tone: warning
+                      - field: status
+                        label: Status
+                      - field: assigned_to
+                        label: Assigned to
+                      - field: location
+                        label: Location
+                      - field: purchased_on
+                        label: Purchased
+                        format: short-date
+                        align: right
+                      - field: value
+                        label: Value
+                        format: currency
+                        align: right
+                        sortable: true
+                    summary: 
+                      - field: asset_tag
+                        function: count
+                        label: Assets
+                      - field: value
+                        function: sum
+                        label: Σ
+                    pagination: 
+                      pageSize: 100
+                    onRowClick: 
+                      action: openDrawer
+                      component: asset-detail
+                    emptyMessage: "Everything the firm owns appears here with its tag, its holder and its place. Register the first asset, or import a CSV."
+              - type: drawer
+                id: asset-detail
+                drawerSide: right
+                drawerSize: md
+                canEdit: false
+                dataSource: 
+                  table: assets
+                props: 
+                  title: $record.name
+                recordFields: 
+                  - name: name
+                    type: single-line-text
+                    label: Asset
+                  - name: asset_tag
+                    type: single-line-text
+                    label: Tag
+                  - name: status
+                    type: status
+                    label: Status
+                  - name: flag
+                    type: single-line-text
+                    label: Attention
+                  - name: assigned_to
+                    type: user
+                    label: Assigned to
+                  - name: holder_note
+                    type: single-line-text
+                    label: Held by
+                  - name: due_back
+                    type: date
+                    label: Return by
+                  - name: location
+                    type: relationship
+                    label: Location
+                  - name: serial
+                    type: single-line-text
+                    label: Serial
+                  - name: barcode
+                    type: barcode
+                    label: Barcode
+                  - name: value
+                    type: currency
+                    label: Value
+                  - name: purchased_on
+                    type: date
+                    label: Purchased
+                  - name: warranty_end
+                    type: date
+                    label: Warranty ends
+                children: 
+                  - type: qr-code
+                    value: $record.asset_tag
+                    size: 112
+                    props: 
+                      aria-label: QR label for $record.asset_tag
+                related: 
+                  - label: Check-outs
+                    table: check_outs
+                    field: asset
+                    columns: 
+                      - field: holder
+                        label: Held by
+                      - field: checked_out_at
+                        label: Out
+                      - field: due_back
+                        label: Return by
+                      - field: checked_in_at
+                        label: Back
+                      - field: note
+                        label: Note
+                    sort: 
+                      - field: checked_out_at
+                        direction: desc
+                    emptyMessage: Never checked out. Its first hand-over appears here with the return date.
+                  - label: History
+                    table: asset_events
+                    field: asset
+                    columns: 
+                      - field: happened_on
+                        label: Date
+                      - field: event
+                        label: Event
+                      - field: detail
+                        label: Detail
+                    sort: 
+                      - field: happened_on
+                        direction: desc
+                    emptyMessage: "Nothing recorded yet. Hand-overs, repairs and counts appear here as they happen."
+  - name: lifecycle
+    path: /lifecycle
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Lifecycle · Arden Assets
+      description: "The assets by stage, from storage to retired."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: box
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Arden Assets
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Register
+                        href: /
+                        icon: box
+                        badge: 
+                          endpoint: /api/tables/assets/records?limit=1
+                          valuePath: pagination.total
+                      - label: Lifecycle
+                        href: /lifecycle
+                        icon: kanban
+                      - label: Gallery
+                        href: /gallery
+                        icon: image
+                      - label: Locations
+                        href: /locations
+                        icon: map-pin
+                        badge: 
+                          endpoint: /api/tables/locations/records?limit=1
+                          valuePath: pagination.total
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Lifecycle
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Register asset
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: register-asset-dialog
+              - type: dialog
+                props: 
+                  id: register-asset-dialog
+                  title: Register asset
+                  description: "Give it the tag printed on its label, so it can be found and counted."
+                formRef: register-asset
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: filter-bar
+                    publishes: 
+                      bindTo: lifecycle-filter
+                    fields: 
+                      - name: name
+                        label: Asset
+                        kind: text
+                      - name: category
+                        label: Category
+                        kind: select
+                        options: 
+                          - value: Laptop
+                            label: Laptop
+                          - value: Monitor
+                            label: Monitor
+                          - value: Phone
+                            label: Phone
+                          - value: Vehicle
+                            label: Vehicle
+                          - value: Furniture
+                            label: Furniture
+                          - value: Other
+                            label: Other
+                      - name: location_name
+                        label: Location
+                        kind: select
+                        options: 
+                          - value: Paris HQ
+                            label: Paris HQ
+                          - value: Lyon office
+                            label: Lyon office
+                          - value: Storeroom
+                            label: Storeroom
+                          - value: Remote
+                            label: Remote
+                          - value: Ateliers Rémi
+                            label: Ateliers Rémi
+                  - type: kanban
+                    dataSource: 
+                      table: assets
+                      bindTo: lifecycle-filter
+                      sharedFilter: 
+                        {}
+                      sort: 
+                        - field: asset_tag
+                          direction: asc
+                    kanbanGroupBy: 
+                      field: status
+                      collapsed: 
+                        - Retired
+                      columnSizing: fill
+                      columnWidths: 
+                        Retired: 13.75rem
+                    drag: 
+                      enabled: true
+                      persistAction: 
+                        type: crud
+                        operation: update
+                        table: assets
+                    emptyColumnMessage: No asset at this stage. Drag one here when it moves on.
+                    card: 
+                      children: 
+                        - type: text
+                          element: h3
+                          props: 
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.name
+                        - type: text
+                          element: p
+                          props: 
+                            className: font-mono text-xs text-foreground-muted
+                          content: $record.asset_tag · $record.location_name
+                      footer: 
+                        - field: flag
+                          format: badge
+                        - field: assigned_to
+                          format: avatar
+  - name: gallery
+    path: /gallery
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Gallery · Arden Assets
+      description: "The assets in service as cards, by location."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: box
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Arden Assets
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Register
+                        href: /
+                        icon: box
+                        badge: 
+                          endpoint: /api/tables/assets/records?limit=1
+                          valuePath: pagination.total
+                      - label: Lifecycle
+                        href: /lifecycle
+                        icon: kanban
+                      - label: Gallery
+                        href: /gallery
+                        icon: image
+                      - label: Locations
+                        href: /locations
+                        icon: map-pin
+                        badge: 
+                          endpoint: /api/tables/locations/records?limit=1
+                          valuePath: pagination.total
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Gallery
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Register asset
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: register-asset-dialog
+              - type: dialog
+                props: 
+                  id: register-asset-dialog
+                  title: Register asset
+                  description: "Give it the tag printed on its label, so it can be found and counted."
+                formRef: register-asset
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: filter-bar
+                    publishes: 
+                      bindTo: gallery-filter
+                    fields: 
+                      - name: name
+                        label: Asset
+                        kind: text
+                      - name: location_name
+                        label: Location
+                        kind: select
+                        options: 
+                          - value: Paris HQ
+                            label: Paris HQ
+                          - value: Lyon office
+                            label: Lyon office
+                          - value: Storeroom
+                            label: Storeroom
+                          - value: Remote
+                            label: Remote
+                          - value: Ateliers Rémi
+                            label: Ateliers Rémi
+                  - type: gallery
+                    dataSource: 
+                      table: assets
+                      bindTo: gallery-filter
+                      sharedFilter: 
+                        {}
+                      filter: 
+                        - field: status
+                          operator: neq
+                          value: Retired
+                      sort: 
+                        - field: asset_tag
+                          direction: asc
+                    gridColumns: 
+                      mobile: 1
+                      sm: 2
+                      lg: 4
+                    galleryCard: 
+                      children: 
+                        - type: text
+                          element: p
+                          props: 
+                            className: font-mono text-xs uppercase tracking-wide text-foreground-muted
+                          content: $record.category
+                        - type: text
+                          element: h2
+                          props: 
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.name
+                        - type: text
+                          element: p
+                          props: 
+                            className: text-xs text-foreground-muted
+                          content: $record.asset_tag · $record.location_name
+                        - type: text
+                          element: p
+                          props: 
+                            className: text-xs text-foreground
+                          content: $record.flag
+                        - type: qr-code
+                          value: $record.asset_tag
+                          props: 
+                            className: mt-2 w-18
+                            aria-label: QR label for $record.asset_tag
+                    emptyMessage: "Cards appear here for every asset at the chosen location. Pick another location, or register an asset here."
+  - name: locations
+    path: /locations
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Locations · Arden Assets
+      description: The places assets sit.
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: box
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Arden Assets
+              - type: sidebar
+                rail: 
+                  below: lg
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Register
+                        href: /
+                        icon: box
+                        badge: 
+                          endpoint: /api/tables/assets/records?limit=1
+                          valuePath: pagination.total
+                      - label: Lifecycle
+                        href: /lifecycle
+                        icon: kanban
+                      - label: Gallery
+                        href: /gallery
+                        icon: image
+                      - label: Locations
+                        href: /locations
+                        icon: map-pin
+                        badge: 
+                          endpoint: /api/tables/locations/records?limit=1
+                          valuePath: pagination.total
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Locations
+              - type: container
+                props: 
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children: 
+                  - type: table
+                    dataSource: 
+                      table: locations
+                      sort: 
+                        - field: name
+                          direction: asc
+                    rowHeight: short
+                    columns: 
+                      - field: name
+                        label: Location
+                        sortable: true
+                      - field: kind
+                        label: Kind
+                      - field: address
+                        label: Address
+                    emptyMessage: The places your assets sit appear here. Add the first location.
+  - name: sign-in
+    path: /sign-in
+    meta: 
+      title: Sign in · Arden Assets
+      description: Sign in to Arden Assets.
+    components: 
+      - type: container
+        element: main
+        props: 
+          className: flex min-h-screen items-center justify-center bg-background-subtle px-5 py-12
+        children: 
+          - type: container
+            props: 
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-background-raised p-6 shadow-sm
+            children: 
+              - type: container
+                props: 
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children: 
+                  - type: icon
+                    props: 
+                      name: box
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Arden Assets
+              - type: text
+                element: h1
+                props: 
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props: 
+                  id: sign-in-form
+                action: 
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess: 
+                    navigate: /
+badge: 
+  placement: footer
+connections: 
+  - name: microsoft-365
+    type: oauth2
+    label: Microsoft 365
+    description: "Microsoft Graph, connected with OAuth"
+    props: 
+      provider: microsoft
+      clientId: $env.MICROSOFT_CLIENT_ID
+      clientSecret: $env.MICROSOFT_CLIENT_SECRET
+      scopes: 
+        - offline_access
+        - User.Read
+        - Mail.Send
+        - Mail.Read
+        - Calendars.ReadWrite
+        - Files.Read
+        - User.Read.All
+        - Team.ReadBasic.All
+        - Channel.ReadBasic.All
+        - ChannelMessage.Send
+        - ChatMessage.Send
+      pkce: S256
+    baseUrl: https://graph.microsoft.com/v1.0
+    operations: 
+      - name: get-me
+        method: GET
+        path: /me
+        summary: Retrieve the profile of the connected user
+      - name: send-mail
+        method: POST
+        path: /me/sendMail
+        summary: Send an email from the connected mailbox
+        params: 
+          message: 
+            in: body
+            type: object
+            required: true
+            description: "{ subject, body: { contentType, content }, toRecipients }"
+          saveToSentItems: 
+            in: body
+            type: boolean
+      - name: list-messages
+        method: GET
+        path: /me/messages
+        summary: List the messages of the connected mailbox
+        params: 
+          $top: 
+            in: query
+            type: integer
+          $filter: 
+            in: query
+            type: string
+          $select: 
+            in: query
+            type: string
+      - name: list-events
+        method: GET
+        path: /me/events
+        summary: List the events of the connected calendar
+        params: 
+          $top: 
+            in: query
+            type: integer
+          $filter: 
+            in: query
+            type: string
+      - name: create-event
+        method: POST
+        path: /me/events
+        summary: Create an event in the connected calendar
+        params: 
+          subject: 
+            in: body
+            type: string
+            required: true
+          body: 
+            in: body
+            type: object
+          start: 
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          end: 
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          attendees: 
+            in: body
+            type: array
+      - name: list-drive-items
+        method: GET
+        path: /me/drive/root/children
+        summary: List the files at the root of the connected OneDrive
+      - name: list-users
+        method: GET
+        path: /users
+        summary: List the users of the organization
+        params: 
+          $top: 
+            in: query
+            type: integer
+          $filter: 
+            in: query
+            type: string
+      - name: post-channel-message
+        method: POST
+        path: "/teams/{team_id}/channels/{channel_id}/messages"
+        summary: Post a message to a Teams channel
+        params: 
+          team_id: 
+            in: path
+            type: string
+            required: true
+          channel_id: 
+            in: path
+            type: string
+            required: true
+          body: 
+            in: body
+            type: object
+            required: true
+            description: "{ contentType: text or html, content }"
+      - name: list-joined-teams
+        method: GET
+        path: /me/joinedTeams
+        summary: List the Teams teams the connected user is a member of
+      - name: list-channels
+        method: GET
+        path: "/teams/{team_id}/channels"
+        summary: List the channels of a Teams team
+        params: 
+          team_id: 
+            in: path
+            type: string
+            required: true
+          $filter: 
+            in: query
+            type: string
+      - name: post-chat-message
+        method: POST
+        path: "/chats/{chat_id}/messages"
+        summary: "Send a message in a Teams chat, one-to-one or group"
+        params: 
+          chat_id: 
+            in: path
+            type: string
+            required: true
+          body: 
+            in: body
+            type: object
+            required: true
+            description: "{ contentType: text or html, content }"

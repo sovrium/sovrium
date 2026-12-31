@@ -1,0 +1,39 @@
+# Ideas, one line each. An idea is on no calendar and in no list to publish until
+# you make it a draft, on its own page.
+name: ideas
+path: /ideas
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:ideas.tab'
+  description: '$t:ideas.help'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:ideas.many' }
+    children:
+      - type: container
+        props: { className: flex w-full max-w-xl flex-col gap-3 }
+        children:
+          - type: text
+            element: p
+            props: { className: text-sm text-muted-foreground }
+            content: '$t:ideas.help'
+          - type: form
+            formRef: new-idea
+            classes: { parts: { title: hidden, submit: self-start } }
+      - type: table
+        dataSource:
+          table: posts
+          filter: [{ field: state, operator: eq, value: Idea }]
+          sort: [{ field: id, direction: desc }]
+        viewSwitcher: false
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: title, frozen: true }
+          - { field: notes }
+          - { field: theme }
+        pagination: { pageSize: 50 }
+        onRowClick: { type: navigate, path: /posts/$record.id }
+        emptyMessage: '$t:ideas.empty'
+        noMatchMessage: '$t:posts.none'

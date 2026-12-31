@@ -1,0 +1,4 @@
+{
+  "$comment": "Template File Layout (scripts/drift/check-template-file-layout.ts): the parts of a shipped template that may sit outside the file the one project layout gives them (ADR-273). Empty: every part is in its file. Drain-only: --update-baseline removes a row once its part is in place, and adds none.",
+  "rows": []
+}

@@ -1,0 +1,114 @@
+# What leaves the warehouse and when it arrives. The calendar puts each order
+# on its delivery day; the timeline draws it from the day the van leaves to
+# the day the customer receives it. Both read the orders still to ship, the
+# open_orders view of the orders table. Below them, the carrier's own live status
+# board, framed as the carrier publishes it.
+name: deliveries
+path: /deliveries
+access:
+  require: [admin, finance, ops, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Deliveries · Alder & Pine Supply
+  description: Every open order on its delivery day, and from dispatch to delivery.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.deliveries'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # On a phone at the door: the orders on their way, each opening
+              # its signature page. The team that delivers sees it; the grid's
+              # row menu is not drawn on a phone.
+              - type: container
+                element: section
+                visibility:
+                  roles: [admin, finance, ops]
+                props:
+                  aria-labelledby: deliveries-sign
+                  className: flex flex-col gap-2
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      id: deliveries-sign
+                      className: text-sm font-semibold text-foreground
+                    content: '$t:ui.sign-for-a-delivery'
+                  - type: list
+                    dataSource:
+                      table: orders
+                      filter:
+                        - { field: status, operator: in, value: [Paid, Shipped] }
+                        - { field: delivery_signature, operator: isEmpty }
+                      sort:
+                        - { field: delivery_date, direction: desc }
+                      limit: 8
+                    onRowClick:
+                      type: navigate
+                      path: /orders/$record.id/signature
+                    listDisplay:
+                      emptyMessage: '$t:ui.nothing-to-sign'
+                      itemTemplate:
+                        title: $record.reference
+                        subtitle: $record.customer
+                        metadata:
+                          - { field: delivery_date, format: short-date }
+              - type: event-calendar
+                dataSource:
+                  table: orders
+                  view: open_orders
+                dateField: delivery_date
+                labelField: reference
+                colorField: status
+                defaultView: month
+                calendarEvent:
+                  onEventClick:
+                    type: navigate
+                    path: /orders?record=$record.id
+              - type: text
+                element: h2
+                props:
+                  className: pt-2 text-sm font-semibold text-foreground
+                content: '$t:ui.from-dispatch-to-delivery'
+              - type: timeline
+                dataSource:
+                  table: orders
+                  filter:
+                    - { field: status, operator: eq, value: Paid }
+                props:
+                  startField: dispatched_on
+                  endField: delivery_date
+                  labelField: reference
+                  colorField: status
+                  defaultZoom: week
+              - type: text
+                element: h2
+                props:
+                  className: pt-2 text-sm font-semibold text-foreground
+                content: '$t:ui.carrier-status'
+              # The carrier's status board as it publishes it for its customers. Replace
+              # the address with the one your carrier gives you.
+              - type: iframe
+                props:
+                  src: https://track.carrier.example/embed/alder-pine
+                  title: '$t:ui.carrier-status'
+                  className: h-80 w-full rounded-md border border-border

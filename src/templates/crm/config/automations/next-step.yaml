@@ -1,0 +1,44 @@
+# "Next step" typed while logging a call becomes a task: same person, same
+# company, same deal, for whoever logged the call. With no day given, it is due
+# the next day, so it cannot be forgotten.
+name: next-step
+label: Call logged, plan the next step
+description: Turn the next step of a call or meeting into a task.
+enabled: true
+# Its runs keep what was done, never the names or the words.
+confidential: true
+trigger:
+  type: record
+  table: activities
+  events: [create]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.next_step}}', operator: isNotEmpty }
+actions:
+  # The person's own company, for a call logged without one.
+  - name: person
+    type: record
+    operator: list
+    props:
+      table: contacts
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.contact}}' }
+      limit: 1
+  - name: tomorrow
+    type: date
+    operator: add
+    props: { input: '{{now}}', days: 1 }
+  - name: addTask
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: '{{trigger.data.record.next_step}}'
+        due_date: '{{default trigger.data.record.next_step_on tomorrow.instant}}'
+        status: To do
+        contact: '{{trigger.data.record.contact}}'
+        company: '{{default trigger.data.record.company person.record.company}}'
+        deal: '{{trigger.data.record.deal}}'
+        owner: '{{trigger.data.record.owner}}'

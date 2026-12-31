@@ -1,0 +1,26 @@
+{
+  "colors": {
+    "gray": {
+      "100": {
+        "value": "#FAFBFC",
+        "type": "color"
+      },
+      "300": {
+        "value": "#D5DAE1",
+        "type": "color"
+      },
+      "500": {
+        "value": "#8E98A3",
+        "type": "color"
+      },
+      "700": {
+        "value": "#545E69",
+        "type": "color"
+      },
+      "900": {
+        "value": "#1B1F24",
+        "type": "color"
+      }
+    }
+  }
+}

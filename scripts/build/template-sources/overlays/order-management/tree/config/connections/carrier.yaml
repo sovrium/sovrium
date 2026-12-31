@@ -1,0 +1,17 @@
+# The delivery carrier's API, for the "Track shipment" action in an order's
+# drawer. The key stays in the environment (CARRIER_API_KEY); CARRIER_API_URL
+# is the carrier's own address. Replace the operation with your carrier's.
+name: carrier
+type: bearer
+label: Carrier
+description: Shipment status by tracking number.
+props:
+  token: $env.CARRIER_API_KEY
+baseUrl: $env.CARRIER_API_URL
+operations:
+  - name: track
+    method: GET
+    path: /v1/shipments/{tracking_number}
+    summary: Read where a shipment is
+    params:
+      tracking_number: { in: path, type: string, required: true }

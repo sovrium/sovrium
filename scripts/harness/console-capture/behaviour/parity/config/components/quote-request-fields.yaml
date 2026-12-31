@@ -1,0 +1,4 @@
+# The quote request, placed on a page.
+name: quote-request-fields
+type: form
+formRef: quote-request

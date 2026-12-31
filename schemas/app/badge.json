@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "placement": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "floating",
+                    "footer"
+                  ],
+                  "title": "Badge Placement",
+                  "description": "Where the badge sits: 'floating' (the default) pins it to the bottom-right corner of the window, over the page; 'footer' renders it as a static line in a footer after the page content, so it never covers anything. On a page laid out as a window-high shell whose inset scrolls on its own, that line closes the inset.",
+                  "examples": [
+                    "floating",
+                    "footer"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "title": "Badge Options",
+          "description": "Shows the badge and chooses where it sits. An empty object behaves like true: the badge floats bottom-right."
+        }
+      ],
+      "title": "Built with Sovrium Badge",
+      "description": "Controls the \"Built with Sovrium\" badge shown on every page. Shown by default (omitted or true); set to false to remove it. Removal is free forever, one config line, never license-gated. Use the object form, { placement }, to move it into a footer line instead of floating it bottom-right.",
+      "examples": [
+        true,
+        false,
+        {
+          "placement": "footer"
+        }
+      ]
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

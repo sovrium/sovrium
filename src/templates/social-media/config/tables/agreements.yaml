@@ -1,0 +1,48 @@
+# Who agreed to be seen in your posts, for what and until when, so that you find
+# it again on the day somebody asks. The app keeps what you note here. It does
+# not say whether an agreement is enough.
+id: 3
+name: agreements
+label: '$t:agreements.one'
+labelPlural: '$t:agreements.many'
+fields:
+  - { id: 1, name: who, label: '$t:field.who', type: single-line-text, required: true }
+  - { id: 2, name: for_what, label: '$t:field.for-what', type: single-line-text }
+  - { id: 3, name: ends_on, label: '$t:field.until', type: date }
+  - {
+      id: 4,
+      name: paper,
+      label: '$t:field.paper',
+      type: single-attachment,
+      allowedFileTypes: ['image/*', application/pdf],
+    }
+  - { id: 5, name: under_18, label: '$t:field.under-18', type: checkbox, default: false }
+  - { id: 6, name: parent, label: '$t:field.parent', type: single-line-text }
+  - id: 7
+    name: posts
+    label: '$t:posts.many'
+    type: relationship
+    relatedTable: posts
+    relationType: one-to-many
+    foreignKey: agreement
+
+views:
+  - id: all_agreements
+    name: All agreements
+    isDefault: true
+    sorts:
+      - { field: who, direction: asc }
+
+rules:
+  - name: a-child-needs-a-parent
+    kind: validate
+    on: [create, update]
+    if: { field: under_18, operator: eq, value: true }
+    require: { field: parent, operator: neq, value: '' }
+    message: '$t:rule.parent'
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

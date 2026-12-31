@@ -1,0 +1,13 @@
+# Three messages for the AI columns to read: a question, a complaint and a
+# compliment, so categorise, sentiment and tag each have something to tell
+# apart once an AI provider is configured.
+records:
+  - key: question
+    fields:
+      text: Can I change the delivery address after the order has shipped?
+  - key: complaint
+    fields:
+      text: The blender arrived with a cracked jug and nobody answers my emails.
+  - key: praise
+    fields:
+      text: The new desk lamp is perfect, and it arrived a day early. Thank you.

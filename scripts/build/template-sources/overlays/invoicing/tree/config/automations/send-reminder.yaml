@@ -1,0 +1,31 @@
+# “Send” on a reminder, offered once a mailbox is connected (SMTP_* in `.env`):
+# emails it as it reads on the page and notes the day. If the email cannot
+# leave, the reminder still waits.
+name: send-reminder
+label: Send a reminder by email
+description: Email a reminder to the client and note the day.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Send a reminder by email
+  requiredRole: member
+actions:
+  - name: reminder
+    type: record
+    operator: read
+    props: { table: reminders, id: '{{trigger.input.recordId}}' }
+  - name: mail
+    type: email
+    operator: send
+    props:
+      to: '{{reminder.record.sent_to}}'
+      subject: '{{reminder.record.subject}}'
+      body: '{{reminder.record.message}}'
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: reminders
+      id: '{{trigger.input.recordId}}'
+      data: { sent_on: '{{today}}' }

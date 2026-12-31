@@ -1,0 +1,124 @@
+{
+  "forms": [
+    {
+      "displayName": "Email Form",
+      "createdOn": "2026-02-10T08:00:00.000Z",
+      "lastUpdated": "2026-08-21T11:40:00.000Z",
+      "fields": [
+        {
+          "660d5bcc9c0772150459dfb1": {
+            "displayName": "Name",
+            "type": "Plain",
+            "placeholder": null,
+            "userVisible": true
+          }
+        },
+        {
+          "589a331aa51e760df7ccb89d": {
+            "displayName": "Email",
+            "type": "Email",
+            "placeholder": "you@example.com",
+            "userVisible": true
+          }
+        }
+      ],
+      "responseSettings": {
+        "redirectUrl": "https://example.com",
+        "redirectMethod": "GET",
+        "redirectAction": null,
+        "sendEmailConfirmation": true
+      },
+      "id": "589a331aa51e760df7ccb89e",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "siteDomainId": "6419db964a9c436a4baf6248",
+      "pageId": "6419db964a9c43f6a3af6348",
+      "pageName": "Home",
+      "workspaceId": "580e63fc8c9a982ac9b8b744"
+    },
+    {
+      "displayName": "Name Form",
+      "createdOn": "2026-02-10T08:00:00.000Z",
+      "lastUpdated": "2026-08-21T11:40:00.000Z",
+      "fields": [
+        {
+          "589a331aa51e760df7ccb89d": {
+            "displayName": "Name",
+            "type": "Plain",
+            "placeholder": "Your name",
+            "userVisible": true
+          }
+        }
+      ],
+      "responseSettings": {
+        "redirectUrl": "https://example.com",
+        "redirectMethod": "GET",
+        "redirectAction": null,
+        "sendEmailConfirmation": false
+      },
+      "id": "580ff8d7ba3e45ba9fe588e9",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "siteDomainId": "6419db964a9c436a4baf6248",
+      "pageId": "6419db964a9c43f6a3af6348",
+      "pageName": "Home",
+      "formElementId": "00000000-0000-4000-8000-000000000020",
+      "workspaceId": "580e63fc8c9a982ac9b8b744"
+    },
+    {
+      "displayName": "Quote Request",
+      "createdOn": "2026-03-02T10:00:00.000Z",
+      "lastUpdated": "2026-09-12T08:30:00.000Z",
+      "fields": [
+        {
+          "5f1a2b3c4d5e6f7a8b9c0d11": {
+            "displayName": "Company",
+            "type": "Plain",
+            "placeholder": "Company name",
+            "userVisible": true
+          }
+        },
+        {
+          "5f1a2b3c4d5e6f7a8b9c0d12": {
+            "displayName": "Email",
+            "type": "Email",
+            "placeholder": null,
+            "userVisible": true
+          }
+        },
+        {
+          "5f1a2b3c4d5e6f7a8b9c0d13": {
+            "displayName": "Phone",
+            "type": "Phone",
+            "placeholder": null,
+            "userVisible": true
+          }
+        },
+        {
+          "5f1a2b3c4d5e6f7a8b9c0d14": {
+            "displayName": "Seats",
+            "type": "Number",
+            "placeholder": "10",
+            "userVisible": true
+          }
+        }
+      ],
+      "responseSettings": {
+        "redirectUrl": null,
+        "redirectMethod": null,
+        "redirectAction": null,
+        "sendEmailConfirmation": false
+      },
+      "id": "5f1a2b3c4d5e6f7a8b9c0d10",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "siteDomainId": "6419db964a9c436a4baf6248",
+      "pageId": "6419db964a9c43f6a3af6349",
+      "pageName": "Pricing",
+      "formElementId": "9a8b7c6d-5e4f-3a2b-1c0d-ef0123456789",
+      "workspaceId": "580e63fc8c9a982ac9b8b744"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "offset": 0,
+    "total": 3
+  }
+}

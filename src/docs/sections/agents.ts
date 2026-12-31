@@ -1,0 +1,381 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import {
+  AgentApprovalEscalationSchema,
+  AgentApprovalSchema,
+  AgentCapabilitiesSchema,
+  AgentDefinitionSchema,
+  AgentKnowledgeSchema,
+  AgentScheduleSchema,
+} from '@/domain/models/app/agents'
+import agentApprovalsBody from '@/domain/models/app/agents/agent-approvals.docs.md' with { type: 'file' }
+import agentScheduleLimitsBody from '@/domain/models/app/agents/agent-schedule-limits.docs.md' with { type: 'file' }
+import agentToolsBody from '@/domain/models/app/agents/agent-tools.docs.md' with { type: 'file' }
+import aiAgentsBody from '@/domain/models/app/agents/ai-agents.docs.md' with { type: 'file' }
+import aiChatFilesBody from '@/domain/models/app/agents/ai-chat-files.docs.md' with { type: 'file' }
+import aiChatStreamingBody from '@/domain/models/app/agents/ai-chat-streaming.docs.md' with { type: 'file' }
+import aiChatBody from '@/domain/models/app/agents/ai-chat.docs.md' with { type: 'file' }
+import aiEcoRoutingBody from '@/domain/models/app/agents/ai-eco-routing.docs.md' with { type: 'file' }
+import aiMemoryBody from '@/domain/models/app/agents/ai-memory.docs.md' with { type: 'file' }
+import aiOverviewBody from '@/domain/models/app/agents/ai-overview.docs.md' with { type: 'file' }
+import aiProvidersBody from '@/domain/models/app/agents/ai-providers.docs.md' with { type: 'file' }
+import aiRagBody from '@/domain/models/app/agents/ai-rag.docs.md' with { type: 'file' }
+import { AgentMemorySchema } from '@/domain/models/app/agents/memory'
+import { agentComputerToolsArticles } from './agents-computer-tools'
+import { agentsDetailArticles, aiDetailArticles } from './agents-detail'
+import { defineArticle, defineSection } from './define'
+
+export const ai = defineSection({
+  slug: 'ai',
+  title: 'AI',
+  order: 6000,
+  tab: 'agents',
+  articles: [
+    defineArticle({
+      slug: 'ai-overview',
+      title: 'AI Overview',
+      description:
+        "Sovrium's AI: providers, AI fields, chat, autonomous agents, RAG knowledge, agent memory and MCP, all configured through environment variables.",
+      keywords: [
+        'sovrium',
+        'ai',
+        'llm',
+        'ai provider',
+        'ai fields',
+        'ai chat',
+        'agents',
+        'rag',
+        'memory',
+        'mcp',
+        'model context protocol',
+        'ollama',
+        'anthropic',
+        'openai',
+      ],
+      order: 6000,
+      sidebarLabel: 'AI Overview',
+      body: aiOverviewBody,
+      documents: [],
+      stories: [
+        'US-AI-AGENTS-INERT-WITHOUT-PROVIDER',
+        'US-AI-CONFIGURATION-001',
+        'US-AI-CONFIGURATION-002',
+        'US-AI-CONFIGURATION-009',
+        'US-AI-CONFIGURATION-010',
+        'US-AI-CONFIGURATION-011',
+        'US-AI-CONFIGURATION-012',
+      ],
+    }),
+    defineArticle({
+      slug: 'ai-providers',
+      title: 'AI Providers',
+      description:
+        'Set the LLM and embedding backend with AI_PROVIDER, AI_API_KEY and AI_MODEL: Anthropic, OpenAI, Mistral, Gemini, local Ollama or any OpenAI-compatible API.',
+      keywords: [
+        'sovrium',
+        'ai provider',
+        'AI_PROVIDER',
+        'AI_API_KEY',
+        'AI_MODEL',
+        'AI_BASE_URL',
+        'anthropic',
+        'openai',
+        'mistral',
+        'gemini',
+        'google',
+        'ollama',
+        'openai-compatible',
+        'embedding model',
+        'speech-to-text',
+        'STT_PROVIDER',
+        'transcription',
+      ],
+      order: 6010,
+      sidebarLabel: 'AI Providers',
+      body: aiProvidersBody,
+      documents: [],
+      stories: ['US-AI-CONFIGURATION-003', 'US-AI-CONFIGURATION-004', 'US-AI-CONFIGURATION-006'],
+    }),
+    defineArticle({
+      slug: 'ai-eco-routing',
+      title: 'AI Eco Routing',
+      description:
+        'ECO_AI_PROVIDER_PRECEDENCE routes AI calls local-first by default: a reachable local Ollama model answers, and the configured cloud provider is the fallback.',
+      keywords: [
+        'sovrium',
+        'eco',
+        'ecoconception',
+        'ECO_AI_PROVIDER_PRECEDENCE',
+        'local-first',
+        'cloud-first',
+        'local-only',
+        'ollama',
+        'ai routing',
+        'frugal',
+        'sustainability',
+      ],
+      order: 6020,
+      sidebarLabel: 'AI Eco Routing',
+      body: aiEcoRoutingBody,
+      documents: [],
+      stories: [
+        'US-AI-CONFIGURATION-005',
+        'US-AI-CONFIGURATION-007',
+        'US-AI-CONFIGURATION-008',
+        'US-AI-ECO-ROUTING',
+      ],
+    }),
+    defineArticle({
+      slug: 'ai-chat',
+      title: 'AI Chat',
+      description:
+        'A conversational interface over your data: the ai-chat component, its starter prompts and speaker names, and what chat may and may not do.',
+      keywords: [
+        'sovrium',
+        'ai chat',
+        'conversational',
+        'natural language',
+        'ai-chat component',
+        'tool calling',
+        'streaming',
+        'SSE',
+        'rate limiting',
+        'record queries',
+        'record mutations',
+        'trigger automations',
+      ],
+      order: 6030,
+      sidebarLabel: 'AI Chat',
+      body: aiChatBody,
+      documents: [],
+      stories: [
+        'US-AI-CHAT-CONTEXT',
+        'US-AI-CHAT-CROSS-001',
+        'US-AI-CHAT-RECORD-MUTATIONS',
+        'US-AI-CHAT-RECORD-QUERIES',
+        'US-AI-CHAT-TOOL-CALLING',
+        'US-AI-CHAT-TRIGGER-AUTOMATIONS',
+      ],
+    }),
+    defineArticle({
+      slug: 'ai-chat-streaming',
+      title: 'AI Chat Streaming and Approvals',
+      description:
+        'Stream a chat answer as server-sent events while the model writes it, what each event carries, and stopping a turn.',
+      keywords: [
+        'sovrium',
+        'ai chat',
+        'streaming',
+        'SSE',
+        'server-sent events',
+        'stop',
+        'approval',
+        'ask_user',
+        'elicitation',
+      ],
+      order: 6031,
+      sidebarLabel: 'Chat Streaming',
+      body: aiChatStreamingBody,
+      documents: [],
+      stories: ['US-AI-CHAT-STREAMING'],
+    }),
+    defineArticle({
+      slug: 'ai-chat-files',
+      title: 'AI Chat Files and Dictation',
+      description:
+        'Send files and pictures in a chat message, cap how much of each file the model reads, and read an upload back.',
+      keywords: [
+        'sovrium',
+        'ai chat',
+        'attachments',
+        'files',
+        'images',
+        'AI_VISION',
+        'transcription',
+        'dictation',
+        'speech-to-text',
+      ],
+      order: 6032,
+      sidebarLabel: 'Chat Files',
+      body: aiChatFilesBody,
+      documents: [],
+      stories: [],
+    }),
+    ...aiDetailArticles,
+  ],
+})
+
+export const agents = defineSection({
+  slug: 'agents',
+  title: 'Agents',
+  order: 6200,
+  tab: 'agents',
+  articles: [
+    defineArticle({
+      slug: 'ai-agents',
+      title: 'Agents Overview',
+      description:
+        'An agent is a virtual user bound to an auth role: its identity, instructions, the blocks that compose onto it, and the built-in System Agent.',
+      keywords: [
+        'sovrium',
+        'ai agents',
+        'agent-as-user',
+        'virtual user',
+        'systemPrompt',
+        'instructions',
+        'auth role',
+        'agents.sovrium.local',
+        'multi-agent',
+      ],
+      order: 6200,
+      sidebarLabel: 'Agents Overview',
+      body: aiAgentsBody,
+      documents: [AgentDefinitionSchema],
+      stories: [
+        'US-AI-AGENTS-CROSS-CUTTING',
+        'US-AI-AGENTS-DEFINITION-001',
+        'US-AI-AGENTS-DEFINITION-002',
+      ],
+    }),
+    defineArticle({
+      slug: 'agent-tools',
+      title: 'Agent Tools',
+      description:
+        'What an agent may use when it runs on its own: the full action vocabulary, and the double check that lets an allowlist narrow a role but never widen it.',
+      keywords: [
+        'sovrium',
+        'agent tools',
+        'double gate',
+        'allowlist',
+        'record.read',
+        'record.list',
+        'state.set',
+        'http.request',
+        'code.runTypescript',
+        'email.send',
+        'auth.createUser',
+      ],
+      order: 6205,
+      sidebarLabel: 'Tools',
+      body: agentToolsBody,
+      documents: [AgentCapabilitiesSchema],
+      stories: ['US-AI-AGENTS-TOOLS'],
+    }),
+    ...agentComputerToolsArticles,
+    defineArticle({
+      slug: 'agent-approvals',
+      title: 'Agent Permissions & Approval',
+      description:
+        "Which of an agent's actions stop and wait for a person once it is running: approval modes, expiry timeouts, and escalation to another role.",
+      keywords: [
+        'sovrium',
+        'agent approval',
+        'human-in-the-loop',
+        'approval mode',
+        'selective',
+        'escalation',
+        'timeout',
+        'agent permissions',
+        'trigger',
+        'permissions.trigger',
+        'agent 404',
+        'anti-enumeration',
+      ],
+      order: 6210,
+      sidebarLabel: 'Permissions & Approval',
+      body: agentApprovalsBody,
+      documents: [AgentApprovalSchema, AgentApprovalEscalationSchema],
+      stories: ['US-AI-AGENTS-APPROVAL'],
+    }),
+    defineArticle({
+      slug: 'agent-schedule-limits',
+      title: 'Agent Scheduling & Limits',
+      description:
+        "Run an agent on a cron in the business's timezone, run its task by hand, and size a schedule before it costs too much.",
+      keywords: [
+        'sovrium',
+        'agent schedule',
+        'cron',
+        'timezone',
+        'taskPrompt',
+        'agent limits',
+        'maxActionsPerMinute',
+        'maxTokensPerDay',
+        'maxConcurrentTasks',
+        'schedule trigger',
+        'scheduled agent run',
+      ],
+      order: 6215,
+      sidebarLabel: 'Scheduling & Limits',
+      body: agentScheduleLimitsBody,
+      documents: [AgentScheduleSchema],
+      stories: ['US-AI-AGENTS-SCHEDULE'],
+    }),
+    defineArticle({
+      slug: 'ai-rag',
+      title: 'AI RAG',
+      description:
+        'Ground agents in your tables and documents: what gets embedded, where the vectors live on PostgreSQL or SQLite, and how retrieval is tuned.',
+      keywords: [
+        'sovrium',
+        'rag',
+        'retrieval augmented generation',
+        'embeddings',
+        'pgvector',
+        'sqlite rag',
+        'vector search',
+        'knowledge base',
+        'table knowledge',
+        'document knowledge',
+        'chunking',
+        'similarity',
+        'AI_KNOWLEDGE_DIR',
+      ],
+      order: 6230,
+      sidebarLabel: 'AI RAG',
+      body: aiRagBody,
+      documents: [AgentKnowledgeSchema],
+      stories: [
+        'US-AI-RAG-CROSS-001',
+        'US-AI-RAG-DOCUMENT-KNOWLEDGE',
+        'US-AI-RAG-EMBEDDING',
+        'US-AI-RAG-SQLITE-VECTOR-ACCELERATION',
+        'US-AI-RAG-SQLITE-RAG',
+        'US-AI-RAG-TABLE-KNOWLEDGE',
+      ],
+    }),
+    defineArticle({
+      slug: 'ai-memory',
+      title: 'AI Memory',
+      description:
+        "Agent memory in two tiers, knowledge retrieval and learned facts, both off by default, each agent's facts kept apart.",
+      keywords: [
+        'sovrium',
+        'ai memory',
+        'agent memory',
+        'knowledge memory',
+        'facts memory',
+        'namespace isolation',
+        'AI_RAG_MAX_RESULTS',
+        'AI_RAG_SIMILARITY',
+        'maxFacts',
+        'per-user scoping',
+      ],
+      order: 6240,
+      sidebarLabel: 'AI Memory',
+      body: aiMemoryBody,
+      documents: [AgentMemorySchema],
+      stories: [
+        'US-AI-MEMORY-CROSS-001',
+        'US-AI-MEMORY-FACTS-MEMORY',
+        'US-AI-RAG-PER-AGENT-KNOWLEDGE',
+      ],
+    }),
+    ...agentsDetailArticles,
+  ],
+})

@@ -1,0 +1,13 @@
+# The warehouse's own PostgreSQL database, read in place: the Stock page lists
+# its stock_levels table without copying a row. Set the WAREHOUSE_DB_*
+# variables; until they are, the Stock page says the source is unavailable.
+name: warehouse
+type: postgres
+label: Warehouse database
+props:
+  host: $env.WAREHOUSE_DB_HOST
+  port: 5432
+  database: $env.WAREHOUSE_DB_NAME
+  username: $env.WAREHOUSE_DB_USER
+  password: $env.WAREHOUSE_DB_PASSWORD
+  tls: { mode: verify-full }

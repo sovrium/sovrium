@@ -1,0 +1,94 @@
+# The review queue: every intake still waiting on someone, urgent first, then
+# oldest first. Assign a practitioner, then approve, ask the patient for more,
+# or decline, from the row or from the intake's drawer. A decided intake leaves
+# the queue on its own and stays in All intakes. For the admin and the
+# practitioners only: the front desk does not decide on an intake.
+name: review
+path: /review
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: To review · Brightwell Clinic
+  description: The patient intakes waiting for a decision, urgent first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: To review
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: patient-intake-responses-toolbar
+              - type: table
+                readOnly: true
+                props:
+                  id: review-queue
+                dataSource:
+                  table: patient_intake_responses
+                  view: to_review
+                  bindTo: patient-intake-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: full_name, label: Patient, frozen: true }
+                  - { field: priority, label: Priority }
+                  - { field: reason, label: Reason }
+                  - { field: status, label: Status }
+                  - { field: assignee, label: Practitioner }
+                  - { field: submitted, label: Submitted }
+                  - type: actions
+                    actions:
+                      - label: Approve
+                        icon: check
+                        action:
+                          type: fetch
+                          url: /api/tables/patient_intake_responses/records/$record.id
+                          method: PATCH
+                          body:
+                            fields:
+                              status: Approved
+                          onSuccess:
+                            type: toast
+                            message: Intake approved. Its first visit is booked; confirm the time with the patient.
+                            variant: success
+                      - label: Decline
+                        icon: x
+                        variant: ghost
+                        confirm: Decline this intake? The patient is not booked; you can still approve it later from All intakes.
+                        action:
+                          type: fetch
+                          url: /api/tables/patient_intake_responses/records/$record.id
+                          method: PATCH
+                          body:
+                            fields:
+                              status: Declined
+                          onSuccess:
+                            type: toast
+                            message: Intake declined.
+                onRowClick:
+                  action: openSheet
+                  component: patient_intake_responses-record
+                pagination:
+                  pageSize: 25
+                emptyMessage: Nothing waits for review.
+                emptyDescription: A new intake from /forms/patient-intake appears here until someone decides on it.
+                noMatchMessage: No waiting intakes match these filters.
+              - $ref: ./_patient_intake_responses-record.yaml
+              - $ref: ./_patient_intake_responses-edit.yaml

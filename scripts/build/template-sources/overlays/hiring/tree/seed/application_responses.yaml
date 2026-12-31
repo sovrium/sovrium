@@ -1,0 +1,111 @@
+# Eight applications for the season: four roles, three sources (the
+# `source` each candidate's link carried), most with café experience. The
+# fit score is worked out by the table. CVs are left out of the demo.
+records:
+  - key: a01
+    fields:
+      full_name: 'Noor Haddad'
+      email: noor.haddad@mailbox.example
+      phone: '+33 6 39 98 18 01'
+      city: 'Marseille'
+      role: Barista
+      availability: [Weekends, Weekday mornings]
+      worked_in_cafe: true
+      years_experience: 3
+      why_us: 'I trained on a lever machine and love a busy morning rush.'
+      referee_name: 'Jules Perrin'
+      referee_email: jules.perrin@saltandsteam.example
+      source: jobboard
+  - key: a02
+    fields:
+      full_name: 'Tomás Ferreira'
+      email: tomas.ferreira@mailbox.example
+      phone: '+33 6 39 98 04 77'
+      city: 'Marseille'
+      role: Shift lead
+      availability: [Weekday mornings, Weekday evenings]
+      worked_in_cafe: true
+      years_experience: 6
+      why_us: 'I ran the floor of a 40-seat bistro for two summers.'
+      referee_name: 'Claire Bonnet'
+      referee_email: claire.bonnet@bistrolevant.example
+      source: referral
+  - key: a03
+    fields:
+      full_name: 'Amara Diallo'
+      email: amara.diallo@mailbox.example
+      city: 'Aubagne'
+      role: Kitchen porter
+      availability: [Weekday evenings]
+      worked_in_cafe: false
+      why_us: 'I want my first kitchen job and I learn fast.'
+      referee_name: 'Hélène Martin'
+      referee_email: helene.martin@lyceeportuaire.example
+      source: jobboard
+  - key: a04
+    fields:
+      full_name: 'Lena Vogt'
+      email: lena.vogt@mailbox.example
+      phone: '+33 6 39 98 66 13'
+      city: 'Marseille'
+      role: Weekend server
+      availability: [Weekends]
+      worked_in_cafe: true
+      years_experience: 1
+      referee_name: 'Sami Rahal'
+      referee_email: sami.rahal@lecomptoir.example
+      source: instagram
+  - key: a07
+    fields:
+      full_name: 'Mateo Rossi'
+      email: mateo.rossi@mailbox.example
+      phone: '+33 6 39 98 66 07'
+      city: 'Marseille'
+      role: Shift lead
+      availability: [Weekday mornings]
+      worked_in_cafe: true
+      years_experience: 4
+      why_us: 'I like training new people.'
+      referee_name: 'Inès Faure'
+      referee_email: ines.faure@portcafe.example
+      source: referral
+  - key: a08
+    fields:
+      full_name: 'Yuki Tanaka'
+      email: yuki.tanaka@mailbox.example
+      city: 'La Ciotat'
+      role: Barista
+      availability: [Weekday mornings]
+      worked_in_cafe: true
+      years_experience: 1
+      referee_name: 'Marie Dubois'
+      referee_email: marie.dubois@petitgrain.example
+      source: jobboard
+  - key: a11
+    fields:
+      full_name: 'Grace Mensah'
+      email: grace.mensah@mailbox.example
+      phone: '+33 6 39 98 25 36'
+      city: 'Aix-en-Provence'
+      role: Weekend server
+      availability: [Weekends]
+      worked_in_cafe: true
+      years_experience: 5
+      why_us: 'Five summers on beach terraces.'
+      referee_name: 'Olivier Roux'
+      referee_email: olivier.roux@plagebleue.example
+      source: referral
+  - key: a12
+    fields:
+      full_name: 'Hugo Lambert'
+      email: hugo.lambert@mailbox.example
+      phone: '+33 6 39 98 54 12'
+      city: 'Marseille'
+      role: Barista
+      availability: [Weekday mornings, Weekends]
+      worked_in_cafe: true
+      years_experience: 2
+      why_us: 'I would love to learn latte art properly.'
+      referee_name: 'Nadia Saidi'
+      referee_email: nadia.saidi@kiosquemer.example
+      source: jobboard

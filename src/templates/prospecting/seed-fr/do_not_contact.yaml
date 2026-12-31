@@ -1,0 +1,25 @@
+# Qui a demandé qu’on le laisse tranquille : trois adresses, et toute une entreprise.
+records:
+  - key: first
+    fields:
+      address: 'willa@brasseriepierrebec.example'
+      who_asked: 'Willa Crofte'
+      asked_on: '{{today-3d}}'
+      how: 'Answered a message'
+  - key: second
+    fields:
+      address: 'xavier@veterinairesdachillere.example'
+      who_asked: 'Xavier Piquet-Lune'
+      asked_on: '{{today-4d}}'
+      how: 'Answered a message'
+  - key: whole-company
+    fields:
+      address: 'thornlea.example'
+      asked_on: '{{today-90d}}'
+      how: 'By phone'
+      note: 'Toute l’entreprise l’a demandé.'
+  - key: earlier
+    fields:
+      address: 'sam@eastmarch.example'
+      asked_on: '{{today-300d}}'
+      how: 'Previous tool'

@@ -1,0 +1,102 @@
+# The hire catalogue, open to anyone: the kit the studio also hires to outside
+# productions, with its day rate and a line on what it is for. It reads the
+# equipment table's "For hire" view, the one view opened to visitors, so the
+# purchase price, the notes and the shelf never leave the building. A
+# production opens an account to ask for a hire.
+name: hire
+path: /hire
+meta:
+  title: Hire our kit · Fieldnote Studios
+  description: Cameras, lenses, sound and lights a production can hire from Fieldnote Studios, by the day.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: min-h-screen bg-background text-foreground
+    children:
+      - type: container
+        element: header
+        props:
+          className: flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-2
+        children:
+          - type: icon
+            props:
+              name: clapperboard
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            props:
+              className: flex-1 text-sm font-semibold
+            content: Fieldnote Studios
+          # The page's controls as one group at the end of the row: on a narrow
+          # phone the group moves under the studio's name in one piece.
+          - type: container
+            props:
+              className: ml-auto flex items-center gap-3
+            children:
+              # A visitor is offered the way in; someone signed in, the way to her
+              # own pages and the way out.
+              - type: link
+                visibility: { when: unauthenticated }
+                props:
+                  href: /sign-in
+                  className: inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-muted
+                content: Sign in
+              - type: link
+                visibility: { when: unauthenticated }
+                props:
+                  href: /sign-up
+                  className: inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90
+                content: Open an account
+              - type: link
+                visibility: { roles: [client] }
+                props:
+                  href: /hire/mine
+                  className: inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-muted
+                content: My hires
+              - type: link
+                visibility: { roles: [admin, member] }
+                props:
+                  href: /overview
+                  className: inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-muted
+                content: Open the app
+              - type: button
+                visibility: { when: authenticated }
+                variant: ghost
+                props:
+                  className: h-8 px-3 text-sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /hire
+      - type: container
+        props:
+          className: mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-8
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight
+            content: Hire our kit
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: Priced by the day. Open an account, then ask for an item and the dates; we confirm before it leaves the cage.
+          - type: list
+            dataSource:
+              table: equipment
+              view: for_hire
+            listDisplay:
+              emptyMessage: Nothing is offered for hire right now.
+              itemTemplate:
+                title: $record.name
+                subtitle: $record.listing_blurb
+                metadata:
+                  - { field: category }
+                  - { field: day_rate, format: currency }
+                  - { field: availability }

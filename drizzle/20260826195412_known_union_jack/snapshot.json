@@ -1,0 +1,244 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "66209e45-3408-441a-8238-01f9ee409755",
+  "prevIds": [
+    "abf2fb38-1e80-4e63-8d1c-c45b2309165e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "design_system_shares"
+      ],
+      "writes": [
+        "s|tbl|system.design_system_shares",
+        "n|tbl|system.design_system_shares",
+        "e|tbl|system.design_system_shares",
+        "n|rel|system.design_system_shares",
+        "n|type|system.design_system_shares",
+        "n|rel|system.design_system_shares_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "design_system_shares",
+        "design_system_shares_token_hash_unique"
+      ],
+      "writes": [
+        "s|idx|system.design_system_shares_token_hash_unique",
+        "n|idx|system.design_system_shares_token_hash_unique",
+        "e|idx|system.design_system_shares_token_hash_unique",
+        "n|rel|system.design_system_shares_token_hash_unique"
+      ],
+      "reads": [
+        "n|tbl|system.design_system_shares",
+        "n|sch|system",
+        "n|col|system.design_system_shares.token_hash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "design_system_shares",
+        "design_system_shares_app_revoked_idx"
+      ],
+      "writes": [
+        "s|idx|system.design_system_shares_app_revoked_idx",
+        "n|idx|system.design_system_shares_app_revoked_idx",
+        "e|idx|system.design_system_shares_app_revoked_idx",
+        "n|rel|system.design_system_shares_app_revoked_idx"
+      ],
+      "reads": [
+        "n|tbl|system.design_system_shares",
+        "n|sch|system",
+        "n|col|system.design_system_shares.app_name",
+        "n|col|system.design_system_shares.revoked_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "design_system_shares",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "app_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'default'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "token_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "created_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "revoked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "design_system_shares_token_hash_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "token_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "design_system_shares_app_revoked_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "app_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "revoked_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "design_system_shares",
+        "name": "design_system_shares_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+[
+  {
+    "id": "harbour-theme",
+    "name": "harbour-light",
+    "selectedTokenSets": {
+      "base/options": "source",
+      "base/sizing": "source",
+      "themes/light": "enabled",
+      "core/shadows": "enabled"
+    },
+    "$figmaStyleReferences": {}
+  },
+  {
+    "id": "harbour-theme",
+    "name": "harbour-dark",
+    "selectedTokenSets": {
+      "base/options": "source",
+      "base/sizing": "source",
+      "themes/dark": "enabled",
+      "core/shadows": "enabled"
+    },
+    "$figmaStyleReferences": {}
+  }
+]

@@ -1,0 +1,43 @@
+# Where an outside production opens its account. Every account opened here is
+# a client (`defaultRole` in config/auth.yaml): it asks for hires and reads its
+# own. The studio's crew are added by an admin instead.
+name: sign-up
+path: /sign-up
+meta:
+  title: Open an account · Fieldnote Studios
+  description: Open an account to hire kit from Fieldnote Studios.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Open an account
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: For productions hiring our kit. Crew members are added by the studio.
+          - type: form
+            props:
+              id: sign-up-form
+            action:
+              type: auth
+              method: signup
+              strategy: email
+              onSuccess:
+                navigate: /
+          - type: link
+            props:
+              href: /sign-in
+              className: inline-flex min-h-6 items-center text-sm text-muted-foreground underline underline-offset-4
+            content: Already have an account? Sign in

@@ -1,0 +1,18 @@
+# Category "structural": separator, spacer.
+name: kit-structural
+path: /kit/structural
+meta:
+  title: Structural · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Structural }
+      - { type: text, content: Above the line. }
+      - { type: separator }
+      - { type: spacer, props: { size: lg } }
+      - { type: text, content: Below the gap. }

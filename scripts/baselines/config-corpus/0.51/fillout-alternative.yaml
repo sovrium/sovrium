@@ -1,0 +1,5568 @@
+# Frozen 0.51 snapshot of src/templates/fillout-alternative/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: harbor-co
+displayName: Harbor & Co
+version: 1.0.0
+description: "Seasonal hiring for a group of three cafés: a careers page, public forms for the application, the reference, the offer and the interview, and the pipeline that moves every candidate on."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  loginPage: /sign-in
+  landingPath: /
+  roles:
+    - name: admin
+      defaultLanding: /
+    - name: member
+      defaultLanding: /
+    - name: viewer
+      defaultLanding: /
+    - name: accountant
+      label: Accountant
+      description: Prepares the payroll of new hires. Must sign in with a second factor.
+      level: 20
+      defaultLanding: /new-hires
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+      requireEmailVerification: false
+    - type: magicLink
+  sso:
+    - id: harbor
+      type: saml
+      label: Sign in with SSO
+      allowSignUp: false
+      saml:
+        entityId: https://jobs.harborandco.example/saml
+        entryPoint: https://idp.harborandco.example/saml/sso
+        cert: $env.HARBOR_SSO_CERT
+  apiKeys: true
+  twoFactor:
+    issuer: Harbor & Co
+    backupCodes: true
+    required:
+      enrolPage: /security
+      roles:
+        - accountant
+  groups:
+    - name: interviewers
+      label: Interviewers
+      description: The people who interview candidates and read the interview notes.
+design:
+  baseline: extend
+  colorScheme: system
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or response vocabulary on a page a visitor reads once."
+    - pattern: /careers
+      zone: public
+      voice:
+        prefer:
+          - "Name each opening as a job, and lead each link with its verb."
+    - pattern: /privacy
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or response vocabulary on a page a visitor reads once."
+    - pattern: /forms/*
+      zone: public
+      voice:
+        prefer:
+          - "Ask one plain question at a time, in the words the respondent would use."
+        avoid:
+          - "No table, field or response vocabulary in a question."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - warm
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Start, Next, Export CSV."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this page will hold once people answer, and how to share the form."
+      error: "Name the answer that is missing or wrong, and how to fix it."
+      destructive: Name the response and say that it does not come back.
+languages:
+  default: en
+  supported:
+    - code: en
+      locale: en-GB
+      label: English
+    - code: fr
+      locale: fr-FR
+      label: Français
+  translations:
+    en:
+      sovrium.form.saveForLater: Save and finish later
+      sovrium.form.editAnswers: Change my answer
+      forms.application.title: Apply to Harbor & Co
+      forms.application.description: We run three cafés by the harbour and hire for the season. Tell us about yourself; it takes about four minutes.
+      forms.application.start: Start
+      forms.application.submit: Send my application
+      forms.application.full_name: What is your full name?
+      forms.application.email: What is your email address?
+      forms.application.phone: What is your phone number? (optional)
+      forms.application.home_address: Where do you live?
+      forms.application.travel_from: Where will you travel from? (optional)
+      forms.application.travel_from_help: Press Use my location while you are at home; there is nothing to type. We use it to offer you the café closest to you.
+      forms.application.cv: Your CV
+      forms.application.cv_help: "A PDF, a Word file or a photo, up to 10 MB."
+      forms.application.video_title: Our three cafés
+      forms.application.role: Which role are you applying for?
+      forms.application.best_drink: Which drink do you make best?
+      forms.application.hourly_rate: What hourly rate do you hope for? (optional)
+      forms.application.availability: When can you work?
+      forms.application.availability_help: Pick every time that suits you.
+      forms.application.availability_points: Time slots you can work
+      forms.application.availability_points_help: One for each time you picked.
+      forms.application.start_time: What time can you start on your first day?
+      forms.application.away: Dates you are away this summer
+      forms.application.cafe_ranking: "Rank our cafés, your first choice on top"
+      forms.application.worked_in_cafe: I have worked in a café or a restaurant before
+      forms.application.years_experience: For how many years?
+      forms.application.cover_letter: A few words about you (optional)
+      forms.application.voice_note: Or tell us in a voice note (optional)
+      forms.application.voice_note_help: Two minutes at most. We read a written copy of it beside your application.
+      forms.application.why_us: Why would you like to work with us? (optional)
+      forms.application.referee_name: Who can we ask for a reference?
+      forms.application.referee_help: "A former manager, a colleague or a teacher. We only contact them if we would like to make you an offer."
+      forms.application.referee_email: What is their email address?
+      forms.application.thanks_title: Thank you
+      forms.application.thanks_message: Your application is with the hiring team. We reply to every candidate within a week.
+      forms.barista_quiz.thanks: Thank you for taking the quiz. The hiring team reads your answers before your interview.
+    fr:
+      sovrium.form.saveForLater: Enregistrer et finir plus tard
+      sovrium.form.editAnswers: Modifier ma réponse
+      forms.application.title: Postuler chez Harbor & Co
+      forms.application.description: "Nous tenons trois cafés sur le port et recrutons pour la saison. Parle-nous de toi, cela prend environ quatre minutes."
+      forms.application.start: Commencer
+      forms.application.submit: Envoyer ma candidature
+      forms.application.full_name: Quel est ton nom complet ?
+      forms.application.email: Quelle est ton adresse e-mail ?
+      forms.application.phone: Quel est ton numéro de téléphone ? (facultatif)
+      forms.application.home_address: Où habites-tu ?
+      forms.application.travel_from: "D'où partiras-tu pour venir travailler ? (facultatif)"
+      forms.application.travel_from_help: "Appuie sur Utiliser ma position depuis chez toi, il n'y a rien à taper. Cela nous permet de te proposer le café le plus proche."
+      forms.application.cv: Ton CV
+      forms.application.cv_help: "Un PDF, un fichier Word ou une photo, jusqu'à 10 Mo."
+      forms.application.video_title: Nos trois cafés
+      forms.application.role: Pour quel poste postules-tu ?
+      forms.application.best_drink: Quelle boisson réussis-tu le mieux ?
+      forms.application.hourly_rate: Quel taux horaire espères-tu ? (facultatif)
+      forms.application.availability: Quand peux-tu travailler ?
+      forms.application.availability_help: Choisis tous les créneaux qui te conviennent.
+      forms.application.availability_points: Créneaux où tu peux travailler
+      forms.application.availability_points_help: Un par créneau choisi.
+      forms.application.start_time: À quelle heure peux-tu commencer ton premier jour ?
+      forms.application.away: "Tes dates d'absence cet été"
+      forms.application.cafe_ranking: "Classe nos cafés, ton premier choix en haut"
+      forms.application.worked_in_cafe: "J'ai déjà travaillé dans un café ou un restaurant"
+      forms.application.years_experience: "Pendant combien d'années ?"
+      forms.application.cover_letter: Quelques mots sur toi (facultatif)
+      forms.application.voice_note: Ou dis-le dans un message vocal (facultatif)
+      forms.application.voice_note_help: Deux minutes au plus. Nous en lisons une copie écrite à côté de ta candidature.
+      forms.application.why_us: Pourquoi aimerais-tu travailler avec nous ? (facultatif)
+      forms.application.referee_name: À qui pouvons-nous demander une référence ?
+      forms.application.referee_help: "Un ancien responsable, un collègue ou un enseignant. Nous ne le contactons que si nous voulons te faire une offre."
+      forms.application.referee_email: Quelle est son adresse e-mail ?
+      forms.application.thanks_title: Merci
+      forms.application.thanks_message: "Ta candidature est entre les mains de l'équipe de recrutement. Nous répondons à chaque candidat sous une semaine."
+      forms.barista_quiz.thanks: "Merci d'avoir répondu au quiz. L'équipe de recrutement lit tes réponses avant ton entretien."
+env:
+  - key: BASE_URL
+    description: The address people reach this app at; the reference and offer emails build their links on it.
+    required: false
+    default: http://localhost:3000
+    secret: false
+  - key: HARBOR_INTERVIEW_CALENDAR
+    description: "The hiring manager's secret iCal address. The interview booking hides the times it shows as busy. The default is a placeholder that cannot be read, so the booking offers every weekly hour until you set yours."
+    required: false
+    default: https://calendar.harborandco.example/hiring-manager.ics
+    secret: false
+  - key: AI_PROVIDER
+    description: The AI provider that writes the application summaries. Leave it empty to add candidates without one.
+    required: false
+  - key: AI_MODEL
+    description: "The model to ask, when the provider has no default one."
+    required: false
+  - key: HIRING_WEBHOOK_URL
+    description: "Address that receives every new application as JSON (your own tool, or a chat channel's incoming webhook). Leave it empty to send nothing."
+    required: false
+  - key: HARBOR_SSO_CERT
+    description: "Signing certificate (PEM) of your identity provider, for SAML single sign-on. Leave it empty to keep email sign-in only."
+    required: false
+    secret: true
+buckets:
+  - name: cvs
+    public: false
+    maxFileSize: 10485760
+    allowedMimeTypes:
+      - application/pdf
+      - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+      - image/png
+      - image/jpeg
+    permissions:
+      upload: authenticated
+      download: authenticated
+  - name: voice-notes
+    public: false
+    maxFileSize: 20971520
+    allowedMimeTypes:
+      - audio/*
+    permissions:
+      upload: authenticated
+      download: authenticated
+  - name: offer-letters
+    public: false
+    maxFileSize: 5242880
+    allowedMimeTypes:
+      - application/pdf
+    permissions:
+      upload: authenticated
+      download: authenticated
+tables:
+  - id: 1
+    name: application_responses
+    label: Application
+    labelPlural: Applications
+    fields:
+      - id: 1
+        name: full_name
+        label: Full name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        label: Email
+        type: email
+        required: true
+        unique: true
+      - id: 3
+        name: phone
+        label: Phone
+        type: phone-number
+      - id: 4
+        name: city
+        label: City
+        type: single-line-text
+      - id: 5
+        name: role
+        label: Role
+        type: single-select
+        required: true
+        options:
+          - Barista
+          - Kitchen porter
+          - Shift lead
+          - Weekend server
+      - id: 6
+        name: availability
+        label: Availability
+        type: multi-select
+        required: true
+        options:
+          - Weekday mornings
+          - Weekday evenings
+          - Weekends
+      - id: 7
+        name: worked_in_cafe
+        label: Café experience
+        type: checkbox
+      - id: 8
+        name: years_experience
+        label: Years of experience
+        type: integer
+        min: 0
+        max: 40
+      - id: 9
+        name: cv
+        label: CV
+        type: single-attachment
+        bucket: cvs
+        allowedFileTypes:
+          - application/pdf
+          - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+          - image/png
+          - image/jpeg
+        maxFileSize: 10485760
+      - id: 10
+        name: why_us
+        label: Why us
+        type: long-text
+      - id: 11
+        name: referee_name
+        label: Referee
+        type: single-line-text
+      - id: 12
+        name: referee_email
+        label: Referee email
+        type: email
+      - id: 13
+        name: source
+        label: Source
+        type: single-line-text
+      - id: 14
+        name: fit_score
+        label: Fit score
+        type: formula
+        formula: "IF(worked_in_cafe, 4, 0) + LEAST(COALESCE(years_experience, 0), 6)"
+        resultType: number
+        precision: 0
+      - id: 15
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 16
+        name: home_address
+        label: Home address
+        type: json
+      - id: 17
+        name: travel_from
+        label: Travels from
+        type: geolocation
+      - id: 18
+        name: start_time
+        label: First-day start time
+        type: time
+      - id: 19
+        name: away_from
+        label: Away from
+        type: date
+      - id: 20
+        name: away_until
+        label: Away until
+        type: date
+      - id: 21
+        name: hourly_rate
+        label: Hoped-for hourly rate
+        type: currency
+        currency: EUR
+      - id: 22
+        name: best_drink
+        label: Best drink
+        type: single-select
+        options:
+          - Espresso
+          - Flat white
+          - Cappuccino
+          - Filter
+      - id: 23
+        name: cafe_ranking
+        label: Cafés in order of preference
+        type: multi-select
+        options:
+          - Old Port
+          - Lighthouse
+          - Fish Market
+      - id: 24
+        name: cover_letter
+        label: Cover letter
+        type: rich-text
+      - id: 25
+        name: voice_note
+        label: Voice note
+        type: single-attachment
+        bucket: voice-notes
+        allowedFileTypes:
+          - audio/*
+        maxFileSize: 20971520
+      - id: 26
+        name: voice_transcript
+        label: Voice note transcript
+        type: long-text
+    views:
+      - id: all_applications
+        name: All applications
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: applications_best_fit
+        name: Best fit first
+        sorts:
+          - field: fit_score
+            direction: desc
+          - field: submitted
+            direction: desc
+      - id: applications_by_role
+        name: By role
+        sorts:
+          - field: submitted
+            direction: desc
+        groupBy:
+          field: role
+      - id: applications_by_source
+        name: By source
+        sorts:
+          - field: submitted
+            direction: desc
+        groupBy:
+          field: source
+    permissions:
+      read:
+        - admin
+        - member
+        - viewer
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: role
+          read: all
+        - field: availability
+          read: all
+  - id: 4
+    name: candidates
+    label: Candidate
+    labelPlural: Candidates
+    fields:
+      - id: 1
+        name: full_name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        label: Email
+        type: email
+      - id: 3
+        name: role
+        label: Role
+        type: single-select
+        options:
+          - Barista
+          - Kitchen porter
+          - Shift lead
+          - Weekend server
+      - id: 4
+        name: stage
+        label: Stage
+        type: single-select
+        required: true
+        options:
+          - New
+          - Screening
+          - Interview
+          - Reference check
+          - Offer
+          - Hired
+          - Declined
+        default: New
+      - id: 5
+        name: application
+        label: Application
+        type: relationship
+        relatedTable: application_responses
+        relationType: many-to-one
+        displayField: full_name
+      - id: 6
+        name: source
+        label: Source
+        type: single-line-text
+      - id: 7
+        name: referee_name
+        label: Referee
+        type: single-line-text
+      - id: 8
+        name: referee_email
+        label: Referee email
+        type: email
+      - id: 9
+        name: interviewer
+        label: Interviewer
+        type: user
+      - id: 10
+        name: interview_at
+        label: Interview
+        type: datetime
+      - id: 11
+        name: notes
+        label: Notes
+        type: long-text
+      - id: 13
+        name: interview_notes
+        label: Interview notes
+        type: long-text
+      - id: 12
+        name: added
+        label: Added
+        type: created-at
+    views:
+      - id: all_candidates
+        name: All candidates
+        isDefault: true
+        sorts:
+          - field: added
+            direction: desc
+      - id: stage_new
+        name: New
+        filters:
+          and:
+            - field: stage
+              operator: equals
+              value: New
+        sorts:
+          - field: added
+            direction: asc
+      - id: stage_screening
+        name: Screening
+        filters:
+          and:
+            - field: stage
+              operator: equals
+              value: Screening
+        sorts:
+          - field: added
+            direction: asc
+      - id: stage_interview
+        name: Interview
+        filters:
+          and:
+            - field: stage
+              operator: equals
+              value: Interview
+        sorts:
+          - field: interview_at
+            direction: asc
+      - id: stage_reference_check
+        name: Reference check
+        filters:
+          and:
+            - field: stage
+              operator: equals
+              value: Reference check
+        sorts:
+          - field: added
+            direction: asc
+      - id: stage_offer
+        name: Offer
+        filters:
+          and:
+            - field: stage
+              operator: equals
+              value: Offer
+        sorts:
+          - field: added
+            direction: asc
+      - id: candidates_by_role
+        name: By role
+        sorts:
+          - field: added
+            direction: desc
+        groupBy:
+          field: role
+    comments:
+      threading: true
+    permissions:
+      read:
+        - admin
+        - member
+        - viewer
+      comment:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: referee_email
+          read:
+            - admin
+        - field: interview_notes
+          read:
+            - admin
+            - group:interviewers
+  - id: 2
+    name: reference_responses
+    label: Reference
+    labelPlural: References
+    fields:
+      - id: 1
+        name: candidate
+        label: Candidate
+        type: relationship
+        relatedTable: candidates
+        relationType: many-to-one
+        displayField: full_name
+      - id: 2
+        name: referee_name
+        label: Referee
+        type: single-line-text
+        required: true
+      - id: 3
+        name: referee_email
+        label: Referee email
+        type: email
+        required: true
+      - id: 4
+        name: relationship
+        label: Relationship
+        type: single-select
+        required: true
+        options:
+          - Manager
+          - Colleague
+          - Teacher
+          - Other
+      - id: 5
+        name: known_for
+        label: Known for
+        type: single-select
+        options:
+          - Less than a year
+          - One to three years
+          - More than three years
+      - id: 6
+        name: reliability
+        label: Reliability
+        type: rating
+        required: true
+        max: 5
+      - id: 7
+        name: would_rehire
+        label: Would rehire
+        type: single-select
+        required: true
+        options:
+          - "Yes"
+          - "No"
+          - Not sure
+      - id: 8
+        name: rehire_concern
+        label: Concern
+        type: long-text
+      - id: 9
+        name: comments
+        label: Comments
+        type: long-text
+      - id: 11
+        name: recommend
+        label: Would recommend (0 to 10)
+        type: integer
+        min: 0
+        max: 10
+      - id: 12
+        name: ratings
+        label: Ratings
+        type: json
+      - id: 10
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 13
+        name: link_token
+        label: Link key
+        type: single-line-text
+    views:
+      - id: all_references
+        name: All references
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: references_with_concern
+        name: With a concern
+        filters:
+          and:
+            - field: would_rehire
+              operator: notEquals
+              value: "Yes"
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: references_by_relationship
+        name: By relationship
+        sorts:
+          - field: submitted
+            direction: desc
+        groupBy:
+          field: relationship
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 3
+    name: offer_acceptance_responses
+    label: Offer answer
+    labelPlural: Offer answers
+    fields:
+      - id: 1
+        name: candidate
+        label: Candidate
+        type: relationship
+        relatedTable: candidates
+        relationType: many-to-one
+        displayField: full_name
+      - id: 2
+        name: decision
+        label: Decision
+        type: single-select
+        required: true
+        options:
+          - Accept
+          - Decline
+      - id: 3
+        name: start_date
+        label: Start date
+        type: date
+      - id: 4
+        name: uniform_size
+        label: Uniform size
+        type: single-select
+        options:
+          - XS
+          - S
+          - M
+          - L
+          - XL
+      - id: 5
+        name: decline_reason
+        label: Reason
+        type: long-text
+      - id: 6
+        name: signed_name
+        label: Signed name
+        type: single-line-text
+        required: true
+      - id: 8
+        name: offer_signature
+        label: Signature
+        type: signature
+      - id: 9
+        name: social_security_number
+        label: Social security number
+        type: long-text
+        writeOnly: true
+        encrypted: true
+      - id: 10
+        name: offer_letter
+        label: Offer letter
+        type: single-attachment
+        bucket: offer-letters
+        allowedFileTypes:
+          - application/pdf
+      - id: 7
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 11
+        name: link_token
+        label: Link key
+        type: single-line-text
+    views:
+      - id: all_answers
+        name: All answers
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: offers_accepted
+        name: Accepted
+        filters:
+          and:
+            - field: decision
+              operator: equals
+              value: Accept
+        sorts:
+          - field: start_date
+            direction: asc
+      - id: offers_declined
+        name: Declined
+        filters:
+          and:
+            - field: decision
+              operator: equals
+              value: Decline
+        sorts:
+          - field: submitted
+            direction: desc
+    permissions:
+      read:
+        - admin
+        - member
+        - accountant
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: decline_reason
+          read:
+            - admin
+            - member
+          write: all
+        - field: offer_signature
+          read:
+            - admin
+            - member
+          write: all
+        - field: link_token
+          read:
+            - admin
+            - member
+          write: all
+    rowLevelPermissions:
+      read:
+        when:
+          field: decision
+          operator: eq
+          value: Accept
+        exemptRoles:
+          - admin
+          - member
+  - id: 5
+    name: past_jobs
+    label: Past job
+    labelPlural: Past jobs
+    fields:
+      - id: 1
+        name: employer
+        label: Employer
+        type: single-line-text
+      - id: 2
+        name: role
+        label: Role
+        type: single-line-text
+      - id: 3
+        name: years
+        label: Years
+        type: integer
+        min: 0
+        max: 40
+      - id: 4
+        name: application
+        label: Application
+        type: relationship
+        relatedTable: application_responses
+        relationType: many-to-one
+        displayField: full_name
+      - id: 5
+        name: created_by
+        label: Sent by
+        type: created-by
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 6
+    name: staff_referrals
+    label: Staff referral
+    labelPlural: Staff referrals
+    fields:
+      - id: 1
+        name: referrer_name
+        label: Referred by
+        type: single-line-text
+        required: true
+      - id: 2
+        name: referrer_email
+        label: Referrer email
+        type: email
+        required: true
+      - id: 3
+        name: referrer_cafe
+        label: Referrer café
+        type: single-line-text
+      - id: 4
+        name: friend_name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 5
+        name: friend_email
+        label: Email
+        type: email
+        required: true
+      - id: 6
+        name: role
+        label: Role
+        type: single-select
+        options:
+          - Barista
+          - Kitchen porter
+          - Shift lead
+          - Weekend server
+      - id: 7
+        name: candidate
+        label: Candidate already in the pipeline
+        type: relationship
+        relatedTable: candidates
+        relationType: many-to-one
+        displayField: full_name
+      - id: 8
+        name: created_by
+        label: Created by
+        type: created-by
+      - id: 9
+        name: submitted
+        label: Submitted
+        type: created-at
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 7
+    name: team_members
+    label: Team member
+    labelPlural: Team members
+    fields:
+      - id: 1
+        name: email
+        label: Email
+        type: email
+        required: true
+        unique: true
+      - id: 2
+        name: full_name
+        label: Name
+        type: single-line-text
+      - id: 3
+        name: cafe
+        label: Café
+        type: single-line-text
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 8
+    name: barista_quiz_responses
+    label: Barista quiz
+    labelPlural: Barista quizzes
+    fields:
+      - id: 1
+        name: full_name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: espresso_shots
+        label: Shots in a doppio
+        type: single-line-text
+      - id: 3
+        name: milk_for_flat_white
+        label: Milk for a flat white
+        type: single-line-text
+      - id: 4
+        name: grind_for_filter
+        label: Grind for filter
+        type: single-line-text
+      - id: 5
+        name: score
+        label: Score
+        type: integer
+        min: 0
+        max: 3
+      - id: 6
+        name: submitted
+        label: Submitted
+        type: created-at
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 9
+    name: interviews
+    label: Interview
+    labelPlural: Interviews
+    fields:
+      - id: 1
+        name: full_name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        label: Email
+        type: email
+        required: true
+      - id: 3
+        name: starts_at
+        label: Starts
+        type: datetime
+      - id: 4
+        name: ends_at
+        label: Ends
+        type: datetime
+      - id: 5
+        name: seat
+        label: Seat
+        type: integer
+      - id: 6
+        name: status
+        label: Status
+        type: single-select
+        options:
+          - confirmed
+          - cancelled
+      - id: 7
+        name: visitor_timezone
+        label: Applicant time zone
+        type: single-line-text
+    unique:
+      - fields:
+          - starts_at
+          - seat
+    retention:
+      field: starts_at
+      days: 365
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 10
+    name: tasks
+    label: Task
+    labelPlural: Tasks
+    fields:
+      - id: 1
+        name: title
+        label: Task
+        type: single-line-text
+        required: true
+      - id: 2
+        name: assignee
+        label: Assigned to
+        type: user
+      - id: 3
+        name: candidate
+        label: Candidate
+        type: relationship
+        relatedTable: candidates
+        relationType: many-to-one
+        displayField: full_name
+      - id: 4
+        name: due
+        label: Due
+        type: date
+      - id: 5
+        name: done
+        label: Done
+        type: checkbox
+      - id: 6
+        name: added
+        label: Added
+        type: created-at
+    views:
+      - id: open_tasks
+        name: To do
+        isDefault: true
+        filters:
+          and:
+            - field: done
+              operator: equals
+              value: false
+        sorts:
+          - field: due
+            direction: asc
+      - id: all_tasks
+        name: All tasks
+        sorts:
+          - field: added
+            direction: desc
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+        - member
+  - id: 11
+    name: candidate_links
+    label: Mailed link
+    labelPlural: Mailed links
+    primaryKey:
+      type: uuid
+      field: id
+    fields:
+      - id: 1
+        name: candidate
+        label: Candidate
+        type: relationship
+        relatedTable: candidates
+        relationType: many-to-one
+        displayField: full_name
+        required: true
+      - id: 2
+        name: form
+        label: Form
+        type: single-select
+        required: true
+        options:
+          - reference
+          - offer-acceptance
+      - id: 3
+        name: sent_at
+        label: Sent
+        type: datetime
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+        - member
+forms:
+  - id: 1
+    name: application
+    title: $t:forms.application.title
+    description: $t:forms.application.description
+    access:
+      require: all
+    layout: multi-step
+    submitTo:
+      table: application_responses
+    prefill:
+      role: $query.role
+      source: $query.source
+    embed:
+      enabled: true
+    saveAndResume:
+      enabled: true
+      expiresIn: 14d
+    review:
+      enabled: true
+    results:
+      audience:
+        - admin
+        - member
+        - viewer
+      minAnswers: 1
+      questions:
+        - name: role
+        - name: availability
+    meta:
+      image: /share/application.png
+      imageAlt: A barista pouring milk into a cup at a harbour café counter
+    display:
+      submitLabel: $t:forms.application.submit
+      logo:
+        src: /harbor-logo.svg
+        alt: Harbor & Co
+      welcome:
+        startLabel: $t:forms.application.start
+      shuffle:
+        options:
+          - role
+    classes:
+      parts:
+        input: rounded-none
+        submit: rounded-full
+    fields:
+      - kind: table-field
+        column: full_name
+        label: $t:forms.application.full_name
+        required: true
+      - kind: table-field
+        column: email
+        label: $t:forms.application.email
+        required: true
+        width: half
+      - kind: table-field
+        column: phone
+        label: $t:forms.application.phone
+        width: half
+      - kind: standalone
+        name: home_address
+        inputType: address
+        label: $t:forms.application.home_address
+        address:
+          autocomplete: true
+      - kind: table-field
+        column: travel_from
+        label: $t:forms.application.travel_from
+        helpText: $t:forms.application.travel_from_help
+      - kind: table-field
+        column: cv
+        label: $t:forms.application.cv
+        helpText: $t:forms.application.cv_help
+        required: true
+        media:
+          type: video
+          src: /media/cafes.webm
+          title: $t:forms.application.video_title
+      - kind: table-field
+        column: role
+        label: $t:forms.application.role
+        required: true
+      - kind: table-field
+        column: best_drink
+        label: $t:forms.application.best_drink
+        options:
+          - value: Espresso
+            label: Espresso
+            image: /drinks/espresso.avif
+          - value: Flat white
+            label: Flat white
+            image: /drinks/flat-white.avif
+          - value: Cappuccino
+            label: Cappuccino
+            image: /drinks/cappuccino.avif
+          - value: Filter
+            label: Filter
+            image: /drinks/filter.avif
+      - kind: table-field
+        column: hourly_rate
+        label: $t:forms.application.hourly_rate
+      - kind: table-field
+        column: availability
+        label: $t:forms.application.availability
+        helpText: $t:forms.application.availability_help
+        required: true
+      - kind: calculation
+        name: availability_points
+        label: $t:forms.application.availability_points
+        helpText: $t:forms.application.availability_points_help
+        format: number
+        formula: "{{0}}"
+        cases:
+          - when:
+              and:
+                - field: availability
+                  operator: contains
+                  value: Weekday mornings
+                - field: availability
+                  operator: contains
+                  value: Weekday evenings
+                - field: availability
+                  operator: contains
+                  value: Weekends
+            formula: "{{3}}"
+          - when:
+              or:
+                - and:
+                    - field: availability
+                      operator: contains
+                      value: Weekday mornings
+                    - field: availability
+                      operator: contains
+                      value: Weekday evenings
+                - and:
+                    - field: availability
+                      operator: contains
+                      value: Weekday mornings
+                    - field: availability
+                      operator: contains
+                      value: Weekends
+                - and:
+                    - field: availability
+                      operator: contains
+                      value: Weekday evenings
+                    - field: availability
+                      operator: contains
+                      value: Weekends
+            formula: "{{2}}"
+          - when:
+              field: availability
+              operator: notEmpty
+            formula: "{{1}}"
+      - kind: table-field
+        column: start_time
+        label: $t:forms.application.start_time
+      - kind: table-field
+        column: away_from
+        rangeEnd: away_until
+        label: $t:forms.application.away
+      - kind: table-field
+        column: cafe_ranking
+        label: $t:forms.application.cafe_ranking
+        ranking: true
+      - kind: table-field
+        column: worked_in_cafe
+        label: $t:forms.application.worked_in_cafe
+      - kind: table-field
+        column: years_experience
+        label: $t:forms.application.years_experience
+        visibleWhen:
+          field: worked_in_cafe
+          operator: eq
+          value: true
+        requiredWhen:
+          field: worked_in_cafe
+          operator: eq
+          value: true
+      - kind: repeat
+        name: past_jobs
+        label: Past jobs
+        rowLabel: Past job
+        addLabel: Add a past job
+        table: past_jobs
+        link: application
+        maxRows: 5
+        fields:
+          - kind: table-field
+            column: employer
+            label: Employer
+          - kind: table-field
+            column: role
+            label: Role
+          - kind: table-field
+            column: years
+            label: Years
+      - kind: table-field
+        column: cover_letter
+        label: $t:forms.application.cover_letter
+      - kind: table-field
+        column: voice_note
+        label: $t:forms.application.voice_note
+        helpText: $t:forms.application.voice_note_help
+        recordAudio:
+          maxDurationSeconds: 120
+      - kind: table-field
+        column: why_us
+        label: $t:forms.application.why_us
+      - kind: table-field
+        column: referee_name
+        label: $t:forms.application.referee_name
+        helpText: $t:forms.application.referee_help
+        required: true
+      - kind: table-field
+        column: referee_email
+        label: $t:forms.application.referee_email
+        required: true
+      - kind: table-field
+        column: source
+        hidden: true
+    steps:
+      - id: you
+        title: About you
+        fields:
+          - full_name
+          - email
+          - phone
+          - home_address
+          - travel_from
+          - cv
+      - id: role
+        title: The role
+        fields:
+          - role
+          - best_drink
+          - hourly_rate
+          - availability
+          - availability_points
+          - start_time
+          - away_from
+          - cafe_ranking
+        goToWhen:
+          - when:
+              field: role
+              operator: eq
+              value: Kitchen porter
+            goTo: reference
+      - id: experience
+        title: Your experience
+        visibleWhen:
+          field: role
+          operator: neq
+          value: Kitchen porter
+        fields:
+          - worked_in_cafe
+          - years_experience
+          - past_jobs
+          - cover_letter
+          - voice_note
+          - why_us
+      - id: reference
+        title: A reference
+        fields:
+          - referee_name
+          - referee_email
+          - source
+    onSuccess:
+      type: successPage
+      title: $t:forms.application.thanks_title
+      message: $t:forms.application.thanks_message
+      actions:
+        - label: Back to the openings
+          action: navigate
+          url: /careers
+  - id: 2
+    name: reference
+    title: A reference for Harbor & Co
+    description: Someone who worked with you named you as a referee. A few short questions about them; it takes two minutes.
+    access:
+      require: all
+    layout: multi-step
+    submitTo:
+      table: reference_responses
+    prefill:
+      link_token: $query.token
+    editAfterSubmit:
+      window: 7d
+    display:
+      submitLabel: Send the reference
+      logo:
+        src: /harbor-logo.svg
+        alt: Harbor & Co
+    fields:
+      - kind: table-field
+        column: link_token
+        hidden: true
+      - kind: table-field
+        column: referee_name
+        label: What is your name?
+        required: true
+      - kind: table-field
+        column: referee_email
+        label: What is your email address?
+        required: true
+      - kind: table-field
+        column: relationship
+        label: How do you know the candidate?
+        required: true
+      - kind: table-field
+        column: known_for
+        label: For how long?
+      - kind: table-field
+        column: reliability
+        label: How reliable were they?
+        helpText: "1 is rarely on time, 5 is always there when needed."
+        required: true
+      - kind: table-field
+        column: recommend
+        label: How likely are you to recommend them to another café?
+        scale:
+          preset: nps
+      - kind: table-field
+        column: ratings
+        label: How would you rate them?
+        matrix:
+          rows:
+            - value: punctuality
+              label: Punctuality
+            - value: teamwork
+              label: Teamwork
+            - value: care
+              label: Care for guests
+          columns:
+            - value: poor
+              label: Poor
+            - value: fair
+              label: Fair
+            - value: good
+              label: Good
+            - value: excellent
+              label: Excellent
+      - kind: table-field
+        column: would_rehire
+        label: Would you work with them again?
+        required: true
+      - kind: table-field
+        column: rehire_concern
+        label: What should we know?
+        visibleWhen:
+          field: would_rehire
+          operator: in
+          value:
+            - "No"
+            - Not sure
+        requiredWhen:
+          field: would_rehire
+          operator: in
+          value:
+            - "No"
+            - Not sure
+      - kind: table-field
+        column: comments
+        label: Anything else? (optional)
+    steps:
+      - id: you
+        title: About you
+        fields:
+          - link_token
+          - referee_name
+          - referee_email
+          - relationship
+          - known_for
+      - id: candidate
+        title: About the candidate
+        fields:
+          - reliability
+          - recommend
+          - ratings
+          - would_rehire
+          - rehire_concern
+          - comments
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: "Thank you. The hiring team reads every reference sent from the link they emailed you, and keeps it between them and you. If you hear nothing within a week, reply to that email."
+      actions:
+        - label: Visit Harbor & Co
+          action: navigate
+          url: /careers
+  - id: 3
+    name: offer-acceptance
+    title: Your offer from Harbor & Co
+    description: "Tell us whether you accept the role. If you do, we need a start date and a uniform size."
+    access:
+      require: all
+    layout: multi-step
+    submitTo:
+      table: offer_acceptance_responses
+    prefill:
+      link_token: $query.token
+    editAfterSubmit:
+      window: 7d
+    display:
+      submitLabel: Send my answer
+      logo:
+        src: /harbor-logo.svg
+        alt: Harbor & Co
+    fields:
+      - kind: table-field
+        column: link_token
+        hidden: true
+      - kind: table-field
+        column: decision
+        label: Do you accept the offer?
+        required: true
+      - kind: table-field
+        column: start_date
+        label: When can you start?
+        visibleWhen:
+          field: decision
+          operator: eq
+          value: Accept
+        requiredWhen:
+          field: decision
+          operator: eq
+          value: Accept
+      - kind: table-field
+        column: uniform_size
+        label: Which uniform size do you take?
+        visibleWhen:
+          field: decision
+          operator: eq
+          value: Accept
+      - kind: table-field
+        column: decline_reason
+        label: Could you tell us why? (optional)
+        visibleWhen:
+          field: decision
+          operator: eq
+          value: Decline
+      - kind: standalone
+        name: social_security_number
+        inputType: short-text
+        label: "Your social security number, for your contract"
+        helpText: It is stored encrypted and is never shown in the app.
+        visibleWhen:
+          field: decision
+          operator: eq
+          value: Accept
+      - kind: table-field
+        column: signed_name
+        label: Type your full name to confirm
+        required: true
+      - kind: signature
+        name: offer_signature
+        label: Your signature
+        statement: I accept the terms of this offer
+        bind:
+          column: offer_signature
+    steps:
+      - id: decision
+        title: Your decision
+        fields:
+          - link_token
+          - decision
+          - start_date
+          - uniform_size
+          - social_security_number
+          - decline_reason
+      - id: confirm
+        title: Confirm
+        fields:
+          - signed_name
+          - offer_signature
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: "Thank you, $form.signed_name. The hiring team will be in touch about the next step. If you hear nothing within two working days, reply to the email your link came in."
+      actions:
+        - label: Back to Harbor & Co
+          action: navigate
+          url: /careers
+  - id: 4
+    name: book-an-interview
+    title: Book your interview
+    description: "Twenty minutes with the hiring team, at the café or by video. Pick the time that suits you."
+    access:
+      require: all
+    submitTo:
+      table: interviews
+    display:
+      submitLabel: Book this time
+      logo:
+        src: /harbor-logo.svg
+        alt: Harbor & Co
+    fields:
+      - kind: table-field
+        column: full_name
+        label: Your name
+        required: true
+      - kind: table-field
+        column: email
+        label: Your email address
+        required: true
+      - kind: appointment
+        name: slot
+        label: Choose a time
+        bind:
+          start: starts_at
+          end: ends_at
+          seat: seat
+          status: status
+          timezone: visitor_timezone
+        email: email
+        timezone: Europe/Paris
+        duration: 20m
+        bufferAfter: 10m
+        minimumNotice: 24h
+        horizon: 30d
+        weeklyHours:
+          monday:
+            - from: 14:00
+              to: 17:00
+          tuesday:
+            - from: 14:00
+              to: 17:00
+          wednesday:
+            - from: 14:00
+              to: 17:00
+          thursday:
+            - from: 14:00
+              to: 17:00
+          friday:
+            - from: 10:00
+              to: 12:00
+        busyTimes:
+          sources:
+            - name: hiring-manager
+              url: $env.HARBOR_INTERVIEW_CALENDAR
+          whenUnavailable: open
+        manage:
+          cancel: true
+          reschedule: true
+          until: 2h
+  - id: 5
+    name: barista-quiz
+    title: The barista quiz
+    description: "Three questions about coffee. There is no trap, and no time limit."
+    access:
+      require: all
+    layout: one-question
+    submitTo:
+      table: barista_quiz_responses
+      mapping:
+        espresso_shots: espresso_shots
+        milk_for_flat_white: milk_for_flat_white
+        grind_for_filter: grind_for_filter
+    analytics:
+      trackers:
+        - provider: meta-pixel
+          id: "1234567890123456"
+          consent: marketing
+        - provider: google-ads
+          id: AW-1234567890
+          conversionLabel: quizDone
+          consent: marketing
+    display:
+      submitLabel: Send my answers
+      logo:
+        src: /harbor-logo.svg
+        alt: Harbor & Co
+    fields:
+      - kind: table-field
+        column: full_name
+        label: What is your name?
+        required: true
+      - kind: standalone
+        name: espresso_shots
+        label: How many shots go into a doppio?
+        inputType: radio
+        required: true
+        options:
+          - value: single
+            label: A single shot
+          - value: double
+            label: A double shot
+      - kind: standalone
+        name: milk_for_flat_white
+        label: Which milk does a classic flat white take?
+        inputType: radio
+        required: true
+        options:
+          - value: whole
+            label: Whole milk
+          - value: oat
+            label: Oat milk
+          - value: skimmed
+            label: Skimmed milk
+      - kind: standalone
+        name: grind_for_filter
+        label: Which grind suits a filter coffee?
+        inputType: radio
+        required: true
+        options:
+          - value: fine
+            label: Fine
+          - value: medium
+            label: Medium
+          - value: coarse
+            label: Coarse
+    steps:
+      - id: name
+        fields:
+          - full_name
+      - id: shots
+        fields:
+          - espresso_shots
+      - id: milk
+        fields:
+          - milk_for_flat_white
+      - id: grind
+        fields:
+          - grind_for_filter
+    quiz:
+      questions:
+        - name: espresso_shots
+          correct: double
+        - name: milk_for_flat_white
+          correct: whole
+        - name: grind_for_filter
+          correct: medium
+      scoreColumn: score
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: $t:forms.barista_quiz.thanks
+      actions:
+        - label: Back to the openings
+          action: navigate
+          url: /careers
+  - id: 6
+    name: staff-referral
+    title: Refer someone you know
+    description: "Know someone who would fit one of our cafés? Tell us who, and we invite them to apply."
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    submitTo:
+      table: staff_referrals
+    prefill:
+      referrer_email: $user.email
+    prefetch:
+      record:
+        table: team_members
+        match:
+          email: $user.email
+        fields:
+          referrer_cafe: cafe
+          referrer_name: full_name
+    display:
+      submitLabel: Send the referral
+    fields:
+      - kind: table-field
+        column: referrer_name
+        label: Your name
+        required: true
+      - kind: table-field
+        column: referrer_email
+        label: Your email address
+        required: true
+      - kind: table-field
+        column: referrer_cafe
+        label: Your café
+      - kind: table-field
+        column: friend_name
+        label: Their name
+        required: true
+      - kind: table-field
+        column: friend_email
+        label: Their email address
+        required: true
+      - kind: table-field
+        column: role
+        label: Which role would suit them?
+      - kind: table-field
+        column: candidate
+        label: Have they already applied? Pick them from the pipeline (optional)
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: We will invite them to apply and tell you when they do.
+      actions:
+        - label: Back to the summary
+          action: navigate
+          url: /
+  - id: 7
+    name: summer-2026
+    title: Apply for summer 2026
+    description: Our application for the summer 2026 season.
+    access:
+      require: all
+    submitTo:
+      table: application_responses
+    availability:
+      closesAt: 2026-09-30T23:59:59Z
+      closedPage:
+        title: Applications for summer 2026 are closed
+        message: "Our summer team is complete. This season's openings are on our careers page."
+        cta:
+          label: "See this season's openings"
+          href: /careers
+    fields:
+      - kind: table-field
+        column: full_name
+        label: What is your full name?
+        required: true
+      - kind: table-field
+        column: email
+        label: What is your email address?
+        required: true
+automations:
+  - name: add-candidate
+    label: New application — add the candidate
+    description: "Add each new application to the pipeline as a New candidate, with a short summary."
+    enabled: true
+    trigger:
+      type: record
+      table: application_responses
+      events:
+        - create
+    actions:
+      - name: addCandidate
+        type: record
+        operator: create
+        props:
+          table: candidates
+          data:
+            full_name: "{{trigger.data.record.full_name}}"
+            email: "{{trigger.data.record.email}}"
+            role: "{{trigger.data.record.role}}"
+            source: "{{trigger.data.record.source}}"
+            referee_name: "{{trigger.data.record.referee_name}}"
+            referee_email: "{{trigger.data.record.referee_email}}"
+            application: "{{trigger.data.record.id}}"
+            stage: New
+      - name: onlyWithAProvider
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.AI_PROVIDER
+                operator: isNotEmpty
+          onFalse: stop
+      - name: summarise
+        type: ai
+        operator: generate
+        props:
+          systemPrompt: "You help a café hiring team screen applications. Write plainly, in three short lines, with no heading."
+          prompt: "Summarise this application for the person screening it: the role, the experience, when they can work, and anything worth asking at the interview.\nName: {{trigger.data.record.full_name}}\nRole: {{trigger.data.record.role}}\nWorked in a café: {{trigger.data.record.worked_in_cafe}}\nYears of experience: {{trigger.data.record.years_experience}}\nAvailability: {{trigger.data.record.availability}}\nWhy us: {{trigger.data.record.why_us}}\n"
+          responseFormat: text
+      - name: keepSummary
+        type: record
+        operator: update
+        props:
+          table: candidates
+          id: "{{addCandidate.result.id}}"
+          data:
+            notes: "{{summarise.text}}"
+  - name: welcome-the-application
+    label: New application — tell the team and the applicant
+    description: "Email the hiring team about each new application, and tell the applicant it arrived."
+    enabled: true
+    trigger:
+      type: record
+      table: application_responses
+      events:
+        - create
+    actions:
+      - name: tellTheTeam
+        type: email
+        operator: send
+        props:
+          from: Harbor & Co hiring <hiring@harborandco.example>
+          to: hiring@harborandco.example
+          subject: "New application: {{trigger.data.record.full_name}}, {{trigger.data.record.role}}"
+          body: "<p>{{trigger.data.record.full_name}} applied for {{trigger.data.record.role}}.</p>\n<p>They are now a New candidate in the pipeline.</p>\n"
+      - name: tellTheApplicant
+        type: email
+        operator: send
+        props:
+          from: Harbor & Co hiring <hiring@harborandco.example>
+          to: "{{trigger.data.record.email}}"
+          subject: Your application to Harbor & Co
+          body: "<p>Hello {{trigger.data.record.full_name}},</p>\n<p>Thank you for applying to Harbor &amp; Co. Your application is with the\nhiring team, and we reply to every candidate within a week.</p>\n<p>The Harbor &amp; Co hiring team</p>\n"
+  - name: transcribe-the-voice-note
+    label: Voice note — write it out
+    description: "Write each application's voice note out as text."
+    enabled: true
+    trigger:
+      type: record
+      table: application_responses
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.voice_note}}"
+            operator: isNotEmpty
+    actions:
+      - name: transcribe
+        type: ai
+        operator: transcribe
+        props:
+          source: "{{trigger.data.record.voice_note}}"
+          prompt: "Harbor & Co, barista, flat white, Old Port, Lighthouse, Fish Market"
+      - name: keepTranscript
+        type: record
+        operator: update
+        props:
+          table: application_responses
+          id: "{{trigger.data.record.id}}"
+          data:
+            voice_transcript: "{{steps.transcribe.text}}"
+  - name: post-the-application
+    label: New application — post it to your own tool
+    description: Post each new application to the address in HIRING_WEBHOOK_URL.
+    enabled: true
+    trigger:
+      type: record
+      table: application_responses
+      events:
+        - create
+    actions:
+      - name: onlyWithAnAddress
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.HIRING_WEBHOOK_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: postApplication
+        type: http
+        operator: post
+        props:
+          url: $env.HIRING_WEBHOOK_URL
+          headers:
+            Content-Type: application/json
+          body:
+            full_name: "{{trigger.data.record.full_name}}"
+            email: "{{trigger.data.record.email}}"
+            role: "{{trigger.data.record.role}}"
+            source: "{{trigger.data.record.source}}"
+  - name: prepare-the-interview
+    label: Interview — give the interviewer a task
+    description: "Add a \"Prepare the interview\" task for the interviewer when a candidate reaches Interview."
+    enabled: true
+    trigger:
+      type: record
+      table: candidates
+      events:
+        - update
+      watchFields:
+        - stage
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.stage}}"
+            operator: equals
+            value: Interview
+    actions:
+      - name: addTask
+        type: record
+        operator: create
+        props:
+          table: tasks
+          data:
+            title: "Prepare the interview with {{trigger.data.record.full_name}}"
+            assignee: "{{trigger.data.record.interviewer}}"
+            candidate: "{{trigger.data.record.id}}"
+            done: false
+  - name: request-reference
+    label: Reference check — email the referee
+    description: Email the reference form to the referee when a candidate reaches Reference check.
+    enabled: true
+    trigger:
+      type: record
+      table: candidates
+      events:
+        - update
+      watchFields:
+        - stage
+    actions:
+      - name: onlyAtReferenceCheck
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{trigger.data.record.stage}}"
+                operator: equals
+                value: Reference check
+          onFalse: stop
+      - name: candidate
+        type: record
+        operator: read
+        props:
+          table: candidates
+          id: "{{trigger.data.record.id}}"
+      - name: onlyWithAReferee
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{steps.candidate.record.referee_email}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: referenceLink
+        type: record
+        operator: create
+        props:
+          table: candidate_links
+          data:
+            candidate: "{{trigger.data.record.id}}"
+            form: reference
+            sent_at: "{{now}}"
+      - name: emailReferee
+        type: email
+        operator: send
+        props:
+          from: Harbor & Co hiring <hiring@harborandco.example>
+          to: "{{steps.candidate.record.referee_email}}"
+          subject: "A reference for {{trigger.data.record.full_name}}"
+          body: "<p>Hello {{trigger.data.record.referee_name}},</p>\n<p>{{trigger.data.record.full_name}} has applied to work with us at\nHarbor &amp; Co and named you as a referee. A few short questions, about\ntwo minutes:</p>\n<p>Give your reference here:\n<a href=\"$env.BASE_URL/forms/reference?token={{referenceLink.result.id}}\">$env.BASE_URL/forms/reference?token={{referenceLink.result.id}}</a></p>\n<p>Thank you for your time.</p>\n"
+  - name: link-the-reference
+    label: Reference received — link it to its candidate
+    description: "Link each new reference to the candidate its mailed link was sent for, or remove it when its key is no reference link."
+    enabled: true
+    trigger:
+      type: record
+      table: reference_responses
+      events:
+        - create
+    actions:
+      - name: keyShape
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: A key
+              condition:
+                conditions:
+                  - field: "{{trigger.data.record.link_token}}"
+                    operator: matches
+                    value: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              actions: []
+            - name: Not a key
+              actions:
+                - name: removeMalformed
+                  type: record
+                  operator: delete
+                  props:
+                    table: reference_responses
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                - name: stopHere
+                  type: flow
+                  operator: stop
+                  props:
+                    status: success
+                    message: "Removed an answer whose key is not a mailed link's."
+      - name: linkSent
+        type: record
+        operator: list
+        props:
+          table: candidate_links
+          limit: 1
+          filter:
+            logic: and
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.link_token}}"
+              - field: form
+                operator: equals
+                value: reference
+      - name: linkOrRemove
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: A link mailed for this form
+              condition:
+                conditions:
+                  - field: "{{linkSent.records}}"
+                    operator: isNotEmpty
+              actions:
+                - name: linkIt
+                  type: record
+                  operator: update
+                  props:
+                    table: reference_responses
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                    data:
+                      candidate: "{{linkSent.records.0.candidate}}"
+            - name: No such link
+              actions:
+                - name: removeIt
+                  type: record
+                  operator: delete
+                  props:
+                    table: reference_responses
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+  - name: send-the-offer
+    label: Offer — email the candidate her link
+    description: Email the offer form to a candidate when she reaches Offer.
+    enabled: true
+    trigger:
+      type: record
+      table: candidates
+      events:
+        - update
+      watchFields:
+        - stage
+    actions:
+      - name: onlyAtOffer
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{trigger.data.record.stage}}"
+                operator: equals
+                value: Offer
+          onFalse: stop
+      - name: candidate
+        type: record
+        operator: read
+        props:
+          table: candidates
+          id: "{{trigger.data.record.id}}"
+      - name: offerLink
+        type: record
+        operator: create
+        props:
+          table: candidate_links
+          data:
+            candidate: "{{trigger.data.record.id}}"
+            form: offer-acceptance
+            sent_at: "{{now}}"
+      - name: emailCandidate
+        type: email
+        operator: send
+        props:
+          from: Harbor & Co hiring <hiring@harborandco.example>
+          to: "{{steps.candidate.record.email}}"
+          subject: Your offer from Harbor & Co
+          body: "<p>Hello {{steps.candidate.record.full_name}},</p>\n<p>We would like you to join Harbor &amp; Co as {{steps.candidate.record.role}}.\nTell us whether you accept, and if you do, when you can start:</p>\n<p><a href=\"$env.BASE_URL/forms/offer-acceptance?token={{offerLink.result.id}}\">$env.BASE_URL/forms/offer-acceptance?token={{offerLink.result.id}}</a></p>\n<p>The Harbor &amp; Co hiring team</p>\n"
+  - name: link-the-offer-answer
+    label: Offer answered — link it and move the candidate
+    description: "Link each offer answer to the candidate its mailed link was sent for and move her to Hired or Declined, or remove it when its key is no offer link."
+    enabled: true
+    trigger:
+      type: record
+      table: offer_acceptance_responses
+      events:
+        - create
+    actions:
+      - name: keyShape
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: A key
+              condition:
+                conditions:
+                  - field: "{{trigger.data.record.link_token}}"
+                    operator: matches
+                    value: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              actions: []
+            - name: Not a key
+              actions:
+                - name: removeMalformed
+                  type: record
+                  operator: delete
+                  props:
+                    table: offer_acceptance_responses
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                - name: stopHere
+                  type: flow
+                  operator: stop
+                  props:
+                    status: success
+                    message: "Removed an answer whose key is not a mailed link's."
+      - name: linkSent
+        type: record
+        operator: list
+        props:
+          table: candidate_links
+          limit: 1
+          filter:
+            logic: and
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.link_token}}"
+              - field: form
+                operator: equals
+                value: offer-acceptance
+      - name: linkOrRemove
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: A link mailed for this form
+              condition:
+                conditions:
+                  - field: "{{linkSent.records}}"
+                    operator: isNotEmpty
+              actions:
+                - name: linkIt
+                  type: record
+                  operator: update
+                  props:
+                    table: offer_acceptance_responses
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                    data:
+                      candidate: "{{linkSent.records.0.candidate}}"
+                - name: moveCandidate
+                  type: record
+                  operator: update
+                  props:
+                    table: candidates
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{linkSent.records.0.candidate}}"
+                    data:
+                      stage: "{{ifValue (eq trigger.data.record.decision \"Accept\") \"Hired\" \"Declined\"}}"
+            - name: No such link
+              actions:
+                - name: removeIt
+                  type: record
+                  operator: delete
+                  props:
+                    table: offer_acceptance_responses
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+  - name: approve-the-hire
+    label: Offer accepted — approve the hire
+    description: "Ask an admin to approve each accepted offer, then welcome the new team member."
+    enabled: true
+    trigger:
+      type: record
+      table: offer_acceptance_responses
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.decision}}"
+            operator: equals
+            value: Accept
+    actions:
+      - name: onlyWithAKey
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{trigger.data.record.link_token}}"
+                operator: matches
+                value: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          onFalse: stop
+      - name: linkSent
+        type: record
+        operator: list
+        props:
+          table: candidate_links
+          limit: 1
+          filter:
+            logic: and
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.link_token}}"
+              - field: form
+                operator: equals
+                value: offer-acceptance
+      - name: onlyFromTheCandidate
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{linkSent.records}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: candidate
+        type: record
+        operator: read
+        props:
+          table: candidates
+          id: "{{linkSent.records.0.candidate}}"
+      - name: approveHire
+        type: approval
+        operator: request
+        props:
+          approvers: all-admins
+          message: "Welcome {{steps.candidate.record.full_name}} to the team as {{steps.candidate.record.role}}?"
+          options:
+            - value: approve
+              label: Welcome them
+            - value: reject
+              label: Not yet
+          timeout: 7d
+          onTimeout: reject
+      - name: welcome
+        type: email
+        operator: send
+        props:
+          from: Harbor & Co hiring <hiring@harborandco.example>
+          to: "{{steps.candidate.record.email}}"
+          subject: "Welcome to Harbor & Co, {{steps.candidate.record.full_name}}"
+          body: "<p>Hello {{steps.candidate.record.full_name}},</p>\n<p>Welcome to the team. Your café lead will send you your first rota and\neverything you need for your first day.</p>\n<p>The Harbor &amp; Co hiring team</p>\n"
+  - name: write-the-offer-letter
+    label: Offer accepted — write the offer letter
+    description: Make the offer letter PDF for each accepted offer and file it on the answer.
+    enabled: true
+    trigger:
+      type: record
+      table: offer_acceptance_responses
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.decision}}"
+            operator: equals
+            value: Accept
+    actions:
+      - name: onlyWithAKey
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{trigger.data.record.link_token}}"
+                operator: matches
+                value: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          onFalse: stop
+      - name: linkSent
+        type: record
+        operator: list
+        props:
+          table: candidate_links
+          limit: 1
+          filter:
+            logic: and
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.link_token}}"
+              - field: form
+                operator: equals
+                value: offer-acceptance
+      - name: onlyFromTheCandidate
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{linkSent.records}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: offerLetter
+        type: document
+        operator: generatePdf
+        props:
+          template:
+            inline: "<html><body style=\"font-family: sans-serif; margin: 40px; line-height: 1.5\">\n<h1 style=\"font-size: 20px\">Harbor &amp; Co</h1>\n<p>Dear {{answer.signed_name}},</p>\n<p>We are glad you accepted our offer. You start on {{answer.start_date}},\nand your uniform will be ready in size {{answer.uniform_size}}.</p>\n<p>Welcome to the team.</p>\n<p>The Harbor &amp; Co hiring team</p>\n</body></html>\n"
+          data:
+            answer: "{{trigger.data.record}}"
+          pageSize: A4
+          output:
+            filename: "offer-letter-{{trigger.data.record.id}}.pdf"
+            attachTo:
+              table: offer_acceptance_responses
+              record: "{{trigger.data.record.id}}"
+              field: offer_letter
+pages:
+  - name: home
+    path: /
+    access:
+      require:
+        - admin
+        - member
+        - viewer
+        - accountant
+      redirectTo: /sign-in
+    meta:
+      title: Summary · Harbor & Co
+      description: "Where hiring stands, across the application, reference and offer forms."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Summary
+                  - type: link
+                    props:
+                      href: /forms/application
+                      className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+                    content: Open the application form
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    element: section
+                    visibility:
+                      roles:
+                        - viewer
+                    props:
+                      aria-label: Season summary
+                      className: flex flex-col gap-1.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: The season so far
+                      - type: link
+                        props:
+                          href: /forms/application/results
+                          className: text-sm font-medium text-primary underline underline-offset-4
+                        content: See the applications by role and availability
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: "It counts the applications sent through the form, so a new season starts at zero."
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Applications
+                        dataSource:
+                          table: application_responses
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Waiting for screening
+                        dataSource:
+                          table: candidates
+                          filter:
+                            - field: stage
+                              operator: eq
+                              value: New
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Average fit score
+                        dataSource:
+                          table: application_responses
+                        kpiAggregate:
+                          function: avg
+                          field: fit_score
+                        kpiFormat:
+                          type: number
+                          options:
+                            maximumFractionDigits: "1"
+                      - type: kpi
+                        label: Hired
+                        dataSource:
+                          table: candidates
+                          filter:
+                            - field: stage
+                              operator: eq
+                              value: Hired
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Candidates by stage
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Candidates by stage
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: candidates
+                            chartAggregate:
+                              function: count
+                              groupBy: stage
+                              order: option
+                            emptyMessage: Each stage fills in once applications come in.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Applications by role
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Applications by role
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: application_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: role
+                              order: option
+                            emptyMessage: Each role appears here once someone applies.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Where applicants came from
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Where applicants came from
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: application_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: source
+                            emptyMessage: Add ?source=jobboard to an application link to see which board brings people in.
+                      - type: container
+                        element: section
+                        visibility:
+                          roles:
+                            - admin
+                            - member
+                        props:
+                          aria-label: Would referees rehire
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Would referees rehire
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: reference_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: would_rehire
+                              order: option
+                            emptyMessage: The answers appear here once referees reply.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Latest applications
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Latest applications
+                      - type: list
+                        dataSource:
+                          table: application_responses
+                          sort:
+                            - field: submitted
+                              direction: desc
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: application_responses-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: No applications yet. Share the form at /forms/application.
+                          itemTemplate:
+                            title: $record.full_name
+                            metadata:
+                              - field: role
+                              - field: source
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Share the application
+                      className: flex min-w-0 items-center gap-4 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: image
+                        props:
+                          src: /forms/application/qr.svg
+                          alt: QR code of the application form
+                          className: size-28 flex-none rounded-sm bg-white p-1
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Share the application
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: Print this code for the café windows. It opens /forms/application on a phone.
+                  - type: sheet
+                    id: application_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: application_responses
+  - name: candidates
+    path: /candidates
+    access:
+      require:
+        - admin
+        - member
+        - viewer
+      redirectTo: /sign-in
+    meta:
+      title: Candidates · Harbor & Co
+      description: "Every candidate and the stage they are at, one saved view per stage."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Candidates
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: candidates-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: candidates
+                      bindTo: candidates-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: full_name
+                        label: Name
+                        frozen: true
+                      - field: role
+                        label: Role
+                      - field: stage
+                        label: Stage
+                      - field: interviewer
+                        label: Interviewer
+                      - field: interview_at
+                        label: Interview
+                      - field: source
+                        label: Source
+                    summary:
+                      - field: full_name
+                        function: count
+                        label: Candidates
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: candidates-record
+                    emptyMessage: No candidates yet.
+                    emptyDescription: Each application adds its candidate here as New. Share the form at /forms/application.
+                    noMatchMessage: No candidates match these filters.
+                  - type: sheet
+                    id: candidates-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: candidates
+  - name: candidates-board
+    path: /candidates/board
+    access:
+      require:
+        - admin
+        - member
+        - viewer
+      redirectTo: /sign-in
+    meta:
+      title: Board · Harbor & Co
+      description: Every candidate by stage; drag a card to move a candidate on.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Board
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: candidates-toolbar
+                  - type: kanban
+                    dataSource:
+                      table: candidates
+                      bindTo: candidates-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: added
+                          direction: asc
+                    kanbanGroupBy:
+                      field: stage
+                      collapsed:
+                        - Hired
+                        - Declined
+                      columnSizing: fill
+                      columnWidths:
+                        Hired: 6rem
+                        Declined: 6rem
+                    drag:
+                      enabled: true
+                    emptyColumnMessage: Nobody at this stage.
+                    card:
+                      children:
+                        - type: text
+                          element: h2
+                          props:
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.full_name
+                      footer:
+                        - field: role
+                        - field: interview_at
+                          format: short-date
+                        - field: interviewer
+                          format: avatar
+                      onClick:
+                        action: openSheet
+                        component: candidates-record
+                  - type: sheet
+                    id: candidates-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: candidates
+  - name: interviews
+    path: /interviews
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Interviews · Harbor & Co
+      description: Every interview booked through the booking form.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Interviews
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: interviews
+                      sort:
+                        - field: starts_at
+                          direction: asc
+                    columns:
+                      - field: full_name
+                        label: Applicant
+                        frozen: true
+                      - field: starts_at
+                        label: Starts
+                      - field: status
+                        label: Status
+                      - field: email
+                        label: Email
+                      - field: visitor_timezone
+                        label: Time zone
+                    emptyMessage: No interview booked yet.
+                    emptyDescription: Send a shortlisted applicant the link /forms/book-an-interview; her booking lands here.
+  - name: tasks
+    path: /tasks
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Tasks · Harbor & Co
+      description: "What the hiring team has to do next, task by task."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Tasks
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: tasks
+                      view: open_tasks
+                    columns:
+                      - field: title
+                        label: Task
+                        frozen: true
+                      - field: assignee
+                        label: Assigned to
+                      - field: candidate
+                        label: Candidate
+                      - field: due
+                        label: Due
+                      - field: done
+                        label: Done
+                        editable: true
+                    onRowClick:
+                      action: openSheet
+                      component: tasks-record
+                    emptyMessage: Nothing to do.
+                    emptyDescription: "A task appears here when a candidate reaches Interview, or add one in the new row below."
+                  - type: sheet
+                    id: tasks-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: tasks
+  - name: application-responses
+    path: /application_responses
+    access:
+      require:
+        - admin
+        - member
+        - viewer
+      redirectTo: /sign-in
+    meta:
+      title: Applications · Harbor & Co
+      description: "Every application sent through the public form, a column per question."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Applications
+                  - type: container
+                    element: div
+                    props:
+                      role: group
+                      aria-label: Application actions
+                      className: ml-auto flex items-center gap-2
+                    children:
+                      - type: button
+                        content: Print applications
+                        variant: outline
+                        size: sm
+                        action:
+                          action: openPrint
+                          table: application_responses
+                          layout: records
+                          onePerPage: true
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: application-responses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: application_responses
+                      bindTo: application-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: full_name
+                        label: Name
+                        frozen: true
+                      - field: role
+                        label: Role
+                      - field: availability
+                        label: Availability
+                      - field: years_experience
+                        label: Years
+                      - field: fit_score
+                        label: Fit score
+                      - field: cv
+                        label: CV
+                      - field: source
+                        label: Source
+                      - field: submitted
+                        label: Submitted
+                    summary:
+                      - field: full_name
+                        function: count
+                        label: Applications
+                      - field: years_experience
+                        function: avg
+                        label: Average
+                      - field: fit_score
+                        function: avg
+                        label: Average
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: application_responses-record
+                    emptyMessage: No applications yet.
+                    emptyDescription: "Share an opening's link, such as /forms/application?role=Barista; every application lands here."
+                    noMatchMessage: No applications match these filters.
+                  - type: sheet
+                    id: application_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: application_responses
+  - name: reference-responses
+    path: /reference_responses
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: References · Harbor & Co
+      description: "Every reference given through the reference form, linked to its candidate."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: References
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: reference-responses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: reference_responses
+                      bindTo: reference-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: candidate
+                        label: Candidate
+                        frozen: true
+                      - field: referee_name
+                        label: Referee
+                      - field: relationship
+                        label: Relationship
+                      - field: reliability
+                        label: Reliability
+                      - field: would_rehire
+                        label: Would rehire
+                      - field: submitted
+                        label: Submitted
+                    summary:
+                      - field: candidate
+                        function: count
+                        label: References
+                      - field: reliability
+                        function: avg
+                        label: Average
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: reference_responses-record
+                    emptyMessage: No references yet.
+                    emptyDescription: Move a candidate to Reference check and their referee is emailed the form.
+                    noMatchMessage: No references match these filters.
+                  - type: sheet
+                    id: reference_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: reference_responses
+  - name: offer-acceptance-responses
+    path: /offer_acceptance_responses
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Offer answers · Harbor & Co
+      description: "Every answer to an offer, with who accepted, when they start and who declined."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Offer answers
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: offer-acceptance-responses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: offer_acceptance_responses
+                      bindTo: offer-acceptance-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: candidate
+                        label: Candidate
+                        frozen: true
+                      - field: decision
+                        label: Decision
+                      - field: start_date
+                        label: Start date
+                      - field: uniform_size
+                        label: Uniform
+                      - field: signed_name
+                        label: Signed
+                      - field: submitted
+                        label: Submitted
+                    summary:
+                      - field: candidate
+                        function: count
+                        label: Answers
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: offer_acceptance_responses-record
+                    emptyMessage: No offer answers yet.
+                    emptyDescription: Move a candidate to Offer and she is emailed her link to answer it. Her answer shows here.
+                    noMatchMessage: No answers match these filters.
+                  - type: sheet
+                    id: offer_acceptance_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: offer_acceptance_responses
+  - name: all-forms
+    path: /all-forms
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Forms · Harbor & Co
+      description: "Every form of the app, with its link and how many answers it has."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Forms
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Application
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: kpi
+                            label: Applications
+                            dataSource:
+                              table: application_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: link
+                            props:
+                              href: /forms/application
+                              className: text-sm font-medium text-primary underline underline-offset-4
+                            content: Open the application
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Reference
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: kpi
+                            label: References
+                            dataSource:
+                              table: reference_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: Sent to a referee from a candidate at Reference check.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Offer answer
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: kpi
+                            label: Offer answers
+                            dataSource:
+                              table: offer_acceptance_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: Sent to the candidate when she reaches Offer.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Interview booking
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: kpi
+                            label: Interviews booked
+                            dataSource:
+                              table: interviews
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: link
+                            props:
+                              href: /forms/book-an-interview
+                              className: text-sm font-medium text-primary underline underline-offset-4
+                            content: Open the booking form
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Barista quiz
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: kpi
+                            label: Quizzes taken
+                            dataSource:
+                              table: barista_quiz_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: link
+                            props:
+                              href: /forms/barista-quiz
+                              className: text-sm font-medium text-primary underline underline-offset-4
+                            content: Open the quiz
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Staff referral
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: kpi
+                            label: Referrals
+                            dataSource:
+                              table: staff_referrals
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: link
+                            props:
+                              href: /forms/staff-referral
+                              className: text-sm font-medium text-primary underline underline-offset-4
+                            content: Refer someone you know
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "Last summer's application, /forms/summer-2026, is closed and points visitors to the careers page."
+  - name: new-hires
+    path: /new-hires
+    access:
+      require:
+        - admin
+        - accountant
+      redirectTo: /sign-in
+    meta:
+      title: New hires · Harbor & Co
+      description: "The people who accepted an offer, and when they start."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 px-5 py-10 text-foreground
+        children:
+          - type: container
+            props:
+              className: flex items-center justify-between gap-3
+            children:
+              - type: image
+                props:
+                  src: /harbor-logo.svg
+                  alt: Harbor & Co
+                  className: h-8 w-auto
+              - type: container
+                props:
+                  className: flex items-center gap-2
+                children:
+                  - type: link
+                    props:
+                      href: /security
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Two-step sign-in
+                  - type: button
+                    variant: outline
+                    size: sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: text
+            element: h1
+            props:
+              className: text-2xl font-semibold tracking-tight
+            content: New hires
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: "Everyone who accepted an offer, soonest start first. The social security number each one gave is stored encrypted and is not shown in the app."
+          - type: table
+            dataSource:
+              table: offer_acceptance_responses
+              view: offers_accepted
+            viewSwitcher: false
+            columns:
+              - field: signed_name
+                label: Name
+                frozen: true
+              - field: start_date
+                label: Starts
+              - field: uniform_size
+                label: Uniform
+              - field: submitted
+                label: Accepted on
+            emptyMessage: No new hires yet.
+            emptyDescription: Someone appears here as soon as they accept their offer.
+  - name: quiz-answers
+    path: /quiz-answers
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Quiz answers · Harbor & Co
+      description: "The barista quiz answers and their scores, for the hiring team."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/candidates/records?limit=1
+                          valuePath: pagination.total
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Interviews
+                        href: /interviews
+                        icon: calendar
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                  - label: Answers
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/application_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: References
+                        href: /reference_responses
+                        icon: table
+                      - label: Offer answers
+                        href: /offer_acceptance_responses
+                        icon: table
+                  - label: Share
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Quiz answers
+                        href: /quiz-answers
+                        icon: list-checks
+                      - label: Careers page
+                        href: /careers
+                        icon: external-link
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Season results
+                        href: /forms/application/results
+                        icon: chart-pie
+                  - label: Pipeline
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Candidates
+                        href: /candidates
+                        icon: users
+                      - label: Board
+                        href: /candidates/board
+                        icon: kanban
+                      - label: Applications
+                        href: /application_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Quiz answers
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: barista_quiz_responses
+                      sort:
+                        - field: submitted
+                          direction: desc
+                    columns:
+                      - field: full_name
+                        label: Name
+                        frozen: true
+                      - field: score
+                        label: Score
+                      - field: espresso_shots
+                        label: Shots in a doppio
+                      - field: milk_for_flat_white
+                        label: Milk for a flat white
+                      - field: grind_for_filter
+                        label: Grind for filter
+                      - field: submitted
+                        label: Submitted
+                    emptyMessage: No quiz answers yet.
+                    emptyDescription: An answer appears here when an applicant sends the barista quiz from the careers page.
+  - name: careers
+    path: /careers
+    meta:
+      title: Work with us · Harbor & Co
+      description: "Summer jobs at three harbour cafés. Baristas, kitchen porters, shift leads and weekend servers."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-8 px-5 py-12 text-foreground
+        children:
+          - type: image
+            props:
+              src: /harbor-logo.svg
+              alt: Harbor & Co
+              className: h-10 w-auto self-start
+          - type: container
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-3xl font-semibold tracking-tight
+                content: Work with us
+              - type: text
+                element: p
+                props:
+                  className: text-base text-muted-foreground
+                content: "We run three cafés by the harbour, Old Port, Lighthouse and Fish Market, and hire a summer team every year. Pick a role to apply; it takes about four minutes."
+          - type: container
+            element: ul
+            props:
+              aria-label: Openings
+              className: flex flex-col divide-y divide-border rounded-lg border border-border bg-card
+            children:
+              - type: container
+                element: li
+                props:
+                  className: flex items-center justify-between gap-4 px-4 py-3.5
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: text-sm font-medium
+                    content: Barista
+                  - type: link
+                    props:
+                      href: /forms/application?role=Barista
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Apply as a barista
+              - type: container
+                element: li
+                props:
+                  className: flex items-center justify-between gap-4 px-4 py-3.5
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: text-sm font-medium
+                    content: Kitchen porter
+                  - type: link
+                    props:
+                      href: /forms/application?role=Kitchen%20porter
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Apply as a kitchen porter
+              - type: container
+                element: li
+                props:
+                  className: flex items-center justify-between gap-4 px-4 py-3.5
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: text-sm font-medium
+                    content: Shift lead
+                  - type: link
+                    props:
+                      href: /forms/application?role=Shift%20lead
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Apply as a shift lead
+              - type: container
+                element: li
+                props:
+                  className: flex items-center justify-between gap-4 px-4 py-3.5
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: text-sm font-medium
+                    content: Weekend server
+                  - type: link
+                    props:
+                      href: /forms/application?role=Weekend%20server
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Apply as a weekend server
+          - type: container
+            props:
+              className: flex flex-wrap items-baseline gap-1 text-sm text-muted-foreground
+            children:
+              - type: text
+                element: span
+                content: Making coffee is your thing?
+              - type: link
+                props:
+                  href: /forms/barista-quiz
+                  className: font-medium text-primary underline underline-offset-4
+                content: Take the three-question barista quiz
+          - type: link
+            props:
+              href: /privacy
+              className: text-sm text-muted-foreground underline underline-offset-4
+            content: How we use your answers
+  - name: privacy
+    path: /privacy
+    meta:
+      title: Privacy · Harbor & Co
+      description: What Harbor & Co does with your application and with cookies.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-lg flex-col gap-3 px-5 py-12 text-foreground
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-3xl font-semibold tracking-tight
+            content: How we use your answers
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: "Your application is read by the Harbor & Co hiring team only, and kept for the season you applied for. We contact your referee only if we would like to make you an offer."
+          - type: text
+            element: h2
+            props:
+              className: mt-6 text-lg font-semibold
+            content: Cookies
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: "The barista quiz can tell our advertising partners which job advert brought you to it. That happens only if you choose Accept all on the cookie notice; Refuse all keeps it off, and your choice is remembered."
+          - type: text
+            element: h2
+            props:
+              className: mt-6 text-lg font-semibold
+            content: Your data
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: "To read or delete what we hold about you, write to hiring@harborandco.example."
+          - type: link
+            props:
+              href: /careers
+              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+            content: Back to the openings
+  - name: security
+    path: /security
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Your account · Harbor & Co
+      description: Protect your account with a code from an authenticator app.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-md flex-col gap-6 px-5 py-12 text-foreground
+        children:
+          - type: container
+            props:
+              className: flex items-center justify-between gap-3
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: text-sm font-semibold
+                content: Harbor & Co
+              - type: button
+                variant: outline
+                size: sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /sign-in
+          - type: text
+            element: h1
+            props:
+              className: text-2xl font-semibold tracking-tight
+            content: Two-step sign-in
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: "After your password, you type a code from an authenticator app on your phone. Someone who learns your password still cannot open your account."
+          - type: form
+            visibility:
+              when: authenticated
+              condition:
+                field: $user.twoFactorEnabled
+                operator: eq
+                value: false
+            action:
+              type: auth
+              method: enableTwoFactor
+              submitLabel: Turn on two-step sign-in
+              onSuccess:
+                navigate: /
+          - type: text
+            element: p
+            visibility:
+              when: authenticated
+              condition:
+                field: $user.twoFactorEnabled
+                operator: eq
+                value: true
+            props:
+              className: text-sm text-muted-foreground
+            content: Two-step sign-in is on for your account.
+          - type: text
+            element: h2
+            visibility:
+              roles:
+                - admin
+                - member
+            props:
+              className: pt-4 text-lg font-semibold tracking-tight
+            content: API key
+          - type: text
+            element: p
+            visibility:
+              roles:
+                - admin
+                - member
+            props:
+              className: text-sm text-muted-foreground
+            content: "A key lets a script read the records you can read, with the x-api-key header. It is shown once, so copy it before you close it."
+          - type: form
+            visibility:
+              roles:
+                - admin
+                - member
+            props:
+              aria-label: Create an API key
+            action:
+              type: auth
+              method: createApiKey
+              submitLabel: Create an API key
+  - name: two-step
+    path: /two-step
+    meta:
+      title: Enter your code · Harbor & Co
+      description: The second sign-in step.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-5 px-5 py-12 text-foreground
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-2xl font-semibold tracking-tight
+            content: Enter your code
+          - type: form
+            action:
+              type: auth
+              method: verifyTwoFactor
+              factor: totp
+              onSuccess:
+                navigate: /
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Harbor & Co
+      description: Sign in to read the responses of Harbor & Co.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbor & Co
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+                  onTwoFactor:
+                    navigate: /two-step
+              - type: text
+                element: p
+                props:
+                  className: border-t border-border pt-4 text-sm text-muted-foreground
+                content: "Or get a link by email, no password needed."
+              - type: form
+                props:
+                  id: magic-link-form
+                  aria-label: Email me a sign-in link
+                action:
+                  type: auth
+                  method: login
+                  strategy: magicLink
+                  submitLabel: Email me a sign-in link
+                  submitVariant: outline
+                  onSuccess:
+                    navigate: /
+              - type: form
+                props:
+                  id: sso-sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: sso
+                  onSuccess:
+                    navigate: /
+badge: false
+consent:
+  purposes:
+    - id: marketing
+      label: Advertising
+      description: Lets Meta and Google Ads tell us which of our job adverts bring people to the barista quiz.
+  policyHref: /privacy
+components:
+  - name: candidates-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Candidate controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search candidates
+        props:
+          aria-label: Search candidates
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: candidates-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Stage
+          aria-label: Stage
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: candidates
+          field: stage
+        publishes:
+          bindTo: candidates-filter
+          field: stage
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: candidates-filter
+        fieldsFrom:
+          table: candidates
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: candidates-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/candidates/export?format=csv
+              filename: candidates.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: candidates-filter
+              state: failed
+            action:
+              action: openImport
+              table: candidates
+          - type: button
+            label: New candidate
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: candidates-filter
+              state: failed
+            action:
+              action: openSheet
+              component: candidates-record
+  - name: application-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Application controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search applications
+        props:
+          aria-label: Search applications
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: application-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Role
+          aria-label: Role
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: application_responses
+          field: role
+        publishes:
+          bindTo: application-responses-filter
+          field: role
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: application-responses-filter
+        fieldsFrom:
+          table: application_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: application-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/application_responses/export?format=csv
+              filename: application_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: application-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: application_responses
+          - type: button
+            label: New application
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: application-responses-filter
+              state: failed
+            action:
+              action: openSheet
+              component: application_responses-record
+  - name: reference-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Reference controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search references
+        props:
+          aria-label: Search references
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: reference-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Would rehire
+          aria-label: Would rehire
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: reference_responses
+          field: would_rehire
+        publishes:
+          bindTo: reference-responses-filter
+          field: would_rehire
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: reference-responses-filter
+        fieldsFrom:
+          table: reference_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: reference-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/reference_responses/export?format=csv
+              filename: reference_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: reference-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: reference_responses
+          - type: button
+            label: New reference
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: reference-responses-filter
+              state: failed
+            action:
+              action: openSheet
+              component: reference_responses-record
+  - name: offer-acceptance-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Offer answer controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search answers
+        props:
+          aria-label: Search answers
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: offer-acceptance-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Decision
+          aria-label: Decision
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: offer_acceptance_responses
+          field: decision
+        publishes:
+          bindTo: offer-acceptance-responses-filter
+          field: decision
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: offer-acceptance-responses-filter
+        fieldsFrom:
+          table: offer_acceptance_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: offer-acceptance-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/offer_acceptance_responses/export?format=csv
+              filename: offer_acceptance_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: offer-acceptance-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: offer_acceptance_responses
+          - type: button
+            label: New answer
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: offer-acceptance-responses-filter
+              state: failed
+            action:
+              action: openSheet
+              component: offer_acceptance_responses-record

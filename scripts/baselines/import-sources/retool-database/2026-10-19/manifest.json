@@ -1,0 +1,154 @@
+{
+  "tool": "retool-database",
+  "kinds": [
+    "tables"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Retool Database as managed PostgreSQL reached by the admin-only connection URL of cloud-hosted organizations, its plan limits and per-table CSV export, and the PostgreSQL information_schema and pg_dump shapes the fetcher reads.",
+  "pageContract": "retool/classic-2026-10-19",
+  "account": "A Retool cloud organization (Free plan is enough) with an admin user, a Retool Database holding two linked tables, and its PostgreSQL connection URL, to replace the synthetic information_schema rows and the pg_dump excerpt with real captures and to learn the server version, host and role.",
+  "sources": [
+    {
+      "url": "https://docs.retool.com/data-sources/concepts/intro/retool-database",
+      "what": "Retool Database is PostgreSQL; 5GB; self-hosted uses your own PostgreSQL; internet-reachable via connection string"
+    },
+    {
+      "url": "https://docs.retool.com/data-sources/concepts/retool-database",
+      "what": "usage limits, Free-plan pause, backups"
+    },
+    {
+      "url": "https://docs.retool.com/data-sources/guides/managed-services/retool-database/external-access",
+      "what": "PSQL command and PostgreSQL URL, admins only, cloud-hosted"
+    },
+    {
+      "url": "https://docs.retool.com/data-sources/guides/managed-services/retool-database/export-data",
+      "what": "per-table CSV export"
+    },
+    {
+      "url": "https://docs.retool.com/data-sources/guides/managed-services/retool-database/manage-fields",
+      "what": "fields map to PostgreSQL types, defaults, nullable, unique"
+    },
+    {
+      "url": "https://docs.retool.com/data-sources/guides/managed-services/retool-database/link-tables",
+      "what": "foreign key fields"
+    },
+    {
+      "url": "https://docs.retool.com/data-sources/guides/managed-services/retool-database/multiple-environments",
+      "what": "isolated tables per environment"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/current/infoschema-columns.html",
+      "what": "information_schema.columns"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/current/infoschema-table-constraints.html",
+      "what": "information_schema.table_constraints"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/current/infoschema-key-column-usage.html",
+      "what": "information_schema.key_column_usage"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/current/infoschema-constraint-column-usage.html",
+      "what": "information_schema.constraint_column_usage"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/current/information-schema.html",
+      "what": "constraint names not unique per schema"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/current/app-pgdump.html",
+      "what": "pg_dump options, formats and version compatibility"
+    },
+    {
+      "url": "https://community.retool.com/t/export-retool-postgres-database/46090",
+      "what": "community claim that pg tools can dump via the connection string (unverified)"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, the Postgres-URL fetch surface and the E2E substitute",
+      "bytes": 1827,
+      "sha256": "a6c5092d20947da49fa280f94087684523f2d0e74c0cb6b193ac25ea9ab515e9"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Retool Database access, limits, export and PostgreSQL catalog facts with verdicts",
+      "bytes": 13720,
+      "sha256": "3d20dd96ac5fd2a51a6d4da3729adc3c3d78951952d46e9fa92f86957e614516"
+    },
+    {
+      "path": "samples/information-schema-columns.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://www.postgresql.org/docs/current/infoschema-columns.html",
+      "what": "rows of information_schema.columns (subset of the documented columns, one JSON object per row as a Postgres driver returns them) for customers and orders: integer serial, uuid, text, text[], varchar(12), numeric(10,2), boolean, date, timestamptz, jsonb",
+      "bytes": 7936,
+      "sha256": "b54dff20ac503a873655044fd8486c24b94e0cc3941743f42bd2a73496ad02fe"
+    },
+    {
+      "path": "samples/table-constraints.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://www.postgresql.org/docs/current/infoschema-table-constraints.html",
+      "what": "rows of information_schema.table_constraints: two PRIMARY KEY, two UNIQUE, one FOREIGN KEY (not-null CHECK rows omitted)",
+      "bytes": 1798,
+      "sha256": "ff7632829600a4f872a94c79cc0c5b4f46b561ac6f0732c388269011b1e55e6c"
+    },
+    {
+      "path": "samples/key-column-usage.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://www.postgresql.org/docs/current/infoschema-key-column-usage.html",
+      "what": "rows of information_schema.key_column_usage, the FK row carrying position_in_unique_constraint 1",
+      "bytes": 1552,
+      "sha256": "7d99138082f68cf44af88b996b84e7f8b8714fcd96d62b4d976bc7cd1b8b93f8"
+    },
+    {
+      "path": "samples/constraint-column-usage.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://www.postgresql.org/docs/current/infoschema-constraint-column-usage.html",
+      "what": "rows of information_schema.constraint_column_usage, resolving orders_customer_id_fkey to customers.id",
+      "bytes": 1199,
+      "sha256": "35b1df7f99b061fc393cd5327c108b44b7da1af1164927dfee8e76f3918abd64"
+    },
+    {
+      "path": "samples/pg-dump-schema-only.synthetic.sql",
+      "origin": "synthetic",
+      "source": "https://www.postgresql.org/docs/current/app-pgdump.html",
+      "what": "plain-format pg_dump --schema-only --no-owner --no-privileges excerpt of the same two tables, usable to seed the local PostgreSQL E2E fixture",
+      "bytes": 2659,
+      "sha256": "4d7e91ecf56dd533cc417f5331a77ef2400d4ec018214a753d427146cd0bb857"
+    },
+    {
+      "path": "samples/rows.synthetic.json",
+      "origin": "synthetic",
+      "source": "samples/pg-dump-schema-only.synthetic.sql",
+      "what": "Rows for the two tables of the pg_dump excerpt, keyed by schema-qualified table in insertion order (parents first): every orders.customer_id links an existing customer, customers.email and orders.code exercise their UNIQUE constraints (NULLs included), and the column values cover text[], jsonb, numeric, uuid, date and timestamptz. Loaded by the E2E harness (specs/fixtures/retool-database.ts) into a scratch Postgres database.",
+      "bytes": 1289,
+      "sha256": "b4b7cff347d5525b02d51e22620bee7b499fa50d6ceec181d486bf4413b45257"
+    }
+  ],
+  "verified": [
+    "Retool Database is PostgreSQL",
+    "cloud-hosted orgs get a PSQL command and a PostgreSQL URL, visible to admins only",
+    "5GB storage, unlimited tables and rows; Free plan pauses after a month and rotates connection strings",
+    "per-table CSV export from the editor",
+    "fields map to PostgreSQL column types; foreign key fields reference unique fields",
+    "information_schema columns, table_constraints, key_column_usage, constraint_column_usage shapes",
+    "pg_dump options and its refusal to dump newer server majors"
+  ],
+  "unverified": [
+    "pg_dump against Retool Database (community only)",
+    "PostgreSQL major version, host, port, SSL and role privileges of the URL",
+    "connection URL per environment",
+    "Retool foreign keys are real PostgreSQL constraints and their ON DELETE action",
+    "the full Retool field-type list (embedded app did not render)",
+    "constraint_column_usage owner-only visibility"
+  ],
+  "disproved": [],
+  "repull": "With the sandbox account: run the four information_schema queries (WHERE table_schema NOT IN ('pg_catalog','information_schema')) through the connection URL and save the rows as JSON, run pg_dump --schema-only --no-owner --no-privileges with a matching client version, replace the synthetic samples with these captures (renamed without .synthetic., origin upstream-verbatim), record SELECT version() in facts.md a3, and update this manifest in the same commit."
+}

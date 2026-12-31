@@ -1,0 +1,75 @@
+# How much the clinic's forms are used: the intakes sent each week, and where
+# they came from. For the admin.
+name: usage
+path: /usage
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Usage · Brightwell Clinic
+  description: The intakes sent each week.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Usage
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                element: section
+                props:
+                  aria-label: Intakes per week
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Intakes per week
+                  - type: chart
+                    chartType: bar
+                    dataSource:
+                      table: patient_intake_responses
+                    chartAggregate:
+                      function: count
+                      groupBy: submitted
+                      interval: week
+                    emptyMessage: Each week appears here once patients send their intake.
+              - type: container
+                element: section
+                props:
+                  aria-label: Intakes by referral
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Where the intakes came from
+                  - type: chart
+                    chartType: bar
+                    dataSource:
+                      table: patient_intake_responses
+                    chartAggregate:
+                      function: count
+                      groupBy: referral
+                      order: value-desc
+                    emptyMessage: Each referral appears here once an intake arrives from a referral link.

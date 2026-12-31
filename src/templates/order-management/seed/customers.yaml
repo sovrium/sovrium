@@ -1,0 +1,60 @@
+# Six trade customers on two plans. The order count, the lifetime value
+# and the last order are worked out from the orders below, never typed in.
+records:
+  - key: alder
+    fields:
+      name: 'Alder & Pine Studio'
+      email: billing@alderstudio.example
+      plan: Studio
+      monthly_revenue: 1480
+      country: France
+      city: Lyon
+      location: '(45.764,4.8357)'
+      notes: 'Refits two studios a year; prefers delivery on Mondays.'
+  - key: birchline
+    fields:
+      name: 'Birchline Interiors'
+      email: accounts@birchline.example
+      plan: Trade
+      monthly_revenue: 620
+      country: Belgium
+      city: Ghent
+      location: '(51.0543,3.7174)'
+  - key: cobalt
+    fields:
+      name: 'Cobalt Desk Co'
+      email: finance@cobaltdesk.example
+      plan: Trade
+      monthly_revenue: 540
+      country: Germany
+      city: Berlin
+      location: '(52.52,13.405)'
+  - key: dune
+    fields:
+      name: 'Dune Architects'
+      email: office@dunearch.example
+      plan: Studio
+      monthly_revenue: 1210
+      country: Netherlands
+      city: Rotterdam
+      location: '(51.9244,4.4777)'
+  - key: ember
+    fields:
+      name: 'Ember Coworking'
+      email: hello@embercowork.example
+      plan: Trade
+      monthly_revenue: 880
+      country: France
+      city: Nantes
+      location: '(47.2184,-1.5536)'
+  - key: fjord
+    fields:
+      name: 'Fjord Hotel Group'
+      email: procurement@fjordhotels.example
+      plan: Studio
+      monthly_revenue: 2350
+      country: Germany
+      city: Hamburg
+      location: '(53.5511,9.9937)'
+      contacts: ['@user:jo.whitfield@fjordhotels.example']
+      notes: 'Framework contract for three hotels; invoices go to procurement.'

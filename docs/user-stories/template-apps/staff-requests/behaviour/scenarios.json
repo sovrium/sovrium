@@ -1,0 +1,924 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirected-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/forms/time-off",
+            "expectStatus": 401
+          }
+        },
+        {
+          "shot": {
+            "state": "form-refused",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-root-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-approvals",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/approvals"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-approvals-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/approvals"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-my-requests",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/my-requests"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-time-off",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/time_off_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-time-off-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/time_off_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-onboarding-checks",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/onboarding_check_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-onboarding-checks-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/onboarding_check_responses"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-time-off-view-pending",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/time_off_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Pending\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Pending\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "pending",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-time-off-view-by-team",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/time_off_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"By team\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"By team\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "by-team",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-view-approved",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"Approved\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"Approved\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "approved",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-onboarding-check-view-to-go-over",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/onboarding_check_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main [role=group][aria-label=\"Views\"] button:text-is(\"To go over\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "main [aria-pressed=true]:text-is(\"To go over\")"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "to-go-over",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-time-off-search",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/time_off_responses"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "main input[type=search]:visible"
+            },
+            "value": "zz-no-match"
+          }
+        },
+        {
+          "shot": {
+            "state": "no-match",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-time-off-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/time_off_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=leave_type]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-equipment-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/equipment_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=item]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-onboarding-checks-record",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "tablet"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/onboarding_check_responses"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main tbody tr[data-row-id]:visible td[data-field=team]"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "opened",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-approvals-decline-confirm",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop"],
+        "schemes": ["light", "dark"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/approvals"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main section[aria-label=\"Time off to decide\"] tbody tr[data-row-id]:visible button:text-is(\"Decline\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alertdialog], [role=dialog]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "confirm-decline",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-pages",
+      "as": "member",
+      "datasets": ["seeded"],
+      "matrix": {
+        "viewports": ["desktop", "mobile"],
+        "schemes": ["light"]
+      },
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "shot": {
+            "state": "root",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/my-requests"
+          }
+        },
+        {
+          "shot": {
+            "state": "my-requests",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/approvals",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "approvals-not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "form-time-off",
+      "as": "member",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/time-off"
+          }
+        },
+        {
+          "shot": {
+            "state": "first-step",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert], [aria-invalid=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "required-answer",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"leave_type\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "Annual leave"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"cover\"]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "cover-asked",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"leave_type\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "Sick leave"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"doctor_note\"]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "doctor-note-asked",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "form-equipment",
+      "as": "member",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/equipment"
+          }
+        },
+        {
+          "shot": {
+            "state": "first-step",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"item\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "Laptop"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"quote\"]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "quote-asked",
+            "mode": "viewport"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"item\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "Software licence"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step-active=\"true\"] [name=\"software_name\"]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "software-asked",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "form-onboarding-check",
+      "as": "member",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/onboarding-check"
+          }
+        },
+        {
+          "shot": {
+            "state": "first-step",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[role=combobox][data-name=\"team\"]"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "role": "option",
+              "name": "Sales"
+            }
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "[data-step-active=\"true\"] button:text-is(\"Next\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[data-step=\"questions\"][data-step-active=\"true\"]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "questions",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-in-wrong-password",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[type=email]"
+            },
+            "value": "ines.moreau@meridian.example"
+          }
+        },
+        {
+          "fill": {
+            "target": {
+              "css": "input[type=password]"
+            },
+            "value": "not-the-password"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=alert]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "wrong-password",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-out",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button:visible:text-is(\"Sign out\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "form[data-action-method]"
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "shot": {
+            "state": "signed-out",
+            "mode": "viewport"
+          }
+        }
+      ]
+    }
+  ]
+}

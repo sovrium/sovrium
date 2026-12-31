@@ -1,0 +1,12 @@
+{
+  "quote": "DV-2026-0142",
+  "date": "14 octobre 2026",
+  "client": { "name": "Lefèvre, Julien", "address": "12 rue du Hérisson-qui-Danse, Lille" },
+  "lines": [
+    { "label": "Caissons chêne massif, 14 modules", "quantity": "1", "amount": "6 860,00 €" },
+    { "label": "Plan de travail chêne, 4,2 m", "quantity": "1", "amount": "2 140,00 €" },
+    { "label": "Pose et ajustements", "quantity": "3 j", "amount": "2 280,00 €" },
+    { "label": "Quincaillerie Blum", "quantity": "1", "amount": "1 200,00 €" }
+  ],
+  "total": "12 480,00 €"
+}

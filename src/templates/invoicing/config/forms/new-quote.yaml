@@ -1,0 +1,25 @@
+# A new quote: for whom and for what. The lines are written on the next page.
+id: 1
+name: new-quote
+title: '$t:action.new-quote'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: quotes
+display:
+  submitLabel: '$t:action.write-lines'
+fields:
+  - {
+      kind: table-field,
+      column: client,
+      label: '$t:clients.one',
+      required: true,
+      helpText: '$t:form.client-help',
+    }
+  - { kind: table-field, column: subject, label: '$t:field.subject' }
+  - { kind: table-field, column: valid_until, label: '$t:field.valid-until', width: half }
+  - { kind: table-field, column: deposit_percent, label: '$t:field.deposit-percent', width: half }
+onSuccess:
+  type: redirect
+  url: /quotes/$record.id

@@ -1,0 +1,98 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "at": "2026-09-24T15:10:58Z",
+  "v": 1
+ },
+ "title": "Sovrium Templates",
+ "launch": {
+  "view": "canvas",
+  "page": "overview"
+ },
+ "pages": [
+  {
+   "id": "overview",
+   "name": "Overview"
+  },
+  {
+   "id": "hello-world",
+   "name": "Hello World"
+  }
+ ],
+ "boards": {
+  "hello-world/HelloWorldDesignSystem.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1736,
+   "h": 5474,
+   "title": "Hello World · DesignSystem",
+   "page": "hello-world"
+  },
+  "hello-world/HelloWorldHome.dc.html": {
+   "x": 1816,
+   "y": 0,
+   "w": 1376,
+   "h": 2451,
+   "title": "Hello World · Home · 1280",
+   "page": "hello-world"
+  },
+  "hello-world/HelloWorldHomeMobile.dc.html": {
+   "x": 3272,
+   "y": 0,
+   "w": 640,
+   "h": 1342,
+   "title": "Hello World · Home · 390",
+   "page": "hello-world"
+  },
+  "hello-world/HelloWorldHomeDark.dc.html": {
+   "x": 3992,
+   "y": 0,
+   "w": 1376,
+   "h": 1165,
+   "title": "Hello World · Home · dark",
+   "page": "hello-world"
+  },
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 3000,
+   "h": 5641,
+   "title": "Overview — templates, decisions, gaps",
+   "page": "overview"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "hello-world/HelloWorldDesignSystem.dc.html",
+  "hello-world/HelloWorldHome.dc.html",
+  "hello-world/HelloWorldHomeMobile.dc.html",
+  "hello-world/HelloWorldHomeDark.dc.html"
+ ],
+ "notes": {
+  "t-hello-world": {
+   "x": 0,
+   "y": -300,
+   "text": "Hello World",
+   "kind": "title1",
+   "maxW": 5824,
+   "page": "hello-world",
+   "w": 240
+  },
+  "q-hello-world": {
+   "x": 0,
+   "y": 5634,
+   "maxW": 1400,
+   "page": "hello-world",
+   "text": "Pending canvas decisions · Hello World\n\n1. Accent: the navy, or the platform default → DesignSystem\n   today's navy, kept (drawn) · the achromatic platform default — a starter with no colour of its own\n2. Radius profile → DesignSystem\n   standard 4/8/12 (drawn) · sharp 2/4/6 · soft 8/12/16\n3. What the first page says: that it runs, the file to edit and two links — or a greeting → Home\n   running, app.yaml, docs, templates (frame A) · \"Hello, World!\" and a button, as today\n4. Show the reload: the page changes on save, with a notice → Home\n   the edited page and a \"Reloaded\" toast (frame B) · no notice\n5. When it disappears: replaced by the first page at /, or hidden in production as well → Home\n   replaced by the first page at / (drawn, as it works today) · also hidden in production (not targeted: 1 of 4 starters)\n6. The page at 390 → Home · 390\n   the same page, the code block scrolling sideways (drawn) · the code block dropped at 390\n7. Scheme: follow the system, or light only → Home · dark\n   follow the system, colorScheme: system (drawn) · light only"
+  },
+  "r-hello-world": {
+   "x": 1560,
+   "y": 5634,
+   "maxW": 1400,
+   "page": "hello-world",
+   "text": "Platform requests · Hello World. Each dashed chip ending in \"· proposed\" names something no config expresses on 2026-09-24. They go to product-specs-architect.\n\n"
+  }
+ },
+ "designSystems": [],
+ "attachments": {}
+}

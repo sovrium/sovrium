@@ -1,0 +1,42 @@
+# The first day: who you are, once. Afterwards the page itself changes it.
+id: 7
+name: my-business
+title: '$t:business.one'
+access:
+  require: [admin]
+  redirectTo: /sign-in
+submitTo:
+  table: my_business
+display:
+  submitLabel: '$t:action.save'
+fields:
+  - { kind: table-field, column: name, label: '$t:field.business-name', required: true }
+  - { kind: table-field, column: address, label: '$t:field.address' }
+  - { kind: table-field, column: postal_code, label: '$t:field.postal-code', width: half }
+  - { kind: table-field, column: city, label: '$t:field.city', width: half }
+  - { kind: table-field, column: email, label: '$t:field.email', width: half }
+  - { kind: table-field, column: phone, label: '$t:field.phone', width: half }
+  - {
+      kind: table-field,
+      column: registration_number,
+      label: '$t:field.registration-number',
+      width: half,
+    }
+  - { kind: table-field, column: vat_number, label: '$t:field.vat-number', width: half }
+  - { kind: table-field, column: sells_to, label: '$t:field.sells-to', width: half }
+  - { kind: table-field, column: charges_vat, label: '$t:field.charges-vat', width: half }
+  - {
+      kind: table-field,
+      column: last_invoice_number,
+      label: '$t:field.last-invoice-number',
+      helpText: '$t:form.last-number-help',
+    }
+  - {
+      kind: table-field,
+      column: invoice_footer,
+      label: '$t:field.invoice-footer',
+      helpText: '$t:form.footer-help',
+    }
+onSuccess:
+  type: redirect
+  url: /my-business

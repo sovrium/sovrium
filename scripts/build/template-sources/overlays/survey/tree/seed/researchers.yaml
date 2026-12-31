@@ -1,0 +1,13 @@
+# The research team and the routing of new volunteers: Iris, who leads the
+# research, meets the volunteers scoring 13 or more; Kofi meets everyone else.
+records:
+  - key: iris
+    fields:
+      name: Iris Okafor
+      account: '@user:iris.okafor@northlight.example'
+      takes_from_score: 13
+  - key: kofi
+    fields:
+      name: Kofi Mensah
+      account: '@user:kofi.mensah@northlight.example'
+      takes_from_score: 0

@@ -1,0 +1,12 @@
+# Two calls the billing provider made, as the webhook writes them.
+records:
+  - key: e01
+    fields:
+      source: 'billing'
+      event: 'subscription.created'
+      payload: 'plan: team, seats: 3'
+  - key: e02
+    fields:
+      source: 'billing'
+      event: 'invoice.paid'
+      payload: 'amount: 24.00, currency: EUR'

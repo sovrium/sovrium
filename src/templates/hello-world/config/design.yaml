@@ -1,0 +1,78 @@
+# Follow the visitor's operating system: light by day, dark by night.
+# `darkColors` below is what the dark scheme paints.
+colorScheme: system
+
+# TWELVE COLOUR KEYS, AND NOT ONE MORE
+#   Every key below is a role the built-in components read (`primary`,
+#   `background`, `foreground`…), so declaring it repaints them with no class
+#   changes anywhere else. A key the page never reads would teach the wrong
+#   first lesson, so there is none. No `success` / `warning` / `error`
+#   either: this page has nothing to signal, and colour with nothing to mean
+#   is decoration.
+#
+#   `foreground-subtle` is dark enough to hold 4.5:1 on `background-subtle`,
+#   the smallest text on the page.
+colors:
+  primary: '#1e3a5f'
+  primary-hover: '#15293f'
+  primary-active: '#10213a'
+  primary-foreground: '#ffffff'
+  ring: '#3b6ea5'
+  background: '#ffffff'
+  background-subtle: '#f6f7f9'
+  background-raised: '#ffffff'
+  foreground: '#15181c'
+  foreground-muted: '#4f555d'
+  foreground-subtle: '#6b727b'
+  border: '#e3e5e9'
+
+# Every key is repeated for the dark scheme. One left out would keep its
+# LIGHT value — a white card under light text. The accent stays mid-tone so
+# the white label on it still holds 5.3:1.
+darkColors:
+  primary: '#3b6ea5'
+  primary-hover: '#4b82bd'
+  primary-active: '#5b93cf'
+  primary-foreground: '#ffffff'
+  ring: '#5b93cf'
+  background: '#101215'
+  background-subtle: '#181b1f'
+  background-raised: '#181b1f'
+  foreground: '#e9ebee'
+  foreground-muted: '#a3a9b1'
+  foreground-subtle: '#8a9099'
+  border: '#282c32'
+
+# Standard corners.
+radius:
+  sm: 0.25rem
+  md: 0.5rem
+  lg: 0.75rem
+  full: 9999px
+
+# How the app speaks. Nothing renders these lines; they are written down so
+# the next page you add sounds like this one.
+voice:
+  personality:
+    - welcoming
+    - plain
+    - brief
+  pronoun: you
+  prefer:
+    - Say that it runs, then name the one file to open.
+    - One link to the documentation, one to the next step — never a menu.
+  avoid:
+    - No exclamation marks, not even in "Hello, world".
+    - No claim about the product; the page proves it runs, nothing more.
+  tone:
+    empty: Not used — the page is the empty state of the app.
+    loading: Not used — the page is static.
+    error: Name the route that is missing and link back to the start.
+    success: Confirm the change landed — the page shows the new heading after a save.
+    destructive: Not used.
+
+# The three rules every page of this app keeps.
+principles:
+  - The first page says it works, names the file to edit, and gets out of the way.
+  - It disappears when the first real page is written at /.
+  - One accent, used once.

@@ -1,0 +1,72 @@
+# Every item as a grid: the asset tag and the name pinned on the left, its
+# availability worked out from its loans, the purchase value added up under
+# the column. The Views switcher narrows it to what is available now or
+# groups it by category; the catalogue is another page over the same table.
+name: equipment
+path: /equipment
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Equipment · Fieldnote Studios
+  description: Every item of kit, where it is kept and whether it is out.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Equipment
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: equipment-toolbar
+              - type: table
+                showRowNumbers: true
+                rowHeight: short
+                dataSource:
+                  table: equipment
+                  bindTo: equipment-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: asset_tag, label: Asset tag, frozen: true }
+                  - { field: name, label: Name, frozen: true }
+                  - { field: category, label: Category }
+                  - { field: availability, label: Availability }
+                  - { field: due_back, label: Due back, format: short-date }
+                  - { field: condition, label: Condition }
+                  - { field: location, label: Location }
+                  - { field: accessories, label: Comes with }
+                  - { field: weight_kg, label: Weight (kg), align: right }
+                  - { field: battery_health, label: Battery, align: right }
+                  - { field: charge_time, label: Charge time, visible: hidden }
+                  - { field: purchase_price, label: Purchase price, format: currency, align: right }
+                  - { field: purchased_on, label: Purchased on, visible: hidden }
+                  - { field: updated_at, label: Last modified, visible: hidden }
+                summary:
+                  - { field: asset_tag, function: count, label: Items }
+                  - { field: purchase_price, function: sum, label: Value }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: equipment-record
+                emptyMessage: No equipment yet.
+                emptyDescription: Add the first item with New item, or bring your existing tables over with sovrium import.
+                noMatchMessage: No equipment matches these filters.
+              - $ref: ./_equipment-record.yaml

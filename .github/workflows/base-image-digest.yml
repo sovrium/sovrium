@@ -1,0 +1,32 @@
+name: Base Image Digest
+
+# Is the Dockerfile's pinned base image still current? Weekly, because the answer
+# changes without a commit. A red run prints the digest to pin
+# (docs/infrastructure/release/base-image-digest.md); it blocks nothing.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    name: Check base image digest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Check the pinned digest
+        run: bun run scripts/release/check-base-image-digest.ts

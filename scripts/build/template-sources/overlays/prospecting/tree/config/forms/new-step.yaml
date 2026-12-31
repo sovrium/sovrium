@@ -1,0 +1,34 @@
+# One more step at the end of a sequence. The page says which sequence, and
+# which place it takes.
+id: 3
+name: new-step
+title: '$t:step.add'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: steps
+prefill:
+  kind: Email
+  wait_days: 3
+display:
+  submitLabel: '$t:step.save'
+fields:
+  - { kind: table-field, column: sequence, required: true, hidden: true }
+  - { kind: table-field, column: position, hidden: true }
+  - { kind: table-field, column: kind, width: half }
+  - { kind: table-field, column: wait_days, width: half, helpText: '$t:step.wait-help' }
+  - kind: table-field
+    column: subject
+    visibleWhen: { field: kind, operator: eq, value: Email }
+  - kind: table-field
+    column: text
+    helpText: '$t:step.words-help'
+    visibleWhen: { field: kind, operator: eq, value: Email }
+  - kind: table-field
+    column: what_to_do
+    helpText: '$t:step.do-help'
+    visibleWhen: { field: kind, operator: neq, value: Email }
+onSuccess:
+  type: toast
+  message: '$t:step.saved'

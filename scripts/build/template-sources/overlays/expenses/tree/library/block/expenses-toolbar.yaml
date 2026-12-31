@@ -1,0 +1,76 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=expenses-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=&newSheet=expenses-record&searchLabel=&searchPlaceholder=Search%20expenses&table=expenses&toolbarLabel=Expense%20controls
+name: expenses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Expense controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search expenses
+    props:
+      aria-label: Search expenses
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: expenses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: expenses
+      field: status
+    publishes:
+      bindTo: expenses-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: expenses-filter
+    fieldsFrom:
+      table: expenses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        # The bulk export is the admin's (the table's `export` permission), so
+        # a member is not offered a button that would refuse her.
+        visibility: { roles: [admin] }
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: expenses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/expenses/export?format=csv
+          filename: expenses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: expenses-filter
+          state: failed
+        action:
+          action: openImport
+          table: expenses
+      - type: button
+        label: New expense
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: expenses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: expenses-record

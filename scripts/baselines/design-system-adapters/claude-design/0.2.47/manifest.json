@@ -1,0 +1,47 @@
+{
+  "provider": "Claude Design (claude.ai Design System artifact type)",
+  "version": "contract 0.2.47",
+  "retrieved": "2026-10-17",
+  "pins": "The project/tokens.json shape the Design System artifact type reads: a LIST per family ({tokens: [{name, value, usage}]}), colour themes as {id, name} with per-theme values, the type family and the value grammar; the index contract (project/design-system.json and its marker); the cover contract (components/Cover/preview.html). Stated in facts.md, with two samples of ours in the same shape.",
+  "sources": [
+    {
+      "url": "the Design System artifact type in Claude, read with the Artifact tool",
+      "what": "Its own guidance, read on 2026-10-17 and 2026-10-18; it names contract \"0.2.47\". It opens for a signed-in Claude user. No copy is kept: the text is Anthropic's and carries no licence to redistribute it; facts.md states every point the adapter relies on."
+    }
+  ],
+  "files": [
+    {
+      "path": "export-sample.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "A complete tokens.json in the shape a Claude Design system holds, for the import adapter's tests: three themes, aliases, per-theme values, two type groups, spacing, radius, a size family and per-theme shadows. The names, values and sentences are ours.",
+      "bytes": 7137,
+      "sha256": "2876de8287ce81b22b9f239f152d89041da803962cf515bb43dff22ae2c09371"
+    },
+    {
+      "path": "import-contract.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, written here",
+      "what": "The smallest document of the shape the type reads, which the export adapter emits: two themes, one font file, one type style, one spacing step, one radius.",
+      "bytes": 1354,
+      "sha256": "c6567df18a8b501685f29b7de9f106dade0e51a217479200db7c9aa548e41810"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "What the adapters rely on, one fact per row, in our own words: the index and its marker, the tokens.json shape and value grammar, the cover.",
+      "bytes": 2930,
+      "sha256": "09cc100c5c4b592a9cd6b08c60de05cdac556808261e8da87378b0543e5ec13d"
+    }
+  ],
+  "verified": [
+    "Contract id 0.2.47, from the type's own guidance on 2026-10-17 and again on 2026-10-18.",
+    "The list shape, the theme model, and that a DTCG map is valid JSON the page cannot read."
+  ],
+  "unverified": [
+    "There is no published changelog for the contract. It changes without notice; re-read the type and compare before trusting this folder.",
+    "Both samples are ours: they decode with the engine's own schema and follow the grammar, and neither was opened in the type."
+  ],
+  "repull": "Create or open a design system of this type and read its guidance with the Artifact tool. If it names a contract other than 0.2.47, add a NEW folder claude-design/<contract>/ with its own facts.md rather than editing this one. Write facts in our words; never copy the guidance or a private address here."
+}

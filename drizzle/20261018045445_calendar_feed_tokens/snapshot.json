@@ -1,0 +1,271 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a714bc9a-ba64-485d-8725-ec4ebe394427",
+  "prevIds": [
+    "3574e7fb-1160-4ac6-bbd0-4ea438dd2eac"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "calendar_feed_tokens"
+      ],
+      "writes": [
+        "s|tbl|system.calendar_feed_tokens",
+        "n|tbl|system.calendar_feed_tokens",
+        "e|tbl|system.calendar_feed_tokens",
+        "n|rel|system.calendar_feed_tokens",
+        "n|type|system.calendar_feed_tokens",
+        "n|rel|system.calendar_feed_tokens_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "calendar_feed_tokens",
+        "calendar_feed_tokens_user_table_unique"
+      ],
+      "writes": [
+        "s|idx|system.calendar_feed_tokens_user_table_unique",
+        "n|idx|system.calendar_feed_tokens_user_table_unique",
+        "e|idx|system.calendar_feed_tokens_user_table_unique",
+        "n|rel|system.calendar_feed_tokens_user_table_unique"
+      ],
+      "reads": [
+        "n|tbl|system.calendar_feed_tokens",
+        "n|sch|system",
+        "n|col|system.calendar_feed_tokens.user_id",
+        "n|col|system.calendar_feed_tokens.table_name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "calendar_feed_tokens",
+        "calendar_feed_tokens_digest_unique"
+      ],
+      "writes": [
+        "s|idx|system.calendar_feed_tokens_digest_unique",
+        "n|idx|system.calendar_feed_tokens_digest_unique",
+        "e|idx|system.calendar_feed_tokens_digest_unique",
+        "n|rel|system.calendar_feed_tokens_digest_unique"
+      ],
+      "reads": [
+        "n|tbl|system.calendar_feed_tokens",
+        "n|sch|system",
+        "n|col|system.calendar_feed_tokens.token_digest"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "calendar_feed_tokens"
+      ],
+      "writes": [
+        "s|fk|system.calendar_feed_tokens.calendar_feed_tokens_user_id_user_id_fkey",
+        "n|fk|system.calendar_feed_tokens.calendar_feed_tokens_user_id_user_id_fkey",
+        "e|fk|system.calendar_feed_tokens.calendar_feed_tokens_user_id_user_id_fkey",
+        "n|con|system.calendar_feed_tokens.calendar_feed_tokens_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.calendar_feed_tokens",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.calendar_feed_tokens.user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "calendar_feed_tokens",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "table_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "token_digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "calendar_feed_tokens_user_table_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "table_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "calendar_feed_tokens_digest_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "token_digest",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "calendar_feed_tokens_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "calendar_feed_tokens",
+        "name": "calendar_feed_tokens_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

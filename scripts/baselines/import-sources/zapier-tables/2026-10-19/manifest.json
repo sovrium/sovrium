@@ -1,0 +1,167 @@
+{
+  "tool": "zapier-tables",
+  "kinds": [
+    "tables"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The documented Zapier Tables CSV download (visible fields only, 50 MB) with the UI field vocabulary and limits, plus the open-beta Zapier SDK's undocumented Tables HTTP routes, envelopes, pagination and API field types as read from the vendor's published package 0.116.0.",
+  "pageContract": null,
+  "account": "A Zapier account on a paid plan (Linked record and AI Field need one) with two linked tables using every field type, a CSV download of each, and a Zapier SDK token (npx zapier-sdk login, or client credentials), to replace samples/table-export.synthetic.csv and the three SDK JSON samples with real captures. Captured 2026-10-20: a real download of a CSV-imported sandbox table (samples/table-export.real.csv). Linked records, AI fields and the SDK routes are not captured: they need a paid plan or an SDK token.",
+  "sources": [
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/27941112966541-Export-or-download-table-data",
+      "what": "CSV download, visible fields only, 50MB, plans"
+    },
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/9775472454157",
+      "what": "UI field types and their limits"
+    },
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/29621241506061",
+      "what": "linked record field: display field, single or multiple"
+    },
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/15721386410765-Zapier-Tables-usage-limits",
+      "what": "field limits; records per table depend on plan"
+    },
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/19693186435853",
+      "what": "CSV import constraints"
+    },
+    {
+      "url": "https://docs.zapier.com/sdk",
+      "what": "Zapier SDK open beta, auth modes"
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/@zapier/zapier-sdk@0.116.0/README.md",
+      "what": "SDK Tables methods, parameters, field type enum, stability tiers"
+    },
+    {
+      "url": "https://registry.npmjs.org/@zapier/zapier-sdk/-/zapier-sdk-0.116.0.tgz",
+      "what": "SDK code: sdkapi route config, Tables HTTP paths, wire schemas, auth header, 429 handling"
+    },
+    {
+      "url": "https://community.zapier.com/code-webhooks-52/zapier-tables-api-24296",
+      "what": "community: no REST API for Tables"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins: the CSV path and the candidate SDK fetch",
+      "bytes": 1753,
+      "sha256": "1c6226d4ee0e3585d0872bf0f1d4dd8e6d8c49a3efd50d0b3af285c25176473b"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "API existence, SDK HTTP surface, CSV export, field-type and limit facts with verdicts",
+      "bytes": 12594,
+      "sha256": "de856e3e004d4c9985e072b11156938fc9399e7f89b3e4b09f224603c9ce1491"
+    },
+    {
+      "path": "samples/table-export.synthetic.csv",
+      "origin": "synthetic",
+      "source": "https://help.zapier.com/hc/en-us/articles/27941112966541-Export-or-download-table-data",
+      "what": "a table download as CSV: one column per visible field, a multiple linked record written as comma-separated display text (assumed), a quoted comma, doubled quotes and an embedded newline; dialect undocumented",
+      "bytes": 421,
+      "sha256": "9763539458c2b99de25b2c67f2af256f56e318bc1cbd866249bfbc698f494a09"
+    },
+    {
+      "path": "samples/list-tables.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://registry.npmjs.org/@zapier/zapier-sdk/-/zapier-sdk-0.116.0.tgz",
+      "what": "GET /tables/api/v1/tables response: follows the SDK's ListTablesApiResponseSchema and TableApiItemSchema; three tables including a virtual_table with parent_table_id",
+      "bytes": 1232,
+      "sha256": "4b102d635e1674cf65d6808e5e93736d7c5669755108a1edae21975a575f20ec"
+    },
+    {
+      "path": "samples/list-fields.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://registry.npmjs.org/@zapier/zapier-sdk/-/zapier-sdk-0.116.0.tgz",
+      "what": "GET /tables/api/v1/tables/{tableId}/fields response: follows the SDK's ListTableFieldsApiResponseSchema and FieldApiItemSchema; string, email, labeled_string, currency, datetime, boolean, multiple_linked_record, link, text, formula and button fields",
+      "bytes": 2286,
+      "sha256": "c6a30fa73d3fb83adabbe0cbe1936ae09d17447d688e22ccde214dfef09fe66c"
+    },
+    {
+      "path": "samples/records-query.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://registry.npmjs.org/@zapier/zapier-sdk/-/zapier-sdk-0.116.0.tgz",
+      "what": "POST /tables/api/v1/tables/{tableId}/records/query response: follows the SDK's ListTableRecordsApiResponseSchema and RecordApiItemSchema; data keyed f<id>; nested labeled_string, link and linked_record values inferred from the SDK's NESTED_COMPONENTS keys",
+      "bytes": 2416,
+      "sha256": "56d5ee6dc369dd6733a6c3a0e0b5125b5cf73526e65368940a1487778336686c"
+    },
+    {
+      "path": "samples/table-export.real.csv",
+      "origin": "captured",
+      "source": "Zapier Tables (free use on the account), sandbox table imported from a fake CSV, bottom toolbar menu > Download records, file fetched in the page from the export job URL, captured 2026-10-20",
+      "what": "The downloaded CSV byte for byte: three system columns (tables_record_id, tables_created_at, tables_updated_at), CRLF row ends, an LF kept inside a quoted cell, doubled quotes, no BOM, Python spellings True/False, numbers as floats (12.0), dates in the m/d/yy display format. Nothing scrubbed.",
+      "bytes": 628,
+      "sha256": "145e59d2df8b9c3daca91c61dd24b231bd649d15feca7505c67c886bc7926579"
+    }
+  ],
+  "verified": [
+    "CSV download contains displayed records and fields only, no hidden fields or filtered records",
+    "downloads are limited to 50MB, on every plan",
+    "UI field types and their character and decimal limits",
+    "linked record display-field rules",
+    "the open-beta Zapier SDK documents listTables, listTableFields, listTableRecords",
+    "SDK HTTP routes, auth header, envelopes, record-query body and cursor pagination as read from the vendor package",
+    "API field type enum",
+    "CSV dialect of the download (real capture)"
+  ],
+  "unverified": [
+    "how the CSV writes linked records (display text assumed)",
+    "JSON shape of nested values (labeled_string, link, linked_record)",
+    "UI type to API type mapping",
+    "sdkapi rate limits, 429 body and Retry-After",
+    "plan record and field numbers"
+  ],
+  "disproved": [
+    "Zapier Tables has no public API (an open-beta SDK reads tables, fields and records)"
+  ],
+  "repull": "With the sandbox account: download each table as CSV from the bottom-toolbar menu and replace samples/table-export.synthetic.csv; call the three SDK routes (or run zapier.listTables, listTableFields, listTableRecords with the raw transport logged) and replace the JSON samples; re-read the SDK README and code at the then-latest version and update facts.md b and this manifest in the same commit.",
+  "fake": {
+    "realBaseUrl": "https://sdkapi.zapier.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": false,
+      "body": {}
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/v0/sdk/tables/api/v1/tables",
+        "sample": "samples/list-tables.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v0/sdk/tables/api/v1/tables/{tableId}/fields",
+        "sample": "samples/list-fields.synthetic.json"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v0/sdk/tables/api/v1/tables/{tableId}/records/query",
+        "sample": "samples/records-query.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "body",
+          "itemsKey": "data",
+          "sizeParam": "limit",
+          "cursorParam": "cursor_query.start_cursor",
+          "nextKey": "meta.pagination.end_cursor",
+          "doneValue": "null",
+          "hasMoreKey": "meta.pagination.has_more"
+        }
+      }
+    ]
+  }
+}

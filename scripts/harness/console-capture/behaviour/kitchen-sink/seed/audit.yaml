@@ -1,0 +1,14 @@
+# Five audit entries. The system columns (number, who, when) are filled in by
+# the engine as each row is written; only the subject and the parent it is
+# about come from here.
+records:
+  - key: a1
+    fields: { subject: Opened the North office, about: '@parents.north' }
+  - key: a2
+    fields: { subject: Moved the projector, about: '@parents.south' }
+  - key: a3
+    fields: { subject: Replaced two headsets, about: '@parents.east' }
+  - key: a4
+    fields: { subject: Annual inventory, about: '@parents.west' }
+  - key: a5
+    fields: { subject: Entry about nothing in particular }

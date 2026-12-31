@@ -1,0 +1,38 @@
+# Every task, to sort, filter and bring in from a file. The Today page is the
+# one to work from; this one is to find a task again.
+name: tasks
+path: /tasks
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+query:
+  tab: { default: open, enum: [open, done] }
+meta:
+  title: '$t:tasks.tab'
+  description: '$t:tasks.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:tasks.many' }
+    children:
+      - type: tabs
+        tabsVariant: line
+        defaultTab: $query.tab
+        panels:
+          - { id: open, label: '$t:task.todo' }
+          - { id: done, label: '$t:task.done' }
+        children:
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - component: tasks-toolbar
+              - component: tasks-grid
+                vars:
+                  rows: { table: tasks, view: open_tasks, bindTo: tasks-filter, sharedFilter: {} }
+                  empty: '$t:tasks.empty'
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - component: tasks-grid
+                vars:
+                  rows: { table: tasks, view: done_tasks }
+                  empty: '$t:tasks.done-empty'
+      - $ref: ./_tasks-record.yaml

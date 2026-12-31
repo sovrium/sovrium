@@ -1,0 +1,31 @@
+# The entry point of an automations app. Everything it holds is declared in
+# the files under config/, each pulled in by a `$ref`, so one change touches
+# one small file.
+#
+# An automations app is a set of workflows that run on the server: a trigger
+# (a webhook, a schedule, a new record) and the steps that follow it. Every
+# run is kept in the app's own database, and behind a sign-in the team reads
+# what the workflows wrote and what went wrong.
+name: automations-app
+displayName: Automations App
+version: 1.0.0
+description: >-
+  Workflows that run inside your own app, with every run kept in your own
+  database and the pages where a small team reads what they did.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# The home page is listed first: it is where a signed-in person lands.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/sign-in.yaml
+
+# The "Built with Sovrium" badge floats in the corner: the team's pages fill
+# the window beside a full-height sidebar, so a line after the content would
+# give the page a second scroll.
+badge:
+  placement: floating

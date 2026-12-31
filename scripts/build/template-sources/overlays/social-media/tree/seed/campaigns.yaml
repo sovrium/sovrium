@@ -1,0 +1,14 @@
+# Posts that go together.
+records:
+  - key: spring
+    fields:
+      name: 'Spring opening'
+      aim: 'Fill the first two Saturdays.'
+      starts_on: '{{today-14d}}'
+      ends_on: '{{today+16d}}'
+  - key: ferns
+    fields:
+      name: 'Fern week'
+      aim: 'Sell the ferns grown here.'
+      starts_on: '{{today+4d}}'
+      ends_on: '{{today+10d}}'

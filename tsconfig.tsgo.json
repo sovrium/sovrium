@@ -1,0 +1,237 @@
+{
+  // Effect Diagnostics ONLY. This config exists so that the
+  // `plugins` entry below is NOT visible to `tsc`.
+  //
+  // ## Why the plugin entry cannot live in tsconfig.json
+  //
+  // `@effect/language-service` is the plugin NAME the Effect language service
+  // registers under — @effect/tsgo kept the identifier when the package was
+  // renamed. The name is also what the RETIRED TypeScript-6-era package used,
+  // and that package shipped an `effect-language-service patch` command which
+  // rewrote `node_modules/typescript/lib/_tsc.js` in place so that a plain
+  // `tsc --noEmit` would load language-service plugins (stock `tsc` does not).
+  //
+  // ADR-026 removed the package and the `prepare` hook that ran the patch, but
+  // neither `bun install` nor anything else reverts a patched compiler or prunes
+  // the already-installed package. So any checkout created before ADR-026 still
+  // has a patched `_tsc.js` sitting dormant, waiting for a `plugins` entry to
+  // give it something to load. Putting one back in tsconfig.json re-armed it:
+  //
+  // ```text
+  // ./node_modules/typescript/bin/tsc --noEmit   →  exit 2
+  //   error TS lines:   0        ← no type errors at all
+  //   warning TS lines: 3        ← effect(globalErrorInEffectFailure)
+  //   message TS lines: 8        ← effect(unnecessaryEffectGen), ...
+  // ```
+  //
+  // A TypeScript gate on plain exit-code semantics fails there, on a tree with
+  // zero type errors — and fails fast, so everything after it never runs. This
+  // is the exact perturbed-exit-code problem that once forced `tsc`'s success to
+  // be decided by scanning stdout for `): error TS####:`; see the header of
+  // scripts/lib/typescript-check-outcome.ts for what that workaround cost.
+  //
+  // ## Why a separate file rather than reviving the stdout scan
+  //
+  // Keeping `plugins` out of tsconfig.json makes the perturbation
+  // STRUCTURALLY impossible instead of tolerated: with nothing configured to
+  // load, even a patched compiler emits nothing, so `tsc`'s exit code means
+  // types again and the scan stays dead. It also depends on no one's
+  // node_modules hygiene, which matters because the failure is invisible in CI
+  // (fresh installs are unpatched) and reproduces only on long-lived checkouts.
+  //
+  // The cost is that an editor reading tsconfig.json no longer sees Effect
+  // diagnostics — but it only ever saw them if its TypeScript was patched, i.e.
+  // exactly the state where `tsc` breaks. Point an editor at this file to opt in
+  // deliberately.
+  //
+  // ## Severity: what this file turns ON, and why it is scoped
+  //
+  // The installed plugin ships **154** rules at `@effect/tsgo` 0.73.4 (135 at 0.63.0, 130 at 0.56.0, 118 at 0.48.0, 95 at 0.36.4) — not 44, as
+  // the Effect 5/5 programme's plan asserted; re-derive rather than quote:
+  //
+  // ```bash
+  // node -e 'const s=require("fs").readFileSync("node_modules/@effect/tsgo/dist/effect-tsgo.cjs","utf8");
+  //   const re=/"name":\s*"([A-Za-z]+)",\n\t\t"group":\s*"([a-zA-Z]+)",\n\t\t"description":\s*"([^"]*)",\n\t\t"defaultSeverity":\s*"([a-z]+)"/g;
+  //   let m; while((m=re.exec(s))) console.log(m[4].padEnd(11), m[2].padEnd(14), m[1])'
+  // ```
+  //
+  // The gate (`scripts/quality/check-quality.ts` → `runEffectDiagnostics`) fails on ANY
+  // diagnostic at ANY level, so `defaultSeverity: "suggestion"` already means
+  // ENFORCED — severity here decides only how a diagnostic is LABELLED. Two
+  // consequences worth internalising before editing this block:
+  //
+  //   - A rule at `suggestion` or `warning` needs no entry to be enforced.
+  //     `runEffectInsideEffect` and `leakingRequirements` (both `suggestion`) and
+  //     `scopeInLayerEffect` (`warning`) are ALREADY fully enforced today, at
+  //     zero findings. Raising them to `"error"` is cosmetic.
+  //   - A rule at `off` has NO baseline mechanism. It is switched on only as the
+  //     exit criterion of the wave that drives its count to zero, and stays on.
+  //
+  // Scope is `src/**/*.ts` via `overrides`, not the whole program. The tsgo
+  // program is `src + specs + scripts + apps` (inherited `include`), and the
+  // Effect invariants E1-E6 are claims about PRODUCT code. `scripts/` is a CLI
+  // suite whose terminal output is its deliverable — `no-console` is already off
+  // there by decision (`eslint/ecoconception.config.ts`) — and enforcing
+  // "logging goes through Effect.log" against it would fight the journal grammar
+  // in `docs/architecture/patterns/terminal-language.md` §13.
+  //
+  // The override's `floatingEffect: "error"` is NOT decoration: it reproduces the
+  // plugin's own default `overrides` entry verbatim, which declaring `overrides`
+  // at all would otherwise REPLACE. Deleting that line silently drops it.
+  //
+  // Two honest gaps, both measured 2026-09-11:
+  //   - `.tsx` is outside the glob (mirroring upstream's default). Islands are
+  //     `.tsx`; they are not Effect code, so nothing is lost today.
+  //   - `globalConsoleInEffect` has TWO findings in `scripts/`, which is why the
+  //     scope is not the whole program. The programme plan recorded this rule as
+  //     "already 0 hits" — true of `src/`, false of the program. They are
+  //     `scripts/lib/effect/logger-service.ts:205` (the CI annotation SINK, where
+  //     `console.log` IS the GitHub Actions log-command transport, not logging)
+  //     and `scripts/quality/check-test-file-presence.ts:93` (a gate's stdout report
+  //     inside `Effect.gen`, which arguably should route through `cli-output`).
+  //     Neither is `src/`; both are recorded here rather than suppressed, so
+  //     widening the glob later starts from a known list instead of a surprise.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+
+        // Ordered per-file overrides. See the scope rationale above.
+        "overrides": [
+          {
+            "include": ["src/**/*.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                // Upstream's own default entry — kept verbatim. Do not delete.
+                "floatingEffect": "error",
+
+                // ── ON ────────────────────────────────────────────────────────
+                // W0. No `console.*` inside Effect code (E6: a swallowed or
+                // stray failure is logged through the Logger service, with its
+                // cause). `src/` measured 0 on 2026-09-11.
+                "globalConsoleInEffect": "error",
+                // W1 exit (2026-09-11). I1 / E4 — no cast narrowing the E or R
+                // channel. 36 findings when measured, all in src; W1 removed
+                // every one except the `effect-sse.ts` double cast, which the
+                // rule cannot see (`as unknown as Effect<...>` is invisible to
+                // it — keep the `rg "as Effect\.Effect<"` cross-check) and
+                // W10 owns. The one remaining hit is a test harness
+                // (`record-batch.test.ts`) carrying a directive on the line
+                // IMMEDIATELY before the cast; a directive one line higher, or
+                // for a rule that is off, emits effect(377000) and fails the gate.
+                "unsafeEffectTypeAssertion": "error"
+
+                // ── SCAFFOLD: flipped on by the wave that zeroes each count ───
+                // Counts below are whole-program measurements taken 2026-09-11
+                // with every candidate forced to "error"; the
+                // `src/` share is what this override would gate.
+                //
+                // "anyUnknownInErrorContext": "error"
+                //   No `any`/`unknown` in the E or R channel. Re-measured
+                //   2026-09-11 at the END of W7 with the rule forced to "error":
+                //   17 findings, down from the 16-src/3-scripts reading below
+                //   only because W7 typed the channels it touched — every one it
+                //   introduced was typed before the flip was reverted.
+                //   NOT zero, so the flip stays off. The 17 are: `admin/links.ts`
+                //   (4), `mcp/tool-call-helpers.ts` (3), `transaction.test.ts`
+                //   (4), `automation-call-invoker.ts`, `failure-dispatch.ts`,
+                //   `cron-scheduler-live.ts` + its test,
+                //   `validate-code-actions.test.ts`, and
+                //   `agents/effect-runner.ts` (W9a owns that last one).
+                //   Six of the seventeen are TEST files, which the ESLint
+                //   invariants exclude but tsgo does not — worth deciding on
+                //   before the flip, not after. It fires on CHANNEL types, not on
+                //   `{ cause: unknown }` payloads, so the 36 kept `*DatabaseError`
+                //   classes are unaffected. Owner: W7 exit.
+                //
+                // "strictEffectProvide": — DO NOT ENABLE. Measured, not guessed.
+                //   I2 wants "no `Effect.provide` under src/application" (28
+                //   sites). This rule reports 150 in src: application 28,
+                //   infrastructure 70, presentation 46, index.ts 4, cli 1, plus
+                //   32 in scripts and 1 in specs. The 122 non-application src
+                //   sites are legitimate composition roots — the exact shape
+                //   `eslint/boundaries.config.ts` labels "Composition root" — so
+                //   the rule's entry-point heuristic does NOT match this
+                //   codebase. The plan anticipated this ("if not, Tier B rule
+                //   instead"); the measurement settles it. I2 is enforced by
+                //   `sovrium/no-effect-run-in-application` with `banProvide`.
+                //
+                // "runEffectInsideEffect" / "leakingRequirements" —
+                //   ALREADY ENFORCED at `suggestion`, 0 findings. Listed so the
+                //   next reader does not "enable" something already on. W4 and W6
+                //   rely on them; neither needs an entry here.
+                //
+                // ── DELIBERATELY OFF, with the cost of each decision ──────────
+                // "preferSchemaOverJson"  — 10 findings. JSONB columns and wire
+                //   payloads we already shape-coerce. Keeping it off is why the
+                //   one directive naming it is decoration; see the note in
+                //   `scripts/lib/dependency-audit.ts`.
+                // "extendsNativeError"    — 17 findings (domain 8, scripts 5,
+                //   application 2, cli 2). The domain error classes are a
+                //   documented decision.
+                // "globalFetchInEffect"   — 14 findings, all `src/infrastructure`.
+                //   `withFetchTimeout` over raw `fetch` is the house pattern
+                //   (E6); `sovrium/require-egress-timeout` is what enforces it,
+                //   and it can tell a wrapped call from a bare one, which this
+                //   rule cannot.
+                //
+                //
+                // ── NEW AT 0.73.4, ENFORCED AT THEIR DEFAULT ───────────────────
+                // 0.63.0 → 0.73.4 added 19 rules (135 → 154); nine default to
+                // `suggestion`, i.e. ENFORCED here with no entry. Four fired at
+                // the bump (flatMapMapToZipWith 3, onExitFailureToOnError 4,
+                // flatMapProvideServiceToProvideServiceEffect 1,
+                // matchBooleanToIsSuccess 1); the nine sites were rewritten on
+                // 2026-11-25 and the four are on at zero findings.
+              }
+            }
+          },
+          // ADR-026 accepts `effect/unstable`-era APIs in exactly these three
+          // files (OTLP exporters, the devtools layer). Effect 4.0.0 GA moved
+          // those modules to `effect/{observability,http,devtools}` and kept
+          // them marked unstable, and @effect/tsgo 0.48 reports every use as
+          // `unstableApiUsage` (18 warnings). Allowing the three module paths
+          // for these three files only keeps the rule armed everywhere else.
+          {
+            "include": [
+              "src/infrastructure/telemetry/observability-runtime.ts",
+              "src/infrastructure/telemetry/observability-runtime.test.ts",
+              "src/infrastructure/devtools/devtools-layer.ts"
+            ],
+            "options": {
+              "allowedUnstableApis": ["effect/observability", "effect/http", "effect/devtools"]
+            }
+          },
+          // ADR-046 D5 and D7. `effect/http` is allowed where the bounded
+          // client is built; `effect/ai` (and `effect/http`, which the
+          // provider adapters speak) only under `src/infrastructure/ai/`.
+          // Everywhere else `unstableApiUsage` still fails the gate, which is
+          // what keeps the unstable AI modules behind the `AiService` port.
+          {
+            "include": ["src/infrastructure/egress/bounded-http-client*.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/http"]
+            }
+          },
+          {
+            "include": ["src/infrastructure/ai/**/*.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/ai", "effect/http", "@effect/ai-openai-compat"]
+            }
+          }
+        ]
+      }
+    ],
+
+    // Never share the root config's `.tsbuildinfo`. Two different programs
+    // writing one cache file is a corruption this repo has already paid for
+    // (see the shared-cache note in scripts/build/build.ts); the diagnostics CLI
+    // does not need a cache anyway — cold and warm runs both cost ~30s.
+    "incremental": false
+  }
+
+  // `include` / `exclude` are inherited from tsconfig.json on purpose: the gate
+  // must cover exactly the program `tsc` covers, or it would silently stop
+  // inspecting whatever the root config later adds.
+}

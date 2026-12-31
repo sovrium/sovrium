@@ -1,0 +1,36 @@
+# A call logged with a person, and no company, takes that person's company, so
+# the company's own page shows the call too.
+name: after-a-call
+label: Call logged, find the company
+description: Fill the company of a new call or meeting from the person it was with.
+enabled: true
+# Its runs keep what was done, never the names or the words.
+confidential: true
+trigger:
+  type: record
+  table: activities
+  events: [create]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.contact}}', operator: isNotEmpty }
+      - { field: '{{trigger.data.record.company}}', operator: isEmpty }
+actions:
+  - name: person
+    type: record
+    operator: read
+    props: { table: contacts, id: '{{trigger.data.record.contact}}' }
+  - name: onlyWithACompany
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '{{person.record.company}}', operator: isNotEmpty }
+      onFalse: stop
+  - name: fillCompany
+    type: record
+    operator: update
+    props:
+      table: activities
+      id: '{{trigger.data.record.id}}'
+      data: { company: '{{person.record.company}}' }

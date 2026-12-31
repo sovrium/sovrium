@@ -1,0 +1,13 @@
+# Les deux personnes de l’équipe de démonstration, dont les comptes sont créés avant le reste.
+#
+# Aucun mot de passe n’est écrit ici : chaque compte prend `SOVRIUM_SEED_PASSWORD` de
+# l’environnement, et un mot de passe ne finit jamais dans un fichier partagé.
+users:
+  # Dirige l’atelier, et s’occupe des comptes.
+  - email: nell.ashdown@brindlecote.example
+    name: Nell Ashdown
+    role: admin
+  # Écrit aux entreprises deux matins par semaine.
+  - email: tomas.reyl@brindlecote.example
+    name: Tomas Reyl
+    role: member

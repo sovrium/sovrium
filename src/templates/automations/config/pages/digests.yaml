@@ -1,0 +1,54 @@
+# One row per morning digest the morning-digest workflow sent, newest first.
+# The email leaves the app; the figures stay here.
+name: digests
+path: /digests
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Digests · Birch & Co
+  description: Each morning digest, with the orders and revenue it covered.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Digests
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: digests
+                  sort:
+                    - { field: day, direction: desc }
+                columns:
+                  - { field: day, label: Day, frozen: true }
+                  - { field: orders, label: Orders }
+                  - { field: revenue, label: Revenue }
+                  - { field: sent_to, label: Sent to }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: digests-record
+                emptyMessage: No digest yet.
+                emptyDescription: A digest is added here every morning at 08:00, with the last day's orders.
+                noMatchMessage: No digests match these filters.
+              - $ref: ./_digests-record.yaml

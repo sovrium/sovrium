@@ -1,0 +1,28 @@
+# One explanation per question of the onboarding check, shown under that
+# question on a person's security refresher result (the refresher asks the
+# same four questions again). A row is shown only once a manager ticks Kept:
+# a draft, by hand or by the AI drafting automation
+# (config/automations/draft-explanations.yaml), stays with the managers.
+id: 6
+name: onboarding_check_explanations
+label: Explanation
+labelPlural: Explanations
+fields:
+  - id: 1
+    name: question
+    label: Question
+    type: single-line-text
+    required: true
+  - id: 2
+    name: explanation
+    label: Explanation
+    type: long-text
+  - id: 3
+    name: kept
+    label: Kept
+    type: checkbox
+permissions:
+  read: [admin, reviewer]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

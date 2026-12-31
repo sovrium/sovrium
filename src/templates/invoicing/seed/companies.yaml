@@ -1,0 +1,94 @@
+# Six clients, then two suppliers. Every name, address and number is invented, and
+# registration numbers are zeros. One client has no address yet: her draft invoice
+# says so.
+records:
+  - key: brumaire
+    fields:
+      name: 'Cabinet Brumaire'
+      kind: 'company'
+      address: '12 rue du Pressoir'
+      postal_code: '00000'
+      city: 'Vertmont'
+      country: 'France'
+      email: 'compta@brumaire.example'
+      phone: '+33 1 99 00 21 01'
+      registration_number: '000 000 000 00000'
+      vat_number: 'FR00000000000'
+      notes: 'Always pays, always late.'
+  - key: corvelle
+    fields:
+      name: 'Atelier Corvelle'
+      kind: 'company'
+      address: '8 allée des Tisserands'
+      postal_code: '00000'
+      city: 'Vertmont'
+      country: 'France'
+      email: 'atelier@corvelle.example'
+      phone: '+33 1 99 00 21 02'
+      registration_number: '000 000 000 00000'
+      no_reminders: true
+      notes: 'Going through a hard time: we call, we do not write.'
+  - key: tournelac
+    fields:
+      name: 'Coopérative Tournelac'
+      kind: 'company'
+      address: '1 chemin des Granges'
+      postal_code: '00000'
+      city: 'Tournelac'
+      country: 'France'
+      email: 'gestion@tournelac.example'
+      phone: '+33 1 99 00 21 06'
+      registration_number: '000 000 000 00000'
+  - key: passemain
+    fields:
+      name: 'Librairie Passemain'
+      kind: 'company'
+      address: '25 rue de la Halle'
+      postal_code: '00000'
+      city: 'Montclair-sur-Orne'
+      country: 'France'
+      email: 'boutique@passemain.example'
+      phone: '+33 1 99 00 21 07'
+      registration_number: '000 000 000 00000'
+  - key: varenelle
+    fields:
+      name: 'Studio Varenelle'
+      kind: 'company'
+      address: '6 cour des Imprimeurs'
+      postal_code: '00000'
+      city: 'Vertmont'
+      country: 'France'
+      email: 'studio@varenelle.example'
+      phone: '+33 1 99 00 21 08'
+      registration_number: '000 000 000 00000'
+  - key: passerose
+    fields:
+      name: 'Studio Passerose'
+      kind: 'company'
+      email: 'contact@passerose.example'
+      notes: 'Met last week. Ask for the address.'
+  - key: brossard
+    fields:
+      name: 'Pépinières du Val Brossard'
+      kind: 'company'
+      address: 'Route des Serres'
+      postal_code: '00000'
+      city: 'Brossard'
+      country: 'France'
+      email: 'factures@valbrossard.example'
+      phone: '+33 1 99 00 31 01'
+      registration_number: '000 000 000 00000'
+      vat_number: 'FR00000000000'
+      notes: 'Supplier: plants and soil.'
+  - key: trevelin
+    fields:
+      name: 'Garage Trévelin'
+      kind: 'company'
+      address: '55 route de Tournelac'
+      postal_code: '00000'
+      city: 'Vertmont'
+      country: 'France'
+      email: 'garage@trevelin.example'
+      phone: '+33 1 99 00 31 03'
+      registration_number: '000 000 000 00000'
+      notes: 'Supplier: the van.'

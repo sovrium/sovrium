@@ -1,0 +1,126 @@
+{
+  "tool": "notion-automations",
+  "kinds": [
+    "automations"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The negative result of the probe: no Notion API, MCP tool, CLI command or export reads database automations or button actions; only a Button property's empty schema, an unsupported button block and Enterprise audit/SIEM events reveal that one exists.",
+  "pageContract": "notion/2026-10-19",
+  "account": "none",
+  "sources": [
+    {
+      "url": "https://developers.notion.com/llms.txt",
+      "what": "reference index: no automation endpoint"
+    },
+    {
+      "url": "https://developers.notion.com/llms-full.txt",
+      "what": "full reference grepped for automation and button"
+    },
+    {
+      "url": "https://developers.notion.com/page/changelog",
+      "what": "changelog September 2023 to 2026-10: no automation read endpoint"
+    },
+    {
+      "url": "https://developers.notion.com/reference/property-object",
+      "what": "Button property schema is empty; actions not exposed"
+    },
+    {
+      "url": "https://developers.notion.com/reference/page-property-values",
+      "what": "Button page value is empty"
+    },
+    {
+      "url": "https://developers.notion.com/reference/block",
+      "what": "unsupported block with block_type button"
+    },
+    {
+      "url": "https://developers.notion.com/reference/webhooks-events-delivery",
+      "what": "connection webhook event types: no automation events"
+    },
+    {
+      "url": "https://developers.notion.com/guides/mcp/mcp-supported-tools",
+      "what": "Notion MCP tools: none for automations"
+    },
+    {
+      "url": "https://developers.notion.com/cli/reference/commands",
+      "what": "ntn CLI commands: Workers only"
+    },
+    {
+      "url": "https://developers.notion.com/workers/get-started/overview",
+      "what": "Workers are integrator code, not in-app automations"
+    },
+    {
+      "url": "https://developers.notion.com/compliance/audit-log-events",
+      "what": "Automation created, deleted, edited audit events"
+    },
+    {
+      "url": "https://developers.notion.com/compliance/siem-events",
+      "what": "button and recurrence automation SIEM events"
+    },
+    {
+      "url": "https://developers.notion.com/guides/get-started/upgrade-guide-2026-03-11",
+      "what": "webhook actions carry an API version"
+    },
+    {
+      "url": "https://www.notion.com/help/database-automations",
+      "what": "triggers, actions, plan availability"
+    },
+    {
+      "url": "https://www.notion.com/help/webhook-actions",
+      "what": "Send webhook action: properties only, custom headers, no payload schema"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the probe covers and its verdict",
+      "bytes": 1424,
+      "sha256": "fcd6b6d811aacc6716efb602f2d484da1d265b56c4e7a087283b4a8ef2b0808c"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "every searched surface with its verdict, and the verdict for the plan",
+      "bytes": 5714,
+      "sha256": "aae8646d5972844a55c0df4f5a8c2f0a0112ff18066063b3b621036922727b19"
+    },
+    {
+      "path": "samples/data-source-button-property.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/property-object",
+      "what": "GET /v1/data_sources/{id} response whose properties hold the doc's Button schema example verbatim (`button: {}`): all an automation-bearing database shows",
+      "bytes": 1144,
+      "sha256": "bb7bf5ce70455004124b069bd459abc8815ed4f33de9561bf7d7b67c4c02e90b"
+    },
+    {
+      "path": "samples/unsupported-button-block.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.notion.com/reference/block",
+      "what": "What the API answers for a button block, written here to the documented shape: a type it does not support, with the name of the block behind it.",
+      "bytes": 148,
+      "sha256": "a907b3e37d6bf7537aa15e8f54f899e7e8ea17ccad9acad04e5f22be047652a9"
+    }
+  ],
+  "verified": [
+    "a3-a5 Button property schema, page value and button block expose nothing",
+    "a6 no connection webhook event for automations",
+    "a9 Workers are not in-app automations",
+    "b2-b3 audit log and SIEM record automation existence only",
+    "b4-b6 automation triggers, actions, plans, webhook action shape as documented in the help center",
+    "b8 webhook actions are API-versioned"
+  ],
+  "unverified": [
+    "b1 whether any export carries automations",
+    "b7 whether the Send webhook payload includes the automation definition"
+  ],
+  "disproved": [
+    "a1 a REST endpoint reads automations",
+    "a2 the 2023-2026 changelog announces one",
+    "a7 a Notion MCP tool reads automations",
+    "a8 the ntn CLI reads automations"
+  ],
+  "repull": "Re-fetch https://developers.notion.com/llms-full.txt and https://developers.notion.com/page/changelog.md and grep for automation and button; if a read surface appears, open a new dated folder with a fake block and real captures."
+}

@@ -1,0 +1,26 @@
+# What somebody answered. Only the last question needs an answer: it decides
+# what happens to her messages, and to those of her colleagues.
+id: 2
+name: new-answer
+title: '$t:answer.title'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: answers
+prefill:
+  received_on: $now
+display:
+  submitLabel: '$t:answer.save'
+fields:
+  - { kind: table-field, column: contact, required: true, hidden: true }
+  - { kind: table-field, column: what_they_said }
+  - { kind: table-field, column: received_on }
+  - { kind: table-field, column: what_next, required: true, helpText: '$t:answer.next-help' }
+  - kind: table-field
+    column: write_again_on
+    helpText: '$t:answer.again-help'
+    visibleWhen: { field: what_next, operator: eq, value: Write again later }
+onSuccess:
+  type: toast
+  message: '$t:answer.saved'

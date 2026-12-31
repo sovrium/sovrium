@@ -1,0 +1,64 @@
+# The practice copy of the security refresher: the same four questions, each
+# with a Check answer button that says whether the answer is right and shows
+# the right one. Nothing is graded and no table holds the answers (they are
+# only listed among the form's submissions in the console), so it can be
+# taken as often as anyone likes before the real refresher.
+id: 6
+name: security-practice
+title: Security refresher, practice
+description: Check each answer as you go. Nothing here is graded.
+access:
+  # Staff only: the workbook feed's account answers no form.
+  require: [admin, member, reviewer]
+  redirectTo: /sign-in
+# No table: a practice run is only listed among the form's submissions.
+submitTo:
+  storeSubmission: true
+fields:
+  - kind: standalone
+    name: who_approves
+    label: Who approves your time off?
+    inputType: radio
+    options:
+      - { value: Your manager, label: Your manager }
+      - { value: The finance team, label: The finance team }
+      - { value: 'Nobody, it is automatic', label: 'Nobody, it is automatic' }
+  - kind: standalone
+    name: new_laptop
+    label: Where do you ask for a new laptop?
+    inputType: radio
+    options:
+      - { value: The equipment request form, label: The equipment request form }
+      - { value: An email to a colleague, label: An email to a colleague }
+      - { value: A message in the team chat, label: A message in the team chat }
+  - kind: standalone
+    name: old_laptop
+    label: What do you do with a laptop you no longer use?
+    inputType: radio
+    options:
+      - { value: Hand it back to operations, label: Hand it back to operations }
+      - { value: Keep it as a spare, label: Keep it as a spare }
+      - { value: Pass it to a colleague, label: Pass it to a colleague }
+  - kind: standalone
+    name: client_files
+    label: Where may client files be stored?
+    inputType: radio
+    options:
+      - { value: The company drive, label: The company drive }
+      - { value: Your own laptop only, label: Your own laptop only }
+      - { value: A USB key, label: A USB key }
+quiz:
+  practice: true
+  questions:
+    - { name: who_approves, correct: Your manager }
+    - { name: new_laptop, correct: The equipment request form }
+    - { name: old_laptop, correct: Hand it back to operations }
+    - { name: client_files, correct: The company drive }
+display:
+  submitLabel: Finish the practice
+onSuccess:
+  type: successPage
+  title: Practice done
+  message: When you are ready, take the real refresher.
+  actions:
+    - { label: Take the refresher, action: navigate, url: /forms/security-refresher }

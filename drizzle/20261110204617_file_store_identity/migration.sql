@@ -1,0 +1,1 @@
+ALTER TABLE "system"."file_storage_metadata" ADD COLUMN "store" text;

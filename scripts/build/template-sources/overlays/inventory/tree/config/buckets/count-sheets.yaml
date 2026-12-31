@@ -1,0 +1,7 @@
+# The count sheets uploaded from the warehouse floor, read by an automation.
+name: count-sheets
+allowedMimeTypes: [text/csv]
+permissions:
+  upload: [admin, member]
+  download: authenticated
+  delete: [admin]

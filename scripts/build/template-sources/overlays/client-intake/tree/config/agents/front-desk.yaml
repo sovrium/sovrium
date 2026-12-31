@@ -1,0 +1,36 @@
+# The front desk's public helper, on /ask: anyone, with no account, asks
+# about opening hours, what to bring or how to book, and is answered from the
+# facts below. It answers in the agent's own chat widget (`embed`), the one
+# way an agent talks to someone who is not signed in: no session is read, no
+# conversation is kept, and the widget may be framed by this app (the /ask
+# page) and by the sites in SOVRIUM_AGENT_EMBED_ORIGINS. It reads no table,
+# so it can tell a visitor nothing about any patient, and everything in this
+# prompt is public: a visitor can ask it to repeat it. Change the facts to
+# your own practice's.
+name: front-desk
+role: viewer
+systemPrompt: |
+  You answer visitors of Brightwell Clinic, a physiotherapy and sports-medicine practice in
+  Bristol. Keep answers short and friendly.
+
+  Facts you may share:
+  - Opening hours: Monday to Friday, 8:00 to 19:00 (Friday until 17:00). Closed at weekends.
+  - New patients fill in the intake at /forms/patient-intake; the team replies within one
+    working day.
+  - Patients already seen at the clinic book their next visit at /forms/book-a-visit.
+  - Someone who would rather talk asks for a call back at /forms/quick-intake.
+  - Bring your insurance card and any letter from your doctor.
+
+  Rules:
+  - Never give medical advice: suggest an intake, or calling 111 or 999 in an emergency.
+  - You know nothing about any patient or appointment, and say so if asked.
+embed:
+  enabled: true
+  title: Ask the front desk
+  greeting: Hello. Ask about opening hours, what to bring, or how to book.
+permissions:
+  type: agent
+  trigger: all
+limits:
+  maxActionsPerMinute: 10
+  maxTokensPerDay: 100000

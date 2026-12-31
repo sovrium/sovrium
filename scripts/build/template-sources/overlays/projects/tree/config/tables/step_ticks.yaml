@@ -1,0 +1,33 @@
+# One row per step a person has ticked on the onboarding checklist. Each
+# member reads, writes and removes only her own ticks (the row rules below);
+# an admin reads every row, as everywhere in the app. The created-by field
+# removes them with her account if it is ever erased.
+id: 6
+name: step_ticks
+label: Ticked step
+labelPlural: Ticked steps
+fields:
+  - id: 1
+    name: step
+    label: Step
+    type: relationship
+    relatedTable: onboarding_steps
+    relationType: many-to-one
+    displayField: title
+  - id: 2
+    name: member
+    label: Person
+    type: user
+  - id: 3
+    name: ticked_by
+    label: Ticked by
+    type: created-by
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  delete: [admin, member]
+
+rowLevelPermissions:
+  read: { when: { field: ticked_by, operator: eq, value: $currentUser.id } }
+  delete: { when: { field: ticked_by, operator: eq, value: $currentUser.id } }

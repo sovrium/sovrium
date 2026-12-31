@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Signing Flow Name",
+            "description": "Name of the flow, as a signature/send step and a signature trigger name it: lowercase letters and digits, words joined by - or _.",
+            "examples": [
+              "employment_contract",
+              "quote-approval"
+            ],
+            "pattern": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$"
+          },
+          "table": {
+            "type": "string",
+            "description": "The table whose records are signed. One request is sent per record.",
+            "examples": [
+              "contracts"
+            ],
+            "minLength": 1
+          },
+          "document": {
+            "$ref": "_defs.json#/$defs/SignatureDocument"
+          },
+          "statement": {
+            "type": "string",
+            "description": "The sentence each signer agrees to, shown above the signing well and stored with her signature. $record.<field> references and a $t: key are resolved once, when the request is sent, in each signer’s language; the resolved text is frozen on the request.",
+            "examples": [
+              "I have read and accept $record.title."
+            ],
+            "minLength": 1
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sequential",
+                  "parallel"
+                ],
+                "description": "sequential sends each signer her link once the one before her has signed, in the order of signers; parallel sends every link at once."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "How long the request stays open after it is sent. Once passed, every unused link stops working and the request is expired. Between one hour and one year.",
+                "examples": [
+                  "30d",
+                  "6y"
+                ],
+                "pattern": "^(\\d+)\\s*(ms|s|m|h|d|y)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reminders": {
+            "anyOf": [
+              {
+                "$ref": "_defs.json#/$defs/SignatureReminders"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verify": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "description": "Send a six-digit code to the address frozen on the request before the signer signs. A code is valid ten minutes; a new one may be asked after a minute, three per signer and request, ten an hour per network address; five wrong codes lock that signer for the request."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sms": {
+                    "anyOf": [
+                      {
+                        "$ref": "_defs.json#/$defs/SignatureSmsVerification"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Signer Verification",
+                "description": "One-time codes a signer must enter before her signature is accepted. Every channel declared is required: with both, she enters the email code and then the text-message code. Left out, holding the link is the only check."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "surface": {
+            "$ref": "_defs.json#/$defs/SignatureSurface"
+          },
+          "signers": {
+            "type": "array",
+            "items": {
+              "$ref": "_defs.json#/$defs/SignatureSigner"
+            },
+            "description": "Who signs, from 1 to 20 signers. With order: sequential, they sign in this order.",
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "output": {
+            "$ref": "_defs.json#/$defs/SignatureOutput"
+          },
+          "evidence": {
+            "$ref": "_defs.json#/$defs/SignatureEvidence"
+          }
+        },
+        "required": [
+          "name",
+          "table",
+          "document",
+          "statement",
+          "surface",
+          "signers",
+          "output",
+          "evidence"
+        ],
+        "additionalProperties": false,
+        "title": "Signing Flow",
+        "description": "One signing flow: the table and document it signs, the statement, who signs and in what order, how signers are verified, the page they sign on, the fields the engine writes back, and how long the evidence is kept."
+      },
+      "minItems": 1,
+      "title": "Signing Flows",
+      "description": "Signing flows: ask people to sign the PDF a record holds, each through a link of her own, and keep an evidence file of every step. Produces a simple electronic signature with an evidence file. At least one flow when present; names are unique."
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

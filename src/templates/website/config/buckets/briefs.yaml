@@ -1,0 +1,9 @@
+# The briefs visitors attach to the contact form: private, read by the team
+# only, never by another visitor. A brief is a PDF of 10 MB at most.
+name: briefs
+maxFileSize: 10485760
+allowedMimeTypes: [application/pdf]
+permissions:
+  upload: [admin, editor]
+  download: [admin, editor]
+  delete: [admin]

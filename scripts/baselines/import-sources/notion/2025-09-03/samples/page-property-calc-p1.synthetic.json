@@ -1,0 +1,9 @@
+{
+  "object": "property_item",
+  "id": "calc",
+  "type": "formula",
+  "formula": {
+    "type": "number",
+    "number": 16
+  }
+}

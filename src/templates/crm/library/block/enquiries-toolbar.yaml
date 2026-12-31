@@ -1,0 +1,69 @@
+# sovrium-library: block/data-table-toolbar@0.51.0
+# sovrium-library-params: channel=enquiries-filter&exportLabel=%24t%3Atools.export&facetField=status&facetLabel=%24t%3Afield.status&hideExportWhenEmpty=&importLabel=%24t%3Atools.import&moreLabel=%24t%3Atools.more&newLabel=%24t%3Aaction.add-enquiry&newSheet=enquiries-record&searchLabel=&searchPlaceholder=%24t%3Aenquiries.search&table=enquiries&toolbarLabel=%24t%3Aenquiries.tools
+name: enquiries-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: $t:enquiries.tools
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: $t:enquiries.search
+    props:
+      aria-label: $t:enquiries.search
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: enquiries-filter
+      param: q
+  - type: select
+    props:
+      placeholder: $t:field.status
+      aria-label: $t:field.status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: enquiries
+      field: status
+    publishes:
+      bindTo: enquiries-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: enquiries-filter
+    fieldsFrom:
+      table: enquiries
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: dropdown-menu
+        triggerLabel: $t:tools.more
+        menuItems:
+          - label: $t:tools.export
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/enquiries/export?format=csv
+              filename: enquiries.csv
+            disabledWhenRead:
+              channel: enquiries-filter
+              state: failed
+          - label: $t:tools.import
+            action:
+              action: openImport
+              table: enquiries
+            disabledWhenRead:
+              channel: enquiries-filter
+              state: failed
+      - type: button
+        label: $t:action.add-enquiry
+        variant: default
+        disabledWhenRead:
+          channel: enquiries-filter
+          state: failed
+        action:
+          action: openSheet
+          component: enquiries-record

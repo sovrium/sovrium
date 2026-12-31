@@ -1,0 +1,160 @@
+# The people and the businesses you sell to or buy from. A client may be a
+# private person: nothing but the name is asked for, and what an invoice needs
+# is asked for on the invoice.
+id: 2
+name: companies
+label: '$t:clients.one'
+labelPlural: '$t:clients.many'
+fields:
+  - { id: 1, name: name, label: '$t:field.name', type: single-line-text, required: true }
+  - id: 2
+    name: kind
+    label: '$t:field.client-kind'
+    type: single-select
+    options:
+      - { value: company, label: '$t:value.company', color: '#e2e8f0' }
+      - { value: person, label: '$t:value.person', color: '#dbeafe' }
+    default: company
+  - { id: 3, name: address, label: '$t:field.address', type: single-line-text }
+  - { id: 4, name: postal_code, label: '$t:field.postal-code', type: single-line-text }
+  - { id: 5, name: city, label: '$t:field.city', type: single-line-text }
+  - { id: 6, name: country, label: '$t:field.country', type: single-line-text }
+  - { id: 7, name: email, label: '$t:field.email', type: email }
+  - { id: 8, name: phone, label: '$t:field.phone', type: phone-number }
+  - {
+      id: 9,
+      name: registration_number,
+      label: '$t:field.registration-number',
+      type: single-line-text,
+    }
+  - { id: 10, name: vat_number, label: '$t:field.vat-number', type: single-line-text }
+  - { id: 11, name: notes, label: '$t:field.notes', type: long-text }
+  # Ticked for a client you would rather call: no reminder is offered for her.
+  - { id: 12, name: no_reminders, label: '$t:field.no-reminders', type: checkbox, default: false }
+  # The reverse side of the links below: the figures are read through them.
+  - id: 13
+    name: invoices
+    label: '$t:invoices.many'
+    type: relationship
+    relatedTable: invoices
+    relationType: one-to-many
+    foreignKey: client
+  - id: 14
+    name: quotes
+    label: '$t:quotes.many'
+    type: relationship
+    relatedTable: quotes
+    relationType: one-to-many
+    foreignKey: client
+  - id: 15
+    name: bills
+    label: '$t:bills.many'
+    type: relationship
+    relatedTable: bills
+    relationType: one-to-many
+    foreignKey: supplier
+  # Never typed: the sum of what is left on her invoices, today.
+  - id: 16
+    name: owed
+    label: '$t:field.owed'
+    type: rollup
+    relationshipField: invoices
+    relatedField: still_due
+    aggregation: sum
+    format: currency
+    currency: EUR
+  - id: 17
+    name: late
+    label: '$t:field.late'
+    type: rollup
+    relationshipField: invoices
+    relatedField: late_left
+    aggregation: sum
+    format: currency
+    currency: EUR
+  - id: 18
+    name: late_since
+    label: '$t:field.late-since'
+    type: rollup
+    relationshipField: invoices
+    relatedField: late_due_on
+    aggregation: min
+  # What a reminder can be written for: nothing when you chose not to remind.
+  - id: 19
+    name: to_remind
+    label: '$t:field.to-remind'
+    type: formula
+    formula: IF(no_reminders, 0, late)
+    resultType: number
+  - {
+      id: 20,
+      name: invoice_count,
+      label: '$t:field.invoice-count',
+      type: count,
+      relationshipField: invoices,
+    }
+  - {
+      id: 21,
+      name: quote_count,
+      label: '$t:field.quote-count',
+      type: count,
+      relationshipField: quotes,
+    }
+  - {
+      id: 22,
+      name: bill_count,
+      label: '$t:field.bill-count',
+      type: count,
+      relationshipField: bills,
+    }
+  # Writes the reminder and leaves it to be read (prepare-reminder.yaml).
+  - id: 23
+    name: remind
+    type: button
+    label: '$t:action.remind'
+    action: automation
+    automation: prepare-reminder
+    visibleWhen: { field: to_remind, gt: 0 }
+
+# Bringing a file in fills the table and starts nothing else.
+import:
+  fireEvents: false
+
+views:
+  - id: all_clients
+    name: All clients
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+
+rules:
+  # A name written on a paper stays: hide nothing, lose nothing.
+  - name: client-on-an-invoice-kept
+    kind: lock
+    when: { field: invoice_count, operator: neq, value: 0 }
+    blocks: [delete]
+    message: '$t:rule.client-on-invoice'
+  - name: client-on-a-quote-kept
+    kind: lock
+    when: { field: quote_count, operator: neq, value: 0 }
+    blocks: [delete]
+    message: '$t:rule.client-on-quote'
+  - name: supplier-on-a-bill-kept
+    kind: lock
+    when: { field: bill_count, operator: neq, value: 0 }
+    blocks: [delete]
+    message: '$t:rule.supplier-on-bill'
+
+# The books stay when the person who typed them leaves and her account is
+# erased: her name goes, the record does not. Ten years here; ask your
+# accountant how long yours must be kept, and change the number everywhere.
+legalKeep: { years: 10 }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]
+  # Someone who only reads is offered no Remind button.
+  fields:
+    - { field: to_remind, read: [admin, member] }

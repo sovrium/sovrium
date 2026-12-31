@@ -1,0 +1,49 @@
+# A dispatch is checked before it leaves. The router sends it down the first
+# branch that holds: from a warehouse with a manager, the manager checks it;
+# from any other, the person who recorded it does.
+name: route-dispatch-check
+label: New dispatch — route it to whoever checks it
+description: Name who checks each new dispatch, the warehouse's manager or else the person who recorded it.
+enabled: true
+trigger:
+  type: record
+  table: movements
+  events: [create]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.kind}}', operator: equals, value: Dispatched }
+actions:
+  - name: warehouse
+    type: record
+    operator: read
+    props: { table: warehouses, id: '{{trigger.data.record.warehouse}}' }
+  - name: route
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Warehouse manager
+          condition:
+            conditions:
+              - field: '{{steps.warehouse.record.manager}}'
+                operator: isNotEmpty
+          actions:
+            - name: managerChecks
+              type: record
+              operator: update
+              props:
+                table: movements
+                id: '{{trigger.data.record.id}}'
+                data:
+                  checked_by: '{{steps.warehouse.record.manager}}'
+        - name: Whoever recorded it
+          actions:
+            - name: recorderChecks
+              type: record
+              operator: update
+              props:
+                table: movements
+                id: '{{trigger.data.record.id}}'
+                data:
+                  checked_by: '{{trigger.user.id}}'

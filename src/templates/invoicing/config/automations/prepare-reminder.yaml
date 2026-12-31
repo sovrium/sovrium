@@ -1,0 +1,112 @@
+# “Remind”: writes one reminder for a client, naming each late invoice with what
+# is left of it, and leaves it on Who owes me to be read. Nothing is sent. The
+# words get firmer with each reminder really sent for these invoices; change them
+# below.
+#
+# Asking again before the last one was sent writes it afresh, it does not add up.
+name: prepare-reminder
+label: Write a reminder
+description: Write one reminder for a client, with every late invoice and what is left of it.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Write a reminder
+  requiredRole: member
+actions:
+  - name: client
+    type: record
+    operator: read
+    props: { table: companies, id: '{{trigger.input.recordId}}' }
+  - name: late
+    type: record
+    operator: list
+    props:
+      table: invoices
+      filter:
+        logic: and
+        conditions:
+          - { field: client, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: standing, operator: equals, value: late }
+      sort: [{ field: due_on, direction: asc }]
+      limit: 200
+  - name: sent
+    type: record
+    operator: list
+    props:
+      table: reminders
+      filter:
+        logic: and
+        conditions:
+          - { field: client, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: sent_on, operator: isNotEmpty }
+      limit: 200
+  - name: business
+    type: record
+    operator: list
+    props: { table: my_business, limit: 1 }
+  - name: words
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        late: '{{late.records}}'
+        sent: '{{sent.records}}'
+        business: '{{business.records}}'
+        language: '{{trigger.user.language}}'
+      code: |
+        async function execute(context) {
+          const { late, sent, business, language } = context.inputData
+          if (late.length === 0) throw new Error('Nothing is late for this client.')
+          const french = String(language ?? '').startsWith('fr')
+          // Only the reminders sent since the oldest of these invoices was due.
+          const since = String(late[0].due_on).slice(0, 10)
+          const which = sent.filter((one) => String(one.sent_on).slice(0, 10) >= since).length + 1
+          const money = (amount) =>
+            new Intl.NumberFormat(french ? 'fr-FR' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(Number(amount))
+          // 2026-12-09 is written 09/12/2026, as on the invoice.
+          const written = (date) => String(date).slice(0, 10).split('-').reverse().join('/')
+          const step = Math.min(which, 3) - 1
+          const opening = french
+            ? [
+                'Bonjour, un petit rappel : sauf erreur de notre part, ces factures restent à payer.',
+                'Bonjour, nous revenons vers vous : malgré notre premier message, ces factures restent à payer.',
+                'Bonjour, malgré nos messages, ces factures ne sont toujours pas payées. Merci de les régler sans attendre.',
+              ][step]
+            : [
+                'Hello, a short reminder: unless we are mistaken, these invoices are still to be paid.',
+                'Hello, we are writing again: these invoices are still to be paid, despite our first message.',
+                'Hello, despite our messages, these invoices are still not paid. Please pay them without delay.',
+              ][step]
+          const list = late.map((one) =>
+            french
+              ? `- Facture ${one.number} : ${money(one.still_due)}, à payer avant le ${written(one.due_on)}`
+              : `- Invoice ${one.number}: ${money(one.still_due)}, due on ${written(one.due_on)}`
+          )
+          const sum = money(late.reduce((total, one) => total + Number(one.still_due), 0))
+          const closing = french
+            ? `Soit ${sum} en tout. Si vous venez de payer, merci de ne pas tenir compte de ce message.`
+            : `That is ${sum} in all. If you have just paid, please ignore this message.`
+          return {
+            which,
+            subject: french ? `Rappel de paiement (${which})` : `Payment reminder (${which})`,
+            message: [opening, '', ...list, '', closing, '', business[0]?.name ?? ''].join('\n').trim(),
+          }
+        }
+  - name: ready
+    type: record
+    operator: upsert
+    props:
+      table: reminders
+      filter:
+        logic: and
+        conditions:
+          - { field: client, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: sent_on, operator: isEmpty }
+      data:
+        client: '{{trigger.input.recordId}}'
+        which: '{{words.result.which}}'
+        written_on: '{{today}}'
+        sent_to: '{{client.record.email}}'
+        subject: '{{words.result.subject}}'
+        message: '{{words.result.message}}'

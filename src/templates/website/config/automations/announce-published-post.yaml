@@ -1,0 +1,41 @@
+# When a post goes live (set to Published by hand, by the Publish button or
+# by the hourly schedule), tell another service: a newsletter tool that
+# mails the post, a chat channel, a rebuild of a static copy. The address is
+# SITE_WEBHOOK_URL; until it is set the run stops at its first step, as a
+# success that says why, and the post is live all the same.
+name: announce-published-post
+label: Tell another service a post is live
+description: POST the title and address of each post that goes live to SITE_WEBHOOK_URL, once it is set.
+enabled: true
+trigger:
+  type: record
+  table: posts
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.status}}', operator: equals, value: Published }
+      - { field: '{{trigger.data.previousRecord.status}}', operator: notEquals, value: Published }
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.SITE_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: post
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.SITE_WEBHOOK_URL
+      body:
+        event: post.published
+        title: '{{trigger.data.record.title}}'
+        slug: '{{trigger.data.record.slug}}'
+        path: '/blog/{{trigger.data.record.slug}}'

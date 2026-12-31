@@ -1,0 +1,8 @@
+# The site's own visit counts, read by an admin in the console (Analytics).
+# Nothing is counted for a visitor who has not accepted "Measuring visits" in
+# the consent banner, and the team's pages and the API are never counted.
+# A browser that sends Do Not Track or Global Privacy Control is never
+# counted either.
+excludedPaths:
+  - /admin/*
+  - /api/*

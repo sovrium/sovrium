@@ -1,0 +1,80 @@
+# A person reaches a step: write her message, and work out its day. The day
+# counts working days from today, without the weekends and your closed days.
+#
+# Nothing leaves here. The message waits on Today until somebody reads it.
+name: prepare-step
+label: Prepare the next message
+description: Write the message of the step a person has reached, with the day it is due.
+enabled: true
+confidential: true
+trigger:
+  type: record
+  table: follow_ups
+  events: [create, update]
+  watchFields: [step_reached]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.step_reached}}', operator: greaterThan, value: 0 }
+actions:
+  - name: prepare
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        followUp: '{{trigger.data.record.id}}'
+        contact: '{{trigger.data.record.contact}}'
+        sequence: '{{trigger.data.record.sequence}}'
+        reached: '{{trigger.data.record.step_reached}}'
+        state: '{{trigger.data.record.state}}'
+        today: '{{today}}'
+      code: |
+        /** The day `wait` working days after `from`, or the first working day from it. */
+        function workingDay(from: string, wait: number, closed: string[]): string {
+          const day = new Date(from + 'T00:00:00Z')
+          const text = () => day.toISOString().slice(0, 10)
+          const isOpen = () => ![0, 6].includes(day.getUTCDay()) && !closed.includes(text())
+          let left = wait
+          while (left > 0 || !isOpen()) {
+            day.setUTCDate(day.getUTCDate() + 1)
+            if (isOpen()) left -= 1
+          }
+          return text()
+        }
+
+        async function execute(context: CodeContext) {
+          const { followUp, contact, sequence, reached, state, today } = context.inputData as any
+          const { record, automation } = context.actions as any
+          const find = async (table: string, conditions: any[], limit = 1) =>
+            (await record.list({ table, filter: { logic: 'and', conditions }, limit })).records
+
+          const [step] = await find('steps', [
+            { field: 'sequence', operator: 'equals', value: sequence },
+            { field: 'position', operator: 'equals', value: Number(reached) },
+          ])
+          if (!step) return { prepared: false }
+          const called = await automation.call({
+            name: 'write-words',
+            inputData: { step: String(step.id), people: [{ contact: String(contact) }] },
+          })
+          const { message: _none, ...words } = JSON.parse(called.result.written)[0]
+
+          const closed = (await find('closed_days', [{ field: 'day', operator: 'greaterThanOrEqual', value: today }], 1000))
+            .map((one: any) => String(one.day).slice(0, 10))
+          const earlier = await find('messages', [{ field: 'follow_up', operator: 'equals', value: followUp }])
+          const wait = earlier.length === 0 ? 0 : Number(step.wait_days ?? 0)
+          await record.create({
+            table: 'messages',
+            data: {
+              contact,
+              follow_up: followUp,
+              sequence,
+              step: step.id,
+              position: step.position,
+              kind: step.kind,
+              state: state === 'Paused' ? 'On hold' : 'To do',
+              due_on: workingDay(today, wait, closed),
+              ...words,
+            },
+          })
+          return { prepared: true }
+        }

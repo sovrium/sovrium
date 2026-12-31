@@ -1,0 +1,12 @@
+/* A short reset written for this sample. It stands where a Webflow export puts normalize.css. */
+html {
+  font-family: sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+img {
+  border: 0;
+}

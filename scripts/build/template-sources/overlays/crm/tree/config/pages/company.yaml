@@ -1,0 +1,200 @@
+# One company: what comes next, what was said to anyone there, its people and
+# its deals.
+name: company
+path: /companies/:id
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+dataSource: { table: companies, mode: single, param: id }
+meta:
+  title: $record.name · Tables Base App
+  description: '$t:companies.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.name }
+    slots:
+      before:
+        - type: link
+          content: '$t:companies.many'
+          props:
+            { href: /companies, className: text-xs text-muted-foreground hover:text-foreground }
+      actions:
+        - type: button
+          content: '$t:action.log-call'
+          size: sm
+          visibility: { roles: [admin, member, assistant] }
+          action: { action: openDialog, component: log-dialog }
+        - type: button
+          content: '$t:action.plan'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member, assistant] }
+          action: { action: openDialog, component: plan-dialog }
+        - type: button
+          content: '$t:action.new-deal'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member] }
+          action: { action: openDialog, component: deal-dialog }
+        - type: button
+          content: '$t:action.edit'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member, assistant] }
+          action:
+            {
+              type: navigate,
+              path: '/companies/$record.id?record=$record.id&drawer=companies-record',
+            }
+    children:
+      - type: grid
+        props: { className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]' }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-8 max-lg:order-2 }
+            children:
+              - component: next-steps
+                vars:
+                  rows:
+                    {
+                      table: tasks,
+                      view: open_tasks,
+                      filter: [{ field: company, operator: eq, value: $record.id }],
+                      limit: 20,
+                    }
+              - component: history
+                vars:
+                  rows:
+                    {
+                      table: activities,
+                      view: all_activities,
+                      filter: [{ field: company, operator: eq, value: $record.id }],
+                      limit: 20,
+                    }
+          - type: container
+            element: aside
+            props: { className: flex min-w-0 flex-col gap-8 max-lg:order-1 }
+            children:
+              - type: container
+                props: { className: flex flex-col }
+                children:
+                  - type: description-list
+                    props: { className: border-b border-border }
+                    items:
+                      - { term: '$t:field.phone', field: phone }
+                      - { term: '$t:field.email', field: email }
+                  # The website as it was typed, opening the completed address.
+                  # Without an address to open, what was typed is shown as text.
+                  # The columns are those of the lists above and below it.
+                  - type: container
+                    props:
+                      className: grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] border-b border-border py-3 text-sm
+                    children:
+                      - type: text
+                        element: span
+                        props: { className: pr-4 text-sm text-muted-foreground }
+                        content: '$t:field.website'
+                      - type: link
+                        visibility: { record: { field: website_address, isNotEmpty: true } }
+                        content: $record.website
+                        props:
+                          href: $record.website_address
+                          className: min-w-0 text-sm font-medium wrap-anywhere text-primary underline underline-offset-4
+                      - type: record-field
+                        visibility: { record: { field: website_address, isEmpty: true } }
+                        props:
+                          { field: website, className: min-w-0 text-sm font-medium wrap-anywhere }
+                  - type: description-list
+                    items:
+                      - { term: '$t:field.industry', field: industry }
+                      - { term: '$t:field.city', field: city }
+                      - { term: '$t:field.status', field: status }
+                      - { term: '$t:field.owner', field: owner }
+                      - {
+                          term: '$t:field.last-contacted',
+                          detail: $record.last_contacted,
+                          format: long-date,
+                        }
+                      - { term: '$t:field.part-of', field: part_of }
+                      - { term: '$t:field.notes', field: notes }
+              - type: container
+                element: section
+                props: { aria-labelledby: people-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props: { id: people-title, className: text-base font-semibold text-foreground }
+                    content: '$t:contacts.many'
+                  - type: list
+                    dataSource:
+                      table: contacts
+                      filter: [{ field: company, operator: eq, value: $record.id }]
+                      sort: [{ field: name, direction: asc }]
+                      limit: 20
+                    onRowClick: { type: navigate, path: /contacts/$record.id }
+                    listDisplay:
+                      itemLayout: stacked
+                      loadMore: button
+                      emptyMessage: '$t:company.no-people'
+                      itemTemplate:
+                        title: $record.name
+                        metadata:
+                          - { field: role }
+                          - { field: phone }
+              - component: deals-short
+                vars:
+                  rows:
+                    {
+                      table: deals,
+                      view: all_deals,
+                      filter: [{ field: company, operator: eq, value: $record.id }],
+                      limit: 10,
+                    }
+      # Last on the page, away from the buttons of every day.
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        visibility: { roles: [admin] }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm:
+              title: '$t:companies.delete-title'
+              message: '$t:companies.delete-ask'
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: companies,
+                onSuccess: { type: navigate, navigate: /companies },
+              }
+      - type: dialog
+        props: { id: log-dialog }
+        visibility: { roles: [admin, member, assistant] }
+        title: '$t:log.title'
+        children:
+          - type: form
+            formRef: log-call
+            classes: { parts: { title: hidden } }
+            inlinePrefill: { prefill: { company: $parent.id } }
+      - type: dialog
+        props: { id: plan-dialog }
+        visibility: { roles: [admin, member, assistant] }
+        title: '$t:action.plan'
+        children:
+          - type: form
+            formRef: plan-task
+            classes: { parts: { title: hidden } }
+            inlinePrefill: { prefill: { company: $parent.id } }
+      - type: dialog
+        props: { id: deal-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.new-deal'
+        children:
+          - type: form
+            formRef: new-deal
+            classes: { parts: { title: hidden } }
+            inlinePrefill: { prefill: { company: $parent.id } }
+      - $ref: ./_companies-record.yaml
+      - $ref: ./_tasks-record.yaml
+      - $ref: ./_activities-record.yaml

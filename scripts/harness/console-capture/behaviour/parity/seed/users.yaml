@@ -1,0 +1,68 @@
+# The team the Users boards draw, created before any table so the quotes can
+# name their owners. No password is written here: every account takes
+# SOVRIUM_SEED_PASSWORD from the environment of the run.
+#
+# - Camille Martin is the first admin, so the capture signs in as her.
+# - Sarah Lemaire holds admin-viewer, the console's read-only tier, which is
+#   how a viewer opens the console at all.
+# - Hugo Renard is the member the capture signs in as.
+# - Paul Vasseur, the fourteenth account, is created by the capture through
+#   the running server (scenarios.json), because only an account created that
+#   way receives the expired Pennylane token.
+# - lucas.petit is the one invitation waiting, sent by Camille.
+#
+# Hugo and Lucas Roux are granted quote DV-2026-0142, which the record's
+# Access tab lists beside its owner.
+users:
+  - email: camille@atelier-nord.example
+    name: Camille Martin
+    role: admin
+  - email: hugo.renard@atelier-nord.example
+    name: Hugo Renard
+    role: member
+    grants:
+      - table: quotes
+        records: ['@quotes.dv0142']
+        role: quote-collaborators
+  - email: lea@atelier-nord.example
+    name: Léa Bernard
+    role: admin
+  - email: basile@atelier-nord.example
+    name: Basile Leroy
+    role: member
+  - email: ines@atelier-nord.example
+    name: Inès Moreau
+    role: member
+  - email: karim@atelier-nord.example
+    name: Karim Haddad
+    role: member
+  - email: julie@atelier-nord.example
+    name: Julie Fontaine
+    role: member
+  - email: antoine@atelier-nord.example
+    name: Antoine Dubois
+    role: member
+  - email: sarah@atelier-nord.example
+    name: Sarah Lemaire
+    role: admin-viewer
+  - email: nicolas@atelier-nord.example
+    name: Nicolas Petit
+    role: member
+  - email: emma@atelier-nord.example
+    name: Emma Girard
+    role: member
+  - email: lucas@atelier-nord.example
+    name: Lucas Roux
+    role: viewer
+    grants:
+      - table: quotes
+        records: ['@quotes.dv0142']
+        role: accounting-read
+  - email: manon@atelier-nord.example
+    name: Manon Faure
+    role: member
+  - email: lucas.petit@atelier-nord.example
+    name: Lucas Petit
+    role: member
+    invited: true
+    invitedBy: camille@atelier-nord.example

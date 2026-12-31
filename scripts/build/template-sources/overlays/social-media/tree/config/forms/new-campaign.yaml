@@ -1,0 +1,17 @@
+# A few posts that go together.
+id: 5
+name: new-campaign
+title: '$t:action.new-campaign'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: campaigns
+display:
+  submitLabel: '$t:action.add-campaign'
+fields:
+  - { kind: table-field, column: name, label: '$t:field.name', required: true }
+  - { kind: table-field, column: aim, label: '$t:field.aim' }
+  - { kind: table-field, column: starts_on, label: '$t:field.starts-on', width: half }
+  - { kind: table-field, column: ends_on, label: '$t:field.ends-on', width: half }
+onSuccess: { type: toast, message: '$t:toast.added' }

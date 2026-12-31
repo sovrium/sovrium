@@ -1,0 +1,6 @@
+name: item-photos
+maxFileSize: 5242880
+allowedMimeTypes: [image/avif, image/webp, image/png, image/jpeg]
+permissions:
+  upload: [admin, 'group:camera-team']
+  download: [admin, member, client]

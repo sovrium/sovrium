@@ -1,0 +1,12 @@
+[
+  {
+    "id": "db_northwind_ops",
+    "name": "Northwind Ops",
+    "url": "https://app.zite.com/database/db_northwind_ops"
+  },
+  {
+    "id": "db_marketing_site",
+    "name": "Marketing Site",
+    "url": "https://app.zite.com/database/db_marketing_site"
+  }
+]

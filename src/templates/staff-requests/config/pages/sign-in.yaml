@@ -1,0 +1,58 @@
+# The way in for the team. Sign-up is closed (config/auth.yaml), so this page
+# only signs people in; an admin adds new accounts with `sovrium admin create`.
+# Everyone signs in here first, staff included: every form of the desk
+# names the person who asks, so it opens only once signed in. A company with
+# Microsoft work accounts signs in with the button under the form
+# (config/auth.yaml says what an operator sets for it).
+name: sign-in
+path: /sign-in
+meta:
+  title: Sign in · Meridian Desk
+  description: Sign in to ask for time off or equipment, or to decide on requests.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: clipboard-list
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Meridian Desk
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Sign in
+          - type: form
+            props:
+              id: sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              onSuccess:
+                navigate: /
+          - type: form
+            props:
+              id: microsoft-sign-in
+            action:
+              type: auth
+              method: login
+              strategy: oauth
+              provider: microsoft
+              onSuccess:
+                navigate: /

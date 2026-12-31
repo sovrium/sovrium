@@ -1,0 +1,289 @@
+# 41 timber merchants and hardware suppliers.
+records:
+  - key: s01
+    fields:
+      name: 'Bois du Hérisson'
+      contact: 'Manon Sanchez'
+      email: 'contact.1@fournisseur.example'
+      wood_species: ['Douglas', 'Frêne']
+      lead_time_days: 7
+  - key: s02
+    fields:
+      name: 'Scierie Delmotte'
+      contact: 'Emma Moreau'
+      email: 'contact.2@fournisseur.example'
+      wood_species: ['Douglas', 'Hêtre']
+      lead_time_days: 30
+  - key: s03
+    fields:
+      name: 'Comptoir des Nuages'
+      contact: 'Adam Masson'
+      email: 'contact.3@fournisseur.example'
+      wood_species: ['Ipé', 'Douglas']
+      lead_time_days: 7
+  - key: s04
+    fields:
+      name: 'Panneaux Farfadet'
+      contact: 'Paul Lopez'
+      email: 'contact.4@fournisseur.example'
+      wood_species: ['Hêtre', 'Chêne']
+      lead_time_days: 30
+  - key: s05
+    fields:
+      name: 'Négoce Coquelicot'
+      contact: 'Julie Michel'
+      email: 'contact.5@fournisseur.example'
+      wood_species: ['Noyer', 'Chêne']
+      lead_time_days: 21
+  - key: s06
+    fields:
+      name: 'Établissements Turlupin'
+      contact: 'Alice Vincent'
+      email: 'contact.6@fournisseur.example'
+      wood_species: ['Ipé', 'Frêne']
+      lead_time_days: 30
+  - key: s07
+    fields:
+      name: 'Scierie de la Comète'
+      contact: 'Margaux Laurent'
+      email: 'contact.7@fournisseur.example'
+      wood_species: ['Douglas', 'Noyer']
+      lead_time_days: 10
+  - key: s08
+    fields:
+      name: 'Parquets du Dragon'
+      contact: 'Maxime Blanc'
+      email: 'contact.8@fournisseur.example'
+      wood_species: ['Douglas', 'Chêne']
+      lead_time_days: 5
+  - key: s09
+    fields:
+      name: 'Quincaillerie Leroy'
+      contact: 'Maxime François'
+      email: 'contact.9@fournisseur.example'
+      wood_species: ['Ipé', 'Chêne']
+      lead_time_days: 14
+  - key: s10
+    fields:
+      name: 'Bois & Placages'
+      contact: 'Zoé Lefebvre'
+      email: 'contact.10@fournisseur.example'
+      wood_species: ['Noyer', 'Hêtre']
+      lead_time_days: 30
+  - key: s11
+    fields:
+      name: 'Négoce Morel'
+      contact: 'Victor André'
+      email: 'contact.11@fournisseur.example'
+      wood_species: ['Douglas', 'Chêne']
+      lead_time_days: 14
+  - key: s12
+    fields:
+      name: 'Scierie Lefebvre 11'
+      contact: 'Victor Clément'
+      email: 'contact.12@fournisseur.example'
+      wood_species: ['Frêne', 'Douglas']
+      lead_time_days: 5
+  - key: s13
+    fields:
+      name: 'Bois François 12'
+      contact: 'Jules Roussel'
+      email: 'contact.13@fournisseur.example'
+      wood_species: ['Douglas', 'Hêtre']
+      lead_time_days: 10
+  - key: s14
+    fields:
+      name: 'Scierie Nicolas 13'
+      contact: 'Lucas Muller'
+      email: 'contact.14@fournisseur.example'
+      wood_species: ['Frêne', 'Chêne']
+      lead_time_days: 5
+  - key: s15
+    fields:
+      name: 'Comptoir André 14'
+      contact: 'Gabriel Garnier'
+      email: 'contact.15@fournisseur.example'
+      wood_species: ['Noyer', 'Douglas']
+      lead_time_days: 30
+  - key: s16
+    fields:
+      name: 'Scierie Mercier 15'
+      contact: 'Paul Gauthier'
+      email: 'contact.16@fournisseur.example'
+      wood_species: ['Douglas', 'Noyer']
+      lead_time_days: 7
+  - key: s17
+    fields:
+      name: 'Négoce Michel 16'
+      contact: 'Camille Faure'
+      email: 'contact.17@fournisseur.example'
+      wood_species: ['Chêne', 'Noyer']
+      lead_time_days: 14
+  - key: s18
+    fields:
+      name: 'Comptoir Michel 17'
+      contact: 'Manon Martin'
+      email: 'contact.18@fournisseur.example'
+      wood_species: ['Noyer', 'Hêtre']
+      lead_time_days: 14
+  - key: s19
+    fields:
+      name: 'Négoce Morin 18'
+      contact: 'Théo Perrin'
+      email: 'contact.19@fournisseur.example'
+      wood_species: ['Hêtre', 'Chêne']
+      lead_time_days: 21
+  - key: s20
+    fields:
+      name: 'Bois Blanc 19'
+      contact: 'Adam Roux'
+      email: 'contact.20@fournisseur.example'
+      wood_species: ['Chêne', 'Douglas']
+      lead_time_days: 7
+  - key: s21
+    fields:
+      name: 'Bois Martin 20'
+      contact: 'Manon Dubois'
+      email: 'contact.21@fournisseur.example'
+      wood_species: ['Ipé', 'Douglas']
+      lead_time_days: 30
+  - key: s22
+    fields:
+      name: 'Scierie Clément 21'
+      contact: 'Manon André'
+      email: 'contact.22@fournisseur.example'
+      wood_species: ['Douglas', 'Noyer']
+      lead_time_days: 21
+  - key: s23
+    fields:
+      name: 'Bois Guérin 22'
+      contact: 'Gabriel Perrin'
+      email: 'contact.23@fournisseur.example'
+      wood_species: ['Douglas', 'Ipé']
+      lead_time_days: 30
+  - key: s24
+    fields:
+      name: 'Négoce François 23'
+      contact: 'Sarah Robert'
+      email: 'contact.24@fournisseur.example'
+      wood_species: ['Douglas', 'Chêne']
+      lead_time_days: 30
+  - key: s25
+    fields:
+      name: 'Comptoir Bertrand 24'
+      contact: 'Nicolas Bonnet'
+      email: 'contact.25@fournisseur.example'
+      wood_species: ['Noyer', 'Douglas']
+      lead_time_days: 10
+  - key: s26
+    fields:
+      name: 'Comptoir Basile 25'
+      contact: 'Antoine Robert'
+      email: 'contact.26@fournisseur.example'
+      wood_species: ['Chêne', 'Hêtre']
+      lead_time_days: 14
+  - key: s27
+    fields:
+      name: 'Négoce Basile 26'
+      contact: 'Clara Morin'
+      email: 'contact.27@fournisseur.example'
+      wood_species: ['Ipé', 'Frêne']
+      lead_time_days: 14
+  - key: s28
+    fields:
+      name: 'Comptoir Blanc 27'
+      contact: 'Jules Gauthier'
+      email: 'contact.28@fournisseur.example'
+      wood_species: ['Douglas', 'Noyer']
+      lead_time_days: 14
+  - key: s29
+    fields:
+      name: 'Bois Fournier 28'
+      contact: 'Clara Mercier'
+      email: 'contact.29@fournisseur.example'
+      wood_species: ['Noyer', 'Douglas']
+      lead_time_days: 21
+  - key: s30
+    fields:
+      name: 'Scierie Laurent 29'
+      contact: 'Paul Gauthier'
+      email: 'contact.30@fournisseur.example'
+      wood_species: ['Douglas', 'Chêne']
+      lead_time_days: 7
+  - key: s31
+    fields:
+      name: 'Négoce Chevalier 30'
+      contact: 'Paul Martin'
+      email: 'contact.31@fournisseur.example'
+      wood_species: ['Hêtre', 'Ipé']
+      lead_time_days: 5
+  - key: s32
+    fields:
+      name: 'Négoce Faure 31'
+      contact: 'Camille Martinez'
+      email: 'contact.32@fournisseur.example'
+      wood_species: ['Ipé', 'Hêtre']
+      lead_time_days: 5
+  - key: s33
+    fields:
+      name: 'Scierie Clément 32'
+      contact: 'Chloé Legrand'
+      email: 'contact.33@fournisseur.example'
+      wood_species: ['Hêtre', 'Noyer']
+      lead_time_days: 5
+  - key: s34
+    fields:
+      name: 'Comptoir Mathieu 33'
+      contact: 'Hugo Muller'
+      email: 'contact.34@fournisseur.example'
+      wood_species: ['Ipé', 'Chêne']
+      lead_time_days: 21
+  - key: s35
+    fields:
+      name: 'Comptoir Bonnet 34'
+      contact: 'Clara Michel'
+      email: 'contact.35@fournisseur.example'
+      wood_species: ['Frêne', 'Noyer']
+      lead_time_days: 5
+  - key: s36
+    fields:
+      name: 'Négoce Bernard 35'
+      contact: 'Manon Bonnet'
+      email: 'contact.36@fournisseur.example'
+      wood_species: ['Ipé', 'Noyer']
+      lead_time_days: 21
+  - key: s37
+    fields:
+      name: 'Scierie Dumont 36'
+      contact: 'Théo Lefebvre'
+      email: 'contact.37@fournisseur.example'
+      wood_species: ['Frêne', 'Noyer']
+      lead_time_days: 7
+  - key: s38
+    fields:
+      name: 'Négoce Rousseau 37'
+      contact: 'Antoine Vincent'
+      email: 'contact.38@fournisseur.example'
+      wood_species: ['Ipé', 'Chêne']
+      lead_time_days: 14
+  - key: s39
+    fields:
+      name: 'Négoce Dupont 38'
+      contact: 'Clara Roux'
+      email: 'contact.39@fournisseur.example'
+      wood_species: ['Hêtre', 'Ipé']
+      lead_time_days: 10
+  - key: s40
+    fields:
+      name: 'Bois Rousseau 39'
+      contact: 'Louis Perrin'
+      email: 'contact.40@fournisseur.example'
+      wood_species: ['Chêne', 'Hêtre']
+      lead_time_days: 7
+  - key: s41
+    fields:
+      name: 'Bois Girard 40'
+      contact: 'Adam Sanchez'
+      email: 'contact.41@fournisseur.example'
+      wood_species: ['Ipé', 'Frêne']
+      lead_time_days: 10

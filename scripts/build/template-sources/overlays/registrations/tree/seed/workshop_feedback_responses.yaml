@@ -1,0 +1,20 @@
+# What was said so far: one answer from Lena Brandt, who came last month, and
+# one from Priya, who tried the form herself. Seeded answers are not counted as
+# an account's own, so the form still offers itself to both; an answer sent
+# through the form counts, and a second one from the same account is refused.
+records:
+  - key: f1
+    fields:
+      track: Woodworking
+      pace: About right
+      workshop_rating: 5
+      anything_else: 'More clamps at the back bench, please. Everything else was lovely.'
+      submitted_by: '@user:lena.brandt@mail.example'
+      created_at: '{{today-12d 19:30}}'
+  - key: f2
+    fields:
+      track: Electronics
+      pace: Too fast
+      workshop_rating: 4
+      submitted_by: '@user:priya.nair@riverside-makers.example'
+      created_at: '{{today-11d 08:45}}'

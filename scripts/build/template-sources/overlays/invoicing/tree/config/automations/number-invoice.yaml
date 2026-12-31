@@ -1,0 +1,126 @@
+# Gives an invoice its number, its date and the words it will keep, all in one
+# write. One invoice at a time (`concurrency`), so two made final at the same
+# moment take two numbers that follow each other. If something stops it before
+# that write, no number is used and the owner can press again.
+#
+# Nobody pressed this one: it runs for the app itself, which is why it may write
+# fields that no person can.
+name: number-invoice
+label: Give the next number to an invoice
+description: Give an invoice or a credit note the next number of its series, the date of the day and the words of its paper.
+enabled: true
+confidential: true
+concurrency: { limit: 1 }
+trigger:
+  type: record
+  table: invoices
+  events: [update]
+  watchFields: [requested_at]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.status}}', operator: equals, value: finalising }
+actions:
+  - name: invoice
+    type: record
+    operator: read
+    props: { table: invoices, id: '{{trigger.data.record.id}}' }
+  - name: client
+    type: record
+    operator: read
+    props: { table: companies, id: '{{invoice.record.client}}' }
+  - name: business
+    type: record
+    operator: list
+    props: { table: my_business, limit: 1 }
+  # The highest place given here so far, in each of the two series. An invoice
+  # brought in from another tool has no place, so it never counts.
+  - name: lastInvoice
+    type: record
+    operator: aggregate
+    props:
+      table: invoices
+      filter:
+        logic: and
+        conditions: [{ field: kind, operator: notEquals, value: credit-note }]
+      aggregations: [{ field: rank, op: max }]
+  - name: lastCreditNote
+    type: record
+    operator: aggregate
+    props:
+      table: invoices
+      filter:
+        logic: and
+        conditions: [{ field: kind, operator: equals, value: credit-note }]
+      aggregations: [{ field: rank, op: max }]
+  - name: paper
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        kind: '{{invoice.record.kind}}'
+        dueOn: '{{invoice.record.due_on}}'
+        client: '{{client.record}}'
+        business: '{{business.records}}'
+        lastInvoice: '{{lastInvoice.rows}}'
+        lastCreditNote: '{{lastCreditNote.rows}}'
+        today: '{{today}}'
+      code: |
+        async function execute(context) {
+          const { kind, dueOn, client, business, lastInvoice, lastCreditNote, today } = context.inputData
+          const mine = business[0] ?? {}
+          const credit = kind === 'credit-note'
+          // The series goes on from the last number given here, or from the last
+          // one given elsewhere when that is further.
+          const here = (credit ? lastCreditNote : lastInvoice)[0]?.rank_max
+          const elsewhere = credit ? mine.last_credit_note_number : mine.last_invoice_number
+          const rank = Math.max(Number(here ?? 0), Number(elsewhere ?? 0)) + 1
+          const prefix = credit ? (mine.credit_note_prefix ?? 'A-') : (mine.invoice_prefix ?? 'F-')
+          const lines = (...parts) => parts.filter((part) => String(part ?? '').trim() !== '').join('\n')
+          const town = (who) => [who.postal_code, who.city].filter(Boolean).join(' ')
+          const due = new Date(`${String(today).slice(0, 10)}T00:00:00Z`)
+          due.setUTCDate(due.getUTCDate() + Number(mine.payment_days ?? 30))
+          return {
+            rank,
+            number: `${prefix}${String(rank).padStart(4, '0')}`,
+            dueOn: dueOn ? String(dueOn).slice(0, 10) : due.toISOString().slice(0, 10),
+            clientAddress: lines(client.address, town(client), client.country),
+            clientNumbers: [client.registration_number, client.vat_number].filter(Boolean).join(' · '),
+            seller: lines(mine.name, mine.address, town(mine), mine.country, mine.registration_number, mine.vat_number, mine.email, mine.phone),
+            footer: lines(mine.invoice_footer, mine.charges_vat === 'no' ? mine.no_vat_line : ''),
+          }
+        }
+  - name: makeFinal
+    type: record
+    operator: update
+    props:
+      table: invoices
+      filter:
+        logic: and
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+          - { field: status, operator: equals, value: finalising }
+      data:
+        status: final
+        rank: '{{paper.result.rank}}'
+        number: '{{paper.result.number}}'
+        issued_on: '{{today}}'
+        due_on: '{{paper.result.dueOn}}'
+        client_name: '{{client.record.name}}'
+        client_address: '{{paper.result.clientAddress}}'
+        client_numbers: '{{paper.result.clientNumbers}}'
+        seller: '{{paper.result.seller}}'
+        footer: '{{paper.result.footer}}'
+        final_before_tax: '{{invoice.record.before_tax}}'
+        final_tax: '{{invoice.record.tax}}'
+        final_total: '{{invoice.record.total}}'
+  # The month it belongs to appears in The month.
+  - name: openMonth
+    type: record
+    operator: upsert
+    props:
+      table: months
+      filter:
+        logic: and
+        conditions:
+          [{ field: month, operator: startsWith, value: '{{formatDate (now) "yyyy-MM"}}' }]
+      data: { month: '{{formatDate (now) "yyyy-MM"}}' }

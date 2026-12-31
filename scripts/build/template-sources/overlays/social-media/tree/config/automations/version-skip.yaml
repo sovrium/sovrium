@@ -1,0 +1,18 @@
+# “Not on this network”: you decided against it, so this network no longer holds
+# the post back.
+name: version-skip
+label: Not on this network
+description: Leave a post off one network.
+enabled: true
+trigger:
+  type: manual
+  label: Not on this network
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: versions
+      id: '{{trigger.input.recordId}}'
+      data: { state: Skipped }

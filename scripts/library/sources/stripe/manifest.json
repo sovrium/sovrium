@@ -1,0 +1,21 @@
+{
+  "provider": "stripe",
+  "fetchedOn": "2026-09-23",
+  "files": [
+    {
+      "file": "spec3.json",
+      "url": "https://raw.githubusercontent.com/stripe/openapi/06c88694e985cda4c9601ce697dd59ea9ce6eeed/openapi/spec3.json",
+      "sha256": "f0e0fc8fffbffda45bf5f3df59846443c1d47a3cfcbfae232eedf4743124ebee",
+      "bytes": 8028700
+    }
+  ],
+  "licence": [
+    {
+      "where": "overrides.yaml",
+      "name": "MIT",
+      "url": "https://github.com/stripe/openapi/blob/master/LICENSE"
+    }
+  ],
+  "retrieval": "fetched-at-build",
+  "licenceNotice": "LICENSE.txt"
+}

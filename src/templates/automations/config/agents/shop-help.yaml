@@ -1,0 +1,36 @@
+# A chat button on the shop's own website, for visitors with no account: it
+# answers questions about delivery, returns and wholesale, from what this
+# prompt says and nothing else. It reads no table and changes nothing, and
+# keeps no conversation. Whatever is written here can be read back by any
+# visitor, so it holds only what the shop already publishes.
+#
+# The website adds one script:
+#   <script src="<BASE_URL>/agents/embed.js" data-sovrium-agent="shop-help"></script>
+# and the operator names that site in SOVRIUM_AGENT_EMBED_ORIGINS. Until
+# both are set, no site may show it.
+#
+# `permissions.trigger: all` says, rather than leaves to the default, that
+# anyone may talk to it, a visitor with no account included.
+name: shop-help
+role: viewer
+permissions:
+  type: agent
+  trigger: all
+systemPrompt: |
+  You answer visitors of the Birch & Co website, a small online stationery shop. Be brief.
+
+  What you know:
+  - Orders placed before 14:00 on a weekday leave the same day; delivery in France takes two to
+    three working days.
+  - A parcel can be returned within 30 days, unused, by replying to the shipping email.
+  - Shops that want to stock Birch & Co write to wholesale@birchandco.example.
+  - Questions about one order go to orders@birchandco.example with the order reference.
+
+  Answer only from this list. When you do not know, say so and give the right address.
+embed:
+  enabled: true
+  title: Ask Birch & Co
+  greeting: Hello. Ask me about delivery, returns or stocking Birch & Co.
+limits:
+  maxActionsPerMinute: 10
+  maxTokensPerDay: 100000

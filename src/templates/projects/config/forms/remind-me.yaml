@@ -1,0 +1,12 @@
+# Set a reminder for yourself on a task: pick the task, the time and a note.
+# Placed on My tasks; the reminder is yours alone (config/tables/reminders.yaml).
+id: 1
+name: remind-me
+title: Remind me
+submitTo: { table: reminders }
+access: { require: [admin, member] }
+fields:
+  - { kind: table-field, column: task, label: Task, required: true }
+  - { kind: table-field, column: remind_at, label: Remind me at }
+  - { kind: table-field, column: note, label: Note }
+display: { submitLabel: Remind me }

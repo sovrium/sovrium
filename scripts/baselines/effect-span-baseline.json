@@ -1,0 +1,2543 @@
+{
+  "$comment": "Baseline for scripts/drift/check-effect-span-census.ts (I12). ENFORCING: every Effect-returning export under src/application/use-cases/ must open a span. `totalSpanned` is additionally a RATCHET and may never go down — which is what still catches a DELETED use-case. Refresh with `bun run scripts/drift/check-effect-span-census.ts --update-baseline`.",
+  "totalExports": 1259,
+  "totalSpanned": 1259,
+  "byFile": {
+    "src/application/use-cases/activity/list-activity-logs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/activity/programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/activity/purge-expired-activity-logs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/agent-conversations.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/attention-blocks.ts": {
+      "effectExports": 7,
+      "spanned": 7
+    },
+    "src/application/use-cases/admin/attention-findings.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/attention.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/audit-log-emit.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/audit-log-export.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/automations-catalog.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/automations-overview.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/automations-run-item.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/automations-unkept-runs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/admin/boot-ledger.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/bucket-files.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/admin/buckets-overview.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/buckets-read-projection.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/connected-ai-clients.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/admin/connections.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/decisions-register.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/docs-site-export.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/admin/field-refusal-words.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/footprint-database-measure.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/form-labels.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/admin/form-submission-reveal.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/form-submission-triage.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/form-submissions-overview.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/admin/forms-overview.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/admin/instance-health.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/operator-language.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/organisation-graph.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/overview-block-timeout.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/overview.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/record-access.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/resolve-actor.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/resolve-notification-recipients.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/search.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/signatures-read-operations.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/tables-overview.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/users-directory.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/users-overview.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/weekly-digest-blocks.ts": {
+      "effectExports": 11,
+      "spanned": 11
+    },
+    "src/application/use-cases/admin/weekly-digest-build.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/admin/weekly-digest-send.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/agents/agent-action-dispatch.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/agent-approval-resume.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/agent-daily-budget.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/agent-knowledge-index.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/agents/agent-knowledge-passages.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/agents/agent-model-call.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/agent-runtime.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/agent-skill-tools.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/agent-skills.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/agents/agent-taken-value.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/agent-tool-call.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/agents/agent-turn-charges.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/approval.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/agents/ask-user-tool.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/browser-use.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/chat-turn/durable-memory.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/agents/chat-turn/reader-rows.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/chat-turn/run-chat-turn.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/chat-turn/stream-chat-turn.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/chat-turn/turn-knowledge.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/chat-turn/turn-record-reader.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/kept-approvals.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/agents/manual-tools.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/agents/mcp-agent-tools.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/agents/member-allowance.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/agents/record-drafts.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/agents/surface-tool-call.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/agents/view-summary.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/ai/batch-refinement-signals.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/ai/chat-attachments.ts": {
+      "effectExports": 6,
+      "spanned": 6
+    },
+    "src/application/use-cases/ai/conversation-memory.ts": {
+      "effectExports": 7,
+      "spanned": 7
+    },
+    "src/application/use-cases/ai/dynamic-record-query.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/ai/enqueue-refinement.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/ai/facts-memory.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/ai/local-ai-reachability.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/ai/proposal-acceptance.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/ai/proposal-ceiling.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/ai/record-ai-activity.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/ai/refine-field.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/ai/refinement-turn.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/ai/resume-refinements.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/ai/review-proposals.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/ai/status-projection.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/ai/transcribe-recording.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/ai/validate-ai-configuration.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/ai/validate-eco-ai-routing.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/collect-outbound-click.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/collect-page-view.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/minimise-stored-events.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/purge-old-data.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/query-campaigns.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/query-devices.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/query-events.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/analytics/query-overview.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/query-pages.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/query-referrers.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/analytics/visitor-hash.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/accept-invitation.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/access-request-decision.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/auth/access-request-mail.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/access-request-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/auth/access-request-settle.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/auth/account-export-access-requests.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/account-export-approvals.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/account-export-proposals.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/account-export-record-shares.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/account-export-signatures.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/account-export-social.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/account.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/auth/admin-invitation-lifecycle.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/auth/admin-invitation.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/ai-client-trail.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/auth/bootstrap-admin.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/bootstrap-token.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/breached-password-boot.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/close-live-connections.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/count-admins.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/find-user-attributes.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/find-user-email.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/auth/get-user-role.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/group-membership.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/invitation-acceptance.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/invitation-issuance.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/auth/invitation-token-check.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/invitation-withdrawal.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/invite-link-acceptance.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/invite-link-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/auth/invite-link-redeem.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/last-admin-rail.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/auth/oauth-caller-standing.ts": {
+      "effectExports": 8,
+      "spanned": 8
+    },
+    "src/application/use-cases/auth/oauth-connections.ts": {
+      "effectExports": 6,
+      "spanned": 6
+    },
+    "src/application/use-cases/auth/organization-teams.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/auth/prune-expired-auth-rows.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/purge-due-accounts.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/read-user-ban-state.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/record-user-acts.ts": {
+      "effectExports": 13,
+      "spanned": 13
+    },
+    "src/application/use-cases/auth/reserved-account-warning.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/reset-account-password.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/seed-invitations.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/auth/session-standing.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/user-directory-page.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/auth/user-presence-programs.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/action-body-serialization.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/ai-agent-approval-origin.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/ai-agent-starter-reach.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/ai-agent.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/ai-transcribe.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/ai-translate.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/ai.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/analytics.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/app-seed.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/approval-record.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/approval-tables.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/approval.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/auth-account-writes.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/auth-grants.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/auth-headers.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/auth-invite-user.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/auth-oauth-client.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/auth.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/automation.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/browser/agent-actions.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/browser/agent-loop.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/browser/agent-park.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/browser/browser.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/browser/confirm.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/browser/own-app.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/browser/run-support.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/browser/self-heal.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/browser/steps.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/calendar-export-ics.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/calendar-import-ics.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/client-credentials-token.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/code-step-session.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/code.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/comment-actor.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/comment-thread.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/comment.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/connection/file-read.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/connection/token-lookup.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/connection/token-refresh.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/connection/written-body.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/credential-binding.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/crypto.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/data-lists.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/data-xml.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/data.ts": {
+      "effectExports": 9,
+      "spanned": 9
+    },
+    "src/application/use-cases/automations/action-handlers/date.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/delay.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/digest.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/document/attach-inputs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/document/attach.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/document/docx.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/document/file-ref.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/document/image.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/document/media.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/document/output-suffix.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/document/output.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/document/record-attachment.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/document/render-setup.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/document/run.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/document/template.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/document/xlsx-template.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/email-bulk.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/email-deliverability.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/email-form-question.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/email-template-body.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/email.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/file/ops.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/file/sign-upload.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/file/support.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/automations/action-handlers/file/upload-placement.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/filter.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/flow.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/http-perform.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/http-web-failure.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/instance-bundle.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/instance.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/link.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/long-lived-token-renewal.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/loop-repeat.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/loop.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/notification-sms.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/notification.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/outbound-refusal-log.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/own-file-url.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/path.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/pdf/step.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/automations/action-handlers/read-only-bridge.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/record/aggregate.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/record/attachment-gate.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/record/batch-delete.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/record/batch-items.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/record/batch-loop.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/record/batch.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/record/caller-gate.ts": {
+      "effectExports": 9,
+      "spanned": 9
+    },
+    "src/application/use-cases/automations/action-handlers/record/events.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/automations/action-handlers/record/filters.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/record/read-output.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/record/read-scope.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/record/read.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/record/record.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/record/run-caller-facts.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/record/run-starter.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/record/starter-targets.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/record/upsert.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/registry.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/run-read-admission.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/run-written-files.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/signature-mail-gate.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/signature.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/sovrium.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/action-handlers/ssh/ssh-command.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/ssh/ssh-host.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/starter-file-condition.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/starter-file-gate.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/starter-overwrite-gate.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/action-handlers/state-filter-new.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/state.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/automations/action-handlers/step-file-inputs.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/action-handlers/token-exchange-token.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/transfer/transfer-server.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/action-handlers/video-audio-track.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/answer-approval-quorum.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/approval-email-ceiling.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/approval-email.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/approval-quorum-judgement.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/approval-run-target.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/auto-pause-on-failures.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/automation-notice.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/browser-confirmation-resume.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/comment-trigger-recipients.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/decide-approval-by-email.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/dispatch-automation-trigger.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/email-links.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/email-suppression-lift.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/expire-automation-approvals.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/expire-held-runs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/find-ingest-project.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/held-burst-approval.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/held-runs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/hourly-send-ceiling.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/inbound-email-attachments.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/inbound-email-ledger.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/judge-press.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/judged-run.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/list-automation-approvals.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/list-record-approvals.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/list-table-approvals.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/notifiable-failures.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/notification-programs.ts": {
+      "effectExports": 7,
+      "spanned": 7
+    },
+    "src/application/use-cases/automations/notify-failure-streak.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/notify-platform-failure.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/paused-automation-names.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/prune-run-history.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/purge-read-notifications.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/reap-interrupted-runs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/receive-inbound-email.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/record-event-background.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/record-trigger-hydration.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/remind-automation-approvals.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/replay-automation-run.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/requester-identity.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/resolve-automation-approval.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/resume-approval.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/resume-delayed-runs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/resume-past-approval.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/retry-automation-run.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run-access.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/run-automation.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/run-cron-automation.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/run-history-reads.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/run-links.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run-manual-automation.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run-page-pressed-automation.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run-record-reach.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run-row-reach.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run-step-reach.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/action-loop.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/admission.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/chain-writes-record.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/run/confidential-run-storage.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/defect-finaliser.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/failure-dispatch.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/flood-admission.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/handed-values.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/run/manual-reveal.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/resume-segment.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/run-as-account.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/automations/run/run-body-storage.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/run-cancellation.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/run/run-history-drop.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/run/run-ledger-persistence.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/run/run-persistence.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/automations/run/run-refs-hand-over.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/run/run-write-journal.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/run/settle-write-journal.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/run/starter-standing.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/step-budget.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/automations/run/step-cancellation.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/step-context.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/step-executor.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/step-retry.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/run/store-variables.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/run/undo-run-writes.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/run/unkept-runs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/send-failure-rollup.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/sweep-browser-artifacts.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/sweep-confidential-runs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/sweep-form-openings.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/automations/sweep-stuck-runs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/template-preview.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/automations/test-automation-run.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/thread-participant-readers.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/trigger-auth-event.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/trigger-comment-event.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/trigger-config-applied.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/trigger-form-submission.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/trigger-record-event.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/automations/trigger-signature-event.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/attachment-link-withholding.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/buckets/bucket-file-programs.ts": {
+      "effectExports": 8,
+      "spanned": 8
+    },
+    "src/application/use-cases/buckets/enrich-attachment-metadata.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/file-rule-judgement.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/buckets/image-variants.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/buckets/list-bucket-files.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/owed-deletes-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/buckets/recorded-file-read.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/buckets/remove-files-of-stopped-write.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/storage-failure-log.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/store-move-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/store-transfer-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/sweep-temp-storage.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/upload-inline-attachments.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/validate-attachment-constraints.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/buckets/validate-attachment-references.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/config/validate-required-env-vars.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/config/validate-telemetry-configuration.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/connections/connection-row-actions.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/connections/connection-tokens.ts": {
+      "effectExports": 6,
+      "spanned": 6
+    },
+    "src/application/use-cases/connections/credential-requests.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/connections/gif-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/connections/oauth-state.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/design/brand-fonts.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/design/bundle-read-operations.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/design/bundle.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/design/kit.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/design/page-canvas.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/design/page-draw-board.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/design/page-draw.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/design/page-images.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/design/pages.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/design/share.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/forms/address-suggestions-program.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/autosave-form-draft.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/forms/booking-busy-times-program.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/forms/booking-event-program.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/forms/booking-link-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/forms/booking-mail-program.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/booking-slots-program.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/forms/edit-form-submission.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/emit-form-analytics-event.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/form-link-selection.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/inline-prefill-revalidation.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/mail-answer-copy.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/open-form-access-link.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/forms/purge-expired-form-drafts.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/read-busy-source.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/read-form-prefetch.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/forms/read-form-results.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/read-quiz-explanations.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/read-quiz-result.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/refuse-blocked-answers.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/resolve-form-option-sources.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/forms/respondent-form-clock.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/forms/save-form-draft.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-access-links.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-answer-checks.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/forms/submit-form-body.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/forms/submit-form-booking.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/forms/submit-form-format-validation.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-hidden-defaults.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-hidden-pins.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/forms/submit-form-honeypot.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-kept-pins.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-ledger.ts": {
+      "effectExports": 7,
+      "spanned": 7
+    },
+    "src/application/use-cases/forms/submit-form-lookup-defaults.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-offered-links.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/forms/submit-form-other-answers.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-persist.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-prefetch-pins.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/forms/submit-form-rate-limit.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-repeat-rows.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form-server-writes.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/forms/submit-form-source-choices.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/forms/submit-form-taken-value.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/submit-form.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/sweep-form-clocks.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/forms/sweep-started-booking-links.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/links/config-slugs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/links/link-redirect.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/links/link-state.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/links/mutate-link.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/links/read-link-catalog.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/links/resolved-value.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/links/set-link-overlay.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/mcp/internal-run-rows.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/mcp/internal-table-reads.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/mcp/tool-call-ledger.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/pages/draw-page-parts-with-plan.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/pages/run-page-data-plan.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/search/command-search.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/search/page-search-corpus.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/search/record-search-scope.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/seed/reset-app-data.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/seed/reset-kept-accounts.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/server/backup-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/boot-analytics-sweep.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/boot-bootstrap.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/boot-database-hold.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/boot-search-artifacts.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/bundle-archive.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/bundle-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/bundle-starter-entries.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/config-tree-entries.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/generate-github-pages-files.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/generate-llms-files.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/generate-markdown-twins.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/generate-search-index.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/generate-static-helpers.ts": {
+      "effectExports": 6,
+      "spanned": 6
+    },
+    "src/application/use-cases/server/generate-static.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/llms-txt-content.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/server/prebuild-search-index.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/restore-cross-dialect.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/server/restore-database-target.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/restore-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/sitemap-content.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/server/sitemap-record-fan-out.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/server/start-server.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/static-language-generators.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/server/static-url-rewriter.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/usage-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/server/validate-boot-environment.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/signatures/build-signature-export.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/signatures/capture-form-signatures.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/capture-signature.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/challenge-issue.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/signatures/challenge-link-road.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/signatures/challenge-verify.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/signatures/deliver-signed-documents.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/signatures/end-signature-request.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/signatures/erase-signature-signer.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/forget-record-signatures.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/form-signature-columns.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/marks-signed-document.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/signatures/placement-check.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/proof-file.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/signatures/read-signature-request.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/signatures/read-signing-page.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/signatures/reminders-sweep.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/road-record-writer.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/seal-signed-document.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/signatures/send-signature-request.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/sign-signature-request.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/signatures/signature-record-reach.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/signature-request-effects.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/signatures/signing-session-key.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/signatures/sms-challenge-send.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/signatures/sweep-signature-evidence.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/activity-programs.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/tables/aggregate-records-program.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/batch-business-rules.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/batch-operations.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/batch-update-links.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/binned-record-groups.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/calendar-feed.ts": {
+      "effectExports": 6,
+      "spanned": 6
+    },
+    "src/application/use-cases/tables/call-database-function-program.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/call-room.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/cell-colors-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/comment-author-gate.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/comment-change-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/comment-create-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/comment-mention-picker-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/comment-mention-programs.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/tables/comment-post-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/comment-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/comment-query-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/comment-read-state-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/database-secret-settings.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/date-dependency-moves.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/encrypted-write-columns.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/expand-related-records.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/held-attachment-rows.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/hidden-lookup-omission.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/kept-answer.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/link-count-narrowing.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/link-selection-check.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/link-selection-copy.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/link-selection-offer.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/link-target-check.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/linked-row-visibility.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/tables/list-filter-for-reader.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/list-helpers.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/list-readable-grants.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/list-records-as-caller.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/list-records-program.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/list-records-query.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/list-tables-program.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/locks-block.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/lookup-read-masks.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/many-to-many-lookup-narrowing.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/offered-records-scope.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/outside-personal-data-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/outside-query-authorisation.ts": {
+      "effectExports": 7,
+      "spanned": 7
+    },
+    "src/application/use-cases/tables/outside-record-programs.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/outside-request-checks.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/permissions/authorization-caller.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/permissions/authorize-record-verbs.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/tables/permissions/business-rule-gate.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/permissions/caller-read-authority.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/permissions/caller-record-gate.ts": {
+      "effectExports": 6,
+      "spanned": 6
+    },
+    "src/application/use-cases/tables/permissions/caller-write-authority.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/permissions/permission-fingerprint.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/permissions/reader-row-scope.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/permissions/row-level-enforcement.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/permissions/row-rule-chain-matches.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/purge-expired-rows.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/raw-list-program.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/read-models/code-read-model-runs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/read-models/query-read-model-plan.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/read-models/read-model-access.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/read-models/read-model-answer.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/read-models/run-code-read-model.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/read-models/run-query-read-model.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/read-record-programs.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/read-state-programs.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/record-batch-orchestration.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/record-batch-steps.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/record-bulk-write-order.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/record-change-announcement.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/record-create-orchestration.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/record-delete-orchestration.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-duplicate-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/record-event-loop-gate.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-groups.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/record-lifecycle-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/record-link-enrichment.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/record-purge-attachments.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-restore-orchestration.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-share-access.ts": {
+      "effectExports": 7,
+      "spanned": 7
+    },
+    "src/application/use-cases/tables/record-share-mail.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/record-share-programs.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/tables/record-share-received-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-template-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-update-orchestration.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-update-replaced.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-upsert-masked-echoes.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/record-webhook-outbox.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/record-with-children-write.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/record-write-echo.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/record-write-roads.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/tables/record-write-values.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/relational-filter-clock.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/row-read-admission.ts": {
+      "effectExports": 6,
+      "spanned": 6
+    },
+    "src/application/use-cases/tables/rows-as-reader-reads.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/rows-read-whole.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/run-batch-reads.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/self-link-cycle-check.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/send-export-email.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/shared-plain-count.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/sheet-operations-program.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/signature-write-once-check.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/single-record-address-refusal.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/table-operations.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/tables/to-many-link-reads.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/unique-conflict-answer-program.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/upsert-merge-matches.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/user-access-grants.ts": {
+      "effectExports": 6,
+      "spanned": 6
+    },
+    "src/application/use-cases/tables/user-candidate-check.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/user-entity-lists.ts": {
+      "effectExports": 5,
+      "spanned": 5
+    },
+    "src/application/use-cases/tables/user-groups.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/user-role.ts": {
+      "effectExports": 4,
+      "spanned": 4
+    },
+    "src/application/use-cases/tables/view-aggregate-program.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/view-export-limits.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/view-feed-reader.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/view-record-colors.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/view-records-program.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    },
+    "src/application/use-cases/tables/view-state-programs.ts": {
+      "effectExports": 3,
+      "spanned": 3
+    },
+    "src/application/use-cases/tables/webhook-delivery-programs.ts": {
+      "effectExports": 1,
+      "spanned": 1
+    },
+    "src/application/use-cases/tables/write-record-programs.ts": {
+      "effectExports": 2,
+      "spanned": 2
+    }
+  }
+}

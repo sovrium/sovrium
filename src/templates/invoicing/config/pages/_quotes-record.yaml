@@ -1,0 +1,15 @@
+# What a quote says beside its lines.
+type: sheet
+id: quotes-record
+drawerSide: right
+drawerSize: md
+title: '$t:quote.heading'
+dataSource: { table: quotes }
+recordFields:
+  - { name: client, type: relationship }
+  - { name: subject, type: single-line-text }
+  - { name: quoted_on, type: date }
+  - { name: valid_until, type: date }
+  - { name: deposit_percent, type: decimal }
+  - { name: note, type: long-text }
+  - { name: signed_copy, type: single-attachment }

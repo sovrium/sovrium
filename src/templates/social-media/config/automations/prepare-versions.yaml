@@ -1,0 +1,92 @@
+# One version for each network ticked on a post, with the words as they will be
+# read there. Called by `post-arrives` and `versions-follow`.
+#
+# - A network just ticked gets a version; one taken off is set aside with the
+#   words you wrote for it, and comes back with them.
+# - What you wrote for one network alone is never touched.
+# - A version that is out keeps the words it went out with.
+# - Who paid is named first, who made the pictures and the help of an AI last.
+name: prepare-versions
+label: Prepare a version for each network
+description: Write or refresh one version for each network ticked on a post.
+enabled: true
+trigger:
+  type: automation-call
+  inputSchema:
+    recordId: { type: string }
+    language: { type: string }
+actions:
+  - name: follow
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        id: '{{trigger.input.recordId}}'
+        language: '{{trigger.input.language}}'
+        # For someone who never picked a language at the bottom of the menu.
+        otherwise: en
+      code: |
+        async function execute(context: CodeContext) {
+          const { language, otherwise } = context.inputData
+          const id = String(context.inputData.id)
+          const { record } = context.actions
+          const { record: post } = await record.read({ table: 'posts', id })
+          const { records: versions } = await record.list({
+            table: 'versions',
+            filter: { logic: 'and', conditions: [{ field: 'post', operator: 'equals', value: id }] },
+            limit: 100,
+          })
+
+          const french = String(language || otherwise).startsWith('fr')
+          const before =
+            post.is_paid && post.offered_by
+              ? french
+                ? `Partenariat rémunéré avec ${post.offered_by}.`
+                : `Paid partnership with ${post.offered_by}.`
+              : ''
+          const after = [
+            post.made_by_others && post.made_by
+              ? `${french ? 'Images :' : 'Pictures:'} ${post.made_by}.`
+              : '',
+            post.made_with_ai ? (french ? 'Fait avec une IA.' : 'Made with an AI.') : '',
+          ]
+            .filter(Boolean)
+            .join('\n')
+          const words = {
+            base_text: [post.text, post.link].filter(Boolean).join('\n\n'),
+            words_before: before,
+            words_after: after,
+          }
+
+          const idOf = (link: any): string => String(link?.id ?? link)
+          const ticked = (Array.isArray(post.networks) ? post.networks : []).map(idOf)
+          // A file may bring in a post that is already out: its first versions are out too.
+          const out =
+            post.state === 'Published' && versions.length === 0
+              ? {
+                  state: 'Published',
+                  published_on: post.published_on ?? post.planned_for ?? null,
+                  ...(post.address ? { address: post.address } : {}),
+                }
+              : { state: 'To publish' }
+
+          for (const network of ticked) {
+            const there = versions.find((version: any) => idOf(version.network) === network)
+            if (!there) {
+              await record.create({ table: 'versions', data: { post: id, network, ...words, ...out } })
+              continue
+            }
+            const back = there.state === 'Not used'
+            const stale = Object.entries(words).some(([field, value]) => (there[field] ?? '') !== value)
+            if (there.state !== 'Published' && (back || stale)) {
+              const data = back ? { ...words, state: 'To publish' } : words
+              await record.update({ table: 'versions', id: there.id, data })
+            }
+          }
+          for (const version of versions) {
+            if (version.state === 'To publish' && !ticked.includes(idOf(version.network))) {
+              await record.update({ table: 'versions', id: version.id, data: { state: 'Not used' } })
+            }
+          }
+          return { networks: ticked.length }
+        }

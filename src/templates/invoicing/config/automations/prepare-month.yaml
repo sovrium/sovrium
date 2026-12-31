@@ -1,0 +1,146 @@
+# “Prepare” on a month: one sheet with every final invoice, every credit note
+# (counted as less) and every supplier bill, one download with their papers, and
+# the names of the papers still missing. Press again after adding one.
+name: prepare-month
+label: Prepare a month for the accountant
+description: Make the sheet of a month and put its papers in one download.
+enabled: true
+trigger:
+  type: manual
+  label: Prepare a month for the accountant
+  requiredRole: member
+actions:
+  - name: month
+    type: record
+    operator: read
+    props: { table: months, id: '{{trigger.input.recordId}}' }
+  - name: days
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { month: '{{month.record.month}}' }
+      code: |
+        async function execute(context) {
+          const month = String(context.inputData.month).trim().slice(0, 7)
+          if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Write the month as 2027-03 for March 2027.')
+          const next = new Date(`${month}-01T00:00:00Z`)
+          next.setUTCMonth(next.getUTCMonth() + 1)
+          return { from: `${month}-01`, before: next.toISOString().slice(0, 10) }
+        }
+  - name: invoices
+    type: record
+    operator: list
+    props:
+      table: invoices
+      filter:
+        logic: and
+        conditions:
+          - { field: status, operator: equals, value: final }
+          - { field: issued_on, operator: greaterThanOrEqual, value: '{{days.result.from}}' }
+          - { field: issued_on, operator: lessThan, value: '{{days.result.before}}' }
+      sort: [{ field: issued_on, direction: asc }]
+      limit: 1000
+  - name: bills
+    type: record
+    operator: list
+    props:
+      table: bills
+      filter:
+        logic: and
+        conditions:
+          - { field: received_on, operator: greaterThanOrEqual, value: '{{days.result.from}}' }
+          - { field: received_on, operator: lessThan, value: '{{days.result.before}}' }
+      sort: [{ field: received_on, direction: asc }]
+      limit: 1000
+  - name: sheet
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        invoices: '{{invoices.records}}'
+        bills: '{{bills.records}}'
+        language: '{{trigger.user.language}}'
+      code: |
+        async function execute(context) {
+          const { invoices, bills, language } = context.inputData
+          const french = String(language ?? '').startsWith('fr')
+          // A spreadsheet opened in French reads a comma in an amount, and a
+          // semicolon between the columns.
+          const between = french ? ';' : ','
+          const amount = (value) => Number(value ?? 0).toFixed(2).replace('.', french ? ',' : '.')
+          const text = (value) => {
+            const said = String(value ?? '')
+            const safe = /^[=+\-@\t\r]/.test(said) ? `'${said}` : said
+            return `"${safe.replace(/"/g, '""')}"`
+          }
+          const day = (date) => String(date ?? '').slice(0, 10)
+          const kinds = french
+            ? { invoice: 'Facture', deposit: 'Facture d’acompte', balance: 'Facture de solde', 'credit-note': 'Avoir', bill: 'Facture fournisseur' }
+            : { invoice: 'Invoice', deposit: 'Deposit invoice', balance: 'Balance invoice', 'credit-note': 'Credit note', bill: 'Supplier bill' }
+          const heads = french
+            ? ['Nature', 'Numéro', 'Date', 'Nom', 'Hors taxe', 'TVA', 'Total']
+            : ['What', 'Number', 'Date', 'Name', 'Before tax', 'Tax', 'Total']
+          const less = (invoice) => (invoice.kind === 'credit-note' ? -1 : 1)
+          const rows = [
+            ...invoices.map((one) => [
+              text(kinds[one.kind]), text(one.number), day(one.issued_on), text(one.client_name),
+              ...[one.before_tax, one.tax, one.total].map((value) => amount(less(one) * Number(value ?? 0))),
+            ]),
+            ...bills.map((one) => [
+              text(kinds.bill), text(one.number), day(one.received_on), text(one.supplier_name),
+              ...[Number(one.total) - Number(one.tax ?? 0), one.tax, one.total].map(amount),
+            ]),
+          ]
+          const csv = '\uFEFF' + [heads.map(text), ...rows].map((row) => row.join(between)).join('\r\n')
+          // The paper of an invoice made here is on its page; the ones asked for
+          // are those of the bills and of the invoices brought in.
+          const papers = [
+            ...invoices.filter((one) => one.file || one.origin === 'imported').map((one) => ({ file: one.file, name: `${one.client_name} ${one.number}` })),
+            ...bills.map((one) => ({ file: one.scan, name: `${one.supplier_name ?? ''} ${one.number ?? day(one.received_on)}` })),
+          ]
+          const missing = papers.filter((paper) => !paper.file)
+          return {
+            csv: Buffer.from(csv, 'utf8').toString('base64'),
+            files: papers.filter((paper) => paper.file).map((paper) => paper.file?.key ?? paper.file),
+            missing: missing.length,
+            names: missing.map((paper) => paper.name.trim()).join('\n'),
+          }
+        }
+  - name: keepSheet
+    type: record
+    operator: update
+    props:
+      table: months
+      id: '{{trigger.input.recordId}}'
+      data:
+        sheet: { name: '{{month.record.named}}.csv', content: '{{sheet.result.csv}}' }
+        papers: null
+        missing_files: '{{sheet.result.missing}}'
+        missing_names: '{{sheet.result.names}}'
+        prepared_on: '{{today}}'
+  - name: anyPaper
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions: [{ field: '{{sheet.result.files}}', operator: isNotEmpty }]
+      onFalse: stop
+  - name: archive
+    type: file
+    operator: compress
+    props: { files: '{{sheet.result.files}}', filename: '{{month.record.named}}.zip' }
+  - name: storeArchive
+    type: file
+    operator: upload
+    props:
+      source: '{{archive.result.key}}'
+      bucket: months
+      path: 'papers/{{month.record.id}}/{{month.record.named}}.zip'
+  - name: keepArchive
+    type: record
+    operator: update
+    props:
+      table: months
+      id: '{{trigger.input.recordId}}'
+      data:
+        papers: { key: '{{storeArchive.result.key}}', name: '{{month.record.named}}.zip' }

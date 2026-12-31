@@ -1,0 +1,23 @@
+# Posts that go together: an opening, a week around one subject.
+id: 2
+name: campaigns
+label: '$t:campaigns.one'
+labelPlural: '$t:campaigns.many'
+fields:
+  - { id: 1, name: name, label: '$t:field.name', type: single-line-text, required: true }
+  - { id: 2, name: aim, label: '$t:field.aim', type: long-text }
+  - { id: 3, name: starts_on, label: '$t:field.starts-on', type: date }
+  - { id: 4, name: ends_on, label: '$t:field.ends-on', type: date }
+  - id: 5
+    name: posts
+    label: '$t:posts.many'
+    type: relationship
+    relatedTable: posts
+    relationType: one-to-many
+    foreignKey: campaign
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

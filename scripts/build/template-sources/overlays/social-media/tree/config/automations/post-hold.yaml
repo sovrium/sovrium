@@ -1,0 +1,17 @@
+# “Put on hold”: the post waits for nobody and keeps everything, its day included.
+name: post-hold
+label: Put on hold
+description: Take a planned post out of the days, and keep everything in it.
+enabled: true
+trigger:
+  type: manual
+  label: Put on hold
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.input.recordId}}'
+      data: { state: On hold }

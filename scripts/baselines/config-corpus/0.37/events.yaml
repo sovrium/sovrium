@@ -1,0 +1,2237 @@
+# Frozen 0.37 snapshot of templates/events/app.yaml at v0.37.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: fieldday-events
+version: 2.0.0
+description: "A community's events: a public page listing what is on with the seats left, registration with no account and a waitlist when an event is full, an Overview of the month and the seats taken, and every registration grouped by event with a check-in at the door."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.16 340)
+    primary-hover: oklch(0.46 0.15 340)
+    primary-active: oklch(0.42 0.141 340)
+    primary-foreground: oklch(0.985 0.003 340)
+    primary-subtle: oklch(0.95 0.03 340)
+    primary-subtle-foreground: oklch(0.38 0.12 340)
+    ring: oklch(0.6 0.16 340)
+    background: oklch(0.985 0.003 340)
+    background-subtle: oklch(0.967 0.005 340)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 340)
+    foreground: oklch(0.21 0.008 340)
+    foreground-muted: oklch(0.45 0.012 340)
+    foreground-subtle: oklch(0.51 0.012 340)
+    foreground-disabled: oklch(0.71 0.012 340)
+    foreground-inverse: oklch(0.985 0.003 340)
+    border: oklch(0.925 0.008 340)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 340)
+  darkColors:
+    primary: oklch(0.78 0.12 340)
+    primary-hover: oklch(0.83 0.09 340)
+    primary-active: oklch(0.87 0.07 340)
+    primary-foreground: oklch(0.16 0.006 340)
+    primary-subtle: oklch(0.28 0.06 340)
+    primary-subtle-foreground: oklch(0.9 0.06 340)
+    ring: oklch(0.72 0.13 340)
+    background: oklch(0.16 0.006 340)
+    background-subtle: oklch(0.19 0.007 340)
+    background-raised: oklch(0.21 0.008 340)
+    background-overlay: oklch(0.23 0.008 340)
+    background-inset: oklch(0.13 0.005 340)
+    foreground: oklch(0.95 0.005 340)
+    foreground-muted: oklch(0.75 0.01 340)
+    foreground-subtle: oklch(0.68 0.012 340)
+    foreground-disabled: oklch(0.45 0.01 340)
+    foreground-inverse: oklch(0.16 0.006 340)
+    border: oklch(0.3 0.01 340)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 340)
+  colorRoles:
+    primary:
+      usage: "The one accent. The Register button, the date tile of an event, the current nav entry, the focus ring. Never a status."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: "The date tile's ground, selected and current states, the event being edited."
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "A registration confirmed, an attendee checked in, and nothing else."
+      pairsWith: foreground
+    warning:
+      usage: "Few seats left (under 10), a place on the waitlist."
+      pairsWith: foreground
+    error:
+      usage: "An event full, a registration that did not go through, a destructive action."
+      pairsWith: foreground
+  typeScale:
+    families:
+      sans:
+        family: "'IBM Plex Sans Variable', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+      mono:
+        family: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps:
+      display:
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1:
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2:
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3:
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 0.9375rem
+        lineHeight: 1.5
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  radius:
+    sm: 0.5rem
+    md: 0.75rem
+    lg: 1rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px rgb(20 20 30 / 0.06)
+    md: 0 4px 12px rgb(20 20 30 / 0.08)
+    lg: 0 12px 32px rgb(20 20 30 / 0.14)
+  zones:
+    - pattern: /calendar
+      zone: product
+      accentBudget: product
+    - pattern: /registrations
+      zone: product
+      accentBudget: product
+    - pattern: everything else
+      zone: marketing
+      accentBudget: public
+      voice:
+        avoid:
+          - "No organizer vocabulary on the public side — no \"status\", no \"capacity\", no \"record\"."
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+    byZone:
+      product: cozy
+      marketing: roomy
+  voice:
+    personality:
+      - welcoming
+      - clear
+      - punctual
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Register, Join the waitlist, Check in, New event."
+      - "Say when and where, and how many seats are left."
+      - Every empty state names the one next action.
+    avoid:
+      - "No exclamation marks, no \"Oops\", no countdown pressure (\"Hurry\")."
+      - "Never promise a reply channel the app does not have (\"reply to cancel\")."
+      - "Never \"record\" or \"row\" in front of an attendee."
+    tone:
+      empty: "Say what will appear here, then the one action that fills it."
+      loading: "Name what is loading — the events, the guest list — never a bare spinner."
+      error: State what did not go through and the one thing that fixes it; keep what the person typed.
+      success: "Confirm in past tense what happened, for which event, when and where."
+      destructive: Name the event or the attendee and whether it comes back.
+  principles:
+    - "A visitor sees what is on, when, where and how full, and registers in under a minute."
+    - "Every registration confirms the event, the date and the place."
+    - "Colour means an outcome — confirmed, few seats, full — or it is not used."
+    - The door runs without a tour.
+env:
+  - key: BASE_URL
+    description: "The public address of this app, used in the links the emails carry."
+    required: false
+    default: http://localhost:3000
+    secret: false
+  - key: DISCORD_BOT_TOKEN
+    description: "Token of your Discord bot, for the post of each event as it opens."
+    required: false
+  - key: DISCORD_CHANNEL_ID
+    description: Id of the Discord channel the events are announced in.
+    required: false
+  - key: GOOGLE_CLIENT_ID
+    description: "OAuth client id of your Google Cloud project, for the shared calendar."
+    required: false
+  - key: GOOGLE_CLIENT_SECRET
+    description: "OAuth client secret of your Google Cloud project, for the shared calendar."
+    required: false
+tables:
+  - id: 1
+    name: events
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: description
+        type: long-text
+      - id: 8
+        name: starts_at
+        type: datetime
+        required: true
+      - id: 9
+        name: ends_at
+        type: datetime
+      - id: 21
+        name: card_when
+        type: formula
+        formula: "CAST(substr(CAST(starts_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(starts_at AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END || CASE WHEN time_label IS NULL OR time_label = '' THEN '' ELSE ' · ' || time_label END"
+        resultType: string
+      - id: 20
+        name: time_label
+        type: single-line-text
+      - id: 4
+        name: place
+        type: single-line-text
+      - id: 5
+        name: capacity
+        type: integer
+      - id: 6
+        name: status
+        type: status
+        options:
+          - value: Draft
+            color: "#6B6B76"
+          - value: Open
+            color: "#6B6B76"
+          - value: Past
+            color: "#6B6B76"
+          - value: Cancelled
+            color: "#6B6B76"
+        default: Draft
+      - id: 7
+        name: created_at
+        type: created-at
+      - id: 10
+        name: registrations
+        type: relationship
+        relatedTable: registrations
+        relationType: one-to-many
+      - id: 22
+        name: seats_taken
+        type: integer
+        default: 0
+      - id: 23
+        name: on_waitlist
+        type: integer
+        default: 0
+      - id: 13
+        name: seats_left
+        type: formula
+        formula: CASE WHEN capacity - seats_taken < 0 THEN 0 ELSE capacity - seats_taken END
+        resultType: number
+      - id: 14
+        name: taken_label
+        type: formula
+        formula: "seats_taken || ' / ' || capacity"
+        resultType: string
+      - id: 15
+        name: is_full
+        type: formula
+        formula: "CASE WHEN status = 'Open' AND seats_taken >= capacity THEN 1 ELSE 0 END"
+        resultType: number
+      - id: 16
+        name: coming_today
+        type: formula
+        formula: "CASE WHEN substr(CAST(starts_at AS TEXT), 1, 10) = CAST(CURRENT_DATE AS TEXT) THEN seats_taken ELSE 0 END"
+        resultType: number
+      - id: 17
+        name: day_label
+        type: formula
+        formula: "CAST(substr(CAST(starts_at AS TEXT), 9, 2) AS INTEGER)"
+        resultType: number
+      - id: 18
+        name: month_label
+        type: formula
+        formula: "CASE substr(CAST(starts_at AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END"
+        resultType: string
+      - id: 19
+        name: when_label
+        type: formula
+        formula: "CAST(substr(CAST(starts_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(starts_at AS TEXT), 6, 2) WHEN '01' THEN 'January' WHEN '02' THEN 'February' WHEN '03' THEN 'March' WHEN '04' THEN 'April' WHEN '05' THEN 'May' WHEN '06' THEN 'June' WHEN '07' THEN 'July' WHEN '08' THEN 'August' WHEN '09' THEN 'September' WHEN '10' THEN 'October' WHEN '11' THEN 'November' WHEN '12' THEN 'December' END || CASE WHEN time_label IS NULL OR time_label = '' THEN '' ELSE ' · ' || time_label END"
+        resultType: string
+    permissions:
+      read: all
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 2
+    name: registrations
+    fields:
+      - id: 1
+        name: event
+        type: relationship
+        relatedTable: events
+        relationType: many-to-one
+        displayField: name
+        required: true
+      - id: 2
+        name: name
+        type: single-line-text
+        required: true
+      - id: 3
+        name: email
+        type: email
+        required: true
+      - id: 4
+        name: status
+        type: single-select
+        options:
+          - value: Confirmed
+            color: "#6B6B76"
+          - value: Waitlist
+            color: "#6B6B76"
+          - value: Cancelled
+            color: "#6B6B76"
+        default: Confirmed
+      - id: 7
+        name: answer
+        type: single-select
+        options:
+          - value: A spreadsheet we use every week
+            color: "#6B6B76"
+          - value: A process we still run by hand
+            color: "#6B6B76"
+          - value: "Nothing yet, just curious"
+            color: "#6B6B76"
+      - id: 6
+        name: checked_in
+        type: checkbox
+        default: false
+      - id: 5
+        name: registered_at
+        type: created-at
+    views:
+      - id: by_event
+        name: By event
+        sorts:
+          - field: registered_at
+            direction: desc
+        groupBy:
+          field: event
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 3
+    name: calendar_events
+    fields:
+      - id: 1
+        name: google_id
+        type: single-line-text
+      - id: 2
+        name: title
+        type: single-line-text
+      - id: 3
+        name: starts_at
+        type: single-line-text
+      - id: 4
+        name: ends_at
+        type: single-line-text
+      - id: 5
+        name: link
+        type: url
+    permissions:
+      read:
+        - admin
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+forms:
+  - id: 1
+    name: register
+    title: Register
+    description: "No account needed, and it is free. Your confirmation goes to your email."
+    access:
+      require: all
+    submitTo:
+      table: registrations
+    antiSpam:
+      honeypot: true
+    display:
+      submitLabel: Register
+    onSuccess:
+      type: redirect
+      url: /thanks/$record.event
+      delaySeconds: 0
+    prefill:
+      event: $query.event
+    fields:
+      - kind: table-field
+        column: event
+        required: true
+        label: Event
+      - kind: table-field
+        column: name
+        required: true
+        label: Your name
+      - kind: table-field
+        column: email
+        required: true
+        label: Email
+        helpText: Your confirmation goes here.
+      - kind: table-field
+        column: answer
+        label: What will you bring?
+  - id: 2
+    name: join-waitlist
+    title: Join the waitlist
+    description: "If a seat frees up, we email you."
+    access:
+      require: all
+    submitTo:
+      table: registrations
+    antiSpam:
+      honeypot: true
+    display:
+      submitLabel: Join the waitlist
+    onSuccess:
+      type: redirect
+      url: /on-the-waitlist/$record.event
+      delaySeconds: 0
+    prefill:
+      status: Waitlist
+    fields:
+      - kind: table-field
+        column: event
+        required: true
+        label: Event
+      - kind: table-field
+        column: status
+        hidden: true
+      - kind: table-field
+        column: name
+        required: true
+        label: Your name
+      - kind: table-field
+        column: email
+        required: true
+        label: Email
+        helpText: We write here only if a seat frees up.
+  - id: 3
+    name: new-event
+    title: New event
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: events
+    display:
+      submitLabel: Create event
+    onSuccess:
+      type: redirect
+      url: /calendar
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: name
+        required: true
+        label: Name
+      - kind: table-field
+        column: starts_at
+        required: true
+        label: Starts
+      - kind: table-field
+        column: ends_at
+        label: Ends
+      - kind: table-field
+        column: time_label
+        label: Time
+        helpText: "The hours as visitors read them, for example 18:30 – 21:00."
+      - kind: table-field
+        column: place
+        label: Place
+      - kind: table-field
+        column: capacity
+        label: Seats
+analytics:
+  excludedPaths:
+    - /calendar
+    - /registrations
+    - /sign-in
+automations:
+  - name: confirm-registration
+    label: New registration — confirm by email
+    description: "Email each attendee the event, its date and its place, or their place on the waitlist."
+    enabled: true
+    trigger:
+      type: record
+      table: registrations
+      events:
+        - create
+    actions:
+      - name: findEvent
+        type: record
+        operator: list
+        props:
+          table: events
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.event}}"
+          limit: 1
+      - name: emailAttendee
+        type: email
+        operator: send
+        props:
+          to: "{{trigger.data.record.email}}"
+          subject: "{{ifValue (eq trigger.data.record.status \"Waitlist\") \"On the waitlist\" \"You are registered\"}}: {{findEvent.result.record.name}}"
+          body: "<p>Hello {{trigger.data.record.name}},</p>\n{{#if (eq trigger.data.record.status \"Waitlist\")}}\n<p>You are on the waitlist for <strong>{{findEvent.result.record.name}}</strong>,\n{{formatDate findEvent.result.record.starts_at \"EEEE d MMMM, HH:mm\" \"Europe/Paris\"}},\nat {{findEvent.result.record.place}}. If a seat frees up, we email you\nand hold it for a day.</p>\n{{else}}\n<p>You are registered for <strong>{{findEvent.result.record.name}}</strong>,\n{{formatDate findEvent.result.record.starts_at \"EEEE d MMMM, HH:mm\" \"Europe/Paris\"}},\nat {{findEvent.result.record.place}}.</p>\n<p>The other events are on <a href=\"$env.BASE_URL/\">the public page</a>.</p>\n{{/if}}\n"
+  - name: recount-seats
+    label: Registration changed — recount the seats
+    description: Count the confirmed and waitlisted registrations of every event again and write the numbers that changed.
+    enabled: true
+    trigger:
+      type: record
+      table: registrations
+      events:
+        - create
+        - update
+        - delete
+      watchFields:
+        - event
+        - status
+    actions:
+      - name: events
+        type: record
+        operator: list
+        props:
+          table: events
+          fields:
+            - seats_taken
+            - on_waitlist
+          limit: 10000
+      - name: registrations
+        type: record
+        operator: list
+        props:
+          table: registrations
+          fields:
+            - event
+            - status
+          limit: 10000
+      - name: tally
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            events: "{{json events.records}}"
+            registrations: "{{json registrations.records}}"
+          code: "async function execute(context) {\n  const list = (value) => (typeof value === 'string' ? JSON.parse(value || '[]') : value ?? [])\n  const eventOf = (row) => {\n    const value = row.event ?? row.fields?.event\n    return String(typeof value === 'object' && value !== null ? value.id : value)\n  }\n  const counts = new Map()\n  for (const row of list(context.inputData.registrations)) {\n    const status = row.status ?? row.fields?.status\n    const count = counts.get(eventOf(row)) ?? { confirmed: 0, waiting: 0 }\n    if (status === 'Confirmed') count.confirmed += 1\n    if (status === 'Waitlist') count.waiting += 1\n    counts.set(eventOf(row), count)\n  }\n  const items = []\n  for (const event of list(context.inputData.events)) {\n    const id = String(event.id)\n    const count = counts.get(id) ?? { confirmed: 0, waiting: 0 }\n    const taken = Number(event.seats_taken ?? event.fields?.seats_taken ?? 0)\n    const waiting = Number(event.on_waitlist ?? event.fields?.on_waitlist ?? 0)\n    if (taken === count.confirmed && waiting === count.waiting) continue\n    items.push({\n      filter: { conditions: [{ field: 'id', operator: 'equals', value: id }] },\n      data: { seats_taken: count.confirmed, on_waitlist: count.waiting },\n    })\n  }\n  return { items, changed: items.length }\n}\n"
+      - name: onlyWhenSomethingChanged
+        type: filter
+        operator: continue
+        props:
+          condition:
+            logic: and
+            conditions:
+              - field: "{{tally.result.changed}}"
+                operator: notEquals
+                value: "0"
+          onFalse: stop
+      - name: writeCounts
+        type: record
+        operator: batchUpdate
+        props:
+          table: events
+          items: "{{tally.result.items}}"
+  - name: announce-event
+    label: Event opened — post it to Discord
+    description: "Post each event to the community's Discord channel as it opens for registration."
+    trigger:
+      type: record
+      table: events
+      events:
+        - create
+        - update
+      watchFields:
+        - status
+    actions:
+      - name: onlyWhenOpen
+        type: filter
+        operator: continue
+        props:
+          condition:
+            logic: and
+            conditions:
+              - field: "{{trigger.data.record.status}}"
+                operator: equals
+                value: Open
+              - field: $env.DISCORD_CHANNEL_ID
+                operator: isNotEmpty
+          onFalse: stop
+      - name: post
+        type: connection
+        operator: call
+        props:
+          connection: discord
+          operation: create-message
+          params:
+            channel_id: $env.DISCORD_CHANNEL_ID
+            content: "**{{trigger.data.record.name}}** — {{formatDate trigger.data.record.starts_at \"EEEE d MMMM, HH:mm\" \"Europe/Paris\"}}, {{trigger.data.record.place}}. Register: $env.BASE_URL/register"
+  - name: track-registration
+    label: New registration — count it
+    description: "Record an analytics event for each registration, with its event and its status."
+    trigger:
+      type: record
+      table: registrations
+      events:
+        - create
+    actions:
+      - name: track
+        type: analytics
+        operator: track
+        props:
+          event: registration.created
+          properties:
+            event: "{{trigger.data.record.event}}"
+            status: "{{trigger.data.record.status}}"
+  - name: google-calendar-events-to-table
+    trigger:
+      type: cron
+      expression: 0 * * * *
+    actions:
+      - name: fetch
+        type: connection
+        operator: call
+        props:
+          connection: google
+          operation: list-events
+          params:
+            calendarId: primary
+            singleEvents: true
+            orderBy: startTime
+          paginate: all
+      - name: fresh
+        type: state
+        operator: filterNew
+        props:
+          input: "{{steps.fetch.data}}"
+          key: id
+          namespace: google-calendar
+      - name: fileEach
+        type: loop
+        operator: each
+        props:
+          items: "{{steps.fresh.items}}"
+          actions:
+            - name: fileEvent
+              type: record
+              operator: create
+              props:
+                table: calendar_events
+                data:
+                  google_id: "{{loop.item.id}}"
+                  title: "{{loop.item.summary}}"
+                  starts_at: "{{loop.item.start.dateTime}}"
+                  ends_at: "{{loop.item.end.dateTime}}"
+                  link: "{{loop.item.htmlLink}}"
+pages:
+  - name: calendar
+    path: /calendar
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Overview · Fieldday
+      description: "Registrations, the waitlist and the month of events."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: ticket
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fieldday
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Organizer
+                    items:
+                      - label: Overview
+                        href: /calendar
+                        icon: calendar
+                      - label: Registrations
+                        href: /registrations
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/registrations/records?limit=1&filter=status:Confirmed
+                          valuePath: pagination.total
+                  - label: Public
+                    landmark: Organizer
+                    headingLevel: 2
+                    items:
+                      - label: Public page
+                        href: /
+                        icon: globe
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Overview
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: New event
+                    props:
+                      data-testid: new-event
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: new-event-dialog
+              - type: dialog
+                formRef: new-event
+                props:
+                  id: new-event-dialog
+                  title: New event
+                  description: "It starts as a draft, off the public page, until you open it."
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Registered
+                        size:
+                          mobile: sm
+                          md: md
+                        dataSource:
+                          table: events
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Open
+                        kpiAggregate:
+                          function: sum
+                          field: seats_taken
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Coming today
+                        size:
+                          mobile: sm
+                          md: md
+                        dataSource:
+                          table: events
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Open
+                        kpiAggregate:
+                          function: sum
+                          field: coming_today
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: On a waitlist
+                        size:
+                          mobile: sm
+                          md: md
+                        tone: warning
+                        dataSource:
+                          table: events
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Open
+                        kpiAggregate:
+                          function: sum
+                          field: on_waitlist
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Full
+                        size:
+                          mobile: sm
+                          md: md
+                        tone: error
+                        dataSource:
+                          table: events
+                        kpiAggregate:
+                          function: sum
+                          field: is_full
+                        kpiFormat:
+                          type: number
+                  - type: container
+                    props:
+                      className: flex items-start gap-4 max-lg:flex-col
+                    children:
+                      - type: container
+                        props:
+                          className: min-w-0 flex-1 max-lg:w-full
+                        children:
+                          - type: calendar
+                            classes:
+                              parts:
+                                event: "!border-border !bg-background-raised !text-foreground"
+                            dataSource:
+                              table: events
+                              filter:
+                                - field: status
+                                  operator: neq
+                                  value: Cancelled
+                            dateField: starts_at
+                            labelField: name
+                            defaultView: month
+                      - type: container
+                        element: section
+                        props:
+                          className: "flex w-[300px] flex-none flex-col gap-2 max-lg:w-full"
+                          aria-label: Seats taken
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                            content: Seats taken
+                          - type: list
+                            classes:
+                              parts:
+                                item: gap-y-1
+                                title: "text-[13px] leading-[var(--text-base--line-height)]"
+                            dataSource:
+                              table: events
+                              filter:
+                                - field: status
+                                  operator: eq
+                                  value: Open
+                              sort:
+                                - field: starts_at
+                                  direction: asc
+                            listDisplay:
+                              itemLayout: stacked
+                              emptyMessage: "Open events appear here with their seats taken. Create one with New event, then open it."
+                              itemTemplate:
+                                title: $record.name
+                                metadata:
+                                  - field: starts_at
+                                    format: short-date
+                                  - field: place
+                                    format: text
+                                  - field: taken_label
+                                    format: text
+  - name: registrations
+    path: /registrations
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Registrations · Fieldday
+      description: "Every registration by event, the waitlist, and the check-in at the door."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: ticket
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fieldday
+              - type: sidebar
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Organizer
+                    items:
+                      - label: Overview
+                        href: /calendar
+                        icon: calendar
+                      - label: Registrations
+                        href: /registrations
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/registrations/records?limit=1&filter=status:Confirmed
+                          valuePath: pagination.total
+                  - label: Public
+                    landmark: Organizer
+                    headingLevel: 2
+                    items:
+                      - label: Public page
+                        href: /
+                        icon: globe
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Registrations
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: registrations-filter
+                    fields:
+                      - name: name
+                        label: Attendee
+                        kind: text
+                      - name: email
+                        label: Email
+                        kind: text
+                      - name: status
+                        label: Status
+                        kind: select
+                        options:
+                          - value: Confirmed
+                            label: Confirmed
+                          - value: Waitlist
+                            label: Waitlist
+                          - value: Cancelled
+                            label: Cancelled
+                  - type: table
+                    props:
+                      id: registrations-grid
+                    classes:
+                      parts:
+                        chip: "!rounded-full !border !border-current !bg-transparent"
+                    dataSource:
+                      table: registrations
+                      view: by_event
+                      bindTo: registrations-filter
+                      sharedFilter: {}
+                    rowHeight: short
+                    columns:
+                      - field: name
+                        label: Attendee
+                        sortable: true
+                      - field: email
+                        label: Email
+                      - field: status
+                        label: Status
+                        badgeForm: outline
+                        cellStyle:
+                          - when:
+                              eq: Confirmed
+                            tone: success
+                          - when:
+                              eq: Waitlist
+                            tone: warning
+                          - when:
+                              eq: Cancelled
+                            tone: muted
+                      - field: registered_at
+                        label: Registered
+                        format: short-date
+                        align: right
+                      - field: checked_in
+                        label: Arrived
+                      - type: actions
+                        actions:
+                          - label: Check in
+                            icon: check
+                            visibleWhen:
+                              field: checked_in
+                              notIn:
+                                - true
+                                - 1
+                                - "true"
+                                - "1"
+                            action:
+                              type: fetch
+                              url: /api/tables/registrations/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  checked_in: true
+                              onSuccess:
+                                type: toast
+                                message: Checked in
+                                variant: success
+                                refetch: registrations-grid
+                    pagination:
+                      pageSize: 100
+                    emptyMessage: "People who register on the public page appear here, grouped by event. Share the public page, or add an attendee by hand."
+  - name: home
+    path: /
+    meta:
+      title: "What's on · Fieldday"
+      description: "Fieldday's workshops and meetups across France — when, where and how many seats are left. Registration takes a minute and is free."
+    components:
+      - type: container
+        element: header
+        props:
+          className: border-b border-border bg-background
+        children:
+          - type: container
+            props:
+              className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+            children:
+              - type: link
+                props:
+                  href: /
+                  className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: ticket
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fieldday
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: Site
+                  className: flex items-center gap-5 text-sm
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: font-medium text-foreground max-md:hidden
+                    content: Events
+                  - type: link
+                    props:
+                      href: /sign-in
+                      className: whitespace-nowrap text-foreground-muted hover:text-foreground
+                    content: Organizer sign-in
+      - type: container
+        element: main
+        props:
+          className: "flex w-full flex-col bg-background pt-10 px-[max(1.5rem,calc((100%-832px)/2))] max-md:px-4 max-md:pt-6"
+        children:
+          - type: container
+            props:
+              className: mb-2.5 flex flex-col gap-2
+            children:
+              - type: text
+                element: p
+                props:
+                  className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                content: Fieldday · autumn 2026
+              - type: text
+                element: h1
+                props:
+                  className: "text-[40px] font-semibold leading-tight tracking-tight text-foreground max-md:text-[28px]"
+                content: "What's on"
+              - type: text
+                element: p
+                props:
+                  className: "text-[17px] text-foreground-muted max-md:text-[15px]"
+                content: "The next events, soonest first. Registration takes a minute and is free."
+      - type: container
+        element: section
+        props:
+          aria-label: Events
+          className: "flex w-full list-none flex-col gap-3 bg-background px-[max(1.5rem,calc((100%-832px)/2))] max-md:px-4"
+        dataSource:
+          table: events
+          filter:
+            - field: status
+              operator: eq
+              value: Open
+          sort:
+            - field: starts_at
+              direction: asc
+        children:
+          - type: card
+            props:
+              className: "!flex-row flex items-center gap-5 rounded-lg border border-border bg-background-raised px-4 py-6 text-left max-md:!flex-col max-md:items-start max-md:gap-3"
+            children:
+              - type: container
+                props:
+                  aria-hidden: "true"
+                  className: "flex h-[53px] w-[50px] flex-none flex-col items-center justify-center rounded-md bg-primary-subtle text-primary-subtle-foreground"
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: "text-[22px] font-semibold leading-none"
+                    content: $record.day_label
+                  - type: text
+                    element: span
+                    props:
+                      className: "font-mono text-[11px] uppercase tracking-wider"
+                    content: $record.month_label
+              - type: container
+                props:
+                  className: flex min-w-0 flex-1 flex-col gap-1.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: "text-[17px] font-semibold text-foreground"
+                    content: $record.name
+                  - type: container
+                    props:
+                      className: flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-foreground-muted
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-center gap-1.5
+                        children:
+                          - type: icon
+                            props:
+                              name: clock
+                              size: 14
+                              className: flex-none text-foreground-subtle
+                          - type: text
+                            element: span
+                            content: $record.card_when
+                      - type: container
+                        props:
+                          className: flex items-center gap-1.5
+                        children:
+                          - type: text
+                            element: span
+                            props:
+                              className: sr-only
+                            content: ", "
+                          - type: icon
+                            props:
+                              name: map-pin
+                              size: 14
+                              className: flex-none text-foreground-subtle
+                          - type: text
+                            element: span
+                            content: $record.place
+                      - type: container
+                        props:
+                          className: flex items-center gap-1.5
+                        children:
+                          - type: text
+                            element: span
+                            props:
+                              className: sr-only
+                            content: ", "
+                          - type: icon
+                            props:
+                              name: ticket
+                              size: 14
+                              className: flex-none text-foreground-subtle
+                          - type: text
+                            element: span
+                            visibility:
+                              record:
+                                field: seats_left
+                                gte: 10
+                            content: $record.seats_left seats left
+                          - type: text
+                            element: span
+                            visibility:
+                              record:
+                                field: seats_left
+                                in:
+                                  - 1
+                                  - 2
+                                  - 3
+                                  - 4
+                                  - 5
+                                  - 6
+                                  - 7
+                                  - 8
+                                  - 9
+                            props:
+                              className: font-medium text-warning
+                            content: $record.seats_left seats left
+                          - type: text
+                            element: span
+                            visibility:
+                              record:
+                                field: seats_left
+                                eq: 0
+                            props:
+                              className: font-medium text-error
+                            content: Full · $record.on_waitlist on the waitlist
+              - type: link
+                visibility:
+                  record:
+                    field: seats_left
+                    in:
+                      - 1
+                      - 2
+                      - 3
+                      - 4
+                      - 5
+                      - 6
+                      - 7
+                      - 8
+                      - 9
+                props:
+                  href: /register?event=$record.id
+                  className: inline-flex h-8 flex-none items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover
+                content: Register
+              - type: link
+                visibility:
+                  record:
+                    field: seats_left
+                    gte: 10
+                props:
+                  href: /register?event=$record.id
+                  className: inline-flex h-8 flex-none items-center rounded-md border border-border bg-background-raised px-3.5 text-sm font-medium text-foreground hover:bg-background-subtle
+                content: Register
+              - type: link
+                visibility:
+                  record:
+                    field: seats_left
+                    eq: 0
+                props:
+                  href: /waitlist/$record.id
+                  className: inline-flex h-8 flex-none items-center rounded-md border border-border bg-background-raised px-3.5 text-sm font-medium text-foreground hover:bg-background-subtle
+                content: Join the waitlist
+      - type: text
+        element: p
+        props:
+          className: "w-full bg-background pt-5 pb-16 text-xs text-foreground-muted px-[max(1.5rem,calc((100%-832px)/2))] max-md:px-4"
+        content: No account needed. We only use your email for the event you register for.
+      - type: container
+        element: footer
+        props:
+          className: border-t border-border
+        children:
+          - type: container
+            props:
+              className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-foreground-muted"
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-xs text-foreground-muted
+                content: Fieldday · workshops and meetups across France
+  - name: register
+    path: /register
+    meta:
+      title: Register · Fieldday
+      description: "Register for a Fieldday event. It takes a minute, needs no account and is free."
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: border-b border-border bg-background
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: ticket
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldday
+                  - type: container
+                    props:
+                      className: grow
+                  - type: container
+                    element: nav
+                    props:
+                      aria-label: Site
+                      className: flex items-center gap-5 text-sm
+                    children:
+                      - type: link
+                        props:
+                          href: /
+                          className: font-medium text-foreground max-md:hidden
+                        content: Events
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: whitespace-nowrap text-foreground-muted hover:text-foreground
+                        content: Organizer sign-in
+          - type: container
+            element: main
+            props:
+              className: "mx-auto flex w-full max-w-[620px] flex-1 flex-col gap-5 px-6 pt-12 pb-12 max-md:px-4 max-md:pt-8"
+            children:
+              - type: form
+                formRef: register
+              - type: link
+                props:
+                  href: /
+                  className: text-xs text-foreground-muted hover:text-foreground
+                content: See every event
+          - type: container
+            element: footer
+            props:
+              className: border-t border-border
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-foreground-muted"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-foreground-muted
+                    content: Fieldday · workshops and meetups across France
+  - name: waitlist
+    path: /waitlist/:id
+    dataSource:
+      table: events
+      mode: single
+      param: id
+    meta:
+      title: Join the waitlist · Fieldday
+      description: This Fieldday event is full. Join its waitlist and we email you if a seat frees up.
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: border-b border-border bg-background
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: ticket
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldday
+                  - type: container
+                    props:
+                      className: grow
+                  - type: container
+                    element: nav
+                    props:
+                      aria-label: Site
+                      className: flex items-center gap-5 text-sm
+                    children:
+                      - type: link
+                        props:
+                          href: /
+                          className: font-medium text-foreground max-md:hidden
+                        content: Events
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: whitespace-nowrap text-foreground-muted hover:text-foreground
+                        content: Organizer sign-in
+          - type: container
+            element: main
+            props:
+              className: "mx-auto flex w-full max-w-[1100px] flex-1 items-start gap-10 px-6 pt-12 pb-16 max-md:flex-col-reverse max-md:gap-6 max-md:px-4 max-md:pt-6"
+            children:
+              - type: container
+                props:
+                  className: flex min-w-0 flex-1 flex-col gap-4
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[30px] font-semibold leading-tight tracking-tight text-foreground max-md:text-2xl"
+                    content: $record.name is full
+                  - type: container
+                    props:
+                      role: status
+                      className: flex items-start gap-2.5 rounded-lg border border-warning px-3 py-2.5 text-sm text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: clock
+                          size: 16
+                          className: mt-0.5 flex-none text-warning
+                      - type: text
+                        element: p
+                        content: "All $record.capacity seats are taken and $record.on_waitlist people are waiting. Join the waitlist, and if a seat frees up we email you."
+                  - type: form
+                    formRef: join-waitlist
+                    showHeader: false
+                    inlinePrefill:
+                      prefill:
+                        event: $parent.id
+                      lockPrefill: true
+              - type: card
+                props:
+                  aria-label: The event
+                  className: "flex w-[300px] flex-none flex-col gap-2.5 rounded-lg border border-border bg-background-raised p-4 text-left max-md:w-full"
+                children:
+                  - type: container
+                    props:
+                      aria-hidden: "true"
+                      className: "flex h-[60px] w-14 flex-col items-center justify-center rounded-md bg-primary-subtle text-primary-subtle-foreground"
+                    children:
+                      - type: text
+                        element: span
+                        props:
+                          className: "text-[22px] font-semibold leading-none"
+                        content: $record.day_label
+                      - type: text
+                        element: span
+                        props:
+                          className: "font-mono text-[11px] uppercase tracking-wider"
+                        content: $record.month_label
+                  - type: text
+                    element: h2
+                    props:
+                      className: "text-[17px] font-semibold text-foreground"
+                    content: $record.name
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-foreground-muted
+                    content: $record.card_when · $record.place
+          - type: container
+            element: footer
+            props:
+              className: border-t border-border
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-foreground-muted"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-foreground-muted
+                    content: Fieldday · workshops and meetups across France
+  - name: thanks
+    path: /thanks
+    meta:
+      title: You are registered · Fieldday
+      description: Your registration is confirmed. A confirmation is on its way to your inbox.
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: border-b border-border bg-background
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: ticket
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldday
+                  - type: container
+                    props:
+                      className: grow
+                  - type: container
+                    element: nav
+                    props:
+                      aria-label: Site
+                      className: flex items-center gap-5 text-sm
+                    children:
+                      - type: link
+                        props:
+                          href: /
+                          className: font-medium text-foreground max-md:hidden
+                        content: Events
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: whitespace-nowrap text-foreground-muted hover:text-foreground
+                        content: Organizer sign-in
+          - type: container
+            element: main
+            props:
+              className: "mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-4 px-6 pt-16 pb-10 max-md:px-4 max-md:pt-8"
+            children:
+              - type: icon
+                props:
+                  name: circle-check
+                  size: 28
+                  className: text-success
+              - type: text
+                element: h1
+                props:
+                  className: "text-[30px] font-semibold leading-tight tracking-tight text-foreground max-md:text-2xl"
+                content: You are registered
+              - type: text
+                element: p
+                props:
+                  className: text-base text-foreground-muted
+                content: A confirmation with the date and the place is on its way to your inbox.
+              - type: container
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-foreground hover:bg-background-subtle"
+                    content: See the other events
+          - type: container
+            element: footer
+            props:
+              className: border-t border-border
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-foreground-muted"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-foreground-muted
+                    content: Fieldday · workshops and meetups across France
+  - name: thanks-event
+    path: /thanks/:id
+    dataSource:
+      table: events
+      mode: single
+      param: id
+    meta:
+      title: You are registered · Fieldday
+      description: Your registration is confirmed. A confirmation is on its way to your inbox.
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: border-b border-border bg-background
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: ticket
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldday
+                  - type: container
+                    props:
+                      className: grow
+                  - type: container
+                    element: nav
+                    props:
+                      aria-label: Site
+                      className: flex items-center gap-5 text-sm
+                    children:
+                      - type: link
+                        props:
+                          href: /
+                          className: font-medium text-foreground max-md:hidden
+                        content: Events
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: whitespace-nowrap text-foreground-muted hover:text-foreground
+                        content: Organizer sign-in
+          - type: container
+            element: main
+            props:
+              className: "mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-4 px-6 pt-16 pb-10 max-md:px-4 max-md:pt-8"
+            children:
+              - type: icon
+                props:
+                  name: circle-check
+                  size: 28
+                  className: text-success
+              - type: text
+                element: h1
+                props:
+                  className: "text-[30px] font-semibold leading-tight tracking-tight text-foreground max-md:text-2xl"
+                content: You are registered for $record.name
+              - type: text
+                element: p
+                props:
+                  className: text-base text-foreground-muted
+                content: "$record.when_label, at $record.place. A confirmation is on its way to your inbox."
+              - type: container
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-foreground hover:bg-background-subtle"
+                    content: See the other events
+          - type: container
+            element: footer
+            props:
+              className: border-t border-border
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-foreground-muted"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-foreground-muted
+                    content: Fieldday · workshops and meetups across France
+  - name: on-the-waitlist
+    path: /on-the-waitlist/:id
+    dataSource:
+      table: events
+      mode: single
+      param: id
+    meta:
+      title: On the waitlist · Fieldday
+      description: You are on the waitlist. We email you if a seat frees up.
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: border-b border-border bg-background
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: ticket
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Fieldday
+                  - type: container
+                    props:
+                      className: grow
+                  - type: container
+                    element: nav
+                    props:
+                      aria-label: Site
+                      className: flex items-center gap-5 text-sm
+                    children:
+                      - type: link
+                        props:
+                          href: /
+                          className: font-medium text-foreground max-md:hidden
+                        content: Events
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: whitespace-nowrap text-foreground-muted hover:text-foreground
+                        content: Organizer sign-in
+          - type: container
+            element: main
+            props:
+              className: "mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-4 px-6 pt-16 pb-10 max-md:px-4 max-md:pt-8"
+            children:
+              - type: icon
+                props:
+                  name: clock
+                  size: 28
+                  className: text-warning
+              - type: text
+                element: h1
+                props:
+                  className: "text-[30px] font-semibold leading-tight tracking-tight text-foreground max-md:text-2xl"
+                content: You are on the waitlist for $record.name
+              - type: text
+                element: p
+                props:
+                  className: text-base text-foreground-muted
+                content: "$record.when_label, at $record.place. If a seat frees up, we email you and hold it for a day."
+              - type: container
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-foreground hover:bg-background-subtle"
+                    content: See the other events
+          - type: container
+            element: footer
+            props:
+              className: border-t border-border
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-foreground-muted"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-foreground-muted
+                    content: Fieldday · workshops and meetups across France
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Organizer sign-in · Fieldday
+      description: "Sign in to run Fieldday's events."
+    components:
+      - type: container
+        element: main
+        props:
+          className: flex min-h-screen items-center justify-center bg-background-subtle px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-background-raised p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: ticket
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Fieldday
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Organizer sign-in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /calendar
+              - type: link
+                props:
+                  href: /
+                  className: text-xs text-foreground-muted hover:text-foreground
+                content: "Looking for an event? See what's on."
+badge:
+  placement: footer
+connections:
+  - name: discord
+    type: apiKey
+    label: Discord
+    description: "Discord API, authenticated as a bot"
+    props:
+      key: Bot $env.DISCORD_BOT_TOKEN
+      header: Authorization
+    baseUrl: https://discord.com/api/v10
+    operations:
+      - name: create-message
+        method: POST
+        path: "/channels/{channel_id}/messages"
+        summary: Post a message in a channel
+        params:
+          channel_id:
+            in: path
+            type: string
+            required: true
+          content:
+            in: body
+            type: string
+            description: "Up to 2,000 characters"
+          embeds:
+            in: body
+            type: array
+          allowed_mentions:
+            in: body
+            type: object
+      - name: list-guild-channels
+        method: GET
+        path: "/guilds/{guild_id}/channels"
+        summary: List the channels of a server
+        params:
+          guild_id:
+            in: path
+            type: string
+            required: true
+      - name: list-channel-messages
+        method: GET
+        path: "/channels/{channel_id}/messages"
+        summary: Read the latest messages of a channel
+        params:
+          channel_id:
+            in: path
+            type: string
+            required: true
+          limit:
+            in: query
+            type: integer
+            description: 1 to 100
+          before:
+            in: query
+            type: string
+  - name: google
+    type: oauth2
+    label: Google
+    description: "Google APIs, connected with OAuth"
+    props:
+      provider: google
+      clientId: $env.GOOGLE_CLIENT_ID
+      clientSecret: $env.GOOGLE_CLIENT_SECRET
+      scopes:
+        - https://www.googleapis.com/auth/calendar.events
+        - https://www.googleapis.com/auth/drive.file
+        - https://www.googleapis.com/auth/gmail.send
+        - https://www.googleapis.com/auth/gmail.readonly
+        - https://www.googleapis.com/auth/spreadsheets
+      pkce: S256
+      extraAuthParams:
+        access_type: offline
+        prompt: consent
+    baseUrl: https://www.googleapis.com
+    operations:
+      - name: list-events
+        method: GET
+        path: "/calendar/v3/calendars/{calendarId}/events"
+        summary: List the events of a calendar
+        params:
+          calendarId:
+            in: path
+            type: string
+            required: true
+            description: primary for yours
+          timeMin:
+            in: query
+            type: string
+            format: date-time
+          timeMax:
+            in: query
+            type: string
+            format: date-time
+          singleEvents:
+            in: query
+            type: boolean
+          orderBy:
+            in: query
+            type: string
+            enum:
+              - startTime
+              - updated
+          pageToken:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: items
+      - name: create-event
+        method: POST
+        path: "/calendar/v3/calendars/{calendarId}/events"
+        summary: Create an event in a calendar
+        params:
+          calendarId:
+            in: path
+            type: string
+            required: true
+          summary:
+            in: body
+            type: string
+          description:
+            in: body
+            type: string
+          start:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          end:
+            in: body
+            type: object
+            required: true
+            description: "{ dateTime, timeZone }"
+          attendees:
+            in: body
+            type: array
+            description: "Items { email }"
+      - name: list-files
+        method: GET
+        path: /drive/v3/files
+        summary: List or search the Drive files the app can see
+        params:
+          q:
+            in: query
+            type: string
+            description: Drive search query
+          pageSize:
+            in: query
+            type: integer
+          pageToken:
+            in: query
+            type: string
+          fields:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: files
+      - name: create-file
+        method: POST
+        path: /drive/v3/files
+        summary: "Create a Drive file from its metadata, such as an empty Google Docs document"
+        params:
+          name:
+            in: body
+            type: string
+            required: true
+          mimeType:
+            in: body
+            type: string
+            description: application/vnd.google-apps.document for a Google Docs document
+          parents:
+            in: body
+            type: array
+            items:
+              type: string
+            description: Folder ids
+          description:
+            in: body
+            type: string
+      - name: copy-file
+        method: POST
+        path: "/drive/v3/files/{fileId}/copy"
+        summary: "Copy a Drive file, for example a template document, under a new name"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          name:
+            in: body
+            type: string
+          parents:
+            in: body
+            type: array
+            items:
+              type: string
+            description: Folder ids
+      - name: share-file
+        method: POST
+        path: "/drive/v3/files/{fileId}/permissions"
+        summary: "Share a Drive file with a person, a group, a domain or anyone with the link"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          role:
+            in: body
+            type: string
+            required: true
+            enum:
+              - reader
+              - commenter
+              - writer
+              - fileOrganizer
+              - organizer
+              - owner
+          type:
+            in: body
+            type: string
+            required: true
+            enum:
+              - user
+              - group
+              - domain
+              - anyone
+          emailAddress:
+            in: body
+            type: string
+            format: email
+          domain:
+            in: body
+            type: string
+          sendNotificationEmail:
+            in: query
+            type: boolean
+      - name: upload-file
+        method: POST
+        path: /upload/drive/v3/files?uploadType=multipart
+        summary: "Upload a file's bytes to Drive with its name, type and folder, in one request"
+        params:
+          name:
+            in: body
+            type: string
+            required: true
+          mimeType:
+            in: body
+            type: string
+            required: true
+            description: "Media type of the file, such as application/pdf"
+          parents:
+            in: body
+            type: array
+            required: true
+            items:
+              type: string
+            description: "Folder ids; pass [\"root\"] for the top of My Drive"
+          file:
+            in: body
+            type: string
+            required: true
+            description: "The file to upload: a storage key, a data: URI or an https:// URL"
+        body:
+          kind: multipart-related
+          parts:
+            - contentType: application/json; charset=UTF-8
+              content: "{\"name\": {{params.name}}, \"mimeType\": {{params.mimeType}}, \"parents\": {{params.parents}}}"
+            - contentType: "{{params.mimeType}}"
+              file: "{{params.file}}"
+      - name: export-file
+        method: GET
+        path: "/drive/v3/files/{fileId}/export"
+        summary: "Read a Google Docs, Sheets or Slides file converted to another format"
+        params:
+          fileId:
+            in: path
+            type: string
+            required: true
+          mimeType:
+            in: query
+            type: string
+            required: true
+            description: "text/plain or text/html for a document, text/csv for a sheet"
+      - name: list-messages
+        method: GET
+        path: "/gmail/v1/users/{userId}/messages"
+        summary: "List the messages of the connected Gmail account, optionally matching a search"
+        params:
+          userId:
+            in: path
+            type: string
+            required: true
+            description: me for the account
+          q:
+            in: query
+            type: string
+            description: "Gmail search, as typed in the search box"
+          maxResults:
+            in: query
+            type: integer
+          pageToken:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: pageToken
+          cursorPath: nextPageToken
+          itemsPath: messages
+      - name: send-email
+        method: POST
+        path: "/gmail/v1/users/{userId}/messages/send"
+        summary: Send an email from the connected Gmail account
+        params:
+          userId:
+            in: path
+            type: string
+            required: true
+            description: me for the account
+          raw:
+            in: body
+            type: string
+            required: true
+            description: "The whole RFC 2822 message, base64url-encoded"

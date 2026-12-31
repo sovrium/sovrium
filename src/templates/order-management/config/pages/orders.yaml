@@ -1,0 +1,162 @@
+# Every order, newest first. The Views switcher answers one question at a
+# time: what is still to ship, what was refunded, everything by status. A row
+# opens the order in the drawer, with the refund requests filed on it and a
+# button to file one more. Cost and margin are columns for ops and admins
+# only: a viewer's table, drawer and export leave them out.
+name: orders
+path: /orders
+access:
+  require: [admin, finance, ops, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Orders · Alder & Pine Supply
+  description: Every order with its customer, total, status and margin.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.orders'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: orders-toolbar
+              # The grid as ops (and the admin) read it: its row menu holds
+              # what they do with one order. A manual workflow names the one
+              # role that may start it, here ops; a finance lead and a viewer
+              # get the same grid without the menu (below), so nobody is
+              # offered an action that would be refused.
+              - type: table
+                visibility:
+                  roles: [admin, ops]
+                rowHeight: short
+                dataSource:
+                  table: orders
+                  bindTo: orders-filter
+                  sharedFilter: {}
+                # The editable columns work like a spreadsheet: click a cell,
+                # type, press Enter, and the order is saved; drag the fill
+                # handle or paste to change several orders at once. A cell is
+                # editable only for a reader whose role may change it.
+                columns:
+                  - { field: reference, label: '$t:ui.order', frozen: true }
+                  - { field: customer, label: '$t:ui.customer' }
+                  - { field: status, label: '$t:ui.status', editable: true }
+                  - { field: placed_at, label: '$t:ui.placed', format: day-relative-time }
+                  - { field: delivery_date, label: '$t:ui.delivery', editable: true }
+                  - { field: pieces, label: '$t:ui.pieces', align: right, editable: true }
+                  - { field: total, label: '$t:ui.total', align: right }
+                  - { field: cost, label: '$t:ui.cost', align: right }
+                  - { field: margin, label: '$t:ui.margin', align: right }
+                  - type: actions
+                    label: '$t:ui.order-actions'
+                    actions:
+                      - label: '$t:ui.make-invoice'
+                        action:
+                          type: automation
+                          name: make-invoice
+                          inputData: { recordId: $record.id }
+                          await: true
+                          onSuccess: { toast: { message: '$t:ui.invoice-done' } }
+                          onError: { toast: { message: '$t:ui.invoice-failed', variant: error } }
+                      - label: '$t:ui.delivery-signature'
+                        action:
+                          type: navigate
+                          path: /orders/$record.id/signature
+                      - label: '$t:ui.check-stock'
+                        action:
+                          type: automation
+                          name: check-stock
+                          inputData: { recordId: $record.id }
+                          await: true
+                          onSuccess: { toast: { message: '$t:ui.stock-done' } }
+                          onError: { toast: { message: '$t:ui.stock-failed', variant: error } }
+                      - label: '$t:ui.track-shipment'
+                        action:
+                          type: automation
+                          name: track-shipment
+                          inputData: { recordId: $record.id }
+                          await: true
+                          onSuccess: { toast: { message: '$t:ui.carrier-done' } }
+                          onError: { toast: { message: '$t:ui.carrier-failed', variant: error } }
+                      - label: '$t:ui.ask-the-carrier'
+                        action:
+                          type: navigate
+                          path: /orders/$record.id/actions
+                      - label: '$t:ui.print-labels'
+                        confirm:
+                          title: '$t:ui.print-labels-confirm'
+                          message: '$t:ui.print-labels-confirm-message'
+                          confirmLabel: '$t:ui.print-labels'
+                        action:
+                          type: automation
+                          name: print-labels
+                          inputData: { reference: $record.reference }
+                          await: true
+                          onSuccess: { toast: { message: '$t:ui.labels-done' } }
+                          onError: { toast: { message: '$t:ui.labels-failed', variant: error } }
+                rowActions:
+                  display: menu
+                summary:
+                  - { field: reference, function: count, label: '$t:ui.orders' }
+                  - { field: total, function: sum, label: '$t:ui.total' }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: orders-record-team
+                emptyMessage: '$t:ui.no-orders-yet'
+                emptyDescription: '$t:ui.add-one-with-new-order-or-bring-your-existing-da'
+                noMatchMessage: '$t:ui.no-orders-match-these-filters'
+              - type: table
+                visibility:
+                  roles: [finance, viewer]
+                rowHeight: short
+                dataSource:
+                  table: orders
+                  bindTo: orders-filter
+                  sharedFilter: {}
+                # The editable columns work like a spreadsheet: click a cell,
+                # type, press Enter, and the order is saved; drag the fill
+                # handle or paste to change several orders at once. A cell is
+                # editable only for a reader whose role may change it.
+                columns:
+                  - { field: reference, label: '$t:ui.order', frozen: true }
+                  - { field: customer, label: '$t:ui.customer' }
+                  - { field: status, label: '$t:ui.status', editable: true }
+                  - { field: placed_at, label: '$t:ui.placed', format: day-relative-time }
+                  - { field: delivery_date, label: '$t:ui.delivery', editable: true }
+                  - { field: pieces, label: '$t:ui.pieces', align: right, editable: true }
+                  - { field: total, label: '$t:ui.total', align: right }
+                  - { field: cost, label: '$t:ui.cost', align: right }
+                  - { field: margin, label: '$t:ui.margin', align: right }
+                summary:
+                  - { field: reference, function: count, label: '$t:ui.orders' }
+                  - { field: total, function: sum, label: '$t:ui.total' }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: orders-record
+                emptyMessage: '$t:ui.no-orders-yet'
+                emptyDescription: '$t:ui.add-one-with-new-order-or-bring-your-existing-da'
+                noMatchMessage: '$t:ui.no-orders-match-these-filters'
+              - $ref: ./_orders-record.yaml
+              - $ref: ./_orders-record-team.yaml
+              - $ref: ./_refunds-record.yaml

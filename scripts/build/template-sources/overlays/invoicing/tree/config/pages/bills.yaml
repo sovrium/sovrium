@@ -1,0 +1,48 @@
+# The bills you receive: file one in a few seconds, then see what is left to pay
+# and by when.
+name: bills
+path: /bills
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+meta:
+  title: '$t:bills.tab'
+  description: '$t:bills.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:bills.many' }
+    children:
+      - type: grid
+        props: { className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]' }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-6 max-lg:order-last }
+            children:
+              - type: kpi
+                label: '$t:bills.in-all'
+                description: '$t:bills.in-all-why'
+                dataSource: { table: bills, filter: [{ field: paid_on, operator: isEmpty }] }
+                kpiAggregate: { function: sum, field: total }
+                kpiFormat: { type: currency, options: { currency: EUR } }
+              - component: bills-grid
+                vars:
+                  rows:
+                    {
+                      table: bills,
+                      sort: [{ field: settled, direction: asc }, { field: due_on, direction: asc }],
+                    }
+                  empty: '$t:bills.empty'
+          - type: container
+            element: section
+            visibility: { roles: [admin, member] }
+            props:
+              aria-labelledby: file-title
+              className: flex min-w-0 flex-col gap-4 self-start rounded-lg border border-border bg-card p-4
+            children:
+              - type: text
+                element: h2
+                props: { id: file-title, className: text-base font-semibold text-foreground }
+                content: '$t:action.new-bill'
+              - type: form
+                formRef: new-bill
+                classes: { parts: { title: hidden } }
+      - $ref: ./_bills-record.yaml

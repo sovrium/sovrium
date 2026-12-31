@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b3ff08f1-2f98-4e89-848a-287aa79bf2a3",
+  "prevIds": [
+    "f6755e09-fc7a-4fdc-b9e6-033d43a03a6b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "form_submissions",
+        "access_token_hash"
+      ],
+      "writes": [
+        "s|col|system.form_submissions.access_token_hash",
+        "n|col|system.form_submissions.access_token_hash",
+        "e|col|system.form_submissions.access_token_hash"
+      ],
+      "reads": [
+        "n|tbl|system.form_submissions",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "form_submissions",
+        "form_submissions_accessTokenHash_idx"
+      ],
+      "writes": [
+        "s|idx|system.form_submissions_accessTokenHash_idx",
+        "n|idx|system.form_submissions_accessTokenHash_idx",
+        "e|idx|system.form_submissions_accessTokenHash_idx",
+        "n|rel|system.form_submissions_accessTokenHash_idx"
+      ],
+      "reads": [
+        "n|tbl|system.form_submissions",
+        "n|sch|system",
+        "n|col|system.form_submissions.access_token_hash"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_submissions",
+        "name": "access_token_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_submissions",
+        "name": "form_submissions_accessTokenHash_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "access_token_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

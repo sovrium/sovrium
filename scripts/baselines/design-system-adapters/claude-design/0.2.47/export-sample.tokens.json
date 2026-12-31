@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "light",
+        "name": "Light"
+      },
+      {
+        "id": "dark",
+        "name": "Dark"
+      },
+      {
+        "id": "high-contrast",
+        "name": "High contrast"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "surface",
+        "value": {
+          "light": "#f4f5f7",
+          "dark": "#141619",
+          "high-contrast": "#ffffff"
+        },
+        "usage": "Behind every page."
+      },
+      {
+        "name": "surface-raised",
+        "value": {
+          "light": "#ffffff",
+          "dark": "#1f2328",
+          "high-contrast": "#ffffff"
+        },
+        "usage": "Cards and menus."
+      },
+      {
+        "name": "border",
+        "value": {
+          "light": "#838a95",
+          "dark": "#727a86",
+          "high-contrast": "#6b7280"
+        },
+        "usage": "The edge of an input."
+      },
+      {
+        "name": "line",
+        "value": {
+          "light": "#dfe2e7",
+          "dark": "#2d323a",
+          "high-contrast": "{border}"
+        },
+        "usage": "A rule between two rows."
+      },
+      {
+        "name": "ink",
+        "value": {
+          "light": "#14171b",
+          "dark": "#edeff2",
+          "high-contrast": "#000000"
+        },
+        "usage": "Text."
+      },
+      {
+        "name": "ink-muted",
+        "value": {
+          "light": "#646c79",
+          "dark": "#9ba3b0",
+          "high-contrast": "#4b5563"
+        },
+        "usage": "Secondary text."
+      },
+      {
+        "name": "accent",
+        "value": {
+          "light": "#14171b",
+          "dark": "#edeff2",
+          "high-contrast": "#000000"
+        },
+        "usage": "The primary button and the selected row."
+      },
+      {
+        "name": "on-accent",
+        "value": {
+          "light": "#ffffff",
+          "dark": "#14171b",
+          "high-contrast": "#ffffff"
+        },
+        "usage": "Text on `accent`."
+      },
+      {
+        "name": "focus",
+        "value": {
+          "light": "{accent}",
+          "dark": "{accent}",
+          "high-contrast": "{accent}"
+        },
+        "usage": "The keyboard focus ring."
+      },
+      {
+        "name": "success",
+        "value": {
+          "light": "#0072b2",
+          "dark": "#0072b2",
+          "high-contrast": "#075985"
+        },
+        "usage": "A chip that says done."
+      },
+      {
+        "name": "on-success",
+        "value": {
+          "light": "#ffffff",
+          "dark": "#ffffff",
+          "high-contrast": "#ffffff"
+        },
+        "usage": "Text on `success`."
+      },
+      {
+        "name": "warning",
+        "value": {
+          "light": "#f5d547",
+          "dark": "#f5d547",
+          "high-contrast": "#f5d547"
+        },
+        "usage": "A chip that says late."
+      },
+      {
+        "name": "on-warning",
+        "value": {
+          "light": "#14171b",
+          "dark": "#14171b",
+          "high-contrast": "#000000"
+        },
+        "usage": "Text on `warning`."
+      },
+      {
+        "name": "danger",
+        "value": {
+          "light": "#c2410c",
+          "dark": "#c2410c",
+          "high-contrast": "#7c2d12"
+        },
+        "usage": "A chip that says failed."
+      },
+      {
+        "name": "on-danger",
+        "value": {
+          "light": "#ffffff",
+          "dark": "#ffffff",
+          "high-contrast": "#ffffff"
+        },
+        "usage": "Text on `danger`."
+      },
+      {
+        "name": "info",
+        "value": {
+          "light": "{ink-muted}",
+          "dark": "{ink-muted}",
+          "high-contrast": "{ink-muted}"
+        },
+        "usage": "A note that needs no action."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "sans": "ui-sans-serif, system-ui, sans-serif",
+      "mono": "ui-monospace, Menlo, monospace"
+    },
+    "groups": [
+      {
+        "name": "Text",
+        "family": "sans",
+        "note": "One family for everything read.",
+        "styles": [
+          {
+            "name": "display",
+            "fontSize": "34px",
+            "lineHeight": "42px",
+            "fontWeight": 700,
+            "letterSpacing": "-0.01em",
+            "sample": "Orders to ship",
+            "usage": "A page title."
+          },
+          {
+            "name": "heading",
+            "fontSize": "20px",
+            "lineHeight": "28px",
+            "fontWeight": 600,
+            "sample": "This week",
+            "usage": "A section title."
+          },
+          {
+            "name": "body",
+            "fontSize": "16px",
+            "lineHeight": "24px",
+            "fontWeight": 400,
+            "sample": "Twelve orders leave the workshop on Friday.",
+            "usage": "Running text."
+          },
+          {
+            "name": "caption",
+            "fontSize": "13px",
+            "lineHeight": "18px",
+            "fontWeight": 500,
+            "letterSpacing": "0.01em",
+            "sample": "Saved a minute ago",
+            "usage": "Labels and dates."
+          }
+        ]
+      },
+      {
+        "name": "Code",
+        "family": "mono",
+        "styles": [
+          {
+            "name": "code",
+            "fontSize": "14px",
+            "lineHeight": "20px",
+            "fontWeight": 400,
+            "sample": "order --id 42"
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "note": "Steps of 4px.",
+    "tokens": [
+      {
+        "name": "space-1",
+        "value": "4px",
+        "usage": "An icon and its label."
+      },
+      {
+        "name": "space-2",
+        "value": "8px",
+        "usage": "Inside a button."
+      },
+      {
+        "name": "space-3",
+        "value": "12px",
+        "usage": "Between rows."
+      },
+      {
+        "name": "space-4",
+        "value": "16px",
+        "usage": "Inside a card."
+      },
+      {
+        "name": "space-6",
+        "value": "24px",
+        "usage": "Between sections."
+      }
+    ]
+  },
+  "radius": {
+    "note": "Small corners.",
+    "tokens": [
+      {
+        "name": "radius-sm",
+        "value": "4px",
+        "usage": "Inputs."
+      },
+      {
+        "name": "radius-md",
+        "value": "6px",
+        "usage": "Buttons and cards."
+      },
+      {
+        "name": "radius-full",
+        "value": "9999px",
+        "usage": "Chips."
+      }
+    ]
+  },
+  "size": {
+    "note": "Heights a finger can hit.",
+    "tokens": [
+      {
+        "name": "control",
+        "value": "40px",
+        "usage": "Buttons and inputs."
+      },
+      {
+        "name": "target-min",
+        "value": "24px",
+        "usage": "The smallest thing one can press."
+      }
+    ]
+  },
+  "shadow": {
+    "note": "Two heights.",
+    "tokens": [
+      {
+        "name": "shadow-sm",
+        "value": {
+          "light": "0 1px 2px #14171b1f",
+          "dark": "0 1px 3px #000000b3",
+          "high-contrast": "none"
+        },
+        "usage": "A card at rest."
+      },
+      {
+        "name": "shadow-lg",
+        "value": {
+          "light": "0 12px 28px -2px #14171b33",
+          "dark": "0 12px 28px -2px #000000cc",
+          "high-contrast": "none"
+        },
+        "usage": "An open menu."
+      }
+    ]
+  }
+}

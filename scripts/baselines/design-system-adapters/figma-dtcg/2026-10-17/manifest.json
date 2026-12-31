@@ -1,0 +1,61 @@
+{
+  "provider": "Figma Design, native Variables import/export (DTCG)",
+  "version": "Figma publishes no contract version; the folder is named by retrieval date",
+  "retrieved": "2026-10-17",
+  "pins": "Figma's native DTCG import profile: colour as an sRGB/HSL object, dimension only in px, duration only in s, fontFamily a single string, number (or boolean via $extensions com.figma.type), string accepted though not DTCG; nested group names normalised with '/'; ONE MODE PER FILE, variables created only for tokens present in all files with the same $type.",
+  "sources": [
+    {
+      "url": "https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables",
+      "what": "Figma Help Center, 'Modes for variables' — sections Import modes, Supported token types, Token naming, Import design tokens into a new collection, Export modes."
+    },
+    {
+      "url": "https://forum.figma.com/ask-the-community-7/how-relevant-is-extentions-when-exporting-figma-variables-natively-51078",
+      "what": "Figma Community forum, 19 February 2026: a user's snippet of a NATIVE variables export, read for the com.figma.* $extensions the exporter writes. Not copied here."
+    }
+  ],
+  "files": [
+    {
+      "path": "emit-profile.dark.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, from the rules in https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables",
+      "what": "The dark-mode file of the same profile: identical names and $types, so Figma creates every variable (one mode per file).",
+      "bytes": 1741,
+      "sha256": "b61af25450b30b88f20e6cca74d64435707f8e9d3d70489e8a70a5dfb75305cc"
+    },
+    {
+      "path": "emit-profile.light.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, from the rules in https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables",
+      "what": "What the Figma adapter is to emit for the light mode: px dimensions, seconds, sRGB colour objects with hex, a single font family. Illustrative values, not the engine's defaults.",
+      "bytes": 1729,
+      "sha256": "104efe3317fa76a4b2b4daf6c539ec463a87fc12e7c8c2e384a4526208fe9cb4"
+    },
+    {
+      "path": "export-sample.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, written here, with the extension keys shown in https://forum.figma.com/ask-the-community-7/how-relevant-is-extentions-when-exporting-figma-variables-natively-51078",
+      "what": "One nested colour as Figma's native export writes it, with the four com.figma.* extension keys. The import adapter's test input for a native export.",
+      "bytes": 547,
+      "sha256": "b25634b08f294dbf84e22a2cd967f296cebc1dd49b9d94bcd66cc703305defa6"
+    },
+    {
+      "path": "import-contract.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, written here, from the rules in https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables",
+      "what": "One token of each type Figma's import accepts: colour, alias, number, string, a boolean carried as a number, a px dimension, a font family and a duration in seconds.",
+      "bytes": 844,
+      "sha256": "3ea87b53a586b013b28a421439323844c52f23ba16299b6ea3588c6ad1c65a70"
+    }
+  ],
+  "verified": [
+    "Units (px, s), supported types, the com.figma extension namespace, '/' name normalisation and one-mode-per-file import: stated in the Help Center article on 2026-10-17.",
+    "That native export writes com.figma.variableId, com.figma.hiddenFromPublishing, com.figma.scopes and com.figma.isOverride under $extensions: shown by the forum snippet."
+  ],
+  "unverified": [
+    "Figma documents that modes export to JSON but NOT the export format. The export sample is ours, built on the keys one user's snippet shows, not a capture; capture a real export from a Figma file and add it before relying on the import adapter.",
+    "Whether 'Export modes' (all modes) writes one file per mode or one file holding all modes is not documented.",
+    "Whether import accepts a rem dimension is answered (it does not); whether it accepts a colour with a 'components' array but no 'hex' was not tested.",
+    "Plan availability of native DTCG import/export, and whether it is generally available, is not confirmed; a Nov 2025 forum thread reported it still rolling out."
+  ],
+  "repull": "Re-read the Help Center article; capture a native export (right-click a collection, Export modes) from a test file and add it as export-capture.*.json in a NEW dated folder."
+}

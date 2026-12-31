@@ -1,0 +1,52 @@
+{
+  "red": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.8902,
+        0.1569,
+        0.1569
+      ],
+      "alpha": 1,
+      "hex": "#E32828"
+    }
+  },
+  "danger": {
+    "$type": "color",
+    "$value": "{red}"
+  },
+  "corner-small": {
+    "$type": "number",
+    "$value": 4
+  },
+  "empty-list": {
+    "$type": "string",
+    "$value": "Nothing here yet"
+  },
+  "show-badges": {
+    "$type": "number",
+    "$value": 1,
+    "$extensions": {
+      "com.figma.type": "boolean"
+    }
+  },
+  "padding-default": {
+    "$type": "dimension",
+    "$value": {
+      "value": 16,
+      "unit": "px"
+    }
+  },
+  "title-font": {
+    "$type": "fontFamily",
+    "$value": "Inter"
+  },
+  "transition-duration": {
+    "$type": "duration",
+    "$value": {
+      "value": 0.2,
+      "unit": "s"
+    }
+  }
+}

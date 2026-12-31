@@ -1,0 +1,7 @@
+{
+  "crm": {
+    "users": [
+      { "email": "opsviewer@fernhill.example", "name": "Ops Viewer", "role": "admin-viewer" }
+    ]
+  }
+}

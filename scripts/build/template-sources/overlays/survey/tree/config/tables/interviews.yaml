@@ -1,0 +1,76 @@
+# The interviews volunteers booked through /forms/book-an-interview. Each row
+# is one booking: the appointment question writes its start, end, seat and
+# status, and the unique pair below is what lets exactly one volunteer take
+# the last free time. Rows hold personal data, so each is deleted a year after
+# the interview.
+#
+# `calendarFeed` publishes the bookings as a calendar: each member asks for
+# her own private address (POST /api/tables/interviews/calendar-feed/token)
+# and subscribes to it from her calendar app.
+id: 4
+name: interviews
+label: Booking
+labelPlural: Bookings
+fields:
+  - id: 1
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 3
+    name: starts_at
+    label: Starts
+    type: datetime
+    timeZone: local
+    timeFormat: 24-hour
+  - id: 4
+    name: ends_at
+    label: Ends
+    type: datetime
+    timeZone: local
+    timeFormat: 24-hour
+  - id: 5
+    name: seat
+    label: Seat
+    type: integer
+  - id: 6
+    name: status
+    label: Status
+    type: single-select
+    # The booking question writes these two values; the labels are what the
+    # team reads.
+    options:
+      - { value: confirmed, label: Confirmed }
+      - { value: cancelled, label: Cancelled }
+  - id: 7
+    name: visitor_timezone
+    label: Volunteer time zone
+    type: single-line-text
+unique:
+  - fields: [starts_at, seat]
+retention:
+  field: starts_at
+  days: 365
+calendarFeed:
+  start: starts_at
+  end: ends_at
+  title: full_name
+
+views:
+  - id: upcoming
+    name: All bookings, by date
+    isDefault: true
+    sorts:
+      - { field: starts_at, direction: asc }
+
+# The bookings are the team's: a viewer has no page that reads them.
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

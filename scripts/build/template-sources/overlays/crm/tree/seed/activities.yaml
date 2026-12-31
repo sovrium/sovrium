@@ -1,0 +1,124 @@
+# The calls, meetings and visits: two for each person.
+records:
+  - key: a02-halden-barn
+    fields:
+      kind: 'Visit'
+      date: '{{today-34d}}'
+      notes: 'Survey done. Good frame, two skylights to go round.'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.ingrid'
+      company: '@companies.halden'
+      deal: '@deals.halden-barn'
+  - key: a03-halden-barn
+    fields:
+      kind: 'Call'
+      date: '{{today-1d}}'
+      notes: 'Quote received. Compares it with another one, answer next week.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.ingrid'
+      company: '@companies.halden'
+      deal: '@deals.halden-barn'
+  - key: a18-northgate-work
+    fields:
+      kind: 'Call'
+      date: '{{today-9d}}'
+      notes: 'Interested, but wants a neighbour’s opinion first. Gave the name of Dunmore Joinery.'
+      outcome: 'Spoke'
+      direction: 'In'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.garry'
+      company: '@companies.northgate'
+      deal: '@deals.northgate-work'
+  - key: a20-quarry-work
+    fields:
+      kind: 'Visit'
+      date: '{{today-77d}}'
+      notes: 'Survey done. Good frame, two skylights to go round.'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.hannah'
+      company: '@companies.quarry'
+      deal: '@deals.quarry-work'
+  - key: a21-quarry-work
+    fields:
+      kind: 'Call'
+      date: '{{today-12d}}'
+      notes: 'Quote received. Compares it with another one, answer next week.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.hannah'
+      company: '@companies.quarry'
+      deal: '@deals.quarry-work'
+  - key: a26-tarn-shed
+    fields:
+      kind: 'Call'
+      date: '{{today-69d}}'
+      notes: 'Interested, but wants a neighbour’s opinion first. Gave the name of Dunmore Joinery.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.arlo'
+      company: '@companies.tarn'
+      deal: '@deals.tarn-shed'
+  - key: a27-tarn-shed
+    fields:
+      kind: 'Visit'
+      date: '{{today-49d}}'
+      notes: 'Walked the yard together. The old asbestos sheets must go first.'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.arlo'
+      company: '@companies.tarn'
+      deal: '@deals.tarn-shed'
+  - key: a30-upland-barn
+    fields:
+      kind: 'Visit'
+      date: '{{today-11d}}'
+      notes: 'Survey done. Good frame, two skylights to go round.'
+      owner: '@user:lena.duval@tables-base-app.example'
+      contact: '@contacts.fern'
+      company: '@companies.upland'
+      deal: '@deals.upland-barn'
+  - key: a55-dunmore-store
+    fields:
+      kind: 'Meeting'
+      date: '{{today-5d}}'
+      notes: 'Went through the design. They want the panels away from the road side.'
+      owner: '@user:lena.duval@tables-base-app.example'
+      contact: '@contacts.sam-dunmore'
+      company: '@companies.dunmore'
+      deal: '@deals.dunmore-store'
+  - key: a64-dunmore-work-won
+    fields:
+      kind: 'Call'
+      date: '{{today-37d}}'
+      notes: 'Signed. Work starts in three weeks.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.sam-dunmore'
+      company: '@companies.dunmore'
+      deal: '@deals.dunmore-work-won'
+  - key: a89-northgate-work-lost
+    fields:
+      kind: 'Call'
+      date: '{{today-47d}}'
+      notes: 'Not this year. Said thank you for the work on the design.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      contact: '@contacts.garry'
+      company: '@companies.northgate'
+      deal: '@deals.northgate-work-lost'
+  - key: a91-upland-shed-lost
+    fields:
+      kind: 'Call'
+      date: '{{today-58d}}'
+      notes: 'Not this year. Said thank you for the work on the design.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:lena.duval@tables-base-app.example'
+      contact: '@contacts.fern'
+      company: '@companies.upland'
+      deal: '@deals.upland-shed-lost'

@@ -1,0 +1,74 @@
+# The interviews volunteers booked themselves through the booking form, the
+# earliest first. A row opens the booking in the drawer. To see them in your
+# own calendar app, subscribe to the table's calendar feed (see the notes in
+# CLAUDE.md).
+name: interviews
+path: /interviews
+# The team's page: a viewer does not read who the interviews are with.
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Bookings · Northlight
+  description: The interviews volunteers booked in the research team's free hours.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Bookings
+              - type: link
+                props:
+                  href: /forms/book-an-interview
+                  className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+                content: Open the booking form
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Two pages hold interviews: this one lists what volunteers booked
+              # themselves; Interviews puts every panelist's slot on a calendar,
+              # the ones the team set by hand included.
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: The times volunteers booked themselves on the booking form. Every interview, including the ones the team set by hand, is on Interviews.
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: interviews
+                columns:
+                  - { field: starts_at, label: Starts, frozen: true }
+                  - { field: full_name, label: Name }
+                  - { field: email, label: Email }
+                  - { field: status, label: Status }
+                  - { field: visitor_timezone, label: Time zone }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: interviews-record
+                emptyMessage: No bookings yet.
+                emptyDescription: A volunteer books from the link in her invitation email, or from /forms/book-an-interview.
+              - type: sheet
+                id: interviews-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: interviews

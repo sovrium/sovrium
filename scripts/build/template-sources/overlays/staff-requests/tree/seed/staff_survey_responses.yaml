@@ -1,0 +1,38 @@
+# Six answers to the 2026 staff survey, anonymous: no row names who
+# answered. The survey closed on 31 October.
+records:
+  - key: s01
+    fields:
+      submitted: '2026-10-08T09:13:00Z'
+      team: 'Engineering'
+      workload: 3
+      one_change: 'More time for code reviews.'
+  - key: s06
+    fields:
+      submitted: '2026-10-13T14:18:00Z'
+      team: 'Engineering'
+      workload: 4
+      one_change: 'Fewer meetings on Fridays.'
+  - key: s23
+    fields:
+      submitted: '2026-10-12T13:59:00Z'
+      team: 'Design'
+      workload: 2
+  - key: s34
+    fields:
+      submitted: '2026-10-29T15:22:00Z'
+      team: 'Finance'
+      workload: 4
+      one_change: 'A second monitor for everyone.'
+  - key: s44
+    fields:
+      submitted: '2026-10-09T16:32:00Z'
+      team: 'Operations'
+      workload: 4
+      one_change: 'Better coffee in the kitchen.'
+  - key: s54
+    fields:
+      submitted: '2026-10-19T08:42:00Z'
+      team: 'Sales'
+      workload: 3
+      one_change: 'Earlier notice of client deadlines.'

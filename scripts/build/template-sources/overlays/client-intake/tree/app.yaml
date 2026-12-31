@@ -1,0 +1,134 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Brightwell Clinic, a physiotherapy and sports-medicine practice. Its front
+# door is a public patient intake in four steps that needs no account. Behind
+# a sign-in, the team reviews each intake, books the visits and keeps the
+# practice running: a call-back list for the front desk, a monthly room check,
+# incident reports, and the clinic's other forms.
+#
+# The answers are health data, so every table says who reads it, and the
+# clinical columns of an intake are read by the practitioners and the admin
+# only (config/tables/patient_intake_responses.yaml).
+name: brightwell
+displayName: Brightwell Clinic
+version: 1.0.0
+description: >-
+  A patient intake for a physiotherapy clinic, with the review queue that
+  decides on each intake and the calendar of the visits it books.
+
+env:
+  $ref: ./config/env.yaml
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# The intake in English and French (open it with `?lang=fr`).
+languages:
+  $ref: ./config/languages.yaml
+
+# The app's own visit counts: page views, the forms sent and the devices they
+# were opened on, kept in your database. No cookie and no third party.
+analytics: true
+
+consent:
+  $ref: ./config/consent.yaml
+
+install:
+  $ref: ./config/install.yaml
+
+buckets:
+  - $ref: ./config/buckets/intake-files.yaml
+
+tables:
+  - $ref: ./config/tables/patient_intake_responses.yaml
+  - $ref: ./config/tables/appointments.yaml
+  - $ref: ./config/tables/emergency_contacts.yaml
+  - $ref: ./config/tables/tasks.yaml
+  - $ref: ./config/tables/assignments.yaml
+  - $ref: ./config/tables/team_members.yaml
+  - $ref: ./config/tables/quick_intake_responses.yaml
+  - $ref: ./config/tables/sports_clinic_signups.yaml
+  - $ref: ./config/tables/incident_reports.yaml
+  - $ref: ./config/tables/room_checks.yaml
+
+# Signing flows: who signs a record's PDF, how each signer is verified, and
+# how long the evidence is kept.
+signatures:
+  - $ref: ./config/signatures/treatment_consent.yaml
+  - $ref: ./config/signatures/privacy_notice.yaml
+
+# A form answers at /forms/<name>. The first six need no account.
+forms:
+  - $ref: ./config/forms/patient-intake.yaml
+  - $ref: ./config/forms/quick-intake.yaml
+  - $ref: ./config/forms/book-a-visit.yaml
+  - $ref: ./config/forms/gp-referral.yaml
+  - $ref: ./config/forms/winter-sports-2026.yaml
+  - $ref: ./config/forms/summer-sports-2027.yaml
+  - $ref: ./config/forms/follow-up.yaml
+  - $ref: ./config/forms/incident-report.yaml
+  - $ref: ./config/forms/room-safety-check.yaml
+
+# The team's assistant over the intakes, and the front desk's public helper.
+# Neither answers until an AI provider is set (`AI_PROVIDER`).
+agents:
+  - $ref: ./config/agents/intake-assistant.yaml
+  - $ref: ./config/agents/front-desk.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/flag-urgent-intakes.yaml
+  - $ref: ./config/automations/notify-the-clinic.yaml
+  - $ref: ./config/automations/save-the-intake.yaml
+  - $ref: ./config/automations/post-the-intake.yaml
+  - $ref: ./config/automations/decide-urgent-intakes.yaml
+  - $ref: ./config/automations/welcome-approved-patient.yaml
+  - $ref: ./config/automations/tell-the-manager.yaml
+  - $ref: ./config/automations/reply-to-patient.yaml
+  - $ref: ./config/automations/name-the-visit.yaml
+  - $ref: ./config/automations/remind-visit.yaml
+  - $ref: ./config/automations/visit-summary.yaml
+  - $ref: ./config/automations/stamp-room-check.yaml
+  - $ref: ./config/automations/sync-team-groups.yaml
+  - $ref: ./config/automations/send-privacy-notice.yaml
+
+# Listed in the order of the sidebar: the summary is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/review.yaml
+  - $ref: ./config/pages/patient-intake-responses.yaml
+  - $ref: ./config/pages/intake.yaml
+  - $ref: ./config/pages/board.yaml
+  - $ref: ./config/pages/physiotherapy.yaml
+  - $ref: ./config/pages/appointments.yaml
+  - $ref: ./config/pages/appointments-calendar.yaml
+  - $ref: ./config/pages/call-backs.yaml
+  - $ref: ./config/pages/room-check.yaml
+  - $ref: ./config/pages/follow-ups.yaml
+  - $ref: ./config/pages/all-forms.yaml
+  - $ref: ./config/pages/usage.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/ask.yaml
+  - $ref: ./config/pages/privacy.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/two-step.yaml
+  # Never in the sidebar: each is reached only from an emailed link.
+  - $ref: ./config/pages/consent-signing.yaml
+  - $ref: ./config/pages/privacy-signing.yaml
+
+# No "Built with Sovrium" badge: the intake is the clinic's own front door.
+# Set `badge: true` (or `placement: floating`) to show it again.
+badge: false
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/patient-intake-responses-toolbar.yaml
+  - $ref: ./library/block/appointments-toolbar.yaml

@@ -1,0 +1,104 @@
+# Huit personnes, à chaque étape : à qui l’on écrit aujourd’hui, qui a répondu, qui est
+# intéressé, à qui réécrire plus tard, et qui a dit non. Exprès, l’une n’a pas de prénom, et une
+# autre n’a pas donné de nouvelles depuis plus de trois ans.
+records:
+  - key: marenholt
+    fields:
+      first_name: 'Marine'
+      last_name: 'Houlte'
+      email: 'marine@imprimeriehaldon.example'
+      phone: '+33 6 39 98 01 00'
+      company: '@companies.haldenprint'
+      role: 'Responsable de bureau'
+      found_in: 'Their website'
+      personal_line: 'J’ai compté quatorze vélos devant votre atelier mardi.'
+      state: 'In progress'
+      known_since: '{{today-40d}}'
+  - key: jossvane
+    fields:
+      first_name: 'Josse'
+      last_name: 'Vanel'
+      email: 'josse@epicerieorrin.example'
+      phone: '+33 6 39 98 01 01'
+      company: '@companies.orrinfoods'
+      role: 'Direction'
+      found_in: 'Referral'
+      state: 'In progress'
+      known_since: '{{today-41d}}'
+      last_written_on: '{{today-4d}}'
+  - key: owenfairley
+    fields:
+      last_name: 'Ferlay'
+      email: 'ferlay@laboratoirefenouillard.example'
+      phone: '+33 6 39 98 01 06'
+      company: '@companies.fenwrightlabs'
+      role: 'Ressources humaines'
+      found_in: 'Their website'
+      state: 'In progress'
+      known_since: '{{today-46d}}'
+  - key: milosorrel
+    fields:
+      first_name: 'Milo'
+      last_name: 'Sorel-Aube'
+      email: 'milo@tissagesdunemare.example'
+      phone: '+33 6 39 98 01 21'
+      company: '@companies.dunmeretextiles'
+      role: 'Direction'
+      found_in: 'Directory'
+      state: 'Answered'
+      known_since: '{{today-61d}}'
+      last_heard_on: '{{today-3d}}'
+      last_written_on: '{{today-12d}}'
+  - key: quinnastley
+    fields:
+      first_name: 'Quentin'
+      last_name: 'Astelle'
+      email: 'quentin@brasseriepierrebec.example'
+      phone: '+33 6 39 98 01 25'
+      company: '@companies.stonebeckbrewery'
+      role: 'Direction'
+      found_in: 'Referral'
+      state: 'Interested'
+      known_since: '{{today-65d}}'
+      last_heard_on: '{{today-2d}}'
+      last_written_on: '{{today-12d}}'
+  - key: thealang
+    fields:
+      first_name: 'Théa'
+      last_name: 'Langlet'
+      email: 'thea@ecoledupontauhoux.example'
+      phone: '+33 6 39 98 01 28'
+      company: '@companies.hollinbridgeschool'
+      role: 'Responsable de bureau'
+      found_in: 'Met in person'
+      state: 'Later'
+      known_since: '{{today-68d}}'
+      last_heard_on: '{{today-5d}}'
+      write_again_on: '{{today}}'
+      last_written_on: '{{today-12d}}'
+  - key: willacroft
+    fields:
+      first_name: 'Willa'
+      last_name: 'Crofte'
+      email: 'willa@brasseriepierrebec.example'
+      phone: '+33 6 39 98 01 31'
+      company: '@companies.stonebeckbrewery'
+      role: 'Services généraux'
+      found_in: 'Referral'
+      state: 'Not interested'
+      known_since: '{{today-71d}}'
+      last_heard_on: '{{today-3d}}'
+      refused: true
+      last_written_on: '{{today-12d}}'
+  - key: zaraneville
+    fields:
+      first_name: 'Zara'
+      last_name: 'Neuvy'
+      email: 'zara@imprimeriehaldon.example'
+      phone: '+33 6 39 98 01 34'
+      company: '@companies.haldenprint'
+      role: 'Ressources humaines'
+      found_in: 'Met in person'
+      state: 'To contact'
+      known_since: '{{today-1200d}}'
+      last_heard_on: '{{today-1194d}}'

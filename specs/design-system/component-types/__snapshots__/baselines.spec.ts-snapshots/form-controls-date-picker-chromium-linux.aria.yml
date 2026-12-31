@@ -1,0 +1,3 @@
+- group:
+  - heading "date-picker" [level=2]
+  - button "Date, Select a date"

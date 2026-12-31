@@ -1,0 +1,35 @@
+# People nobody has heard from for three years. The app lists them; whether to
+# ask them again or to delete them is decided here, by a person.
+name: people-to-review
+path: /people/to-review
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:review.tab'
+  description: '$t:review.why'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:review.title' }
+    slots:
+      before:
+        - type: link
+          content: '$t:people.many'
+          props: { href: /people, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      - type: text
+        element: p
+        props: { className: max-w-prose text-sm text-muted-foreground }
+        content: '$t:review.why'
+      - type: table
+        dataSource: { table: contacts, view: three_years_silent }
+        viewSwitcher: false
+        phoneLayout: rows
+        selection: { mode: multiple }
+        columns:
+          - { field: name, frozen: true, editable: false }
+          - { field: company, editable: false }
+          - { field: last_touch, format: long-date, editable: false }
+          - { field: found_in, editable: false }
+          - { field: state, editable: false }
+        onRowClick: { type: navigate, path: /people/$record.id }
+        emptyMessage: '$t:review.empty'

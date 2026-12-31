@@ -1,0 +1,17 @@
+# “I have sent it” on an invoice you emailed, posted or handed over yourself.
+name: invoice-sent
+label: Note that an invoice was sent
+description: Write today as the day a final invoice was sent.
+enabled: true
+trigger:
+  type: manual
+  label: Note that an invoice was sent
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: invoices
+      id: '{{trigger.input.recordId}}'
+      data: { sent_on: '{{today}}' }

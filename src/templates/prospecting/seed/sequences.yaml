@@ -1,0 +1,28 @@
+# Two sequences under way and a draft, which cannot be turned on until it says who writes.
+records:
+  - key: bike-day
+    fields:
+      name: 'Bike day at your office'
+      purpose: 'Offer companies a day of bicycle care on their own premises.'
+      state: 'On'
+      language: 'English'
+      sender_line: 'Nell Ashdown, Brindlecote Cycle Care'
+      refusal_line: 'If you would rather not hear from me again, just tell me and I will not write to you any more.'
+      first_messages: true
+  - key: fair
+    fields:
+      name: 'Met at the mobility fair'
+      purpose: 'Go back to the people met on the stand.'
+      state: 'On'
+      language: 'English'
+      sender_line: 'Nell Ashdown, Brindlecote Cycle Care'
+      refusal_line: 'If you would rather not hear from me again, just tell me and I will not write to you any more.'
+      first_messages: true
+  - key: winter
+    fields:
+      name: 'Back after winter'
+      purpose: 'Write in March to those who said next spring.'
+      state: 'Draft'
+      language: 'English'
+      refusal_line: 'If you would rather not hear from me again, just tell me and I will not write to you any more.'
+      first_messages: true

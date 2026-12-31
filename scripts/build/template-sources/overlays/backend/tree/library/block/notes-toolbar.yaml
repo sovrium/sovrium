@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=notes-filter&exportLabel=Export%20CSV&facetField=tags&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20a%20file&moreLabel=&newLabel=New%20note&newSheet=notes-record&searchLabel=Search%20notes&searchPlaceholder=Search%20notes&table=notes&toolbarLabel=Note%20controls
+name: notes-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Note controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search notes
+    props:
+      aria-label: Search notes
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: notes-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Tags
+      aria-label: Tags
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: notes
+      field: tags
+    publishes:
+      bindTo: notes-filter
+      field: tags
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: notes-filter
+    fieldsFrom:
+      table: notes
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: notes-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/notes/export?format=csv
+          filename: notes.csv
+      - type: button
+        label: Import a file
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: notes-filter
+          state: failed
+        action:
+          action: openImport
+          table: notes
+      - type: button
+        label: New note
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: notes-filter
+          state: failed
+        action:
+          action: openSheet
+          component: notes-record

@@ -1,0 +1,6 @@
+{
+  "message": "Request not authorized",
+  "code": "missing_scopes",
+  "externalReference": null,
+  "details": []
+}

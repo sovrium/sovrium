@@ -1,0 +1,54 @@
+# The lines of a quote: what, how many, at what price. Pick a product and the
+# rest fills in (fill-quote-line.yaml), or type the words yourself.
+id: 5
+name: quote_lines
+label: '$t:lines.one'
+labelPlural: '$t:lines.many'
+fields:
+  - id: 1
+    name: quote
+    label: '$t:quotes.one'
+    type: relationship
+    relatedTable: quotes
+    relationType: many-to-one
+    displayField: subject
+    required: true
+  - id: 2
+    name: product
+    label: '$t:field.product'
+    type: relationship
+    relatedTable: products
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  - { id: 3, name: label, label: '$t:field.line-label', type: single-line-text }
+  - { id: 4, name: description, label: '$t:field.description', type: long-text }
+  - { id: 5, name: quantity, label: '$t:field.quantity', type: decimal, precision: 2, default: 1 }
+  - { id: 6, name: unit, label: '$t:field.unit', type: single-line-text }
+  # Before tax. A price below zero takes something off: a discount is a line.
+  - { id: 7, name: price, label: '$t:field.price', type: currency, currency: EUR, precision: 2 }
+  - id: 8
+    name: vat_rate
+    label: '$t:field.vat-rate'
+    type: single-select
+    options:
+      - { value: '20', label: '$t:rate.20' }
+      - { value: '10', label: '$t:rate.10' }
+      - { value: '5.5', label: '$t:rate.5-5' }
+      - { value: '0', label: '$t:rate.0' }
+  - id: 9
+    name: amount
+    label: '$t:field.amount'
+    type: formula
+    formula: ROUND(quantity * price, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+
+legalKeep: { years: 10 }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

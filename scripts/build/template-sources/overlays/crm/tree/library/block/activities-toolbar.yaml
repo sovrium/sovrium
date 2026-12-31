@@ -1,0 +1,69 @@
+# sovrium-library: block/data-table-toolbar@0.51.0
+# sovrium-library-params: channel=activities-filter&exportLabel=%24t%3Atools.export&facetField=kind&facetLabel=%24t%3Afield.kind&hideExportWhenEmpty=&importLabel=%24t%3Atools.import&moreLabel=%24t%3Atools.more&newLabel=%24t%3Aaction.add-activity&newSheet=activities-record&searchLabel=&searchPlaceholder=%24t%3Aactivities.search&table=activities&toolbarLabel=%24t%3Aactivities.tools
+name: activities-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: $t:activities.tools
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: $t:activities.search
+    props:
+      aria-label: $t:activities.search
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: activities-filter
+      param: q
+  - type: select
+    props:
+      placeholder: $t:field.kind
+      aria-label: $t:field.kind
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: activities
+      field: kind
+    publishes:
+      bindTo: activities-filter
+      field: kind
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: activities-filter
+    fieldsFrom:
+      table: activities
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: dropdown-menu
+        triggerLabel: $t:tools.more
+        menuItems:
+          - label: $t:tools.export
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/activities/export?format=csv
+              filename: activities.csv
+            disabledWhenRead:
+              channel: activities-filter
+              state: failed
+          - label: $t:tools.import
+            action:
+              action: openImport
+              table: activities
+            disabledWhenRead:
+              channel: activities-filter
+              state: failed
+      - type: button
+        label: $t:action.add-activity
+        variant: default
+        disabledWhenRead:
+          channel: activities-filter
+          state: failed
+        action:
+          action: openSheet
+          component: activities-record

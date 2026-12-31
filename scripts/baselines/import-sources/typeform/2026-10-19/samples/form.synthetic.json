@@ -1,0 +1,326 @@
+{
+  "id": "lT9Z2j",
+  "title": "Where do you live?",
+  "language": "en",
+  "fields": [
+    {
+      "id": "JwWggjAKtOkA",
+      "ref": "my_custom_short_text_reference",
+      "title": "What is your first name?",
+      "type": "short_text",
+      "properties": {},
+      "validations": { "required": true, "max_length": 80 }
+    },
+    {
+      "id": "SMEUb7VJz92Q",
+      "ref": "my_custom_email_reference",
+      "title": "What is your email address?",
+      "type": "email",
+      "properties": { "description": "We only use it to send you the results." },
+      "validations": { "required": false }
+    },
+    {
+      "id": "k6TP9oLGgHjl",
+      "ref": "my_custom_multiple_choice2_reference",
+      "title": "Which city do you live in?",
+      "type": "multiple_choice",
+      "properties": {
+        "randomize": false,
+        "allow_multiple_selection": false,
+        "allow_other_choice": false,
+        "vertical_alignment": true,
+        "choices": [
+          { "ref": "city_new_york", "label": "New York" },
+          { "ref": "city_tokyo", "label": "Tokyo" },
+          { "ref": "city_barcelona", "label": "Barcelona" }
+        ]
+      },
+      "validations": { "required": true }
+    },
+    {
+      "id": "ceIXxpbP3t2q",
+      "ref": "my_custom_multiple_choice_reference",
+      "title": "Why did you move there?",
+      "type": "multiple_choice",
+      "properties": {
+        "randomize": true,
+        "allow_multiple_selection": false,
+        "allow_other_choice": true,
+        "vertical_alignment": true,
+        "choices": [
+          { "ref": "reason_friend", "label": "A friend's experience in Sydney" },
+          { "ref": "reason_barcelona", "label": "Barcelona" }
+        ]
+      },
+      "validations": { "required": false }
+    },
+    {
+      "id": "hVONkQcnSNRj",
+      "ref": "my_custom_dropdown_reference",
+      "title": "What matters most to you?",
+      "type": "dropdown",
+      "properties": {
+        "alphabetical_order": false,
+        "choices": [
+          { "ref": "jobs", "label": "Job opportunities" },
+          { "ref": "cost", "label": "Cost of living" }
+        ]
+      },
+      "validations": { "required": false }
+    },
+    {
+      "id": "Gr0upFld01x",
+      "ref": "about_your_city_group",
+      "title": "About your city",
+      "type": "group",
+      "properties": {
+        "description": "A few questions about where you live.",
+        "show_button": true,
+        "button_text": "Continue",
+        "fields": [
+          {
+            "id": "DlXFaesGBpoF",
+            "ref": "my_custom_long_text_reference",
+            "title": "Describe your city in a few words.",
+            "type": "long_text",
+            "properties": {},
+            "validations": { "required": false, "max_length": 1000 }
+          },
+          {
+            "id": "WOTdC00F8A3h",
+            "ref": "my_custom_rating_reference",
+            "title": "How would you rate it?",
+            "type": "rating",
+            "properties": { "steps": 5, "shape": "star" },
+            "validations": { "required": false }
+          },
+          {
+            "id": "NRsxU591jIW9",
+            "ref": "my_custom_opinion_scale_reference",
+            "title": "How likely are you to recommend it?",
+            "type": "opinion_scale",
+            "properties": {
+              "steps": 10,
+              "start_at_one": true,
+              "labels": { "left": "Not likely", "right": "Very likely" }
+            },
+            "validations": { "required": false }
+          }
+        ]
+      }
+    },
+    {
+      "id": "PNe8ZKBK8C2Q",
+      "ref": "my_custom_picture_choice_reference",
+      "title": "Which cities have you visited?",
+      "type": "picture_choice",
+      "properties": {
+        "allow_multiple_selection": true,
+        "supersized": false,
+        "show_labels": true,
+        "choices": [
+          { "ref": "pic_london", "label": "London", "attachment": { "type": "image", "href": "https://images.typeform.com/images/4bcd3" } },
+          { "ref": "pic_new_york", "label": "New York", "attachment": { "type": "image", "href": "https://images.typeform.com/images/4bcd3" } }
+        ]
+      },
+      "validations": { "required": false }
+    },
+    {
+      "id": "abISxvbD5t1p",
+      "ref": "my_custom_ranking_reference",
+      "title": "Rank these cities.",
+      "type": "ranking",
+      "properties": {
+        "choices": [
+          { "ref": "rank_new_york", "label": "New York" },
+          { "ref": "rank_tokyo", "label": "Tokyo" }
+        ]
+      },
+      "validations": { "required": false }
+    },
+    {
+      "id": "RUqkXSeXBXSd",
+      "ref": "my_custom_yes_no_reference",
+      "title": "Do you plan to stay?",
+      "type": "yes_no",
+      "properties": {},
+      "validations": { "required": true }
+    },
+    {
+      "id": "pn48RmPazVdM",
+      "ref": "my_custom_number_reference",
+      "title": "How many years have you lived there?",
+      "type": "number",
+      "properties": {},
+      "validations": { "required": false, "min_value": 0, "max_value": 120 }
+    },
+    {
+      "id": "KoJxDM3c6x8h",
+      "ref": "my_custom_date_reference",
+      "title": "When did you move there?",
+      "type": "date",
+      "properties": { "structure": "DDMMYYYY", "separator": "/" },
+      "validations": { "required": false }
+    },
+    {
+      "id": "X4BgU2f1K6tG",
+      "ref": "my_custom_file_upload_reference",
+      "title": "Upload a photo of your neighbourhood.",
+      "type": "file_upload",
+      "properties": {},
+      "validations": { "required": false }
+    },
+    {
+      "id": "St4tement01",
+      "ref": "statement_before_legal",
+      "title": "Almost done.",
+      "type": "statement",
+      "properties": { "hide_marks": false, "button_text": "Continue" }
+    },
+    {
+      "id": "gFFf3xAkJKsr",
+      "ref": "my_custom_legal_reference",
+      "title": "Do you accept our privacy policy?",
+      "type": "legal",
+      "properties": {},
+      "validations": { "required": true }
+    }
+  ],
+  "hidden": ["utm_source", "referrer"],
+  "variables": { "score": 0, "price": 0 },
+  "welcome_screens": [
+    {
+      "ref": "nice-readable-welcome-ref",
+      "title": "Tell us about where you live",
+      "properties": { "description": "It takes two minutes.", "show_button": true, "button_text": "Start" }
+    }
+  ],
+  "thankyou_screens": [
+    {
+      "ref": "thankyou_stayers",
+      "title": "Thanks, and enjoy your city!",
+      "type": "thankyou_screen",
+      "properties": { "show_button": false, "share_icons": false }
+    },
+    {
+      "ref": "default_tys",
+      "title": "Thanks for completing this typeform",
+      "type": "thankyou_screen",
+      "properties": { "show_button": true, "button_text": "again", "button_mode": "reload", "share_icons": true }
+    }
+  ],
+  "logic": [
+    {
+      "type": "hidden",
+      "actions": [
+        {
+          "action": "add",
+          "details": {
+            "target": { "type": "variable", "value": "score" },
+            "value": { "type": "constant", "value": 5 }
+          },
+          "condition": {
+            "op": "equal",
+            "vars": [
+              { "type": "hidden", "value": "utm_source" },
+              { "type": "constant", "value": "newsletter" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "field",
+      "ref": "my_custom_multiple_choice2_reference",
+      "actions": [
+        {
+          "action": "jump",
+          "details": { "to": { "type": "field", "value": "my_custom_yes_no_reference" } },
+          "condition": {
+            "op": "and",
+            "vars": [
+              {
+                "op": "is",
+                "vars": [
+                  { "type": "field", "value": "my_custom_multiple_choice2_reference" },
+                  { "type": "choice", "value": "city_tokyo" }
+                ]
+              },
+              {
+                "op": "is_not",
+                "vars": [
+                  { "type": "field", "value": "my_custom_multiple_choice2_reference" },
+                  { "type": "choice", "value": "city_new_york" }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "action": "add",
+          "details": {
+            "target": { "type": "variable", "value": "score" },
+            "value": { "type": "constant", "value": 2 }
+          },
+          "condition": {
+            "op": "is",
+            "vars": [
+              { "type": "field", "value": "my_custom_multiple_choice2_reference" },
+              { "type": "choice", "value": "city_barcelona" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "field",
+      "ref": "my_custom_number_reference",
+      "actions": [
+        {
+          "action": "jump",
+          "details": { "to": { "type": "field", "value": "my_custom_legal_reference" } },
+          "condition": {
+            "op": "lower_than",
+            "vars": [
+              { "type": "field", "value": "my_custom_number_reference" },
+              { "type": "constant", "value": 1 }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "field",
+      "ref": "my_custom_yes_no_reference",
+      "actions": [
+        {
+          "action": "jump",
+          "details": { "to": { "type": "thankyou", "value": "thankyou_stayers" } },
+          "condition": {
+            "op": "is",
+            "vars": [
+              { "type": "field", "value": "my_custom_yes_no_reference" },
+              { "type": "constant", "value": true }
+            ]
+          }
+        },
+        {
+          "action": "jump",
+          "details": { "to": { "type": "field", "value": "my_custom_number_reference" } },
+          "condition": { "op": "always", "vars": [] }
+        }
+      ]
+    }
+  ],
+  "theme": { "href": "https://api.typeform.com/themes/qHWOQ7" },
+  "workspace": { "href": "https://api.typeform.com/workspaces/Aw33bz" },
+  "_links": { "display": "https://example.typeform.com/to/lT9Z2j" },
+  "settings": {
+    "language": "en",
+    "is_public": true,
+    "progress_bar": "proportion",
+    "show_progress_bar": true,
+    "show_typeform_branding": true,
+    "meta": { "allow_indexing": false }
+  }
+}

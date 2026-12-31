@@ -1,0 +1,30 @@
+# desktop/src-tauri/.audit-ignore — supply-chain advisory baseline for the desktop shell's Cargo.lock
+#
+# Advisory IDs the `Dependency Audit` [desktop-rust] scope (`cargo audit`, RustSec) tolerates for
+# `desktop/src-tauri/Cargo.lock`. Same RULES as the root `.audit-ignore` (read them there): every
+# entry is `<advisory-id> expires: YYYY-MM-DD`, with its justification in a `#` block directly
+# above it; the gate fails on a missing or past date. A tolerance reviewed for another lockfile
+# never carries over here, and this one never carries over there.
+
+# These three lines cover ONE old copy, zbus 4.4.0 with its zvariant 4.2.0, which is in the lockfile
+# and in no app. keyring's `crypto-rust` feature names its optional secret-service crate
+# (`secret-service?/crypto-rust`), so Cargo locks that crate and its zbus 4 without building them.
+# The rule for all three:
+#  - Tolerated only while no built app contains the copy: `cargo tree --locked --target all -i
+#    zbus@4.4.0`, and the same for zvariant@4.2.0, find nothing to print.
+#  - The gate matches the ID alone: keep the compiled zbus at 5.19.2 or above, and the compiled
+#    zvariant at 5.15.2 or above.
+#  - Keep `crypto-rust`: keyring reads that same feature to encrypt its Secret Service session.
+# They clear when keyring no longer locks zbus 4.
+
+# RUSTSEC-2026-0724 (GHSA-pw6x-mf6v-82h4, zbus): fixed in 5.19.1 and 6.9.0, in no 4.x release.
+# Tolerated for the unused zbus 4.4.0 alone, on the rule above.
+RUSTSEC-2026-0724 expires: 2027-01-31
+
+# RUSTSEC-2026-0740 (zbus): fixed in 5.19.2 and 6.10.0, in no 4.x release.
+# Tolerated for the unused zbus 4.4.0 alone, on the rule above.
+RUSTSEC-2026-0740 expires: 2027-01-31
+
+# RUSTSEC-2026-0741 (zvariant): fixed in 5.15.2, in no 4.x release.
+# Tolerated for the unused zvariant 4.2.0 alone, on the rule above.
+RUSTSEC-2026-0741 expires: 2027-01-31

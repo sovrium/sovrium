@@ -1,0 +1,43 @@
+# “Use again”: a new draft with the words, the pictures and the networks of an old
+# post. It has no day, and the five questions are asked again: what was agreed to
+# last year may have ended.
+name: post-again
+label: Use a post again
+description: Copy a post into a new draft, without its day, its answers or its figures.
+enabled: true
+trigger:
+  type: manual
+  label: Use a post again
+  requiredRole: member
+actions:
+  - name: copy
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        id: '{{trigger.input.recordId}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const id = String(context.inputData.id)
+          const { record } = context.actions
+          const { record: old } = await record.read({ table: 'posts', id })
+          const idOf = (link: any): string => String(link?.id ?? link)
+          const kept = Object.fromEntries(
+            ['title', 'text', 'link', 'theme', 'picture_words']
+              .filter((field) => old[field])
+              .map((field) => [field, old[field]])
+          )
+          const pictures = (old.pictures ?? []).map((file: any) => file?.key ?? file)
+          const made = await record.create({
+            table: 'posts',
+            data: {
+              ...kept,
+              state: 'Draft',
+              copied_from: id,
+              networks: (old.networks ?? []).map(idOf),
+              ...(pictures.length > 0 ? { pictures } : {}),
+              ...(old.publisher ? { publisher: idOf(old.publisher) } : {}),
+            },
+          })
+          return { post: made.id }
+        }

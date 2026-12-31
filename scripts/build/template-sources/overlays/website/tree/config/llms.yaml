@@ -1,0 +1,6 @@
+# /llms.txt and /llms-full.txt for an AI assistant reading the site: the
+# How we work guide in full, and a line for each public page that has a
+# description (the home page, work, services, blog, team, contact).
+title: Kestrel & Finch
+description: A product design studio in Lyon and Leeds. Research, design sprints and handovers for products people finish.
+includeConfigPages: true

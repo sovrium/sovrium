@@ -1,0 +1,26 @@
+# The customer list, shared by /customers and /customers/<id>: the master
+# side of the master–detail pair. A row opens that customer on the right,
+# at its own address, so the link a person copies reopens the same customer.
+type: table
+rowHeight: short
+dataSource:
+  table: customers
+  bindTo: customers-filter
+  sharedFilter: {}
+columns:
+  - { field: name, label: '$t:ui.name', frozen: true }
+  - { field: plan, label: '$t:ui.plan' }
+  - { field: monthly_revenue, label: '$t:ui.monthly', align: right }
+  - { field: lifetime_value, label: '$t:ui.lifetime-value', align: right }
+  - { field: order_count, label: '$t:ui.orders', align: right }
+  - { field: last_order_at, label: '$t:ui.last-order', format: short-date }
+summary:
+  - { field: name, function: count, label: '$t:ui.customers' }
+pagination:
+  pageSize: 50
+onRowClick:
+  type: navigate
+  path: /customers/$record.id
+emptyMessage: '$t:ui.no-customers-yet'
+emptyDescription: '$t:ui.add-the-first-one-with-new-customer-or-bring-you'
+noMatchMessage: '$t:ui.no-customers-match-these-filters'

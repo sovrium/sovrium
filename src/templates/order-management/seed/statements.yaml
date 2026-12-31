@@ -1,0 +1,12 @@
+# Last month's statement for one customer, as the monthly-statements
+# workflow writes them on the first of each month. The rest appear the next
+# time it runs.
+records:
+  - key: s_alder
+    fields:
+      title: 'Alder & Pine Studio, last month'
+      customer: '@customers.alder'
+      month: '{{today-30d}}'
+      order_count: 1
+      total: 980.00
+      order_references: [AP-1032]

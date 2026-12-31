@@ -1,0 +1,78 @@
+# The week's orders, as a CSV file, for the bookkeeper: every Friday at 17:00,
+# or when an admin presses Export the week's orders now on the Exports page.
+# The file is kept on an export record, which says how many orders it holds.
+#
+# The file lists buyers' addresses, so the workflow is `confidential`: its
+# runs keep their outline (that it ran, how it ended, its steps by name) and
+# none of the values it read or wrote. Run history shows that an export
+# happened, never whom it named; the Exports page, for admins only, holds the
+# file itself.
+#
+# 1. The orders of the last seven days are read, oldest first.
+# 2. They are written as a CSV file, one row per order.
+# 3. The file is stored in the exports bucket.
+# 4. An export record keeps the file and the number of orders.
+name: export-orders
+label: "Every Friday → the week's orders as CSV"
+description: Write the week's orders to a CSV file, kept on an export for the bookkeeper.
+enabled: true
+confidential: true
+triggers:
+  - name: every-friday
+    type: cron
+    expression: '0 17 * * 5'
+    timezone: Europe/Paris
+  - name: now
+    type: manual
+actions:
+  - name: weekAgo
+    type: date
+    operator: subtract
+    props:
+      input: '{{now}}'
+      days: 7
+  - name: weekOrders
+    type: record
+    operator: list
+    props:
+      table: orders
+      filter:
+        conditions:
+          - field: received_at
+            operator: greaterThanOrEqual
+            value: '{{weekAgo.instant}}'
+      sort:
+        - { field: received_at, direction: asc }
+      limit: 1000
+  - name: writeCsv
+    type: file
+    operator: generateCsv
+    props:
+      data: '{{weekOrders.records}}'
+      filename: orders.csv
+      columns:
+        - { field: order_ref, header: Order }
+        - { field: customer_email, header: Customer email }
+        - { field: total, header: Total }
+        - { field: items, header: Items }
+        - { field: channel, header: Channel }
+        - { field: status, header: Status }
+        - { field: received_at, header: Received }
+  - name: storeCsv
+    type: file
+    operator: upload
+    props:
+      source: '{{writeCsv.key}}'
+      bucket: exports
+      path: 'orders-{{formatDate (now) "yyyy-MM-dd-HHmm"}}.csv'
+      contentType: text/csv
+  - name: keepExport
+    type: record
+    operator: create
+    props:
+      table: exports
+      data:
+        name: 'The week''s orders, {{formatDate (now) "d MMMM yyyy"}}'
+        file: '{{storeCsv.key}}'
+        orders: '{{length weekOrders.records}}'
+        exported_at: '{{now}}'

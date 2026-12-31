@@ -1,0 +1,18 @@
+# “It is out”: you have published it by hand on one network, and say so here. This
+# tick is the only thing that makes a post published.
+name: version-out
+label: It is out
+description: Note that a post is out on one network.
+enabled: true
+trigger:
+  type: manual
+  label: It is out
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: versions
+      id: '{{trigger.input.recordId}}'
+      data: { state: Published, published_on: '{{now}}' }

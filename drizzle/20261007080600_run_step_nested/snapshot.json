@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "595a366a-e77e-4680-bb30-fb8f4ebaa55b",
+  "prevIds": [
+    "b3ff08f1-2f98-4e89-848a-287aa79bf2a3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_run_steps",
+        "nested"
+      ],
+      "writes": [
+        "s|col|system.automation_run_steps.nested",
+        "n|col|system.automation_run_steps.nested",
+        "e|col|system.automation_run_steps.nested"
+      ],
+      "reads": [
+        "n|tbl|system.automation_run_steps",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_steps",
+        "name": "nested",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

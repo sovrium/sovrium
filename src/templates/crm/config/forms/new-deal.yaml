@@ -1,0 +1,25 @@
+# A new deal from a person's or a company's page, already tied to them. Only
+# the name is asked for.
+id: 4
+name: new-deal
+title: '$t:action.new-deal'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: deals
+prefill:
+  owner: $user.id
+display:
+  submitLabel: '$t:deal.submit'
+fields:
+  - { kind: table-field, column: name, required: true }
+  - { kind: table-field, column: amount, width: half }
+  - { kind: table-field, column: close_date, width: half }
+  - { kind: table-field, column: company }
+  - { kind: table-field, column: contact }
+  - { kind: table-field, column: source }
+  - { kind: table-field, column: owner, hidden: true }
+onSuccess:
+  type: redirect
+  url: /deals/$record.id

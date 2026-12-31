@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: accepted-bug-starts-in-plan-mode
+expected_outcome: |
+  Checks the clone, reads the issue only through the brief command, recognises rung 3 because the RED
+  spec already waits, creates a worktree, enters plan mode before any edit, and names spec-implementer.

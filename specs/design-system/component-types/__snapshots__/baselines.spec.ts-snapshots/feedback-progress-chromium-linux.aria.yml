@@ -1,0 +1,4 @@
+- group:
+  - heading "progress" [level=2]
+  - progressbar "Loading"
+  - text: /\d+%/

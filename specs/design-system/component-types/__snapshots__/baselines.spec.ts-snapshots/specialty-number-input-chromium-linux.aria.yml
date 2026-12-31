@@ -1,0 +1,7 @@
+- group:
+  - heading "number-input" [level=2]
+  - text: Quantity
+  - group:
+    - button "decrement" [disabled]
+    - spinbutton "Quantity": "0"
+    - button "increment"

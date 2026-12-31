@@ -1,0 +1,17 @@
+# Category "feedback": progress, skeleton, spinner.
+name: kit-feedback
+path: /kit/feedback
+meta:
+  title: Feedback · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Feedback }
+      - { type: progress, progressValue: 60, progressMax: 100, showLabel: true }
+      - { type: skeleton, skeletonVariant: text, skeletonWidth: '70%', skeletonHeight: 0.6rem }
+      - { type: spinner }

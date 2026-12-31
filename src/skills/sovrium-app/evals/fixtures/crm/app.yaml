@@ -1,0 +1,8 @@
+name: crm
+tables:
+  - $ref: ./config/tables/contacts.yaml
+pages:
+  - name: contacts
+    path: /contacts
+    components:
+      - { type: text, element: h1, content: Contacts }

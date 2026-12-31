@@ -1,0 +1,19 @@
+# The list of kit pages, one link per component category. Reused on the
+# landing page; listed on the console's Components page.
+name: kit-index
+type: container
+props:
+  className: flex flex-wrap gap-2
+children:
+  - { type: link, content: Interactive, props: { href: /kit/interactive } }
+  - { type: link, content: Form controls, props: { href: /kit/form-controls/1 } }
+  - { type: link, content: Data, props: { href: /kit/data } }
+  - { type: link, content: Layout, props: { href: /kit/layout } }
+  - { type: link, content: Content, props: { href: /kit/content } }
+  - { type: link, content: Display, props: { href: /kit/display/1 } }
+  - { type: link, content: Navigation, props: { href: /kit/navigation } }
+  - { type: link, content: Overlays, props: { href: /kit/overlays } }
+  - { type: link, content: Feedback, props: { href: /kit/feedback } }
+  - { type: link, content: Structural, props: { href: /kit/structural } }
+  - { type: link, content: Specialty, props: { href: /kit/specialty/1 } }
+  - { type: link, content: AI, props: { href: /kit/ai } }

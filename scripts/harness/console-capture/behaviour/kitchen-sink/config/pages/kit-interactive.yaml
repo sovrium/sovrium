@@ -1,0 +1,27 @@
+# Category "interactive": alert, badge, button, button-group, link,
+# theme-toggle.
+name: kit-interactive
+path: /kit/interactive
+meta:
+  title: Interactive · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Interactive }
+      - component: kit-section
+        vars: { title: alert, text: A short message that stays on the page. }
+      - type: alert
+        content: Saved. Your changes are live.
+      - { type: badge, content: Draft }
+      - { type: button, content: Save changes, size: default }
+      - type: button-group
+        children:
+          - { type: button, props: { label: Previous } }
+          - { type: button, props: { label: Next } }
+      - { type: link, content: Back home, props: { href: / } }
+      - { type: theme-toggle }

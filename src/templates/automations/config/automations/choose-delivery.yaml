@@ -1,0 +1,111 @@
+# How each new order leaves the shop, whichever road it came by: the webhook, a
+# form, a CSV, the feed, an email or typed in by hand.
+#
+# One branch with several paths, and `mode: first-match`: the paths are tried
+# in the order they are written, and the run stops at the first whose
+# condition holds. So an order takes exactly one, even when it would fit two:
+# thirty notebooks sold at the market stall are Collected, not also Courier.
+#
+#  1. Collected: a market-stall sale left with its buyer.
+#  2. Courier: a wholesale order, or more than 20 items, too heavy for the
+#     post.
+#  3. Letter post: everything else that says how many items it holds.
+#  4. To sort: no condition, so it catches whatever the paths above let
+#     pass, such as an order with no item count. Nothing is lost: the owner
+#     is emailed, and the order waits for a person to choose.
+#
+# (capture-order's own branch is `all-matching`: there, a large order from the
+# stall is both.) The order is found by its id in a filter, so an order
+# deleted in the meantime is no failure.
+name: choose-delivery
+label: New order → how it leaves
+description: Send each new order down exactly one way out, collected, courier or letter post, and ask a person about the rest.
+enabled: true
+trigger:
+  type: record
+  table: orders
+  events: [create]
+actions:
+  - name: wayOut
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Collected
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.channel}}'
+                operator: equals
+                value: Market stall
+          actions:
+            - name: markCollected
+              type: record
+              operator: update
+              props:
+                table: orders
+                filter:
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                data:
+                  delivery: Collected
+        - name: Courier
+          condition:
+            logic: or
+            conditions:
+              - field: '{{trigger.data.record.channel}}'
+                operator: equals
+                value: Wholesale
+              - field: '{{trigger.data.record.items}}'
+                operator: greaterThan
+                value: 20
+          actions:
+            - name: markCourier
+              type: record
+              operator: update
+              props:
+                table: orders
+                filter:
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                data:
+                  delivery: Courier
+        - name: Letter post
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.items}}'
+                operator: greaterThanOrEqual
+                value: 1
+          actions:
+            - name: markPost
+              type: record
+              operator: update
+              props:
+                table: orders
+                filter:
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                data:
+                  delivery: Letter post
+        # No condition: the fallback, for whatever the paths above let pass.
+        - name: To sort
+          actions:
+            - name: markToSort
+              type: record
+              operator: update
+              props:
+                table: orders
+                filter:
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                data:
+                  delivery: To sort
+            - name: askSomeoneToSort
+              type: email
+              operator: send
+              props:
+                to: lou.martin@birchandco.example
+                subject: 'To sort by hand: {{trigger.data.record.order_ref}}'
+                body: |
+                  <p>{{trigger.data.record.order_ref}} says nothing of how many items it holds,
+                  so no way out was chosen for it. Open it in Orders and set its Delivery.</p>

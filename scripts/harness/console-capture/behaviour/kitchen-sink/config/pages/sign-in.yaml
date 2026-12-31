@@ -1,0 +1,24 @@
+# Where a signed-out visitor lands when a page needs an account.
+name: sign-in
+path: /sign-in
+meta:
+  title: Sign in · Kitchen sink
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-sm flex-col gap-6 px-5 py-12
+    children:
+      - type: text
+        element: h1
+        props:
+          className: text-2xl font-semibold
+        content: Sign in
+      - type: form
+        props:
+          id: sign-in-form
+        action:
+          type: auth
+          method: login
+          strategy: email
+          onSuccess:
+            navigate: /members

@@ -1,0 +1,133 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8fb6df48-5069-436f-8d5f-479e3cf8ba13",
+  "prevIds": [
+    "b336ecf3-8228-4116-9c90-40d98615c1fa"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "triggered_by_user_id"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.triggered_by_user_id",
+        "n|col|system.automation_runs.triggered_by_user_id",
+        "e|col|system.automation_runs.triggered_by_user_id"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_triggeredByUserId_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_triggeredByUserId_idx",
+        "n|idx|system.automation_runs_triggeredByUserId_idx",
+        "e|idx|system.automation_runs_triggeredByUserId_idx",
+        "n|rel|system.automation_runs_triggeredByUserId_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_runs.triggered_by_user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "automation_runs"
+      ],
+      "writes": [
+        "s|fk|system.automation_runs.automation_runs_triggered_by_user_id_user_id_fk",
+        "n|fk|system.automation_runs.automation_runs_triggered_by_user_id_user_id_fk",
+        "e|fk|system.automation_runs.automation_runs_triggered_by_user_id_user_id_fk",
+        "n|con|system.automation_runs.automation_runs_triggered_by_user_id_user_id_fk"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.automation_runs.triggered_by_user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "triggered_by_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_triggeredByUserId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "triggered_by_user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_triggered_by_user_id_user_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "triggered_by_user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

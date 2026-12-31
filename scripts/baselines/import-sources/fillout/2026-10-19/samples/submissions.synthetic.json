@@ -1,0 +1,337 @@
+{
+  "responses": [
+    {
+      "submissionId": "ab9959b2-73ab-4b48-a4b7-8b2e5b3d1c01",
+      "submissionTime": "2026-10-01T09:14:02.000Z",
+      "lastUpdatedAt": "2026-10-01T09:14:02.000Z",
+      "questions": [
+        {
+          "id": "nameQ01",
+          "name": "What is your full name?",
+          "type": "ShortAnswer",
+          "value": "Alice Example"
+        },
+        {
+          "id": "emailQ02",
+          "name": "Email address",
+          "type": "EmailInput",
+          "value": "alice@example.com"
+        },
+        {
+          "id": "roleQ03",
+          "name": "Which role are you applying for?",
+          "type": "Dropdown",
+          "value": "Engineer"
+        },
+        {
+          "id": "skillQ04",
+          "name": "Which skills do you have?",
+          "type": "MultiSelect",
+          "value": [
+            "TypeScript",
+            "SQL"
+          ]
+        },
+        {
+          "id": "yearsQ05",
+          "name": "Years of experience",
+          "type": "NumberInput",
+          "value": 6
+        },
+        {
+          "id": "startQ06",
+          "name": "Earliest start date",
+          "type": "DatePicker",
+          "value": "2026-11-02"
+        },
+        {
+          "id": "cvQ07",
+          "name": "Upload your CV",
+          "type": "FileUpload",
+          "value": [
+            {
+              "url": "https://example.invalid/fillout-file-host/cv-alice.pdf",
+              "filename": "cv-alice.pdf"
+            }
+          ]
+        },
+        {
+          "id": "relocQ08",
+          "name": "Are you willing to relocate?",
+          "type": "Switch",
+          "value": true
+        },
+        {
+          "id": "rateQ09",
+          "name": "How did you like this form?",
+          "type": "StarRating",
+          "value": 5
+        },
+        {
+          "id": "addrQ10",
+          "name": "Home address",
+          "type": "Address",
+          "value": null
+        },
+        {
+          "id": "signQ11",
+          "name": "Signature",
+          "type": "Signature",
+          "value": "https://example.invalid/fillout-file-host/signature-alice.png"
+        }
+      ],
+      "calculations": [
+        {
+          "id": "calcScore",
+          "name": "Screening score",
+          "type": "number",
+          "value": "18"
+        },
+        {
+          "id": "calcBand",
+          "name": "Seniority band",
+          "type": "text",
+          "value": "Senior"
+        }
+      ],
+      "urlParameters": [
+        {
+          "id": "utm_source",
+          "name": "utm_source",
+          "value": "newsletter"
+        },
+        {
+          "id": "referrer",
+          "name": "referrer",
+          "value": "jobs-board"
+        }
+      ],
+      "scheduling": [
+        {
+          "id": "interviewSlot",
+          "name": "Book your interview",
+          "value": {
+            "fullName": "Alice Example",
+            "email": "alice@example.com",
+            "timezone": "Europe/Paris",
+            "eventStartTime": "2026-10-08T09:00:00.000Z",
+            "eventEndTime": "2026-10-08T09:30:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "submissionId": "ab9959b2-73ab-4b48-a4b7-8b2e5b3d1c02",
+      "submissionTime": "2026-10-02T15:40:11.000Z",
+      "lastUpdatedAt": "2026-10-02T15:40:11.000Z",
+      "questions": [
+        {
+          "id": "nameQ01",
+          "name": "What is your full name?",
+          "type": "ShortAnswer",
+          "value": "Bob Example"
+        },
+        {
+          "id": "emailQ02",
+          "name": "Email address",
+          "type": "EmailInput",
+          "value": "bob@example.com"
+        },
+        {
+          "id": "roleQ03",
+          "name": "Which role are you applying for?",
+          "type": "Dropdown",
+          "value": "Designer"
+        },
+        {
+          "id": "skillQ04",
+          "name": "Which skills do you have?",
+          "type": "MultiSelect",
+          "value": [
+            "Figma"
+          ]
+        },
+        {
+          "id": "yearsQ05",
+          "name": "Years of experience",
+          "type": "NumberInput",
+          "value": 2
+        },
+        {
+          "id": "startQ06",
+          "name": "Earliest start date",
+          "type": "DatePicker",
+          "value": "2027-01-04"
+        },
+        {
+          "id": "cvQ07",
+          "name": "Upload your CV",
+          "type": "FileUpload",
+          "value": []
+        },
+        {
+          "id": "relocQ08",
+          "name": "Are you willing to relocate?",
+          "type": "Switch",
+          "value": false
+        },
+        {
+          "id": "rateQ09",
+          "name": "How did you like this form?",
+          "type": "StarRating",
+          "value": 4
+        },
+        {
+          "id": "addrQ10",
+          "name": "Home address",
+          "type": "Address",
+          "value": null
+        },
+        {
+          "id": "signQ11",
+          "name": "Signature",
+          "type": "Signature",
+          "value": null
+        }
+      ],
+      "calculations": [
+        {
+          "id": "calcScore",
+          "name": "Screening score",
+          "type": "number",
+          "value": "7"
+        },
+        {
+          "id": "calcBand",
+          "name": "Seniority band",
+          "type": "text",
+          "value": "Junior"
+        }
+      ],
+      "urlParameters": [
+        {
+          "id": "utm_source",
+          "name": "utm_source",
+          "value": ""
+        },
+        {
+          "id": "referrer",
+          "name": "referrer",
+          "value": ""
+        }
+      ],
+      "scheduling": []
+    },
+    {
+      "submissionId": "ab9959b2-73ab-4b48-a4b7-8b2e5b3d1c03",
+      "submissionTime": "2026-10-03T08:05:47.000Z",
+      "lastUpdatedAt": "2026-10-03T08:05:47.000Z",
+      "questions": [
+        {
+          "id": "nameQ01",
+          "name": "What is your full name?",
+          "type": "ShortAnswer",
+          "value": "Chloe Example"
+        },
+        {
+          "id": "emailQ02",
+          "name": "Email address",
+          "type": "EmailInput",
+          "value": "chloe@example.com"
+        },
+        {
+          "id": "roleQ03",
+          "name": "Which role are you applying for?",
+          "type": "Dropdown",
+          "value": "Engineer"
+        },
+        {
+          "id": "skillQ04",
+          "name": "Which skills do you have?",
+          "type": "MultiSelect",
+          "value": [
+            "Go",
+            "SQL",
+            "Kubernetes"
+          ]
+        },
+        {
+          "id": "yearsQ05",
+          "name": "Years of experience",
+          "type": "NumberInput",
+          "value": 11
+        },
+        {
+          "id": "startQ06",
+          "name": "Earliest start date",
+          "type": "DatePicker",
+          "value": "2026-12-01"
+        },
+        {
+          "id": "cvQ07",
+          "name": "Upload your CV",
+          "type": "FileUpload",
+          "value": [
+            {
+              "url": "https://example.invalid/fillout-file-host/cv-chloe.pdf",
+              "filename": "cv-chloe.pdf"
+            }
+          ]
+        },
+        {
+          "id": "relocQ08",
+          "name": "Are you willing to relocate?",
+          "type": "Switch",
+          "value": true
+        },
+        {
+          "id": "rateQ09",
+          "name": "How did you like this form?",
+          "type": "StarRating",
+          "value": 3
+        },
+        {
+          "id": "addrQ10",
+          "name": "Home address",
+          "type": "Address",
+          "value": null
+        },
+        {
+          "id": "signQ11",
+          "name": "Signature",
+          "type": "Signature",
+          "value": null
+        }
+      ],
+      "calculations": [
+        {
+          "id": "calcScore",
+          "name": "Screening score",
+          "type": "number",
+          "value": "27"
+        },
+        {
+          "id": "calcBand",
+          "name": "Seniority band",
+          "type": "text",
+          "value": "Staff"
+        }
+      ],
+      "urlParameters": [
+        {
+          "id": "utm_source",
+          "name": "utm_source",
+          "value": "linkedin"
+        },
+        {
+          "id": "referrer",
+          "name": "referrer",
+          "value": ""
+        }
+      ],
+      "scheduling": []
+    }
+  ],
+  "totalResponses": 3,
+  "pageCount": 1
+}

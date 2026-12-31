@@ -1,0 +1,36 @@
+# .audit-ignore — supply-chain advisory baseline
+#
+# Advisory IDs (GitHub GHSA slugs) that the `Dependency Audit` step of
+# `bun run quality` tolerates. This file is parsed by scripts/lib/dependency-audit.ts,
+# which runs `bun audit --json` and fails fast on any advisory NOT listed here.
+# (bun's own `--ignore` flag mis-parses with many entries, so we filter ourselves.)
+#
+# Every entry is a transitive advisory reviewed by a human, with its justification
+# in a `#` block directly above it. None affects code reachable from the production
+# binary in an attacker-controlled way.
+#
+# RULES:
+#  - Shrink this list over time — when a dependency bump clears an advisory, delete the line.
+#  - Add a NEW line only with a one-line `#` justification above it and after a human review.
+#  - Lines starting with # are comments; blank lines are ignored.
+#  - Every entry line is `<advisory-id> expires: YYYY-MM-DD`. The gate fails on an entry with no
+#    date and on one whose date has passed: the date is when the tolerance must be re-reviewed
+#    (delete the line if a fix shipped, or renew it with a new date and a dated note).
+#  - NEVER add an advisory to unstick a CI/local disagreement. `bun audit` reports what the
+#    LOCKFILE resolves, and CI audits what was PUSHED — so the two sides routinely audit
+#    different trees while the gate itself is working correctly. Compare the trees first;
+#    scripts/lib/dependency-audit.ts § "the two sides audit different trees" has the procedure
+#    and a worked example. A tolerance line for an advisory the shipping tree has already fixed
+#    is strictly worse than the red build it silences.
+#
+# HOW TO KNOW WHAT IS STALE HERE: the gate now prints, on every run, how many entries in this
+# file matched nothing on the tree it just audited. Read that line rather than trusting this
+# comment block — an entry can go stale the moment a transitive dependency moves, and the
+# census cannot rot the way a number written here would. Entries are deliberately NOT pruned
+# on sight: an entry that is stale on one branch may be live on another whose lockfile is
+# older, so pruning belongs with the bump that cleared it.
+#
+# SCOPE: this file is the ROOT `bun.lock`'s baseline only. The desktop shell's lockfile
+# (`desktop/bun.lock`) is audited as its own scope against `desktop/.audit-ignore`, same
+# RULES, absent until its first reviewed entry — a tolerance reviewed for one tree never
+# carries over to another. See `AuditScope` in scripts/lib/dependency-audit.ts.

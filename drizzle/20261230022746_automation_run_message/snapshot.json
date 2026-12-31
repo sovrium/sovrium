@@ -1,0 +1,218 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "85b0af65-d99f-4146-9db8-b4e7ef50785a",
+  "prevIds": [
+    "dc1fd09a-ef91-4f08-93cd-4afe2f5a7a9a"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "message_run_id"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.message_run_id",
+        "n|col|system.automation_runs.message_run_id",
+        "e|col|system.automation_runs.message_run_id"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_messageRunId_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_messageRunId_idx",
+        "n|idx|system.automation_runs_messageRunId_idx",
+        "e|idx|system.automation_runs_messageRunId_idx",
+        "n|rel|system.automation_runs_messageRunId_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_runs.message_run_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_mail_rootRunId_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_mail_rootRunId_idx",
+        "n|idx|system.automation_runs_mail_rootRunId_idx",
+        "e|idx|system.automation_runs_mail_rootRunId_idx",
+        "n|rel|system.automation_runs_mail_rootRunId_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_runs.root_run_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_relayRun_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_relayRun_idx",
+        "n|idx|system.automation_runs_relayRun_idx",
+        "e|idx|system.automation_runs_relayRun_idx",
+        "n|rel|system.automation_runs_relayRun_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "inbound_emails",
+        "inbound_emails_runId_idx"
+      ],
+      "writes": [
+        "s|idx|system.inbound_emails_runId_idx",
+        "n|idx|system.inbound_emails_runId_idx",
+        "e|idx|system.inbound_emails_runId_idx",
+        "n|rel|system.inbound_emails_runId_idx"
+      ],
+      "reads": [
+        "n|tbl|system.inbound_emails",
+        "n|sch|system",
+        "n|col|system.inbound_emails.run_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "message_run_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_messageRunId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "message_run_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "message_run_id IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_mail_rootRunId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "root_run_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "origin = 'mail'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_relayRun_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(relay->>'run')",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "relay IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "inbound_emails",
+        "name": "inbound_emails_runId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "run_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

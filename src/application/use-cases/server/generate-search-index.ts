@@ -1,0 +1,466 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import path from 'node:path'
+import { Data, Effect } from 'effect'
+import { StaticOutputWriter } from '@/application/ports/services/static-output-writer'
+import { StaticSiteGenerator } from '@/application/ports/services/static-site-generator'
+import { tokenizeForSearch } from '@/domain/kernel/matching/search-tokens'
+import { decodeHtmlEntities } from '@/domain/kernel/sanitize/html-entity-decoding'
+import { logDebug } from '@/infrastructure/logging'
+
+/**
+ * `generateSearchIndex` — pure Application use-case that materializes the
+ * client-side search artifacts for the public-pages search feature.
+ *
+ * Produces, under `<outputDir>/sovrium-search/`:
+ *
+ *   - `index.json` — a TF-IDF token index over the textual body of each
+ *     public page, plus a flat list of page records (`url`, `title`,
+ *     `excerptText`).
+ *   - `runtime.js` — a tiny IIFE that exposes
+ *     `window.SovriumSearch = { init, search }` so the page-search island
+ *     can query the index in the browser.
+ *
+ * ## Activation
+ *
+ * Called by `src/index.ts::build` only when `hasPageSearchComponent(app)` is
+ * true. Absent the gate, no `sovrium-search/` directory is emitted.
+ *
+ * ## Inputs
+ *
+ * Operates on the already-written static HTML directory. Reads each public
+ * page's HTML and extracts:
+ *   - title via `<title>` or first `<h1>` (in that order)
+ *   - body text by stripping all tags
+ *   - excerpt as the first ~200 chars of normalized body text
+ *
+ * Then tokenizes with `tokenizeForSearch` — the same tokenizer the browser
+ * matcher runs over the query, so index and query agree — and builds a TF-IDF index with a 2× title
+ * boost for tokens that also occur in the page title.
+ *
+ * @see src/domain/models/app/pages/has-page-search.ts (activation gate)
+ * @see src/application/use-cases/server/static-language-generators.ts
+ *      (already filters to public pages — input here is leak-safe)
+ */
+export interface GenerateSearchIndexInput {
+  /** Directory containing the already-emitted public-page HTML files. */
+  readonly inputDir: string
+  /** Directory under which `sovrium-search/` is written (usually `inputDir`). */
+  readonly outputDir: string
+  /** Page URLs to index (e.g. `['/', '/about']`). */
+  readonly publicPagePaths: readonly string[]
+}
+
+export interface GenerateSearchIndexResult {
+  /** Relative paths under `outputDir` of the files written. */
+  readonly files: readonly string[]
+}
+
+export class GenerateSearchIndexError extends Data.TaggedError('GenerateSearchIndexError')<{
+  readonly cause: unknown
+  readonly message: string
+}> {}
+
+// ── Internal types ───────────────────────────────────────────────────────────
+
+interface PageRecord {
+  readonly url: string
+  readonly title: string
+  readonly excerptText: string
+}
+
+interface PageTokens {
+  readonly url: string
+  readonly title: string
+  readonly excerptText: string
+  readonly tokens: readonly string[]
+  readonly titleTokens: ReadonlySet<string>
+}
+
+interface TokenPosting {
+  readonly url: string
+  readonly score: number
+}
+
+// ── Scoring ──────────────────────────────────────────────────────────────────
+
+const TITLE_BOOST = 2
+const EXCERPT_LENGTH = 200
+
+// ── HTML parsing ─────────────────────────────────────────────────────────────
+
+/**
+ * Extract a page title from raw HTML. Prefers `<title>`; falls back to the
+ * first `<h1>`. Returns an empty string when neither is present.
+ */
+const extractTitle = (html: string): string => {
+  const titleMatch = /<title[^>]*>([^<]*)<\/title(?:\s[^>]*)?>/iu.exec(html)
+  if (titleMatch && titleMatch[1]) {
+    return decodeHtmlEntities(titleMatch[1]).trim()
+  }
+  const h1Match = /<h1[^>]*>([\s\S]*?)<\/h1(?:\s[^>]*)?>/iu.exec(html)
+  if (h1Match && h1Match[1]) {
+    return decodeHtmlEntities(stripTags(h1Match[1])).trim()
+  }
+  return ''
+}
+
+/**
+ * Locate the element marked with `data-sovrium-search-body` and return its
+ * inner HTML. The marker (placed on `<main>` by `page-main.tsx`) confines the
+ * indexer to the page's primary content region, excluding header/nav/footer
+ * chrome that would otherwise pollute every page's excerpt with shared text.
+ *
+ * Returns `undefined` when the marker is absent (older schemas, pages that
+ * bypass `PageMain`), in which case `extractBodyText` falls back to the
+ * legacy whole-document extraction.
+ */
+const extractSearchBodySubtree = (html: string): string | undefined => {
+  // Find the opening tag that carries the marker attribute. The marker may
+  // appear with or without a value (`data-sovrium-search-body` or
+  // `data-sovrium-search-body=""`), and the tag name varies (`<main>` today,
+  // potentially other landmarks tomorrow).
+  const openMatch = /<([a-z][a-z0-9-]*)\b[^>]*\bdata-sovrium-search-body\b[^>]*>/iu.exec(html)
+  if (!openMatch) return undefined
+  const tagName = openMatch[1]?.toLowerCase()
+  if (!tagName) return undefined
+
+  const start = openMatch.index + openMatch[0].length
+  // Build a tag-specific closer regex. We use a non-greedy scan to the FIRST
+  // matching close tag — this is safe because the marker is intended for
+  // non-nestable landmark elements like `<main>`. If a future caller places
+  // the marker on a nestable element (e.g. `<div>`), this would under-capture;
+  // that's the explicit trade-off for staying parser-free per the indexer's
+  // contract.
+  const closer = new RegExp(`</${tagName}(?:\\s[^>]*)?>`, 'iu')
+  const closeMatch = closer.exec(html.slice(start))
+  if (!closeMatch) return undefined
+
+  return html.slice(start, start + closeMatch.index)
+}
+
+/**
+ * Extract textual body content from raw HTML by stripping all tags and the
+ * `<script>`/`<style>` blocks entirely. Whitespace is collapsed, then entity
+ * references are decoded so the tokenizer sees the actual words (e.g.
+ * `caf&eacute;` → `café`).
+ *
+ * When the source HTML carries a `data-sovrium-search-body` marker (placed on
+ * `<main>` by `page-main.tsx`), only the marker's subtree is indexed — chrome
+ * (header/nav/footer) is excluded so per-page excerpts surface page-specific
+ * content rather than shared layout text. Pages without the marker fall back
+ * to whole-document extraction.
+ *
+ * ## Security note (consumed by spec 001 page-search island)
+ *
+ * The returned text is **plain text after entity decoding** — it may legally
+ * contain `<` and `>` characters if the source HTML used `&lt;` / `&gt;`
+ * entities. Consumers MUST render `excerptText` via `.textContent` (or
+ * React's default child interpolation), NEVER via `.innerHTML` /
+ * `dangerouslySetInnerHTML`. The CLAUDE.md S2 rule forbids adding a second
+ * sanitizer here; the contract is "this is plain text — render it as text".
+ */
+const extractBodyText = (html: string): string => {
+  // Prefer the marker subtree when present; fall back to whole-document.
+  const source = extractSearchBodySubtree(html) ?? html
+
+  // Drop <script>, <style>, <head> chunks before tag-stripping so their
+  // contents don't poison the index. <head> is irrelevant for the marker
+  // subtree but kept here for the fallback path.
+  const withoutScripts = source.replace(/<script[\s\S]*?<\/script(?:\s[^>]*)?>/giu, ' ')
+  const withoutStyles = withoutScripts.replace(/<style[\s\S]*?<\/style(?:\s[^>]*)?>/giu, ' ')
+  const withoutHead = withoutStyles.replace(/<head[\s\S]*?<\/head(?:\s[^>]*)?>/giu, ' ')
+  const text = stripTags(withoutHead)
+  return decodeHtmlEntities(text).replace(/\s+/gu, ' ').trim()
+}
+
+const stripTags = (html: string): string => html.replace(/<[^>]+>/gu, ' ')
+
+// ── HTML file resolution ─────────────────────────────────────────────────────
+
+/**
+ * Resolve a page URL to the on-disk HTML file path. Hono's toSSG writes
+ * either `<inputDir>/<path>/index.html` (nested) or `<inputDir>/<path>.html`
+ * (flat). The root path `/` becomes `<inputDir>/index.html`.
+ *
+ * Returns `null` when no readable file matches either shape — the page is
+ * silently skipped so the indexer is robust against pages that were excluded
+ * from the static emission for any reason.
+ */
+const fileExists = (filePath: string): Effect.Effect<boolean, never, StaticOutputWriter> =>
+  // An unreachable file IS the "skip this page" signal: `exists` answers `false` for it.
+  StaticOutputWriter.use((fs) => fs.exists(filePath))
+
+const resolveHtmlPath = (
+  inputDir: string,
+  pagePath: string
+): Effect.Effect<string | undefined, never, StaticOutputWriter> =>
+  Effect.gen(function* () {
+    // Strip leading slash; toSSG paths are relative to inputDir.
+    const normalized = pagePath === '/' ? '' : pagePath.replace(/^\/+/u, '')
+
+    const candidates =
+      normalized === ''
+        ? [path.join(inputDir, 'index.html')]
+        : [path.join(inputDir, normalized, 'index.html'), path.join(inputDir, `${normalized}.html`)]
+
+    // Test candidates in order; first hit wins. Sequential is fine — at most
+    // 2 candidates per page and the indexer is offline build-time anyway.
+    const checks = yield* Effect.forEach(candidates, fileExists, { concurrency: 1 })
+    const hitIndex = checks.findIndex((exists) => exists)
+    return hitIndex === -1 ? undefined : candidates[hitIndex]
+  })
+
+// ── Per-page indexing ────────────────────────────────────────────────────────
+
+const indexPage = (
+  inputDir: string,
+  pagePath: string
+): Effect.Effect<PageTokens | undefined, GenerateSearchIndexError, StaticOutputWriter> =>
+  Effect.gen(function* () {
+    const fs = yield* StaticOutputWriter
+    const filePath = yield* resolveHtmlPath(inputDir, pagePath)
+    if (filePath === undefined) {
+      logDebug(`[search-index] no HTML file found for page path "${pagePath}", skipping`)
+      return undefined
+    }
+
+    const html = yield* fs.readFile(filePath).pipe(
+      Effect.mapError(
+        ({ cause }) =>
+          new GenerateSearchIndexError({
+            cause,
+            message: `Failed to read HTML for page "${pagePath}" at ${filePath}`,
+          })
+      )
+    )
+
+    const title = extractTitle(html)
+    const bodyText = extractBodyText(html)
+    const excerptText =
+      bodyText.length <= EXCERPT_LENGTH ? bodyText : `${bodyText.slice(0, EXCERPT_LENGTH)}...`
+    const tokens = tokenizeForSearch(bodyText)
+    const titleTokens = new Set(tokenizeForSearch(title))
+
+    return {
+      url: pagePath,
+      title,
+      excerptText,
+      tokens,
+      titleTokens,
+    } satisfies PageTokens
+  })
+
+// ── Index construction ───────────────────────────────────────────────────────
+
+interface SearchIndex {
+  readonly pages: readonly PageRecord[]
+  readonly tokens: Readonly<Record<string, readonly TokenPosting[]>>
+}
+
+type CountMap = Readonly<Record<string, number>>
+
+/**
+ * Insertion sort that returns a NEW array sorted desc by `score` without
+ * mutating the input. Used instead of `[...arr].sort()` because Sovrium's
+ * `no-restricted-syntax` rule forbids every `.sort()` call — even on a
+ * freshly-spread copy. O(n²) is fine here: per-token postings lists are tiny
+ * (one entry per page that contains the token).
+ */
+const insertionSortByScoreDesc = (postings: readonly TokenPosting[]): readonly TokenPosting[] =>
+  postings.reduce<readonly TokenPosting[]>((sorted, posting) => {
+    const insertAt = sorted.findIndex((existing) => existing.score < posting.score)
+    return insertAt === -1
+      ? [...sorted, posting]
+      : [...sorted.slice(0, insertAt), posting, ...sorted.slice(insertAt)]
+  }, [])
+
+/** Token → count, computed as a reduce over a token array (no mutation). */
+const countTokens = (tokens: readonly string[]): CountMap =>
+  tokens.reduce<CountMap>((acc, token) => ({ ...acc, [token]: (acc[token] ?? 0) + 1 }), {})
+
+/** Token → number of pages it appears in (document frequency). */
+const documentFrequency = (pages: readonly PageTokens[]): CountMap =>
+  pages.reduce<CountMap>(
+    (acc, page) =>
+      [...new Set(page.tokens)].reduce<CountMap>(
+        (inner, token) => ({ ...inner, [token]: (inner[token] ?? 0) + 1 }),
+        acc
+      ),
+    {}
+  )
+
+/**
+ * Per-page TF-IDF postings: returns `[token, posting][]` for every distinct
+ * token in this page. Title-token matches receive a TITLE_BOOST multiplier.
+ * Empty-token pages produce an empty array (no-op in the reduce below).
+ */
+const pagePostings = (
+  page: PageTokens,
+  df: CountMap,
+  totalPages: number
+): readonly (readonly [string, TokenPosting])[] => {
+  const totalTokens = page.tokens.length
+  if (totalTokens === 0) return []
+  const tf = countTokens(page.tokens)
+  return Object.entries(tf).map(([token, count]) => {
+    const docFreq = df[token] ?? 1
+    const idf = Math.log(Math.max(1, totalPages) / docFreq)
+    const baseScore = (count / totalTokens) * idf
+    const score = page.titleTokens.has(token) ? baseScore * TITLE_BOOST : baseScore
+    return [token, { url: page.url, score }] as const
+  })
+}
+
+const buildIndex = (pages: readonly PageTokens[]): SearchIndex => {
+  const totalPages = pages.length
+  const df = documentFrequency(pages)
+
+  // Flatten every page's postings into a single [token, posting][] stream,
+  // then group by token. Each group is a fresh array, so the upstream pages
+  // are never mutated.
+  const allPostings = pages.flatMap((page) => pagePostings(page, df, totalPages))
+  const groupedTokens = allPostings.reduce<Readonly<Record<string, readonly TokenPosting[]>>>(
+    (acc, [token, posting]) => ({
+      ...acc,
+      [token]: [...(acc[token] ?? []), posting],
+    }),
+    {}
+  )
+
+  // Sort each postings list desc by score. We use insertion-sort via reduce
+  // (rather than `[...arr].sort(...)`) because Sovrium's `no-restricted-syntax`
+  // forbids `.sort()` outright — even on a freshly-spread copy.
+  const sortedTokens: Readonly<Record<string, readonly TokenPosting[]>> = Object.fromEntries(
+    Object.entries(groupedTokens).map(([token, postings]) => [
+      token,
+      insertionSortByScoreDesc(postings),
+    ])
+  )
+
+  const pageRecords: readonly PageRecord[] = pages.map((page) => ({
+    url: page.url,
+    title: page.title,
+    excerptText: page.excerptText,
+  }))
+
+  return { pages: pageRecords, tokens: sortedTokens }
+}
+
+// ── Runtime IIFE (compiled from shared matcher) ──────────────────────────────
+
+/**
+ * Read the client-side runtime IIFE for `<outputDir>/sovrium-search/runtime.js`.
+ *
+ * The script is compiled from
+ * {@link ../../../presentation/islands/search/page-search-runtime-entry.ts} (which
+ * imports the shared `page-search-matcher` module), so the vanilla-JS runtime and the
+ * React `page-search-island` share ONE source of truth for tokenization +
+ * ranked lookup — they can never diverge.
+ *
+ * WHERE THE BYTES COME FROM is the `StaticSiteGenerator` port's business: the
+ * compiled binary reads the copy embedded at compile time (an installed
+ * executable has no `src/` beside it to compile), the npm bundle reads its
+ * prebuilt `dist/` copy, and a source checkout compiles the entry on the fly.
+ * See `src/infrastructure/assets/page-search-runtime.ts`.
+ */
+const readRuntimeJs = (): Effect.Effect<string, GenerateSearchIndexError, StaticSiteGenerator> =>
+  Effect.gen(function* () {
+    const ssg = yield* StaticSiteGenerator
+    return yield* ssg.readPageSearchRuntime
+  }).pipe(
+    Effect.mapError(
+      (cause) =>
+        new GenerateSearchIndexError({
+          cause,
+          message: 'Failed to read the sovrium-search runtime.js',
+        })
+    )
+  )
+
+// ── Public use-case ──────────────────────────────────────────────────────────
+
+const ensureDir = (fs: StaticOutputWriter['Service'], dir: string) =>
+  fs.makeDirectory(dir).pipe(
+    Effect.mapError(
+      ({ cause }) =>
+        new GenerateSearchIndexError({
+          cause,
+          message: `Failed to create directory ${dir}`,
+        })
+    )
+  )
+
+// Generic JSON serialization sink: writes an already statically-typed value
+// (here a `SearchIndex` built by `buildIndex`) to disk. effect(preferSchemaOverJson)
+// suggests Effect Schema's JSON APIs, but the payload has no Effect Schema —
+// only a TS interface — and is trusted output we produce, not untrusted input we
+// parse. Introducing a parallel `Schema.Struct` mirror purely to satisfy the
+// informational hint would duplicate the type with no validation benefit.
+const writeJsonFile = (fs: StaticOutputWriter['Service'], filePath: string, data: unknown) =>
+  fs.writeFileAtomically(filePath, JSON.stringify(data)).pipe(
+    Effect.mapError(
+      ({ cause }) =>
+        new GenerateSearchIndexError({
+          cause,
+          message: `Failed to write JSON to ${filePath}`,
+        })
+    )
+  )
+
+const writeTextFile = (fs: StaticOutputWriter['Service'], filePath: string, contents: string) =>
+  fs.writeFileAtomically(filePath, contents).pipe(
+    Effect.mapError(
+      ({ cause }) =>
+        new GenerateSearchIndexError({
+          cause,
+          message: `Failed to write text to ${filePath}`,
+        })
+    )
+  )
+
+export const generateSearchIndex = (
+  input: GenerateSearchIndexInput
+): Effect.Effect<
+  GenerateSearchIndexResult,
+  GenerateSearchIndexError,
+  StaticSiteGenerator | StaticOutputWriter
+> =>
+  Effect.gen(function* () {
+    const fs = yield* StaticOutputWriter
+    logDebug(
+      `[search-index] indexing ${input.publicPagePaths.length} public pages from ${input.inputDir}`
+    )
+
+    // Per-page indexing (sequential — page count is small, fs reads cheap,
+    // and we want deterministic ordering in the emitted index).
+    const indexed = yield* Effect.forEach(
+      input.publicPagePaths,
+      (pagePath) => indexPage(input.inputDir, pagePath),
+      { concurrency: 1 }
+    )
+    const pages = indexed.filter((p): p is PageTokens => p !== undefined)
+
+    const searchIndex = buildIndex(pages)
+
+    const searchDir = path.join(input.outputDir, 'sovrium-search')
+    yield* ensureDir(fs, searchDir)
+
+    const indexPath = path.join(searchDir, 'index.json')
+    const runtimePath = path.join(searchDir, 'runtime.js')
+
+    yield* writeJsonFile(fs, indexPath, searchIndex)
+    const runtimeJs = yield* readRuntimeJs()
+    yield* writeTextFile(fs, runtimePath, runtimeJs)
+
+    logDebug(`[search-index] wrote ${pages.length} page records to ${indexPath}`)
+
+    return {
+      files: ['sovrium-search/index.json', 'sovrium-search/runtime.js'],
+    }
+  }).pipe(Effect.withSpan('server.generate-search-index'))

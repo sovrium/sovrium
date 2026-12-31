@@ -1,0 +1,157 @@
+{
+  "tool": "zapier",
+  "kinds": [
+    "automations"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The Zapier Zap exports (Team/Enterprise Download Zap workflows JSON, and Zapfile.json in every plan's Export my data ZIP; formats undocumented) and the Workflow API GET /v2/zaps read endpoint (OAuth zap:all, offset paging, 60 per minute per IP, 429 with a 60 s cooldown) that the plan believed did not exist.",
+  "pageContract": null,
+  "account": "A Zapier Free account and a Team account, each with one Zap using Paths, a Filter, a Formatter or Code step and field mappings, to capture Zapfile.json (Export my data) and the Download my Zap workflows JSON and replace samples/zap-export.synthetic.json; for the API, a published public Zapier integration with an OAuth client and the zap:all scope to capture GET /v2/zaps?expand=steps.action,steps.authentication. Captured 2026-10-20: a real Export Zaps download from a throwaway account (samples/zap-export.real.json). The Zaps were unconfigured, so d3 ({{step__field}}) stays open; the emailed exports were not captured.",
+  "sources": [
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/8496308481933",
+      "what": "Team/Enterprise import and export of Zap workflows, plan box, steps"
+    },
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/8496289406349",
+      "what": "Export my data ZIP: Zapfile.json and sibling files"
+    },
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/8496294549005",
+      "what": "Zap run history export (not a definition)"
+    },
+    {
+      "url": "https://help.zapier.com/hc/en-us/articles/39830746366477",
+      "what": "curly {{ }} interpretation"
+    },
+    {
+      "url": "https://community.zapier.com/product-updates/account-owners-can-now-export-all-zaps-in-a-teams-account-17562",
+      "what": "Zapier staff post: account-wide export ZIP with status and dates"
+    },
+    {
+      "url": "https://docs.zapier.com/powered-by-zapier/api-reference/zaps/get-zaps-v2.md",
+      "what": "GET /v2/zaps OpenAPI: params, scopes, ExpandedZap, Action, Apps, 429 headers, ErrorResponse"
+    },
+    {
+      "url": "https://docs.zapier.com/powered-by-zapier/api-reference/oauth-scopes.md",
+      "what": "zap, zap:all, zap:account:all"
+    },
+    {
+      "url": "https://docs.zapier.com/powered-by-zapier/api-reference/rate-limiting.md",
+      "what": "60 per IP, 150 per partner per minute, 60 s cooldown"
+    },
+    {
+      "url": "https://docs.zapier.com/powered-by-zapier/authentication/methods/user-access-token.md",
+      "what": "OAuth authorization-code flow; client credentials only for public integrations"
+    },
+    {
+      "url": "https://docs.zapier.com/powered-by-zapier/zap-creation/how-to-build-a-workflow.md",
+      "what": "input mapping with {{field_id}} and step aliases"
+    },
+    {
+      "url": "https://github.com/toddmoy/node-based-zap-examples",
+      "what": "third-party only: 2020 Zap export files showing nodes, type_of, selected_api, parent_id, filter_criteria"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, the file inputs and the deferred fetch surface",
+      "bytes": 1639,
+      "sha256": "170e504e804572be3cb0d1b38acce8e020534b246a0f2496f48d155797bd9086"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "export, read API, pagination, rate-limit and mapping facts with verdicts; matrix corrections",
+      "bytes": 12081,
+      "sha256": "a964db9105b93823f162ffd834adfc8937722aaaf02b83ac060bde32872a8689"
+    },
+    {
+      "path": "samples/get-zaps-v2.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://docs.zapier.com/powered-by-zapier/api-reference/zaps/get-zaps-v2.md",
+      "what": "GET /v2/zaps, written here to the documented object: three Zaps, one on, one that never ran, one whose only step has no account and no title.",
+      "bytes": 2502,
+      "sha256": "5ad66145f0dd3e3a333f3bd1dbb59a233e224fd08ec3301f2a1b4b69b4e2f16b"
+    },
+    {
+      "path": "samples/zap-export.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://github.com/toddmoy/node-based-zap-examples",
+      "what": "Zap export file following the third-party-observed shape {metadata.version 2, zaps[].nodes keyed by step id with type_of, action, selected_api, params, parent_id, root_id}: a webhook Zap with Paths (BranchingAPI branch + two filter nodes with filter_criteria), a schedule + code + Slack Zap, a one-step Zap; mappings {{<stepId>__<field>}}. NOT vendor-documented",
+      "bytes": 4942,
+      "sha256": "695b78c613b6c1077bfdf763537d715bdc7d63b2b50f3016ebd11377e5f32580"
+    },
+    {
+      "path": "samples/zap-export.real.json",
+      "origin": "captured",
+      "source": "Zapier sandbox account (Professional trial), Zaps list > select all > Export Zaps > Export (JSON download), three fixture Zaps, captured 2026-10-20",
+      "what": "The downloaded file byte for byte, compact JSON: metadata.version 2 and three Zaps (Paths with two branches, a Filter, a Code by Zapier step), node ids renumbered from 1 within the file. The Zaps were saved unconfigured, so every params object is empty and no {{step__field}} mapping appears. Nothing scrubbed: the file carries no account, user or connection id.",
+      "bytes": 4850,
+      "sha256": "d29e697d4a1fc6a9c4dc2b6f655c44852988ee1c32d5f3c5349ef03247c4b885"
+    }
+  ],
+  "verified": [
+    "Team/Enterprise Download and Upload Zap workflows JSON; Free and Professional marked unavailable for that setting",
+    "Export my data ZIP contains Zapfile.json of all undeleted Zaps (no plan restriction stated)",
+    "GET https://api.zapier.com/v2/zaps exists with scopes zap, zap:all, zap:account:all and returns steps with action, authentication, inputs, title",
+    "OAuth client credentials are issued only to published public integrations",
+    "Offset pagination limit (default 10) and offset; links, meta, data",
+    "Rate limit 60 per minute per IP, 150 per partner; 429 then 60 s cooldown; Retry-After and X-RateLimit-* headers declared",
+    "Curly {{ }} mapping; API examples {{full_name}}, {{customer__full_name}}, {{alias.field}}",
+    "Export Zaps download shape (version 2, nodes tree, Paths encoding)"
+  ],
+  "unverified": [
+    "JSON schema of the emailed Zapfile.json and Download all Zaps file",
+    "Whether Zapfile.json and the Download file share a format",
+    "{{<stepId>__<field>}} editor mapping form (third-party only)",
+    "Paths and filter encoding in the API steps list",
+    "Live GET /v2/zaps body: bare object vs the array the OpenAPI declares; max limit; meta.count meaning",
+    "Any personal API key usable for GET /v2/zaps",
+    "Zapier Interfaces have no export"
+  ],
+  "disproved": [
+    "Zapier has no public read API for Zap definitions",
+    "Free and Pro plans cannot export Zaps at all"
+  ],
+  "repull": "Re-fetch the .md versions of the docs.zapier.com pages in sources and re-extract the GET /v2/zaps OpenAPI; re-read the three help.zapier.com articles; replace samples/zap-export.synthetic.json with scrubbed real captures (Zapfile.json from a Free account, Download my Zap workflows from a Team account) and samples/get-zaps-v2.synthetic.json with a live capture once an OAuth client exists; restamp this manifest.",
+  "fake": {
+    "realBaseUrl": "https://api.zapier.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": true,
+      "body": {
+        "errors": [
+          {
+            "status": 429
+          }
+        ]
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v2/zaps",
+        "sample": "samples/get-zaps-v2.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "data",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "offsetKey": "meta.offset",
+          "limitKey": "meta.limit"
+        }
+      }
+    ]
+  }
+}

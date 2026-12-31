@@ -1,0 +1,9 @@
+# The banner that asks a visitor before anything measures her visit: the
+# site's own counts (config/analytics.yaml) and Google Tag Manager on the
+# public pages. Refuse all leaves both off.
+purposes:
+  - id: analytics
+    label: $t:consent.analytics.label
+    description: $t:consent.analytics.description
+policyHref: /privacy
+expiresAfterDays: 180

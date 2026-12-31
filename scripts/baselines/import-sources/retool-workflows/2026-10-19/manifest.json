@@ -1,0 +1,96 @@
+{
+  "tool": "retool-workflows",
+  "kinds": [
+    "automations"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The Retool Workflows 'Export to JSON' file (blockData graph with target-side edges, Transit-encoded templateData holding each block's code, triggerWebhooks, customLibraries) and the fact that the Retool API reads workflow metadata only, so the import is file-only.",
+  "pageContract": "retool/classic-2026-10-19",
+  "account": "A Retool Cloud organisation with one workflow using a webhook trigger, a Branch with if, else-if and else, a Loop, JavaScript and Python code blocks, a REST and a SQL resource query, a Workflow block and a Response block, exported with Export to JSON to replace samples/workflow-export.synthetic.json. Captured 2026-10-20: a real Export to JSON of a sandbox workflow (samples/workflow-export.real.json); no REST or SQL resource block (b4 stays open).",
+  "sources": [
+    {
+      "url": "https://docs.retool.com/workflows/guides/import-and-export.md",
+      "what": "Export to JSON and Import from JSON; resources not included"
+    },
+    {
+      "url": "https://docs.retool.com/org-users/concepts/retool-api.md",
+      "what": "Retool API base URL, Bearer auth, Business and Enterprise availability"
+    },
+    {
+      "url": "https://api.retool.com/api/v2/spec",
+      "what": "Retool API OpenAPI 4.78.0: GET /workflows and GET /workflows/{workflowId} schemas (metadata only)"
+    },
+    {
+      "url": "https://community.retool.com/t/how-to-get-workflow-definition-from-retool-api/61087",
+      "what": "blockData and templateData absent from the Get a workflow API (2025)"
+    },
+    {
+      "url": "https://docs.retool.com/source-control/guides/multi-instance-releases/classic-apps-workflows.md",
+      "what": "Source Control repository layout for workflows and release artefacts"
+    },
+    {
+      "url": "https://github.com/tryretool/bookstore_sample_app/blob/e21d8620074a71583966a8a915898035dcaac8b5/retool_workflow_bookstore_database.json",
+      "what": "Retool's own published workflow export (2023, no licence, cited not copied): top-level keys, blockData, Transit templateData, customLibraries"
+    },
+    {
+      "url": "https://github.com/cognitect/transit-format",
+      "what": "Transit format: tags, map-as-array marker, write cache"
+    },
+    {
+      "url": "https://github.com/civitai/civitai/tree/HEAD/docs/moderator-app/retool-exports/raw",
+      "what": "third-party only: newer exports with conditional (Branch) blocks, ports, setupScripts"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, file-only, link to the classic-app page contract",
+      "bytes": 1621,
+      "sha256": "d3d783d3f8f83f0de5d4d9a9d7b729788df3c5c122ab11ab5e1f0af3d8b20307"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "export file, block graph, Transit templateData, API and Source Control facts with verdicts",
+      "bytes": 11381,
+      "sha256": "10475af97ed819000bb30c5f49c7867fdbfe9e6e291f930d65c018ffe75ac64e"
+    },
+    {
+      "path": "samples/workflow-export.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://github.com/tryretool/bookstore_sample_app/blob/e21d8620074a71583966a8a915898035dcaac8b5/retool_workflow_bookstore_database.json",
+      "what": "Export to JSON file following the official bookstore export's top-level keys, blockData entries and Transit templateData (written uncached), with the Branch ports, webhook trigger, Python, REST and Response shapes seen in third-party exports; REST template keys beyond query are placeholders",
+      "bytes": 7243,
+      "sha256": "b4a62194c3637176d519dc4e85b9fe01d643b9ad787d1c2123f0aefb092b13c6"
+    },
+    {
+      "path": "samples/workflow-export.real.json",
+      "origin": "captured",
+      "source": "Retool Cloud free organisation (sandbox), workflow IDE ••• > Export to JSON, captured 2026-10-20",
+      "what": "The exported file, compact JSON, no trailing newline: a webhook-enabled startTrigger, a JavaScript code block and a Branch (if + else), with templateData as cached Transit (~#iR, ~#iOM, ~#iM, ^ , ^N keys, ~m timestamps). Scrubbed: the default workflow name's first name (Fixture Operator), organizationId and createdBy (1000001, 1000002).",
+      "bytes": 11583,
+      "sha256": "ae2b1bfed05fba7a1cc69c45880a2ef399e71d49e2056e2e5bdb625636607d46"
+    }
+  ],
+  "verified": [
+    "Export to JSON downloads one JSON file containing blocks and queries, without resources",
+    "Top-level keys name, description, organizationId, isEnabled, crontab, timezone, blockData, templateData, triggerWebhooks, customLibraries, createdBy, protected (official sample)",
+    "blockData entries with uuid, pluginId, blockType, editorType, resourceName, position and target-side incomingOnSuccessEdges",
+    "templateData is a Transit-JSON string; plugins keyed by block name hold pluginTemplate records with template.query",
+    "The Retool API (Business and Enterprise, Bearer) reads workflow metadata only, never the definition",
+    "Source Control stores protected workflows under workflows/ and releases under dist/workflows/<uuid>/<version>.zip",
+    "Real export: webhook trigger, Branch encoding, cached Transit templateData"
+  ],
+  "unverified": [
+    "blockType values webhookReturn and its options (webhook, code, conditional now captured)",
+    "REST block template keys",
+    "Retool API rate limits",
+    "Source Control file layout inside workflows/<workflow>"
+  ],
+  "disproved": [],
+  "repull": "Re-read https://docs.retool.com/workflows/guides/import-and-export and GET /workflows and GET /workflows/{workflowId} from https://api.retool.com/api/v2/spec; replace samples/workflow-export.synthetic.json with a scrubbed real export from the sandbox workflow; restamp this manifest."
+}

@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=appointments-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=Status&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20appointment&newSheet=appointments-record&searchLabel=&searchPlaceholder=Search%20appointments&table=appointments&toolbarLabel=Appointment%20controls
+name: appointments-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Appointment controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search appointments
+    props:
+      aria-label: Search appointments
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: appointments-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: appointments
+      field: status
+    publishes:
+      bindTo: appointments-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: appointments-filter
+    fieldsFrom:
+      table: appointments
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: appointments-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/appointments/export?format=csv
+          filename: appointments.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: appointments-filter
+          state: failed
+        action:
+          action: openImport
+          table: appointments
+      - type: button
+        label: New appointment
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: appointments-filter
+          state: failed
+        action:
+          action: openSheet
+          component: appointments-record

@@ -1,0 +1,73 @@
+# The way in for the people who write: a password, or the studio's identity
+# provider. Sign-up is closed (config/auth.yaml), so this page only signs
+# people in; an admin adds new accounts with `sovrium admin create`. Visitors
+# never need it.
+name: sign-in
+path: /sign-in
+meta:
+  title: '$t:signIn.meta.title'
+  description: '$t:signIn.meta.description'
+  # A utility page, not content: kept out of search results and the sitemap.
+  noindex: true
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: link
+            props:
+              href: /
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground no-underline
+            children:
+              - type: image
+                props:
+                  src: /favicon.svg
+                  alt: ''
+                  className: size-6
+              - type: text
+                element: span
+                content: Kestrel & Finch
+          - type: container
+            props:
+              className: flex flex-col gap-1
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold tracking-tight text-foreground
+                content: '$t:signIn.title'
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: '$t:signIn.intro'
+          - type: form
+            props:
+              id: sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              onSuccess:
+                navigate: /admin/posts
+              # An account with two-step sign-in on finishes on /two-step.
+              onTwoFactor:
+                navigate: /two-step
+          # A second way in: one button per identity provider declared under
+          # `sso` in config/auth.yaml, "Sign in with your company account". It
+          # is drawn once SSO_SAML_CERT is set.
+          - type: form
+            props:
+              id: sso-sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: sso
+              onSuccess:
+                navigate: /admin/posts

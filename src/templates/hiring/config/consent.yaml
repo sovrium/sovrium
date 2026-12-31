@@ -1,0 +1,8 @@
+# The cookie notice. The barista quiz tells the cafés' advertising tools
+# which job adverts bring people in (see its `analytics`); nothing of that
+# loads until the visitor accepts, and a refusal is remembered.
+purposes:
+  - id: marketing
+    label: Advertising
+    description: Lets Meta and Google Ads tell us which of our job adverts bring people to the barista quiz.
+policyHref: /privacy

@@ -1,0 +1,293 @@
+# The summary, where everyone lands: the page a spreadsheet would build from a
+# pivot table and a chart, assembled here from the two sheets. Four figures,
+# the spend by category, the budget lines and the newest expenses. Each part
+# reads the sheets on every visit, so nothing here is copied or typed in. The
+# figures, the charts and the latest expenses count only the rows the reader
+# may read; the budget lines are the studio's, so their Spent counts every
+# person's expenses, and the section says so.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Summary · Harbourline Studio
+  description: What the team spent, what waits for approval and what is left in each budget.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex min-h-12 flex-none flex-wrap items-center gap-3 border-b border-border bg-background px-5 py-2
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: flex-1 text-[15px] font-semibold text-foreground
+                content: Summary
+              # The report's controls: narrow every figure and chart to one
+              # budget line, and print the page (the print dialog saves it as
+              # a PDF to send on).
+              - type: container
+                props:
+                  role: group
+                  aria-label: Report controls
+                  className: flex flex-wrap items-center gap-2
+                children:
+                  - type: select
+                    props:
+                      placeholder: Budget line
+                      aria-label: Budget line
+                      className: h-8 w-auto
+                    # The budget lines themselves are the choices, so adding a
+                    # line adds a choice here.
+                    dataSource:
+                      table: budgets
+                      displayField: category
+                      sort: [{ field: category, direction: asc }]
+                    publishes:
+                      bindTo: summary-filter
+                      field: category
+                      operator: eq
+                  - type: button
+                    variant: outline
+                    size: sm
+                    content: Download PDF
+                    action: { type: print }
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Four figures, each computed from the sheets on every visit, never typed in.
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4
+                children:
+                  - type: kpi
+                    label: Spent
+                    dataSource:
+                      table: expenses
+                      bindTo: summary-filter
+                      sharedFilter: {}
+                      filter:
+                        - { field: status, operator: neq, value: Rejected }
+                    kpiAggregate: { function: sum, field: amount }
+                    kpiFormat: { type: currency, options: { currency: EUR } }
+                  - type: kpi
+                    label: Waiting for approval
+                    dataSource:
+                      table: expenses
+                      bindTo: summary-filter
+                      sharedFilter: {}
+                      filter:
+                        - { field: status, operator: eq, value: Submitted }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: To repay
+                    dataSource:
+                      table: expenses
+                      bindTo: summary-filter
+                      sharedFilter: {}
+                    kpiAggregate: { function: sum, field: to_repay }
+                    kpiFormat: { type: currency, options: { currency: EUR } }
+                  - type: kpi
+                    label: Reclaimable VAT
+                    dataSource:
+                      table: expenses
+                      bindTo: summary-filter
+                      sharedFilter: {}
+                      filter:
+                        - { field: status, operator: neq, value: Rejected }
+                    kpiAggregate: { function: sum, field: vat }
+                    kpiFormat: { type: currency, options: { currency: EUR } }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Spend by category
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Spend by category
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                          filter:
+                            - { field: status, operator: neq, value: Rejected }
+                        chartAggregate:
+                          function: sum
+                          field: amount
+                          groupBy: category
+                        yAxis: { field: amount, format: currency }
+                        emptyMessage: Spend appears here by category. Add an expense to start.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Budget lines
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Budget lines
+                      - type: text
+                        element: p
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: The whole studio's spending against each line, everyone's expenses included.
+                      - type: table
+                        readOnly: true
+                        # A summary of one view, not a sheet to switch views in.
+                        viewSwitcher: false
+                        dataSource:
+                          table: budgets
+                          view: by_remaining
+                        columns:
+                          - { field: category, label: Category }
+                          - { field: monthly_budget, label: Budget, format: currency, align: right }
+                          - { field: spent, label: Spent, format: currency, align: right }
+                          - field: remaining
+                            label: Remaining
+                            format: currency
+                            align: right
+                            cellStyle:
+                              - when: { lt: 0 }
+                                tone: error
+                          - field: state
+                            label: State
+                            cellStyle:
+                              - when: { eq: Over budget }
+                                tone: error
+                        onRowClick:
+                          action: openSheet
+                          component: budgets-record
+                        emptyMessage: No budget lines yet.
+                        emptyDescription: Add one per spending category on the Budgets page.
+              # Who spent what, on which line: the expenses grouped by who paid,
+              # then by budget line, with the total of each group, the way a
+              # pivot table crosses two columns. Rejected expenses are left out.
+              - type: container
+                element: section
+                props:
+                  aria-label: Spend by person
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Spend by person
+                  - type: table
+                    readOnly: true
+                    # A summary of one view, not a sheet to switch views in.
+                    viewSwitcher: false
+                    dataSource:
+                      table: expenses
+                      view: spend_by_person
+                    columns:
+                      - { field: merchant, label: Merchant }
+                      - { field: date, label: Date }
+                      - { field: amount, label: Amount, format: currency, align: right }
+                    summary:
+                      - { field: amount, function: sum, label: Total }
+                    emptyMessage: Spend appears here by person once expenses are added.
+              # How the amounts spread, every expense counted: how many, the
+              # median and a histogram by steps of 100 euros, the way a
+              # spreadsheet's column stats show a column at a glance.
+              - type: container
+                element: section
+                props:
+                  aria-label: Expense amounts
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Expense amounts
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-[180px_180px_minmax(0,1fr)]
+                    children:
+                      - type: kpi
+                        label: Expenses
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: kpi
+                        label: Median expense
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                        kpiAggregate: { function: p50, field: amount }
+                        kpiFormat: { type: currency, options: { currency: EUR } }
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                        chartAggregate:
+                          function: count
+                          groupBy: amount
+                          bins: { width: 100 }
+                        xAxis: { field: amount, label: Amount in euros }
+                        yAxis: { field: amount, label: Expenses }
+                        emptyMessage: The spread of amounts appears here once expenses are added.
+              - type: container
+                element: section
+                props:
+                  aria-label: Latest expenses
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Latest expenses
+                  - type: list
+                    dataSource:
+                      table: expenses
+                      bindTo: summary-filter
+                      sharedFilter: {}
+                      sort:
+                        - { field: date, direction: desc }
+                      limit: 6
+                    onRowClick:
+                      action: openSheet
+                      component: expenses-record
+                    listDisplay:
+                      maxItems: 6
+                      emptyMessage: No expenses yet. Add the first one on the Expenses page.
+                      itemTemplate:
+                        title: $record.merchant
+                        metadata:
+                          - { field: date, format: short-date }
+                          - { field: amount, format: currency }
+                          - { field: status }
+              - $ref: ./_expenses-record.yaml
+              - $ref: ./_budgets-record.yaml

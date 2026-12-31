@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=products-filter&exportLabel=Export%20CSV&facetField=category&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20product&newSheet=products-record&searchLabel=&searchPlaceholder=Search%20products&table=products&toolbarLabel=Product%20controls
+name: products-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Product controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search products
+    props:
+      aria-label: Search products
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: products-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Category
+      aria-label: Category
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: products
+      field: category
+    publishes:
+      bindTo: products-filter
+      field: category
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: products-filter
+    fieldsFrom:
+      table: products
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: products-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/products/export?format=csv
+          filename: products.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: products-filter
+          state: failed
+        action:
+          action: openImport
+          table: products
+      - type: button
+        label: New product
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: products-filter
+          state: failed
+        action:
+          action: openSheet
+          component: products-record

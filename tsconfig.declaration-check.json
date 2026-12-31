@@ -1,0 +1,61 @@
+{
+  // The DECLARATION-EMIT GATE. `bun run typecheck:declarations`, and the
+  // `Declaration Emit` step of `bun run quality`.
+  //
+  // ## Why this is a separate gate at all
+  //
+  // `tsc -p tsconfig.build.json` — the `.d.ts` emit, step 3 of
+  // `scripts/build/build.ts` — used to run in exactly ONE place: the release job
+  // of CI, i.e. AFTER a `release:` commit was
+  // already on `main`. Neither `bun run quality` nor any PR-time CI job ran it.
+  //
+  // Declaration emit reports a class of error that `tsc --noEmit` over
+  // `tsconfig.json` does NOT: TS7056 (an inferred type too large to serialise),
+  // TS4023 and TS4058 (an exported declaration naming a type that cannot be
+  // named from the emitted `.d.ts`). None of them is a type error in the
+  // checking sense — the code is sound, it just cannot be DESCRIBED in a
+  // declaration file — so a green `typecheck`, a green lint and a green test
+  // suite say nothing about them.
+  //
+  // Three such errors accumulated silently between v0.24.0 and the v0.25.0
+  // release attempt and took the release job down after every test job had
+  // passed. This config is what makes them fail on the commit that introduces
+  // them instead.
+  //
+  // ## Why `noEmit` rather than a throwaway `outDir`
+  //
+  // Measured on TypeScript 6 against this repo: `declaration: true` plus
+  // `noEmit: true` still runs the declaration transform and still reports all
+  // three codes, with a non-zero exit. (Positive control: three probe files
+  // reproducing TS7056/TS4023/TS4058 were placed under `src/`, and this config
+  // reported all three and exited 1.)
+  //
+  // Emitting to a throwaway directory was the alternative and was rejected for
+  // a caching reason. CI restores `node_modules/.cache/tsc` from a runner-local
+  // cache (scripts/dev/ci-tool-cache.ts), so a restored
+  // `.tsbuildinfo` describing outputs whose directory was NOT restored puts
+  // `tsc` in exactly the state `scripts/build/build.ts`'s `clean()` exists to
+  // prevent: it believes the outputs are current and does no work. A gate that
+  // can no-op into silence is worse than a slightly less literal one — see the
+  // header of `scripts/lib/typescript-check-outcome.ts` for this repo's history
+  // with gates that pass by doing nothing. `noEmit` has no outputs, so its
+  // build-info cannot disagree with anything on disk.
+  //
+  // ## Why the build-info file MUST differ from both siblings
+  //
+  // Same rule as the one `tsconfig.build.json` states for itself. Three configs
+  // now run over overlapping programs with different jobs — `tsconfig.json` is
+  // `--noEmit` over the whole repo, `tsconfig.build.json` EMITS declarations
+  // into `dist/`, and this one checks them without emitting. Sharing a
+  // `.tsbuildinfo` makes each run invalidate the others' work, and
+  // `build.ts` deletes `tsconfig.build.json`'s cache on every `bun run build`,
+  // which would cold-bust this gate on every build if it shared that path.
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    // Check the declaration transform, write nothing.
+    "noEmit": true,
+    "declaration": true,
+    "emitDeclarationOnly": false,
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/tsconfig.declaration-check.tsbuildinfo"
+  }
+}

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: new-tool-programme
+expected_outcome: |
+  A phased programme for one template named crm, not four named after tools. It checks that at least one
+  of the tools can be read by an import, has one category study written from public sources without
+  signing in, then one coverage record frozen before it is graded, a go/no-go to the maintainer
+  before anything is built, one import adapter per tool, core-job stories and specs, engine gaps, the
+  overlay build core jobs first, then the ready-to-use bar with unassisted trials. Each phase is owned by
+  the agent the ownership table names, and the scaffold is laid for the job slug, in a notes folder outside the repository.

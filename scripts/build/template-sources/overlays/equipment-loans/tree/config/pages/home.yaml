@@ -1,0 +1,160 @@
+# The overview, where the team lands: a page assembled from the tables rather
+# than a table itself. Four figures, then the requests waiting for approval
+# and the loans that are late. Each part reads its table on every visit, so
+# nothing here is typed in; a row opens its loan in the same drawer as on the
+# loans page.
+name: home
+path: /overview
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Overview · Fieldnote Studios
+  description: What is out, what is late and what waits for approval, on one page.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Overview
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Four figures, each computed from the tables on every visit.
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                children:
+                  - type: kpi
+                    label: Out now
+                    dataSource:
+                      table: loans
+                      filter:
+                        - { field: status, operator: eq, value: Out }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Late returns
+                    dataSource:
+                      table: loans
+                      filter:
+                        - { field: status, operator: eq, value: Out }
+                        - { field: due_back, operator: lt, value: $today }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Requests to approve
+                    dataSource:
+                      table: loans
+                      filter:
+                        - { field: status, operator: eq, value: Requested }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Kit value
+                    dataSource:
+                      table: equipment
+                    kpiAggregate: { function: sum, field: purchase_price }
+                    kpiFormat: { type: currency, options: { currency: EUR } }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Requests to approve
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Requests to approve
+                      - type: list
+                        dataSource:
+                          table: loans
+                          filter:
+                            - { field: status, operator: eq, value: Requested }
+                          sort:
+                            - { field: due_back, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: loans-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: No requests waiting. A request sent with Request gear appears here.
+                          itemTemplate:
+                            title: $record.equipment
+                            metadata:
+                              - { field: crew_member }
+                              - { field: due_back, format: short-date }
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Late returns
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Late returns
+                      - type: list
+                        dataSource:
+                          table: loans
+                          filter:
+                            - { field: status, operator: eq, value: Out }
+                            - { field: due_back, operator: lt, value: $today }
+                          sort:
+                            - { field: due_back, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: loans-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: Nothing is late. A loan appears here the day after it was due back.
+                          itemTemplate:
+                            title: $record.equipment
+                            metadata:
+                              - { field: crew_member }
+                              - { field: due_back, format: short-date }
+              - type: container
+                element: section
+                props:
+                  aria-label: Kit by category
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Kit by category
+                  - type: chart
+                    chartType: bar
+                    dataSource:
+                      table: equipment
+                    chartAggregate:
+                      function: count
+                      groupBy: category
+                      order: option
+                    emptyMessage: Items appear here by category. Add an item to start.
+              - $ref: ./_loans-record.yaml

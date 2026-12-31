@@ -1,0 +1,336 @@
+{
+  "tool": "webflow",
+  "kinds": [
+    "automations"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Webflow's remaining automation surface: the site webhooks list, the form_submission delivery (payload shape, signature headers, retries) and the Forms API that resolves a webhook's form (forms, form schema, submissions), with Logic recorded as sunset.",
+  "pageContract": "webflow/2.2.2",
+  "account": "A Webflow site with two published forms (one inside a component), at least three submissions, one form_submission webhook created through the API with a site token and one created in the site dashboard, and a site token with sites:read and forms:read, to capture real list-webhooks, list-forms, get-form and submissions responses and one real signed delivery (replacing the doc-derived samples).",
+  "sources": [
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/llms.txt",
+      "what": "Data API v2 reference index, 2026-10-19."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/webhooks/list.md",
+      "what": "List Webhooks."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/webhooks/create.md",
+      "what": "Create Webhook: filter only for form_submission, 75 per trigger type."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/webhooks/events/form-submission.md",
+      "what": "The form_submission event payload."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/docs/working-with-webhooks.md",
+      "what": "Webhook requests, signature validation, retries, limits, event types."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/forms/forms/list.md",
+      "what": "List Forms."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/forms/forms/get.md",
+      "what": "Get Form Schema: field types Plain, Email, Password, Phone, Number."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions.md",
+      "what": "List Form Submissions for one form."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions-by-site.md",
+      "what": "List Form Submissions by Site, filterable by elementId."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/rate-limits.md",
+      "what": "Rate limits."
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins (site webhooks, form_submission, Forms API), fetch surface, link to the webflow/2.2.2 page contract",
+      "bytes": 1509,
+      "sha256": "add7829eac8e79a5514326862c3726b2f1788b4771a5b55a0d7e6d316c111e20"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Logic, webhooks list, form_submission payload and signature, Forms API, rate limits, with verdicts",
+      "bytes": 11384,
+      "sha256": "9ad269cb382cf9bf1796ad515fc6c87840d83e88fa6cddc0e2f3cc3676a0035f"
+    },
+    {
+      "path": "samples/list-webhooks.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/reference/webhooks/list",
+      "what": "GET /v2/sites/{site_id}/webhooks, written here to the documented shape: three form_submission webhooks filtered on the Email Form, posting to one address.",
+      "bytes": 1262,
+      "sha256": "2f066f4044094bc966edde0b929a3f49ffb9c698f5f1c647affa75c6298c4ca7"
+    },
+    {
+      "path": "samples/form-submission-event.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/webhooks-events/form-submission",
+      "what": "The form_submission delivery, written here to the documented shape: four answers in `data`, the phone number a NUMBER, and the matching `schema` rows.",
+      "bytes": 1097,
+      "sha256": "eec674628e8d588839d5d31ad4360749c065192269057def2b0a2bb68305219d"
+    },
+    {
+      "path": "samples/list-forms.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/reference/forms/list",
+      "what": "GET /v2/sites/{site_id}/forms, written here to the documented shape: three forms whose `fields` is a LIST of one-key objects (Plain, Email, Phone, Number), the first without a formElementId.",
+      "bytes": 3483,
+      "sha256": "39d9cdc89d81b9ad4a71e71baf4290633feb33851662bef21a463d6b7b1f0f3f"
+    },
+    {
+      "path": "samples/get-form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/reference/forms/get",
+      "what": "GET /v2/forms/{form_id}, written here to the documented shape: the Email Form, whose `fields` is one OBJECT keyed by field id, unlike the list.",
+      "bytes": 896,
+      "sha256": "b0336e0c601245e98798711b745ef5506f5c7b34ea6efd4b1fdb5c537044d498"
+    },
+    {
+      "path": "samples/list-form-submissions.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/reference/forms/list-submissions",
+      "what": "GET /v2/sites/{site_id}/forms/{form_id}/submissions, written here to the documented shape: three submissions, `formResponse` keyed by field label, localeId null when the site has one language.",
+      "bytes": 1300,
+      "sha256": "d38176db8564c95bbddf26dffeeade7e37710a406d3893c28aa68caf3701b545"
+    },
+    {
+      "path": "samples/error-429.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/reference/rate-limits",
+      "what": "The 429 body, written here from the documented keys and code.",
+      "bytes": 114,
+      "sha256": "32b3ab3f77c518cb07dbd8f273e642f35dcf9494603d783bafc37543b88adf4c"
+    },
+    {
+      "path": "samples/list-form-submissions-email-form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions.md",
+      "what": "Submissions of Email Form (589a331aa51e760df7ccb89e): the documented envelope, each formResponse keyed by exactly the field labels list-forms.json declares for that form.",
+      "bytes": 1364,
+      "sha256": "a3feef1a2fbc21e5a4192c5762d096edb29915d58024177d0d7c9c6e906e6ca3"
+    },
+    {
+      "path": "samples/list-form-submissions-name-form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions.md",
+      "what": "Submissions of Name Form (580ff8d7ba3e45ba9fe588e9): the documented envelope, each formResponse keyed by exactly the field labels list-forms.json declares for that form.",
+      "bytes": 1249,
+      "sha256": "57636dcb343b4ac48d54d0107d266d1755fc03b72d5846d4efb6013147b0df7c"
+    },
+    {
+      "path": "samples/list-form-submissions-quote-request.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions.md",
+      "what": "Submissions of Quote Request (5f1a2b3c4d5e6f7a8b9c0d10): the documented envelope, each formResponse keyed by exactly the field labels list-forms.json declares for that form.",
+      "bytes": 1559,
+      "sha256": "5e75e1fc6a79f4c7df16560d3019dbe77dab49dfc5012b58c3e0320e064328a5"
+    },
+    {
+      "path": "samples/list-forms-member-site.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions.md",
+      "what": "GET /v2/sites/{site_id}/forms for a second site, 6a1b2c3d4e5f6a7b8c9d0e1f: one form, Member sign-up, with a Password field (type Password, facts d3).",
+      "bytes": 1389,
+      "sha256": "e464c8d77d07ca0921b38cd800d06605cc2105160bc896e1c7a7a830340b1022"
+    },
+    {
+      "path": "samples/list-form-submissions-member-sign-up.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions.md",
+      "what": "Submissions of Member sign-up: each answer includes a Password value, which the import must never carry.",
+      "bytes": 1523,
+      "sha256": "a79134ca0a13f21c1ac33f91860fbebd93234a78dc65a0733215912640bd954e"
+    },
+    {
+      "path": "samples/list-webhooks-member-site.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions.md",
+      "what": "GET /v2/sites/{site_id}/webhooks for the member site: no webhook.",
+      "bytes": 94,
+      "sha256": "b6e8e936165652b67bdb992af3d590b8721f55bf5af835479a2d2b9e4963556e"
+    },
+    {
+      "path": "samples/error-403.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/forms/form-submissions/list-submissions.md",
+      "what": "The 403 a site token without sites:read gets on GET /v2/sites/{site_id}/webhooks, in the documented v2 error envelope; the code value is UNVERIFIED (facts h3). Served only when a spec asks for it (the server's refuse option).",
+      "bytes": 116,
+      "sha256": "f4512a3c413df634f63c70318a318511cfbe9fc754b8f765dc625ddda7dde6f7"
+    }
+  ],
+  "verified": [
+    "Logic has no readable surface (sunset 2025-06-27; no API)",
+    "GET /v2/sites/{site_id}/webhooks returns {webhooks:[{id, triggerType, url, workspaceId, siteId, filter, lastTriggered, createdOn}]}",
+    "form_submission filter is {name: <form name>}",
+    "form_submission payload: triggerType, payload.name, siteId, data, schema, submittedAt, id, formId, formElementId, localeId",
+    "Signed deliveries carry x-webflow-timestamp and x-webflow-signature (HMAC-SHA256 of timestamp:body); dashboard-created webhooks are unsigned",
+    "Retries: 3, 10 minutes apart; 75 webhooks per trigger type per site",
+    "Forms API: GET /v2/sites/{site_id}/forms, GET /v2/forms/{form_id}, GET /v2/sites/{site_id}/forms/{form_id}/submissions, GET /v2/sites/{site_id}/form_submissions, offset/limit max 100",
+    "Form field types: Plain, Email, Password, Phone, Number"
+  ],
+  "unverified": [
+    "Whether dashboard-created webhooks appear in GET /v2/sites/{site_id}/webhooks",
+    "Which of payload.id and payload.formId is the form's id"
+  ],
+  "disproved": [
+    "Webflow Logic flows can be exported or read",
+    "GET /v2/forms/{form_id}/submissions is a documented path"
+  ],
+  "repull": "Re-fetch each page by appending .md to its URL under https://developers.webflow.com/data/v2.0.0/ and diff the payload fields, the fieldType and form field type enums and the webhook limits. A real capture from a Webflow site replaces the doc-derived samples (a re-pull).",
+  "fake": {
+    "realBaseUrl": "https://api.webflow.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": true,
+      "body": {
+        "message": "Too Many Requests",
+        "code": "too_many_requests",
+        "externalReference": null,
+        "details": []
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v2/sites/{site_id}/webhooks",
+        "sample": "samples/list-webhooks.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/{site_id}/forms",
+        "sample": "samples/list-forms.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "forms",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/forms/{form_id}",
+        "sample": "samples/get-form.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/{site_id}/forms/{form_id}/submissions",
+        "sample": "samples/list-form-submissions.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "formSubmissions",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/{site_id}/forms/589a331aa51e760df7ccb89e/submissions",
+        "sample": "samples/list-form-submissions-email-form.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "formSubmissions",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/{site_id}/forms/580ff8d7ba3e45ba9fe588e9/submissions",
+        "sample": "samples/list-form-submissions-name-form.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "formSubmissions",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/{site_id}/forms/5f1a2b3c4d5e6f7a8b9c0d10/submissions",
+        "sample": "samples/list-form-submissions-quote-request.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "formSubmissions",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/6a1b2c3d4e5f6a7b8c9d0e1f/forms",
+        "sample": "samples/list-forms-member-site.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "forms",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/6a1b2c3d4e5f6a7b8c9d0e1f/forms/6a1b2c3d4e5f6a7b8c9d0e20/submissions",
+        "sample": "samples/list-form-submissions-member-sign-up.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "formSubmissions",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/6a1b2c3d4e5f6a7b8c9d0e1f/webhooks",
+        "sample": "samples/list-webhooks-member-site.synthetic.json"
+      }
+    ],
+    "errorSamples": {
+      "403": "samples/error-403.synthetic.json"
+    }
+  }
+}

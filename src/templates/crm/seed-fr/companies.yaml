@@ -1,0 +1,67 @@
+# Les fermes et les ateliers à qui Quillmoor Solar vend.
+records:
+  - key: halden
+    fields:
+      name: 'Ferme de Kerhalden'
+      industry: 'Élevage laitier'
+      status: 'Prospect'
+      city: 'Plouvern'
+      phone: '+33 6 39 98 01 37'
+      email: 'office@halden.example'
+      website: 'https://halden.example'
+      size: '1-9'
+      owner: '@user:nora.quill@quillmoor.example'
+  - key: dunmore
+    fields:
+      name: 'Menuiserie Dumaure'
+      industry: 'Menuiserie'
+      status: 'Customer'
+      city: 'Ramoy'
+      phone: '+33 6 39 98 05 85'
+      email: 'office@dunmore.example'
+      size: '1-9'
+      owner: '@user:tom.marsh@quillmoor.example'
+  - key: northgate
+    fields:
+      name: 'Garage de la Porte Nord'
+      industry: 'Garage'
+      status: 'Prospect'
+      city: 'Dinlac'
+      phone: '+33 6 39 98 15 55'
+      email: 'office@northgate.example'
+      website: 'https://northgate.example'
+      size: '1-9'
+      owner: '@user:lena.duval@quillmoor.example'
+  - key: quarry
+    fields:
+      name: 'Ateliers de la Carrière'
+      industry: 'Ateliers'
+      status: 'Prospect'
+      city: 'Tulenn'
+      phone: '+33 6 39 98 18 66'
+      email: 'office@quarry.example'
+      website: 'https://quarry.example'
+      size: '10-19'
+      owner: '@user:lena.duval@quillmoor.example'
+  - key: tarn
+    fields:
+      name: 'Volailles de la vallée du Tern'
+      industry: 'Volailles'
+      status: 'Prospect'
+      city: 'Dinlac'
+      phone: '+33 6 39 98 21 77'
+      email: 'office@tarn.example'
+      website: 'https://tarn.example'
+      size: '1-9'
+      owner: '@user:lena.duval@quillmoor.example'
+  - key: upland
+    fields:
+      name: 'Laines des Hauts'
+      industry: 'Élevage ovin'
+      status: 'Prospect'
+      city: 'Kerbrac'
+      phone: '+33 6 39 98 22 14'
+      email: 'office@upland.example'
+      website: 'https://upland.example'
+      size: '10-19'
+      owner: '@user:nora.quill@quillmoor.example'

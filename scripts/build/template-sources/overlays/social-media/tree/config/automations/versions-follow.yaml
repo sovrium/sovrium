@@ -1,0 +1,20 @@
+# The words, the link, the networks or an answer of a post changed: its versions
+# follow.
+name: versions-follow
+label: Keep each network's version up to date
+description: On a change to a post, bring the version of each network up to date.
+enabled: true
+trigger:
+  type: record
+  table: posts
+  events: [update]
+  watchFields: [networks, text, link, is_paid, offered_by, made_by_others, made_by, made_with_ai]
+actions:
+  - name: prepare
+    type: automation
+    operator: call
+    props:
+      name: prepare-versions
+      inputData:
+        recordId: '{{trigger.data.record.id}}'
+        language: '{{trigger.user.language}}'

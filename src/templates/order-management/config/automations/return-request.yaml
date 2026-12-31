@@ -1,0 +1,20 @@
+# A customer contact's return request, filed by the form itself on an order of
+# her own company: this workflow sends her a receipt, as the service account,
+# while the refund approval decides the request.
+name: return-request
+label: Return request from a customer
+description: Send the customer contact a receipt for her return request.
+enabled: true
+runAs: automation@alderpine.example
+trigger:
+  type: form
+  form: return-request
+actions:
+  - name: receipt
+    type: email
+    operator: send
+    continueOnError: true
+    props:
+      to: '{{trigger.data.contact_email}}'
+      subject: 'We have your return request'
+      body: 'We have your return request and answer within two working days. Reason given: {{trigger.data.reason}}'

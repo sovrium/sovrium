@@ -1,0 +1,86 @@
+{
+  "records": [
+    {
+      "id": "recPrjExample0001",
+      "createdTime": "2026-09-01T08:00:00.000Z",
+      "fields": {
+        "Name": "Website redesign",
+        "Notes": "Two-line\nnote",
+        "Brief": "**Scope**: home page and blog\n",
+        "Status": "Doing",
+        "Tags": ["Web", "Mobile"],
+        "Budget": 12000,
+        "Hours": 42.5,
+        "Progress": 0.4,
+        "Start": "2026-09-01",
+        "Kickoff": "2026-09-01T07:30:00.000Z",
+        "Active": true,
+        "Owner": { "id": "usrExample0000001", "email": "owner@example.com", "name": "Example Owner" },
+        "Team": [
+          { "id": "usrExample0000001", "email": "owner@example.com", "name": "Example Owner" },
+          { "id": "usrExample0000002", "email": "member@example.com", "name": "Example Member" }
+        ],
+        "Files": [
+          {
+            "id": "attExample0000001",
+            "width": 1200,
+            "height": 800,
+            "url": "https://v5.airtableusercontent.com/v3/u/00/00/1760900000000/ExampleSignature/ExamplePath/mockup.png",
+            "filename": "mockup.png",
+            "size": 204800,
+            "type": "image/png",
+            "thumbnails": {
+              "small": { "url": "https://v5.airtableusercontent.com/v3/u/00/00/1760900000000/ExampleSignature/ExampleThumbS", "width": 54, "height": 36 },
+              "large": { "url": "https://v5.airtableusercontent.com/v3/u/00/00/1760900000000/ExampleSignature/ExampleThumbL", "width": 512, "height": 341 },
+              "full": { "url": "https://v5.airtableusercontent.com/v3/u/00/00/1760900000000/ExampleSignature/ExampleThumbF", "width": 3000, "height": 3000 }
+            }
+          },
+          {
+            "id": "attExample0000002",
+            "url": "https://v5.airtableusercontent.com/v3/u/00/00/1760900000000/ExampleSignature/ExamplePath/brief.pdf",
+            "filename": "brief.pdf",
+            "size": 51200,
+            "type": "application/pdf"
+          }
+        ],
+        "Client": ["recCliExample0001"],
+        "Client city": ["Lyon"],
+        "Cost": 3400,
+        "Code": 1,
+        "Site": "https://example.com",
+        "Created": "2026-09-01T08:00:00.000Z",
+        "Open": { "label": "Open site", "url": "https://example.com" }
+      }
+    },
+    {
+      "id": "recPrjExample0002",
+      "createdTime": "2026-09-02T08:00:00.000Z",
+      "fields": {
+        "Name": "Mobile app",
+        "Status": "Todo",
+        "Tags": ["Mobile"],
+        "Hours": 10,
+        "Owner": { "id": "usrExample0000002", "email": "member@example.com", "name": "Example Member" },
+        "Client": ["recCliExample0001"],
+        "Client city": ["Lyon"],
+        "Cost": 800,
+        "Code": 2,
+        "Created": "2026-09-02T08:00:00.000Z",
+        "Open": { "label": "Open site", "url": null }
+      }
+    },
+    {
+      "id": "recPrjExample0003",
+      "createdTime": "2026-09-03T08:00:00.000Z",
+      "fields": {
+        "Name": "Internal tooling",
+        "Status": "Done",
+        "Cost": 0,
+        "Code": 3,
+        "Created": "2026-09-03T08:00:00.000Z",
+        "Open": { "label": "Open site", "url": null }
+      }
+    }
+  ],
+  "offset": "itrExample0000001/recPrjExample0003"
+}

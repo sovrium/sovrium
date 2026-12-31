@@ -1,0 +1,8 @@
+# What reaches a person. A mention in a comment is the one kind this app
+# sends: it lands in the bell at the top of the sidebar and, by default, in
+# her inbox too (sending needs the SMTP_* settings). Each person may turn
+# either off for herself.
+kinds:
+  - name: mention
+    label: Mentions
+    channels: { inApp: true, email: true }

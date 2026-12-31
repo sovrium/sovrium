@@ -1,0 +1,116 @@
+# Who you are, once: one record, which every paper reads. The owner fills it on
+# the first day, and what is changed here goes on the invoices still to come.
+# An invoice already final keeps what it was made with.
+id: 1
+name: my_business
+label: '$t:business.one'
+labelPlural: '$t:business.one'
+fields:
+  - { id: 1, name: name, label: '$t:field.business-name', type: single-line-text, required: true }
+  - { id: 2, name: address, label: '$t:field.address', type: single-line-text }
+  - { id: 3, name: postal_code, label: '$t:field.postal-code', type: single-line-text }
+  - { id: 4, name: city, label: '$t:field.city', type: single-line-text }
+  - { id: 5, name: country, label: '$t:field.country', type: single-line-text }
+  - { id: 6, name: email, label: '$t:field.email', type: email }
+  - { id: 7, name: phone, label: '$t:field.phone', type: phone-number }
+  - {
+      id: 8,
+      name: registration_number,
+      label: '$t:field.registration-number',
+      type: single-line-text,
+    }
+  - { id: 9, name: vat_number, label: '$t:field.vat-number', type: single-line-text }
+  # A business that charges no VAT says so here: its lines then carry no tax,
+  # and `no_vat_line` is printed at the foot of its invoices.
+  - id: 10
+    name: charges_vat
+    label: '$t:field.charges-vat'
+    type: single-select
+    options:
+      - { value: 'yes', label: '$t:value.yes' }
+      - { value: 'no', label: '$t:value.no' }
+    default: 'yes'
+  # The rate a line takes when it is typed without one.
+  - id: 11
+    name: usual_vat_rate
+    label: '$t:field.usual-vat-rate'
+    type: single-select
+    options:
+      - { value: '20', label: '$t:rate.20' }
+      - { value: '10', label: '$t:rate.10' }
+      - { value: '5.5', label: '$t:rate.5-5' }
+      - { value: '0', label: '$t:rate.0' }
+    default: '20'
+  # The sentence is yours, word for word: the app writes none for you.
+  - { id: 12, name: no_vat_line, label: '$t:field.no-vat-line', type: single-line-text }
+  - id: 13
+    name: sells_to
+    label: '$t:field.sells-to'
+    type: single-select
+    options:
+      - { value: companies, label: '$t:value.companies' }
+      - { value: private persons, label: '$t:value.private-persons' }
+      - { value: both, label: '$t:value.both' }
+    default: companies
+  # How many days a client has to pay, unless the invoice says another day.
+  - {
+      id: 14,
+      name: payment_days,
+      label: '$t:field.payment-days',
+      type: integer,
+      min: 0,
+      default: 30,
+    }
+  # Printed at the foot of every invoice: how to pay you, and the lines your
+  # accountant asked for. The app checks none of it.
+  - { id: 15, name: invoice_footer, label: '$t:field.invoice-footer', type: long-text }
+  # Your numbers go on from the last one you gave elsewhere. Type it once,
+  # before the first invoice made here.
+  - {
+      id: 16,
+      name: last_invoice_number,
+      label: '$t:field.last-invoice-number',
+      type: integer,
+      min: 0,
+      default: 0,
+    }
+  - {
+      id: 17,
+      name: last_credit_note_number,
+      label: '$t:field.last-credit-note-number',
+      type: integer,
+      min: 0,
+      default: 0,
+    }
+  # What a number starts with. Credit notes have their own, so the two series
+  # are never mistaken for one another.
+  - {
+      id: 18,
+      name: invoice_prefix,
+      label: '$t:field.invoice-prefix',
+      type: single-line-text,
+      default: 'F-',
+    }
+  - {
+      id: 19,
+      name: credit_note_prefix,
+      label: '$t:field.credit-note-prefix',
+      type: single-line-text,
+      default: 'A-',
+    }
+  # Whether the page must say that this app is not a secured till.
+  - id: 20
+    name: till_notice
+    label: '$t:field.till-notice'
+    type: formula
+    formula: "IF(charges_vat = 'yes' AND sells_to != 'companies', 'yes', 'no')"
+    resultType: string
+
+legalKeep: { years: 10 }
+
+# Everyone reads who the business is; only the owner changes it.
+permissions:
+  read: [admin, member, accountant]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

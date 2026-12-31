@@ -1,0 +1,36 @@
+# Ask the team for something: anyone at the company, signed in or not, fills
+# this in at /forms/request, and it lands as a task in To do, assigned to
+# nobody, for the team to pick up at the Monday sync. The visitor gives the
+# address to answer her at (a signed-in person's own address is filled in);
+# the task keeps that address and no author. A request marked urgent asks
+# when it is needed by. The admins of the People directory are emailed a
+# copy with the address (config/automations/request-copy.yaml) and answer
+# her. The public handbook links here.
+id: 3
+name: request
+title: Ask the team for something
+description: Tell us what you need and where to answer you. It becomes a task on the team's list, picked up at the Monday sync, and an admin writes back to you within a week.
+submitTo:
+  table: tasks
+fields:
+  - { kind: table-field, column: title, label: Title, required: true }
+  - { kind: table-field, column: notes, label: Details }
+  - { kind: table-field, column: requested_by, label: Your email, required: true }
+  - { kind: table-field, column: urgent, label: Urgent }
+  - kind: table-field
+    column: due_date
+    label: Needed by
+    visibleWhen: { field: urgent, operator: eq, value: true }
+prefill:
+  requested_by: $user.email
+display:
+  submitLabel: Send the request
+  coverImage:
+    src: /request-cover.avif
+    alt: A request card on the team's task list
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: Your request is on the team's task list. We look at new requests at every Monday sync, and an admin writes back to the address you gave.
+  actions:
+    - { label: Read how we work, action: navigate, url: /handbook }

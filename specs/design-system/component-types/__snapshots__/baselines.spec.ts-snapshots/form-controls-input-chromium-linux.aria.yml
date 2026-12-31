@@ -1,0 +1,3 @@
+- group:
+  - heading "input" [level=2]
+  - textbox "Enter text...": Sample input value

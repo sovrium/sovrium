@@ -1,0 +1,136 @@
+{
+  "tool": "csv-xlsx",
+  "kinds": [
+    "tables"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The RFC 4180 CSV dialect with the BOM and formula-injection facts real exports need, and the ECMA-376 SpreadsheetML parts (workbook, relationships, worksheet cells and types, shared strings, styles and built-in number format ids) with the 1900 and 1904 date systems.",
+  "pageContract": null,
+  "account": "none (file-only format; replacing the synthetic parts needs only a workbook saved by Excel, which any Microsoft 365 or Excel licence can produce)",
+  "sources": [
+    {
+      "url": "https://www.rfc-editor.org/rfc/rfc4180",
+      "what": "CSV rules, ABNF, text/csv media type"
+    },
+    {
+      "url": "https://community.owasp.org/attacks/CSV_Injection",
+      "what": "formula-initiating characters and mitigation (owasp.org/www-community/attacks/CSV_Injection redirects here)"
+    },
+    {
+      "url": "https://support.microsoft.com/en-us/excel/opening-csv-utf-8-files-correctly-in-excel",
+      "what": "Excel needs a BOM to open UTF-8 CSV directly"
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document",
+      "what": "workbook, sheets, relationships, worksheet and shared string parts"
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.cellvalues",
+      "what": "cell t attribute values"
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.numberingformat",
+      "what": "ISO/IEC 29500-1 built-in numFmt id listing"
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.workbookproperties.date1904",
+      "what": "date1904 attribute on workbookPr"
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year",
+      "what": "1900 leap-year bug"
+    },
+    {
+      "url": "https://support.microsoft.com/en-us/office/date-systems-in-excel-e7fe7167-48a9-4b96-bb53-5612a800b487",
+      "what": "1900 vs 1904 date systems, 1,462-day offset"
+    },
+    {
+      "url": "https://www.ecma-international.org/publications-and-standards/standards/ecma-376/",
+      "what": "ECMA-376 Office Open XML standard"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins and how the XLSX parts are used",
+      "bytes": 1529,
+      "sha256": "fed066cfba2375c56f8976450af0068b72c2cfae45fb169f3ec28afab6d37ad3"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "CSV dialect, BOM, formula-injection, XLSX structure, number format and date-system facts with verdicts",
+      "bytes": 11924,
+      "sha256": "fccd5e3852be60f0a3ba247d7654ab417bb3c2d44409d7876abf95b3fb4fa1e4"
+    },
+    {
+      "path": "samples/tricky.synthetic.csv",
+      "origin": "synthetic",
+      "source": "https://www.rfc-editor.org/rfc/rfc4180",
+      "what": "follows RFC 4180 with a UTF-8 BOM and CRLF: quoted comma, doubled quotes, embedded CRLF, empty fields, no final newline, mixed date and boolean spellings, a negative number, and formula-injection cells starting with =, +, -, @ and tab",
+      "bytes": 468,
+      "sha256": "97a0d7ff6b3dfa65adeade56f0fb71535afa92c4b35bae2ba593d5fa7eda6a5e"
+    },
+    {
+      "path": "samples/xlsx/xl/workbook.synthetic.xml",
+      "origin": "synthetic",
+      "source": "https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document",
+      "what": "workbook part: workbookPr date1904, two sheets (one hidden) with r:id, a defined name used by a list validation",
+      "bytes": 506,
+      "sha256": "19eb439d4b127e502378919dfb83102d36e2c1e79199a246828cbc16ccafae08"
+    },
+    {
+      "path": "samples/xlsx/xl/_rels/workbook.xml.rels.synthetic.xml",
+      "origin": "synthetic",
+      "source": "https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document",
+      "what": "workbook relationships: worksheets, styles, sharedStrings",
+      "bytes": 720,
+      "sha256": "bdd58986ca8439480c8417162c098f3edec88422b2324fde10ce015f3d0702a6"
+    },
+    {
+      "path": "samples/xlsx/xl/worksheets/sheet1.synthetic.xml",
+      "origin": "synthetic",
+      "source": "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.cellvalues",
+      "what": "worksheet part: cells of every t type (s, inlineStr, b, n, str, e), formulas with cached values, built-in and custom date styles, serial 60 and serial 1, a percent, a text-format code, an injection string and a list data validation",
+      "bytes": 2251,
+      "sha256": "ad793eddb7c7778a81abd71cd01ec2c0ee866b9a7bc30c9d6cd216250b607b6c"
+    },
+    {
+      "path": "samples/xlsx/xl/sharedStrings.synthetic.xml",
+      "origin": "synthetic",
+      "source": "https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document",
+      "what": "shared string table with count and uniqueCount and one rich-text run entry",
+      "bytes": 446,
+      "sha256": "2da9d4f0d5c84aa29bbac77d09fdf24c6d356c5c3be6a1ede0a613a36862b469"
+    },
+    {
+      "path": "samples/xlsx/xl/styles.synthetic.xml",
+      "origin": "synthetic",
+      "source": "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.numberingformat",
+      "what": "styles part: custom numFmts 164 (date) and 165 (currency), cellXfs using built-ins 14, 22, 9 and 49",
+      "bytes": 1327,
+      "sha256": "10561f075fc756c731c086c07b304f6f333ae09a29c9256e5f3e190f01fd67f9"
+    }
+  ],
+  "verified": [
+    "RFC 4180 rules, ABNF and text/csv parameters",
+    "Excel opens UTF-8 CSV directly only with a BOM",
+    "OWASP formula-initiating characters and mitigation",
+    "SpreadsheetML workbook, relationship, worksheet and shared-string structure",
+    "cell t values b, n, e, s, str, inlineStr, d",
+    "built-in numFmt ids 0 to 49 and the locale-dependent ranges",
+    "1900 leap-year bug, 1900 and 1904 date systems, date1904 attribute"
+  ],
+  "unverified": [
+    "Excel's CSV UTF-8 save writes a BOM (third-party only)",
+    "real-world CSV deviations (semicolons, LF-only)",
+    "rich-text shared string and dataValidation element shapes (ECMA-376 PDF not re-read)",
+    "custom numFmt ids start at 164 and the date-token heuristic"
+  ],
+  "disproved": [],
+  "repull": "Save a workbook with the same content from Excel, unzip it, and replace each samples/xlsx/xl/*.synthetic.xml with the extracted part (renamed without .synthetic., origin upstream-verbatim); re-read the pages listed in sources and update facts.md and this manifest in the same commit."
+}

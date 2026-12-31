@@ -1,0 +1,215 @@
+# The summary, where everyone lands. Five figures, a chart per answer worth
+# counting, and the leave starting soon. Each part reads the requests on
+# every visit, so the page never needs updating by hand.
+#
+# The same page serves both roles: every read goes through the tables'
+# row-level rule, so a manager sees the whole desk and a member sees their
+# own requests only, without a second page to keep in step.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Summary · Meridian Desk
+  description: The requests of the desk, what waits for a decision and what was decided.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Summary
+              # The workbook feed's account files nothing, so it is offered no form.
+              - type: link
+                visibility:
+                  roles: [admin, member, reviewer]
+                props:
+                  href: /ask/time-off
+                  className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: Ask for time off
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-5
+                children:
+                  - type: kpi
+                    label: Time off waiting
+                    dataSource:
+                      table: time_off_responses
+                      filter:
+                        - { field: status, operator: eq, value: Pending }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Equipment waiting
+                    dataSource:
+                      table: equipment_responses
+                      filter:
+                        - { field: status, operator: eq, value: Pending }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Time off decided, 30 days
+                    dataSource:
+                      table: time_off_responses
+                      filter:
+                        - { field: decided_on, operator: gte, value: $today-30d }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Equipment approved
+                    dataSource:
+                      table: equipment_responses
+                      filter:
+                        - { field: status, operator: eq, value: Approved }
+                    kpiAggregate: { function: sum, field: estimated_cost }
+                    kpiFormat: { type: currency, options: { currency: EUR } }
+                  # The fifth figure takes the whole row on a phone, so the grid
+                  # of two ends without a gap.
+                  - type: kpi
+                    label: Average check score
+                    props:
+                      className: col-span-2 lg:col-span-1
+                    dataSource:
+                      table: onboarding_check_responses
+                    kpiAggregate: { function: avg, field: score }
+                    kpiFormat: { type: number, options: { maximumFractionDigits: '1' } }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Time off by type
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Time off by type
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: time_off_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: leave_type
+                          order: option
+                        emptyMessage: Each type of leave appears here once someone asks for time off.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Equipment by item
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Equipment by item
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: equipment_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: item
+                          order: option
+                        emptyMessage: Each item appears here once someone asks for equipment.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Decisions on time off
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Decisions on time off
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: time_off_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: status
+                          order: option
+                        emptyMessage: Pending, approved and declined requests are counted here.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Onboarding check results
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Onboarding check results
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: onboarding_check_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: result
+                        emptyMessage: Results appear here once a newcomer takes the onboarding check.
+              - type: container
+                element: section
+                props:
+                  aria-label: Leave starting soon
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Leave starting soon
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: Approved time off from today, the earliest first.
+                  - type: list
+                    dataSource:
+                      table: time_off_responses
+                      filter:
+                        - { field: status, operator: eq, value: Approved }
+                        - { field: end_date, operator: gte, value: $today }
+                      sort:
+                        - { field: start_date, direction: asc }
+                      limit: 6
+                    onRowClick:
+                      action: openSheet
+                      component: time_off_responses-record
+                    listDisplay:
+                      maxItems: 6
+                      emptyMessage: No approved leave ahead. Approved requests appear here until their last day.
+                      itemTemplate:
+                        title: $record.requester
+                        subtitle: $record.leave_type
+                        metadata:
+                          - { field: start_date, format: short-date }
+                          - { field: end_date, format: short-date }
+              - $ref: ./_time_off_responses-record.yaml

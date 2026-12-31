@@ -1,0 +1,19 @@
+# Each new movement stamps its product with the day it moved, so the
+# products grid shows at a glance what has not moved for weeks.
+name: stamp-last-movement
+label: New movement — stamp the product's last movement
+description: Write the day of each new movement on its product, as "Last moved on".
+enabled: true
+trigger:
+  type: record
+  table: movements
+  events: [create]
+actions:
+  - name: stampProduct
+    type: record
+    operator: update
+    props:
+      table: products
+      id: '{{trigger.data.record.product}}'
+      data:
+        last_moved_on: '{{trigger.data.record.moved_at}}'

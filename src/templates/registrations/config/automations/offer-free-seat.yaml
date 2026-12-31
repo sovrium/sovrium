@@ -1,0 +1,72 @@
+# The "Offer the free seat" button on a workshop. When someone cancels, an
+# organiser sets the registration to Cancelled, opens the workshop and presses
+# it: the person who has waited longest for that session is set to Confirmed
+# and told by email. The message says how to give the seat back, so the same
+# press offers it to the next person.
+#
+# With no free seat, or nobody waiting, a press changes nothing.
+#
+# Sending needs the server's mail settings (SMTP_* in `.env`); without them the
+# message is logged rather than sent.
+name: offer-free-seat
+label: Offer the free seat
+description: From a workshop's button, confirm the first person on its waitlist and email them.
+enabled: true
+trigger:
+  type: manual
+  label: Offer the free seat
+  requiredRole: member
+actions:
+  - name: session
+    type: record
+    operator: read
+    props:
+      table: workshops
+      id: '{{trigger.input.recordId}}'
+  - name: nextInLine
+    type: record
+    operator: list
+    props:
+      table: workshop_registration_responses
+      filter:
+        logic: and
+        conditions:
+          - { field: session, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: status, operator: equals, value: Waitlisted }
+      sort: [{ field: submitted, direction: asc }]
+      limit: 1
+  - name: onlyWithASeatAndSomeone
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: and
+        conditions:
+          - field: '{{session.result.record.seats_left}}'
+            operator: greaterThan
+            value: 0
+          - field: '{{nextInLine.record.id}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: giveTheSeat
+    type: record
+    operator: update
+    props:
+      table: workshop_registration_responses
+      id: '{{nextInLine.record.id}}'
+      data:
+        status: Confirmed
+  - name: tellThem
+    type: email
+    operator: send
+    props:
+      from: 'Riverside Makers <hello@riverside-makers.example>'
+      to: '{{nextInLine.record.email}}'
+      subject: 'A seat is free: {{session.result.record.session_name}}'
+      body: |
+        <p>Hello,</p>
+        <p>Someone cancelled, and you were next on the waitlist: you now have a seat at
+        <strong>{{session.result.record.session_name}}</strong>.</p>
+        <p>If you can no longer come, answer this message and we will offer the seat to the
+        next person.</p>
+        <p>Riverside Makers</p>

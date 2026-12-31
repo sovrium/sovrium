@@ -1,0 +1,71 @@
+# Les personnes : une par entreprise, chacune avec une affaire en cours.
+records:
+  - key: ingrid
+    fields:
+      name: 'Ingrid Halden'
+      role: 'Gérante'
+      company: '@companies.halden'
+      phone: '+33 6 39 98 01 37'
+      email: 'ingrid@halden.example'
+      status: 'Prospect'
+      owner: '@user:nora.quill@quillmoor.example'
+      source: 'Web'
+      known_since: '{{today-55d}}'
+      notes: 'Préfère un appel après la traite du matin, vers dix heures.'
+  - key: sam-dunmore
+    fields:
+      name: 'Samuel Dumaure'
+      role: 'Gérant'
+      company: '@companies.dunmore'
+      phone: '+33 6 39 98 45 65'
+      email: 'sam-dunmore@dunmore.example'
+      status: 'Customer'
+      tags: ['@tags.ambassador', '@tags.battery']
+      source: 'Web'
+      known_since: '{{today-165d}}'
+  - key: garry
+    fields:
+      name: 'Gaëtan Nord'
+      role: 'Gérant'
+      company: '@companies.northgate'
+      phone: '+33 6 39 98 56 72'
+      email: 'garry@northgate.example'
+      status: 'Prospect'
+      owner: '@user:tom.marsh@quillmoor.example'
+      tags: ['@tags.battery']
+      source: 'Salon agricole'
+      known_since: '{{today-238d}}'
+  - key: hannah
+    fields:
+      name: 'Anna Carrière'
+      role: 'Responsable'
+      company: '@companies.quarry'
+      phone: '+33 6 39 98 59 83'
+      email: 'hannah@quarry.example'
+      status: 'Prospect'
+      owner: '@user:tom.marsh@quillmoor.example'
+      tags: ['@tags.big-roof']
+      source: 'Nous a appelés'
+      known_since: '{{today-277d}}'
+  - key: arlo
+    fields:
+      name: 'Arlo Tern'
+      role: 'Responsable'
+      company: '@companies.tarn'
+      phone: '+33 6 39 98 62 94'
+      email: 'arlo@tarn.example'
+      status: 'Prospect'
+      owner: '@user:tom.marsh@quillmoor.example'
+      source: 'Recommandé par un client'
+      known_since: '{{today-316d}}'
+  - key: fern
+    fields:
+      name: 'Fernande Haut'
+      role: 'Gérante'
+      company: '@companies.upland'
+      phone: '+33 6 39 98 63 31'
+      email: 'fern@upland.example'
+      status: 'Prospect'
+      tags: ['@tags.farm-show']
+      source: 'Studio Lune Architectes'
+      known_since: '{{today-329d}}'

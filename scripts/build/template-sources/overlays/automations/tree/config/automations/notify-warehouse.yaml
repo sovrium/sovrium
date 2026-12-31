@@ -1,0 +1,51 @@
+# Tell the warehouse about every web-shop order: one HTTP call to its order
+# endpoint, signed with the warehouse connection's key, retried if it does
+# not answer.
+#
+# This workflow ships switched off (`enabled: false`), the state every
+# workflow `sovrium import` brings in arrives in. To switch it on:
+#
+# 1. Set WAREHOUSE_WEBHOOK_URL to the address that takes the orders, and
+#    WAREHOUSE_API_KEY to the key the warehouse gave you.
+# 2. Change `enabled: false` to `enabled: true` below, and restart.
+#
+# The call goes over the `warehouse` connection, declared once in
+# config/connections/warehouse.yaml and shared with resend-to-warehouse, which signs
+# it with the key.
+#
+# The call is tried three times, 30 seconds then a minute apart. A run that
+# still fails after the third is a failure, and log-failure writes it to the
+# Failures page.
+name: notify-warehouse
+label: New web-shop order → warehouse
+description: Send each new web-shop order to the warehouse over HTTP, with retries. Off until WAREHOUSE_WEBHOOK_URL and WAREHOUSE_API_KEY are set.
+enabled: false
+trigger:
+  type: record
+  table: orders
+  events:
+    - create
+actions:
+  - name: webShopOnly
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.channel}}'
+            operator: equals
+            value: Web shop
+      onFalse: stop
+  - name: sendToWarehouse
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.WAREHOUSE_WEBHOOK_URL
+      connection: warehouse
+      body:
+        ref: '{{trigger.data.record.order_ref}}'
+        items: '{{trigger.data.record.items}}'
+        email: '{{trigger.data.record.customer_email}}'

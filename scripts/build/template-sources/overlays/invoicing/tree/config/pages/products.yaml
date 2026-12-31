@@ -1,0 +1,70 @@
+# What you sell often. Picked on the line of a quote or an invoice, a product
+# fills the line; changing its price here changes only the lines to come.
+name: products
+path: /products
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+meta:
+  title: '$t:products.tab'
+  description: '$t:products.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:products.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-product'
+          size: sm
+          visibility: { roles: [admin, member] }
+          action: { action: openDialog, component: product-dialog }
+        - type: button
+          content: '$t:tools.import'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member] }
+          action: { action: openImport, table: products }
+        - type: button
+          content: '$t:tools.export'
+          size: sm
+          variant: outline
+          action:
+            {
+              type: fetch,
+              mode: download,
+              url: '/api/tables/products/export?format=csv',
+              filename: products.csv,
+            }
+    children:
+      - type: search-input
+        placeholder: '$t:products.search'
+        props: { aria-label: '$t:products.search', className: h-8 w-full sm:w-72 }
+        publishes: { bindTo: products-filter, param: q }
+      - type: table
+        dataSource:
+          {
+            table: products,
+            sort: [{ field: name, direction: asc }],
+            bindTo: products-filter,
+            sharedFilter: {},
+          }
+        viewSwitcher: false
+        phoneLayout: rows
+        columns:
+          - { field: name, frozen: true }
+          - { field: price, align: right }
+          - { field: unit }
+          - { field: kind }
+          - { field: vat_rate }
+        pagination: { pageSize: 50 }
+        onRowClick: { action: openSheet, component: products-record }
+        emptyMessage: '$t:products.empty'
+        noMatchMessage: '$t:products.none'
+      - type: dialog
+        props: { id: product-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.new-product'
+        children:
+          - type: form
+            formRef: new-product
+            classes: { parts: { title: hidden } }
+      - $ref: ./_products-record.yaml

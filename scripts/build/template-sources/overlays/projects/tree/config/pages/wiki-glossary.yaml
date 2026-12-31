@@ -1,0 +1,99 @@
+# The words the team uses, each with its meaning, so a newcomer reads every
+# other page with the same vocabulary.
+name: wiki-glossary
+path: /wiki/glossary
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Glossary · Larkspur Labs
+  description: The words we use, and what we mean by them.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: breadcrumb
+                breadcrumbItems:
+                  - { label: Wiki }
+                  - { label: Glossary }
+          # The page itself: the article at a reading measure, and from a wide
+          # screen up its outline beside it, built from the headings.
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-[1040px] gap-12 px-6 pb-16 pt-10 max-md:px-4 max-md:pt-6
+            children:
+              - type: container
+                element: article
+                props:
+                  className: flex min-w-0 max-w-[680px] flex-1 flex-col gap-4 text-[15px] leading-[1.7] text-foreground
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-[30px] font-semibold leading-tight tracking-tight text-foreground
+                    content: Glossary
+                  - type: text
+                    element: p
+                    props:
+                      className: text-base text-muted-foreground
+                    content: The words we use, and what we mean by them.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Brief
+                  - type: text
+                    element: p
+                    content: "The page of a project: its goal, its scope, and what done looks like. Written in the project's drawer."
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Lead
+                  - type: text
+                    element: p
+                    content: The person who owns a project. They keep its dates and its status true.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Ship
+                  - type: text
+                    element: p
+                    content: To put work in front of the people it is for. A task is done when it ships, not when it is written.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Sync
+                  - type: text
+                    element: p
+                    content: The Monday meeting. See Team rituals.
+                  # The pages that link to this one, read from the config.
+                  - type: backlinks
+              - type: container
+                element: aside
+                props:
+                  aria-label: On this page
+                  className: hidden w-[200px] flex-none xl:block
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: mb-2 text-xs font-medium text-muted-foreground
+                    content: On this page
+                  - type: toc
+                    props:
+                      sticky: true

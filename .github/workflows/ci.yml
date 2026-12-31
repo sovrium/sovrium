@@ -1,0 +1,969 @@
+name: CI
+
+# The quality gates and the E2E suite, on GitHub's hosted runners, then the
+# release cut (`Release Gates`, `Cut the Release`) when a `release:` commit
+# reaches main (docs/infrastructure/release/release-script.md).
+#
+# FORKS. `pull_request` only, never `pull_request_target`: a fork's run gets a
+# read-only token and no secret. The one secret this file reads belongs to the
+# environment `release-cut`, which admits main alone. Nothing a stranger writes
+# (title, body, branch name, commit message, file name) is expanded inside a
+# `run:` line.
+#
+# REQUIRED CHECK: `CI Result`, and only that one from this file. The other names
+# can then change without touching the ruleset. GitHub reads a job skipped by
+# `if:` as a PASSED required check, so `CI Result` runs `always()`, and
+# scripts/quality/check-workflow-lint.ts refuses any other condition on it.
+#
+# RUNNER. The standard `ubuntu-24.04` machine of a public repository: 4 vCPU and
+# 16 GB. What to do when that is too small:
+# docs/infrastructure/cicd/workflows.md, "Reading an out-of-memory failure".
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'chore/integrate-*']
+  workflow_dispatch:
+    inputs:
+      rehearse_release:
+        description: 'On main only: cut a release, but push a tag that publishes nothing'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Any other run is alone in
+# its group: GitHub keeps ONE pending run per group and drops the older ones, so
+# a group per branch would leave commits of main without a verdict.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    # `bash -eo pipefail`; without a name GitHub runs `bash -e`, and a failing
+    # command piped into `tee` would pass.
+    shell: bash
+
+env:
+  # See scripts/lib/throwaway-runtime-manifest.ts: an empty value opts out of nothing.
+  SOVRIUM_THROWAWAY_RUNTIME_MANIFEST_ROOT: ''
+  GIT_PAGER: cat
+  PAGER: cat
+
+jobs:
+  # What the change touches. Everything but a pull request runs everything, and
+  # any doubt (a failed diff, a crash) answers "run it".
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      desktop: ${{ steps.paths.outputs.desktop || 'true' }}
+      perf: ${{ steps.paths.outputs.perf || 'true' }}
+      e2e: ${{ steps.e2e.outputs.skip != 'true' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      # A pull request is checked out as GitHub's merge commit: its first parent
+      # is the base, so this diff is exactly what the merge would change.
+      - name: Changed paths
+        id: paths
+        run: |
+          CHANGED="$RUNNER_TEMP/changed-files.txt"
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "Not a pull request: every job runs."
+            exit 0
+          fi
+          if ! git diff --name-only --no-renames HEAD^1 HEAD > "$CHANGED"; then
+            rm -f "$CHANGED"
+            echo "::warning::The changed files could not be read: every job runs."
+            exit 0
+          fi
+          echo "$(wc -l < "$CHANGED") changed file(s)."
+          # The engine sources the desktop shell compiles are SHARED_DIRECTORIES
+          # and SHARED_FILES in desktop/vite-plugin-engine-source.ts. The files its
+          # Rust embeds (`include_str!`) count too; the shell's unit test holds this
+          # filter and the one of desktop-build.yml to both lists.
+          DESKTOP='^(desktop/|scripts/build/(stage-desktop-sidecar|smoke-desktop-app|generate-default-design)\.ts|scripts/baselines/shadcn-registry/tailwind\.css|src/presentation/design/|src/presentation/islands/(ai-chat-island|parts|overlays|disclosure|runtime)/|src/presentation/islands/questionnaire-island\.tsx|src/domain/models/import/(code-credential-redaction-service|credential-redaction-service|capability-url-service|import-source)\.ts|src/domain/models/process-env/ai/ai-providers\.ts|src/cli/commands/templates-needs\.ts|src/templates/catalog\.json|scripts/build/template-sources/vendors\.yaml|src/domain/models/api/|src/domain/kernel/|\.github/workflows/ci\.yml)'
+          PERF='^(src/presentation/(render|islands|api)/|src/domain/models/app/pages/|src/application/use-cases/(pages|tables|automations)/|src/infrastructure/(realtime|database)/|specs/perf/|scripts/harness/perf-check/|scripts/lib/perf-budgets\.ts|scripts/quality/check-perf-budgets\.ts|scripts/baselines/perf-budgets\.json|playwright\.config\.ts|\.github/workflows/ci\.yml)'
+          for NAME in desktop perf; do
+            PATTERN="$DESKTOP"
+            [ "$NAME" = perf ] && PATTERN="$PERF"
+            if grep -qE "$PATTERN" "$CHANGED"; then VALUE=true; else VALUE=false; fi
+            echo "$NAME=$VALUE" | tee -a "$GITHUB_OUTPUT"
+          done
+
+      # `skip=true` only when every changed file is tooling or prose no spec runs
+      # (scripts/release/e2e-gate.ts). A crash leaves the output unset: E2E runs.
+      - name: Does the change reach the E2E suite?
+        id: e2e
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          bun run scripts/release/e2e-gate.ts select \
+            --ancestor "$(git rev-parse HEAD^1)" \
+            --head "$(git rev-parse HEAD)" \
+            --event pull_request \
+            --changed-files "$RUNNER_TEMP/changed-files.txt" \
+            --out "$RUNNER_TEMP/e2e-gate.json" \
+            --github-output "$GITHUB_OUTPUT"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      # ESLint's per-file cache cannot see a type that changed in ANOTHER file, so
+      # a push to main lints cold and writes the entry the other runs read; the
+      # policy is scripts/dev/ci-tool-cache.ts's. A pull request reads main's
+      # entry and writes none.
+      - name: Name the ESLint cache
+        id: cache
+        run: |
+          echo "XDG_CACHE_HOME=$RUNNER_TEMP/xdg-cache" >> "$GITHUB_ENV"
+          HASH=$(bun run scripts/dev/ci-tool-cache.ts key | tail -n 1)
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the ESLint cache
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/xdg-cache/sovrium-ci
+          key: eslint-${{ steps.cache.outputs.hash }}-${{ github.run_id }}
+          restore-keys: eslint-${{ steps.cache.outputs.hash }}-
+
+      - name: Restore the ESLint cache
+        run: bun run scripts/dev/ci-tool-cache.ts restore --tool eslint
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Assemble the ESLint cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: bun run scripts/dev/ci-tool-cache.ts save --tool eslint
+
+      - name: Save the ESLint cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/xdg-cache/sovrium-ci
+          key: eslint-${{ steps.cache.outputs.hash }}-${{ github.run_id }}
+
+  # Every gate runs whatever an earlier one did, so one run names every red.
+  static:
+    name: Static Gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Install actionlint and cargo-audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          ACTIONLINT: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          CARGO_AUDIT: 0.23.0
+          CARGO_AUDIT_SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          fetch() {
+            curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$RUNNER_TEMP/$1" "https://github.com/$2"
+            echo "$3  $RUNNER_TEMP/$1" | sha256sum --check
+          }
+          fetch actionlint.tar.gz "rhysd/actionlint/releases/download/v${ACTIONLINT}/actionlint_${ACTIONLINT}_linux_amd64.tar.gz" "$ACTIONLINT_SHA256"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/bin" actionlint
+          fetch cargo-audit.tgz "rustsec/rustsec/releases/download/cargo-audit/v${CARGO_AUDIT}/cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT}.tgz" "$CARGO_AUDIT_SHA256"
+          tar -xzf "$RUNNER_TEMP/cargo-audit.tgz" -C "$RUNNER_TEMP/bin" --strip-components=1 --wildcards '*/cargo-audit'
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # Released Migration Immutability compares with the newest release tag, and
+      # a shallow checkout has none. The token is read-only and stays in this
+      # step (a private copy of the repository needs it to fetch).
+      - name: Fetch the newest release tag
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          # shellcheck disable=SC2016 # git's own shell expands the helper
+          auth=(-c 'credential.helper=!f() { echo username=x-access-token; echo "password=$READ_TOKEN"; }; f')
+          tag=$(git "${auth[@]}" ls-remote --tags --refs origin 'v[0-9]*' | sed 's#.*refs/tags/##' | sort -V | tail -n 1)
+          if [ -z "$tag" ]; then
+            echo "::error::No release tag on origin: Released Migration Immutability has no baseline."
+            exit 1
+          fi
+          git "${auth[@]}" fetch --depth=1 origin "refs/tags/${tag}:refs/tags/${tag}"
+
+      # All but one check: Generated Assets Drift rewrites committed files while
+      # it runs, so it runs last, alone.
+      - name: Drift checks
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run scripts/quality/check-drift.ts --skip-generated-assets-drift
+
+      - name: Format
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run format:check
+
+      - name: Workflow lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run lint:workflows
+
+      - name: Committed secrets
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          bun run scripts/quality/check-env-secrets.ts 2>&1 | tee "$RUNNER_TEMP/secrets.log"
+          if grep -qE 'check-env-secrets: 0 (tracked|file)' "$RUNNER_TEMP/secrets.log"; then
+            echo "::error::check-env-secrets read no file: the gate checked nothing."
+            exit 1
+          fi
+
+      # The audit passes when a registry is unreachable or a scanner is absent,
+      # which is right on a laptop and wrong here, so its skip messages and its
+      # three scopes are asserted.
+      - name: Dependency audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          LOG="$RUNNER_TEMP/dependency-audit.log"
+          bun run scripts/quality/check-dependency-audit.ts 2>&1 | tee "$LOG"
+          if grep -qE 'no parsable audit output|could not parse audit output|audited nothing' "$LOG"; then
+            echo "::error::A scope gave no readable report: the gate did not audit it."
+            exit 1
+          fi
+          for scope in root desktop desktop-rust; do
+            if ! grep -qF "Dependency Audit [${scope}]:" "$LOG"; then
+              echo "::error::The dependency audit printed no line for the ${scope} scope."
+              exit 1
+            fi
+          done
+
+      - name: Unused code (Knip)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run clean
+
+      # It rewrites two tracked files, which are put back whatever it concluded.
+      - name: Spec content quality
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          LOG="$RUNNER_TEMP/progress.log"
+          STATUS=0
+          bun run progress 2>&1 | tee "$LOG" || STATUS=$?
+          git checkout -- SPEC-PROGRESS.md README.md
+          if ! grep -qE 'Found [1-9][0-9]* spec files' "$LOG"; then
+            echo "::error::check-progress found no spec file: the gate checked nothing."
+            exit 1
+          fi
+          exit "$STATUS"
+
+      - name: Generated assets drift
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run scripts/drift/check-generated-assets-drift.ts
+
+  typecheck:
+    name: TypeCheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Type check
+        run: bun run typecheck
+
+      # Its globals would leak into the repository's program, so it has its own.
+      - name: Figma plugin type check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run typecheck:figma-plugin
+
+      - name: Test file presence (src/domain)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run scripts/quality/check-test-file-presence.ts
+
+      - name: Validate the template and console configs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          CHECKED=0
+          for file in src/templates/*/app.yaml src/admin/app.ts src/admin/preview.ts; do
+            [ -f "$file" ] || continue
+            echo "Validating $file"
+            bun run src/cli/index.ts validate "$file"
+            CHECKED=$((CHECKED + 1))
+          done
+          if [ "$CHECKED" -eq 0 ]; then
+            echo "::error::No app config was found to validate."
+            exit 1
+          fi
+
+      # `generate` reads the schema files and never connects; the URL only has to
+      # parse and to select the PostgreSQL branch of drizzle.config.ts.
+      - name: Migration drift (postgres and sqlite)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+        run: |
+          bun run db:generate
+          bun run db:generate:sqlite
+          if [ -n "$(git status --porcelain drizzle/)" ]; then
+            echo "::error::A schema change has no migration for both dialects. Run 'bun run db:generate' and 'bun run db:generate:sqlite', then commit drizzle/."
+            git status --porcelain drizzle/
+            git --no-pager diff -- drizzle/
+            exit 1
+          fi
+
+  # TypeScript 6's declaration transform: 5.4 GB measured, under the 12 GB heap
+  # limit the script sets.
+  declarations:
+    name: Declaration Emit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Declaration emit
+        run: bun run typecheck:declarations
+
+  # ALONE on its machine: 13.6 GB measured on a 16 GB runner. If it is killed
+  # (exit 137), `GOMEMLIMIT: 6GiB` on the step took it to 11.2 GB at 2.5 times
+  # the duration.
+  effect:
+    name: Effect Diagnostics
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Effect diagnostics
+        run: bun run typecheck:effect
+
+  unit:
+    name: Unit Tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      # The document-renderer tests use this Chromium and skip themselves without it.
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      # Exits 1 unless the shards hold every unit test file exactly once.
+      - name: Split the suite
+        run: bun run scripts/dev/unit-shards.ts --list --shards 3 --out-dir "$RUNNER_TEMP/unit"
+
+      # Shard 1 holds every file that needs a real PostgreSQL. Those files start
+      # their own container and skip when they find no Docker, which a green run
+      # would hide, so a skip fails the shard.
+      - name: Unit tests
+        env:
+          SHARD: ${{ matrix.shard }}
+          RUN_PG_MIGRATION_TESTS: ${{ matrix.shard == 1 && '1' || '' }}
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/unit/shard-${SHARD}.txt"
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::Shard $SHARD is empty; bun test with no path would run everything."
+            exit 1
+          fi
+          LOG="$RUNNER_TEMP/unit-${SHARD}.log"
+          # The files come BEFORE the flag. Knip reads this line, takes a flag's next
+          # word as its value, and would see a `bun test` with no path, which makes
+          # every test in the tree an entry.
+          bun test "${files[@]}" --isolate 2>&1 | tee "$LOG"
+          if [ "$SHARD" = 1 ] && grep -E '^\[postgres-test-container\] [^:]+: SKIPPED' "$LOG"; then
+            echo "::error::A PostgreSQL suite was skipped (lines above)."
+            exit 1
+          fi
+
+  # The Linux half of the shell, Rust included. The three operating systems and
+  # the bundles are desktop-build.yml, which is filtered by path and so can never
+  # be a required check: a workflow that does not start leaves its check pending.
+  desktop:
+    name: Desktop Shell Check
+    needs: [plan]
+    if: needs.plan.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Install the shell's dependencies
+        run: bun install --frozen-lockfile --cwd desktop
+
+      - name: Type-check and build the frontend
+        run: |
+          bun run --cwd desktop check
+          bun run --cwd desktop build
+          bun run --cwd desktop build:harness
+          bun test ./desktop/vite-plugin-engine-source.test.ts
+
+      - name: Install Tauri's build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop/src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # `tauri-build` refuses to compile without a sidecar; this one is a stub.
+      - name: Stage a placeholder sidecar
+        run: bun run scripts/build/stage-desktop-sidecar.ts --placeholder
+
+      - name: Compile-check the shell
+        run: cargo check --manifest-path desktop/src-tauri/Cargo.toml --locked
+
+      - name: Unit-test the shell
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked
+
+      # The test tier's driver is compiled only with this feature, which no
+      # shipped build enables.
+      - name: Unit-test the shell with the test tier's driver
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --features scripted-ui
+
+  # Queries, rows and bytes against scripts/baselines/perf-budgets.json. Never a
+  # duration: a shared runner's clock says nothing about the code.
+  perf:
+    name: Performance Check (counts)
+    needs: [plan]
+    if: needs.plan.outputs.perf == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Measure the counts and hold the budgets
+        run: bun run perf:check --counts --dialects sqlite --wait
+
+      - name: Publish the summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f perf-results/perf-summary.md ]; then
+            cat perf-results/perf-summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Performance check: no summary was produced (see the job log)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-check-counts
+          path: perf-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Ten shards of two workers. The whole suite is about 340 worker-minutes on a
+  # laptop. `scripts/test/e2e-shard-list.ts` deals the spec files out in turn, so
+  # each shard carries a tenth of every directory; Playwright's own `--shard`
+  # would give one shard all the specs that spawn servers.
+  #
+  # It waits for TypeCheck alone: a tree that does not compile starts no sweep,
+  # and the slower gates run beside it.
+  e2e:
+    name: E2E Tests (${{ matrix.shard }}/10)
+    needs: [plan, typecheck]
+    if: needs.plan.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      E2E_SHARD: ${{ matrix.shard }}/10
+      E2E_REPORT: test-results-shard-${{ matrix.shard }}.json
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      # The desktop specs build the shell's frontend, which has its own lockfile.
+      - name: Install the desktop app's dependencies
+        run: bun install --frozen-lockfile --cwd desktop
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      # The default build and no `--target`: the specs open ./sovrium, and only
+      # this form writes the stamp that global-setup checks.
+      - name: Build the binary
+        run: bun run build:binary
+
+      # The harness's own script rather than `services:`. It is what a laptop
+      # runs, the image versions live in one place, and the tests need its
+      # template database.
+      - name: Start PostgreSQL and MinIO
+        id: containers
+        run: |
+          LOG="$RUNNER_TEMP/containers.log"
+          bun run specs/ci/setup-shared-containers.ts 2>&1 | tee "$LOG"
+          {
+            grep '^database_url=' "$LOG"
+            grep '^minio_port=' "$LOG"
+          } >> "$GITHUB_OUTPUT"
+
+      # The count is what `check-e2e-ran.ts` holds the shard to afterwards.
+      - name: List this shard's tests
+        run: |
+          bun run scripts/test/e2e-shard-list.ts --shard "$E2E_SHARD" --out e2e-shard-files.txt
+          CI=true bun --bun ./node_modules/.bin/playwright test \
+            --grep "@regression|@packaging" --test-list e2e-shard-files.txt \
+            --list --reporter=list > "$RUNNER_TEMP/e2e-list.log"
+          sed -n 's/^Total: \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p' "$RUNNER_TEMP/e2e-list.log" > e2e-listed-count.txt
+          echo "Shard $E2E_SHARD lists $(cat e2e-listed-count.txt) test(s)."
+
+      - name: Run the E2E tests
+        timeout-minutes: 60
+        env:
+          SOVRIUM_E2E_BINARY: ./sovrium
+          CI: 'true'
+          CI_WORKERS: '2'
+          CI_RETRIES: '2'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results.json
+          E2E_SHARED_CONTAINERS: 'true'
+          TEST_DATABASE_CONTAINER_URL: ${{ steps.containers.outputs.database_url }}
+          MINIO_PORT: ${{ steps.containers.outputs.minio_port }}
+          NODE_PATH: ${{ github.workspace }}/node_modules
+          # Ubuntu 24.04 refuses the unprivileged user namespaces Chrome's
+          # sandbox needs. The product keeps the sandbox on; this is CI only.
+          RENDERER_NO_SANDBOX: '1'
+          BROWSER_NO_SANDBOX: '1'
+        run: |
+          # Baselines are asserted as soon as a Linux one is tracked, and skipped
+          # until then (specs/fixtures/snapshots.ts).
+          if [ -n "$(git ls-files -- 'specs/*/__snapshots__/*-linux.*')" ]; then
+            export SOVRIUM_SNAPSHOTS=1
+          fi
+          STATUS=0
+          # `bun --bun <cli>`: the bare path has a Node shebang (ADR-028).
+          bun --bun ./node_modules/.bin/playwright test \
+            --grep "@regression|@packaging" \
+            --test-list e2e-shard-files.txt \
+            --reporter=dot,json,./scripts/test/e2e-live-failure-reporter.ts || STATUS=$?
+          if [ -f test-results.json ]; then mv test-results.json "$E2E_REPORT"; fi
+          exit "$STATUS"
+
+      # Zero tests and exit 0 look the same as a pass.
+      - name: Assert that the tests ran
+        if: ${{ !cancelled() }}
+        run: |
+          bun run scripts/quality/check-e2e-ran.ts "$E2E_REPORT" \
+            --shard "$E2E_SHARD" \
+            --listed "$(cat e2e-listed-count.txt 2>/dev/null)" \
+            --label "CI shard $E2E_SHARD (@regression|@packaging)"
+
+      - name: Report the failures
+        if: failure()
+        continue-on-error: true
+        run: bun run scripts/harness/report-e2e-failures.ts "$E2E_REPORT"
+
+      # Anyone can download these from a public repository: traces and screenshots
+      # of throwaway apps with seeded data, never a real one.
+      - name: Upload the traces and the report
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.shard }}
+          path: |
+            test-results/
+            ${{ env.E2E_REPORT }}
+          retention-days: 5
+          if-no-files-found: ignore
+
+  # The one required check. `always()`: a job whose `needs` failed is skipped by
+  # default, and GitHub reads a skipped required check as a pass.
+  result:
+    name: CI Result
+    needs: [plan, lint, static, typecheck, declarations, effect, unit, desktop, perf, e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job passed, or the plan left it out
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          BAD=$(jq -r '
+            .plan.outputs as $plan
+            | to_entries[]
+            | select(.value.result != "success")
+            | select((.value.result == "skipped"
+                      and (.key == "desktop" or .key == "perf" or .key == "e2e")
+                      and $plan[.key] == "false") | not)
+            | "\(.key) (\(.value.result))"' <<< "$NEEDS")
+          if [ -n "$BAD" ]; then
+            echo "::error::Not green: $(paste -sd ' ' - <<< "$BAD")"
+            exit 1
+          fi
+          echo "Every job is green or was left out by the plan."
+
+  # ── The release cut ─────────────────────────────────────────────────────────
+  #
+  # Two jobs. `Release Gates` holds no secret and starts with the other jobs, so
+  # a refused release is known in minutes and the version and its notes are in
+  # the run's summary before anyone approves. `Cut the Release` waits for `CI
+  # Result` and for the reviewer of the environment `release-cut`, then pushes
+  # one commit and one tag to main in one atomic push.
+  #
+  # The push is made with the token of a GitHub App: a tag pushed with
+  # GITHUB_TOKEN starts no workflow, and release.yml starts on the tag.
+  #
+  # A REHEARSAL (`rehearse_release` on a manual start) does all of it and then
+  # pushes only a tag named `v-rehearsal-…`, on a commit that is not on main:
+  # release.yml starts and its first job refuses the tag, so nothing is built,
+  # signed or drafted. The name is outside every reader of version tags, which
+  # want a digit after the `v`.
+  release-gates:
+    name: Release Gates
+    if: >-
+      github.ref == 'refs/heads/main'
+      && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:'))
+      || (github.event_name == 'workflow_dispatch' && inputs.rehearse_release))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      closes_issues: ${{ steps.version.outputs.closes_issues }}
+    steps:
+      # Refused here, and not only skipped below: a `release:` commit that cuts
+      # nothing and says nothing looks like a release that worked.
+      - name: Only the release actor cuts a release
+        env:
+          EXPECTED: ${{ vars.RELEASE_ACTOR }}
+        run: |
+          if [ -z "$EXPECTED" ]; then
+            echo "::error::The repository variable RELEASE_ACTOR is not set."
+            exit 1
+          fi
+          if [ "$GITHUB_ACTOR" != "$EXPECTED" ]; then
+            echo "::error::Started by $GITHUB_ACTOR, who is not the release actor."
+            exit 1
+          fi
+
+      # The whole history and every tag: the analysis refuses a shallow clone.
+      - name: Checkout with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # It reads the last analysis GitHub has of main, not of this commit: the
+      # analysis of this push is still running.
+      - name: No open code-scanning alert blocks
+        env:
+          CODE_SCANNING_TOKEN: ${{ github.token }}
+        run: bun run scripts/quality/check-code-scanning-alerts.ts
+
+      # The notes travel as a FILE from here to the changelog. Linux caps one
+      # argument and one environment string at 128 KiB, and a long release
+      # window has gone past it.
+      - name: Analyse the commits
+        env:
+          REHEARSE: ${{ github.event_name == 'workflow_dispatch' && '--rehearse' || '' }}
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          bun run scripts/release/analyze-commits.ts --dry-run ${REHEARSE:+"$REHEARSE"} \
+            --output "$RUNNER_TEMP/release/analysis.json"
+
+      - name: Decide the version
+        id: version
+        run: |
+          ANALYSIS="$RUNNER_TEMP/release/analysis.json"
+          BUMP=$(jq -r '.bump' "$ANALYSIS")
+          VERSION=$(jq -r '.newVersion' "$ANALYSIS")
+          HAND_MADE=$(git tag --points-at HEAD | grep -E '^v[0-9]' | head -n 1 || true)
+          if [ -n "$HAND_MADE" ]; then
+            echo "::notice::$HAND_MADE was tagged by hand on this commit; its own push started the release."
+            exit 0
+          fi
+          if [ "$BUMP" = null ]; then
+            echo "::error::No commit since the last release is releasable (feat, fix or perf): there is nothing to cut."
+            exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The analysis gave no version ($VERSION)."
+            exit 1
+          fi
+          TAG="v$VERSION"
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && TAG="v-rehearsal-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          {
+            echo "version=$VERSION"
+            echo "tag=$TAG"
+            echo "closes_issues=$(jq -r '.closesIssues | join(" ")' "$ANALYSIS")"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "## Waiting for approval: $TAG ($BUMP, from $(jq -r '.baselineRef' "$ANALYSIS"))"
+            echo
+            jq -r '.changelog' "$ANALYSIS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hand the analysis over
+        if: steps.version.outputs.tag != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-analysis
+          path: ${{ runner.temp }}/release/analysis.json
+          retention-days: 5
+          if-no-files-found: error
+
+  release:
+    name: Cut the Release
+    needs: [result, release-gates]
+    if: >-
+      ${{ !cancelled()
+      && needs.result.result == 'success'
+      && needs.release-gates.result == 'success'
+      && needs.release-gates.outputs.tag != ''
+      && github.actor == vars.RELEASE_ACTOR }}
+    # The reviewer's approval, main only, and the App's key.
+    environment: release-cut
+    concurrency:
+      group: release-cut
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.release-gates.outputs.version }}
+      TAG: ${{ needs.release-gates.outputs.tag }}
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The approval may come hours later. What was tested is this commit, so a
+      # main that moved is not rebased onto: push `release:` again on its tip.
+      - name: Main is still the tested commit
+        run: |
+          git fetch --no-tags origin main
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::error::main moved since this run started. Nothing was cut; push a new release: commit."
+            exit 1
+          fi
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Take the analysis
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-analysis
+          path: ${{ runner.temp }}/release
+
+      # First, on the clean checkout: the script refuses a file left modified
+      # outside its own list.
+      - name: Regenerate the spec progress
+        run: bun run scripts/progress/ci-progress-commit.ts stage
+
+      - name: Write the version, the changelog and the dates
+        run: bun run scripts/release/cut-release.ts --analysis "$RUNNER_TEMP/release/analysis.json" --version "$VERSION"
+
+      # Minted after every script of the tree has run, and revoked when the job ends.
+      - name: Mint the App's token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      # No `[skip ci]` in the message: GitHub honours it for the tag on the same
+      # commit, and release.yml would not start. The message does not begin with
+      # `release:`, so CI runs on it and cuts nothing.
+      - name: Commit, tag and push
+        env:
+          PUSH_TOKEN: ${{ steps.app.outputs.token }}
+          APP: ${{ steps.app.outputs.app-slug }}
+        run: |
+          APP_USER=$(GH_TOKEN="$PUSH_TOKEN" gh api "/users/${APP}[bot]" --jq .id)
+          git config user.name "${APP}[bot]"
+          git config user.email "${APP_USER}+${APP}[bot]@users.noreply.github.com"
+          git commit -m "chore(release): $VERSION"
+          git tag -a "$TAG" -m "$TAG"
+          REFS=("refs/tags/$TAG")
+          [ "$GITHUB_EVENT_NAME" = push ] && REFS+=("HEAD:refs/heads/main")
+          # Atomic: a refused main leaves no tag behind, and a refused tag no commit.
+          # shellcheck disable=SC2016 # git's own shell expands the helper
+          git -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$PUSH_TOKEN"; }; f' \
+            push --atomic origin "${REFS[@]}"
+          echo "Pushed $TAG at $(git rev-parse HEAD)." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # GitHub closed the issues when the commits that name them reached main. This
+  # says which version carries the fix. Never red: the release is out.
+  release-issues:
+    name: Tell the closed issues
+    needs: [release-gates, release]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' && needs.release-gates.outputs.closes_issues != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Comment with the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-gates.outputs.tag }}
+          ISSUES: ${{ needs.release-gates.outputs.closes_issues }}
+        run: |
+          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          for NUMBER in $ISSUES; do
+            gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY" --reason completed > /dev/null \
+              && gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "Ships in [$TAG]($URL)." \
+              || echo "::warning::Issue #$NUMBER could not be updated. The release is not affected."
+          done

@@ -1,0 +1,16 @@
+# Three places the kit is kept, all in the studio.
+records:
+  - key: cage
+    fields:
+      name: 'Camera cage'
+      building: 'Main building'
+      note: 'Locked; the key is with the equipment manager'
+  - key: sound
+    fields:
+      name: 'Sound locker'
+      building: 'Main building'
+  - key: annex
+    fields:
+      name: 'Annex shelves'
+      building: 'Annex'
+      note: 'Lighting stands and cables'

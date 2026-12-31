@@ -1,0 +1,67 @@
+# One workbook, open as a spreadsheet: a Name box and a Formula bar above a
+# grid of lettered columns and numbered rows, the sheets as tabs below it.
+# Type a value, or a formula starting with `=`; the server works the formula
+# out when the change is saved, and every formula reading that cell with it.
+# The Data menu cleans a range (split text, remove duplicates, trim spaces)
+# and finds the value a formula needs (Goal seek); Format merges cells; a
+# header's menu freezes, groups and hides rows and columns; Ctrl+H finds and
+# replaces. Changes save as you type, for everyone who opens the workbook.
+name: workbook
+path: /workbooks/:id
+access:
+  require: authenticated
+  redirectTo: /sign-in
+dataSource:
+  table: workbooks
+  mode: single
+  param: id
+meta:
+  title: $record.name · Workbooks · Harbourline Studio
+  description: A spreadsheet of the studio, typed into cell by cell.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-hidden
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: link
+                props:
+                  href: /workbooks
+                  className: text-sm text-muted-foreground hover:text-foreground
+                content: Workbooks
+              - type: text
+                element: span
+                props:
+                  aria-hidden: 'true'
+                  className: text-sm text-muted-foreground
+                content: /
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: $record.name
+          - type: container
+            props:
+              className: flex min-h-0 flex-1 flex-col px-5 pb-5 pt-4
+            children:
+              # What the workbook is for, and how to start: a new workbook is
+              # one empty sheet, so the first screen says what to type where.
+              - type: text
+                element: p
+                props:
+                  className: mb-3 max-w-[80ch] text-sm text-muted-foreground
+                content: '$record.description Click a cell and type a value, or a formula starting with =, such as =SUM(B2:B13). Add sheet adds a tab; changes save as you type.'
+              - type: spreadsheet
+                table: workbooks
+                record: $param.id
+                field: book

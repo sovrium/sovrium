@@ -1,0 +1,83 @@
+# Who may sign in, and what each person may do.
+#
+# The stock belongs to the team, so nobody signs themselves up: the first
+# administrator comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the
+# first start (see `.env.example`), and everyone else is invited by an admin,
+# from the console's Users page or with `sovrium admin create <email>`.
+#
+# Two roles: `member` (the clerks) records movements and edits products, and
+# `admin` (the operations lead) also owns the suppliers, the prices and every
+# delete. Each table's `permissions` block says which is which, so a new table
+# states its own rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# lands here rather than on a page this app does not serve.
+loginPage: /sign-in
+
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+    # Declaring single sign-on below would otherwise ask every password
+    # account to confirm its address first; the demo accounts are made by an
+    # admin, so they keep signing in as before.
+    requireEmailVerification: false
+  # Sign in with Google, for a team on Google Workspace. The strategy reads
+  # its client id and secret from GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on
+  # the server, never from this file. Until both are set, the sign-in page
+  # shows no Google button and Google's sign-in answers 404; once they are,
+  # the button appears (config/pages/sign-in.yaml). Register
+  # <BASE_URL>/api/auth/callback/google with Google. Nobody gets an account
+  # this way that an admin did not invite first (`allowSignUp: false`).
+  - type: oauth
+    providers: [google]
+
+# Single sign-on with your company's identity provider (Okta, Entra ID,
+# OneLogin, Keycloak…) over SAML 2.0. Replace the entity id and the sign-on
+# URL with the ones your provider publishes, and put its signing certificate
+# in SSO_SAML_CERT. Once SSO_SAML_CERT is set, the sign-in page shows a "Sign
+# in with your company account" button, and the metadata to give the
+# provider is served at
+# <BASE_URL>/api/auth/sso/saml2/sp/metadata?providerId=company. Until then,
+# neither the button nor the metadata exists.
+sso:
+  - id: company
+    type: saml
+    label: Sign in with your company account
+    allowSignUp: false
+    saml:
+      entityId: https://idp.copperleaf.example/metadata
+      entryPoint: https://idp.copperleaf.example/sso/saml
+      cert: $env.SSO_SAML_CERT
+
+# Two-step sign-in, offered to every account: a person turns it on for
+# herself from her account settings with an authenticator app, and keeps the
+# backup codes for a lost phone. Nobody is forced to.
+twoFactor:
+  issuer: Copperleaf Tea Co.
+  backupCodes: true
+
+# Groups cut across roles: a person keeps her role and may belong to any
+# number of groups. The loading bay are the people at the warehouse door who
+# receive and count the stock, and they may delete a movement recorded by
+# mistake (`permissions.delete` in config/tables/movements.yaml), which other
+# members may not. Who belongs to it is decided at runtime, by an admin on the
+# console's Users page, never here.
+groups:
+  - name: loading-bay
+    label: Loading bay
+    description: The people who receive and count the stock at the warehouse door.
+
+# The invitation an admin sends a colleague, in the company's own words.
+# `$inviterName` is the name on the inviting admin's account and `$url` the
+# link that sets the new password. Sending needs the SMTP_* settings.
+emailTemplates:
+  invitation:
+    subject: '$inviterName invites you to Copperleaf Tea Co.'
+    text: |
+      Hello $name,
+
+      $inviterName has added you to Copperleaf Tea Co., where the team keeps
+      the stock: the products, the suppliers and every delivery and dispatch.
+
+      Choose your password to sign in: $url

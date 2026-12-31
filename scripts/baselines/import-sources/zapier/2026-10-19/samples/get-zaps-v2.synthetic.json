@@ -1,0 +1,91 @@
+{
+  "links": {
+    "next": "https://api.zapier.com/v2/zaps?limit=3&offset=3",
+    "prev": null
+  },
+  "meta": {
+    "count": 3,
+    "offset": 0,
+    "limit": 3
+  },
+  "data": [
+    {
+      "type": "zap",
+      "id": "00000000-0000-c000-8000-000000012345",
+      "is_enabled": false,
+      "last_successful_run_date": "2026-09-30T14:00:00Z",
+      "updated_at": "2026-09-30T14:05:00Z",
+      "title": "Won deal to delivery board",
+      "links": {
+        "html_editor": "https://zapier.com/editor/7485"
+      },
+      "steps": [
+        {
+          "action": "uag:00000000-0000-4000-8000-000000000001",
+          "authentication": "00000000-0000-4000-8000-000000000051",
+          "inputs": {
+            "deal_stage": "WON"
+          },
+          "title": "A deal is won"
+        },
+        {
+          "action": "uag:00000000-0000-4000-8000-000000000002",
+          "authentication": "00000000-0000-4000-8000-000000000052",
+          "inputs": {
+            "full_name": "{{customer__full_name}}"
+          },
+          "title": "Open the delivery card"
+        }
+      ]
+    },
+    {
+      "type": "zap",
+      "id": "00000000-0000-c000-8000-000000012346",
+      "is_enabled": true,
+      "last_successful_run_date": "2026-10-18T08:00:00Z",
+      "updated_at": "2026-10-01T09:00:00Z",
+      "title": "New form entry to CRM",
+      "links": {
+        "html_editor": "https://zapier.com/editor/7486"
+      },
+      "steps": [
+        {
+          "action": "uag:00000000-0000-4000-8000-000000000003",
+          "authentication": "00000000-0000-4000-8000-000000000051",
+          "inputs": {
+            "form_id": "FORM123"
+          },
+          "title": null
+        },
+        {
+          "action": "uag:00000000-0000-4000-8000-000000000004",
+          "authentication": "00000000-0000-4000-8000-000000000052",
+          "inputs": {
+            "email": "{{email}}",
+            "first_name": "{{answers__first_name}}"
+          },
+          "title": "Create contact"
+        }
+      ]
+    },
+    {
+      "type": "zap",
+      "id": "00000000-0000-c000-8000-000000012347",
+      "is_enabled": false,
+      "last_successful_run_date": null,
+      "updated_at": "2026-09-12T16:20:00Z",
+      "title": "Untitled Zap",
+      "links": {
+        "html_editor": "https://zapier.com/editor/7487"
+      },
+      "steps": [
+        {
+          "action": "uag:00000000-0000-4000-8000-000000000005",
+          "authentication": null,
+          "inputs": {},
+          "title": null
+        }
+      ]
+    }
+  ]
+}

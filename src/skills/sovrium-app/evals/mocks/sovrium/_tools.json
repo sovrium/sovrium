@@ -1,0 +1,482 @@
+{
+  "tools": [
+    {
+      "name": "bookshop_config_validate",
+      "description": "Validate this instance's configuration and report every finding in `sovrium validate --json` vocabulary. Returns { valid, findings, notices }; an invalid config is a normal result, not an error.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "bookshop_config_list_files",
+      "description": "List the config files: the root and each `$ref` partial, paths relative to the project, each with the sha256 a write carries as `expectedSha`. Read this first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "bookshop_config_read_file",
+      "description": "Read one config file verbatim, with its sha256. Send the whole edited file back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path exactly as `_config_list_files` reported it."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "bookshop_config_write_file",
+      "description": "Replace one config file with `content`, the WHOLE file. Refused, nothing written, if the file changed since `expectedSha` or the app it makes is invalid.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path exactly as `_config_list_files` reported it."
+          },
+          "content": {
+            "type": "string",
+            "description": "The complete new file, never a fragment."
+          },
+          "expectedSha": {
+            "type": "string",
+            "description": "The sha256 `_config_read_file` returned; refused if the file changed since."
+          },
+          "acknowledgeDataLoss": {
+            "type": "boolean",
+            "description": "Only on the operator’s explicit agreement to lose the data in dropped columns, never on your own."
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "expectedSha"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "crm_config_validate",
+      "description": "Validate this instance's configuration and report every finding in `sovrium validate --json` vocabulary. Returns { valid, findings, notices }; an invalid config is a normal result, not an error.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "crm_config_list_files",
+      "description": "List the config files: the root and each `$ref` partial, paths relative to the project, each with the sha256 a write carries as `expectedSha`. Read this first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "crm_config_read_file",
+      "description": "Read one config file verbatim, with its sha256. Send the whole edited file back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path exactly as `_config_list_files` reported it."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "crm_config_write_file",
+      "description": "Replace one config file with `content`, the WHOLE file. Refused, nothing written, if the file changed since `expectedSha` or the app it makes is invalid.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path exactly as `_config_list_files` reported it."
+          },
+          "content": {
+            "type": "string",
+            "description": "The complete new file, never a fragment."
+          },
+          "expectedSha": {
+            "type": "string",
+            "description": "The sha256 `_config_read_file` returned; refused if the file changed since."
+          },
+          "acknowledgeDataLoss": {
+            "type": "boolean",
+            "description": "Only on the operator’s explicit agreement to lose the data in dropped columns, never on your own."
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "expectedSha"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "studio_add_entities",
+      "description": "Add the kinds of thing the business keeps track of (clients, invoices…), with details and links. A detail of one it has: add_field.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entities": {}
+        },
+        "required": [
+          "entities"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "studio_add_field",
+      "description": "Add one detail to a kind of thing the app has: a due date on invoices, the name of who handles each one (text).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity": {},
+          "name": {},
+          "kind": {},
+          "required": {
+            "type": "boolean"
+          },
+          "choices": {},
+          "linksTo": {}
+        },
+        "required": [
+          "entity",
+          "name",
+          "kind"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "studio_set_access",
+      "description": "Say who may see, add, change or delete a kind of thing or one of its details. Only their own: if a person detail is \"me\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity": {},
+          "field": {},
+          "can": {},
+          "who": {},
+          "roles": {},
+          "if": {}
+        },
+        "required": [
+          "entity",
+          "can",
+          "who"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "studio_add_page",
+      "description": "Show a kind of thing the app has (entity) as a list, board, calendar or form; if keeps only some. No login page: who \"signed-in\" turns sign-in on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pattern": {},
+          "entity": {},
+          "title": {},
+          "who": {},
+          "by": {},
+          "if": {},
+          "page": {}
+        },
+        "required": [
+          "entity"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "studio_rename_label",
+      "description": "Change what the app calls something. Only the wording changes; no data is touched.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {},
+          "to": {},
+          "in": {}
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "studio_where_is",
+      "description": "Find where something is in the app, and the page that shows it. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {}
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "studio_add_automation",
+      "description": "On an entity's add, change, schedule or by hand: email or set a detail, nothing else.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "entity": {},
+          "when": {},
+          "schedule": {},
+          "if": {},
+          "wait": {},
+          "do": {},
+          "to": {},
+          "subject": {},
+          "message": {},
+          "set": {}
+        },
+        "required": [
+          "name",
+          "entity",
+          "when",
+          "do"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "workshop_config_validate",
+      "description": "Validate this instance's configuration and report every finding in `sovrium validate --json` vocabulary. Returns { valid, findings, notices }; an invalid config is a normal result, not an error.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "workshop_config_list_files",
+      "description": "List the config files: the root and each `$ref` partial, paths relative to the project, each with the sha256 a write carries as `expectedSha`. Read this first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "workshop_config_read_file",
+      "description": "Read one config file verbatim, with its sha256. Send the whole edited file back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path exactly as `_config_list_files` reported it."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From partial.next; omit for the first part."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "workshop_config_write_file",
+      "description": "Replace one config file with `content`, the WHOLE file. Refused, nothing written, if the file changed since `expectedSha` or the app it makes is invalid.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path exactly as `_config_list_files` reported it."
+          },
+          "content": {
+            "type": "string",
+            "description": "The complete new file, never a fragment."
+          },
+          "expectedSha": {
+            "type": "string",
+            "description": "The sha256 `_config_read_file` returned; refused if the file changed since."
+          },
+          "acknowledgeDataLoss": {
+            "type": "boolean",
+            "description": "Only on the operator’s explicit agreement to lose the data in dropped columns, never on your own."
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "expectedSha"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "workshop_rename_label",
+      "description": "Change what the app calls something. Only the wording changes; no data is touched.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {},
+          "to": {},
+          "in": {}
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false
+      }
+    }
+  ]
+}

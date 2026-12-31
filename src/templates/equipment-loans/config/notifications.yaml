@@ -1,0 +1,7 @@
+# What the app tells a person about, in the bell at the top of her pages and,
+# unless she turns it off in her preferences, by email (once SMTP_* is set):
+# her own request approved, or her production's hire confirmed.
+kinds:
+  - name: approval
+    label: Approvals
+    channels: { inApp: true, email: true }

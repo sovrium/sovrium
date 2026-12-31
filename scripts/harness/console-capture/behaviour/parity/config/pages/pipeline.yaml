@@ -1,0 +1,264 @@
+# The team's pipeline, laid out as A1 draws it: the app header, a title
+# line, the filters in a left column publishing on the "quotes" channel,
+# and the figures, the weekly chart and the grid subscribing to it, so one
+# filter narrows the whole page.
+name: pipeline
+path: /pipeline
+access:
+  require: authenticated
+  redirectTo: /_admin/login
+meta:
+  title: Pipeline · Atelier Nord
+  description: Sent and signed quotes, filtered together.
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col
+    children:
+      # The app's own header, as A1 and A2 draw it: the mark, the name and
+      # the four app pages. Inline, not a component, so the Components
+      # gallery keeps the counts its boards draw.
+      - type: container
+        props:
+          className: flex h-14 items-center gap-6 border-b border-border px-6
+        children:
+          - type: link
+            props:
+              href: /
+              className: flex items-center gap-2 text-[15px] font-semibold
+            children:
+              - type: image
+                props:
+                  src: /logo.svg
+                  alt: ''
+                  className: size-7 rounded-md
+              - type: text
+                element: span
+                content: Atelier Nord
+          - type: container
+            props:
+              className: flex items-center gap-5 text-sm text-muted-foreground
+            children:
+              - {
+                  type: link,
+                  props: { href: /pipeline, className: font-medium text-foreground },
+                  content: Pipeline,
+                }
+              - {
+                  type: link,
+                  props: { href: /visits, className: hover:text-foreground },
+                  content: Visits,
+                }
+              - {
+                  type: link,
+                  props: { href: /realisations, className: hover:text-foreground },
+                  content: Clients,
+                }
+              - {
+                  type: link,
+                  props: { href: /_admin/records/quotes, className: hover:text-foreground },
+                  content: Quotes,
+                }
+      - type: container
+        props:
+          className: flex items-baseline gap-3 px-6 pt-3 pb-3
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-xl font-semibold
+            content: Pipeline
+          - type: text
+            element: span
+            props:
+              className: rounded-md bg-muted px-2 py-0.5 text-xs
+            content: 85 quotes
+          - type: text
+            element: span
+            props:
+              className: text-sm text-muted-foreground
+            content: Sent and signed quotes, filtered together
+      # The toolbar row A1 draws under the title: the period the whole page
+      # reads (a date range on `sent`, publishing on "quotes", so the figures,
+      # the chart and the grid narrow with it), the 7 d / 30 d / Quarter
+      # segmented control, and the New quote action on the right.
+      - type: container
+        props:
+          role: toolbar
+          aria-label: Pipeline controls
+          className: flex h-10 items-center gap-3 border-b border-border px-3
+        children:
+          - type: date-range-picker
+            props:
+              aria-label: Period
+            value: 2026-09-01/2026-10-14
+            presets: [last-7-days, last-30-days, this-quarter]
+            publishes: { bindTo: quotes, field: sent }
+          - type: toggle-group
+            toggleType: single
+            orientation: horizontal
+            size: sm
+            options:
+              - { label: 7 d, value: 7d }
+              - { label: 30 d, value: 30d }
+              - { label: Quarter, value: quarter }
+            props:
+              aria-label: Period length
+              defaultValue: [quarter]
+          - type: container
+            props:
+              className: ml-auto flex items-center gap-2
+            children:
+              - type: link
+                props:
+                  href: /_admin/records/quotes
+                  className: 'inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground no-underline hover:no-underline'
+                content: + New quote
+      - type: grid
+        props:
+          className: grid grid-cols-[240px_1fr] gap-3 px-3 pt-3 pb-3
+        children:
+          - type: card
+            props:
+              className: flex flex-col gap-3 p-4
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold
+                content: Filters
+              # The facets A1 draws, each a control publishing one condition on
+              # "quotes": the status checklist (any of), the owner (read from the
+              # users endpoint, which the admin the pair signs in as may read),
+              # and the amount ceiling. Nothing is pressed or picked at load, so the page
+              # opens on the period alone.
+              - type: text
+                element: span
+                props:
+                  className: text-sm font-medium
+                content: Status
+              - type: toggle-group
+                toggleType: multiple
+                orientation: vertical
+                options:
+                  - { value: Draft, label: Draft }
+                  - { value: Sent, label: Sent }
+                  - { value: Signed, label: Signed }
+                  - { value: Declined, label: Declined }
+                  - { value: Expired, label: Expired }
+                props:
+                  aria-label: Status
+                  className: w-full items-stretch [&>*]:justify-start
+                publishes: { bindTo: quotes, field: status, operator: in }
+              - type: text
+                element: span
+                props:
+                  className: border-t border-border pt-3 text-sm font-medium
+                content: Owner
+              - type: select
+                props:
+                  placeholder: All owners
+                  aria-label: Owner
+                  className: w-full
+                dataSource:
+                  system: { endpoint: /api/admin/users, rowsKey: users }
+                  valueKey: id
+                  labelKey: name
+                publishes: { bindTo: quotes, field: owner, operator: eq }
+              - type: text
+                element: span
+                props:
+                  className: text-sm font-medium
+                content: Amount
+              - type: slider
+                min: 0
+                max: 30000
+                step: 500
+                defaultValue: 30000
+                props:
+                  aria-label: Amount up to
+                publishes: { bindTo: quotes, field: amount, operator: lte }
+          - type: container
+            props:
+              className: flex min-w-0 flex-col gap-3
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-3 gap-3
+                children:
+                  - component: stat-card
+                    vars:
+                      label: Pipeline value
+                      value: € 184 300
+                      caption: 85 quotes, sent or signed
+                  - type: kpi
+                    label: Signed rate
+                    dataSource:
+                      table: quotes
+                      bindTo: quotes
+                      sharedFilter: {}
+                    kpiAggregate:
+                      function: ratio
+                      numerator:
+                        filter:
+                          - { field: status, operator: eq, value: Signed }
+                      denominator:
+                        filter:
+                          - {
+                              field: status,
+                              operator: in,
+                              value: [Sent, Signed, Declined, Expired],
+                            }
+                    kpiFormat: { type: percentage, options: { maximumFractionDigits: '0' } }
+                  - type: kpi
+                    label: Expiring in 7 days
+                    dataSource:
+                      table: quotes
+                      bindTo: quotes
+                      sharedFilter: {}
+                      filter:
+                        - { field: status, operator: eq, value: Sent }
+                        - { field: valid_until, operator: gte, value: $today }
+                        - { field: valid_until, operator: lte, value: $today+7d }
+                    kpiAggregate: { function: count }
+              - type: card
+                props:
+                  className: flex flex-col gap-2 p-4
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold
+                    content: Sent and signed, per week
+                  - type: chart
+                    chartType: bar
+                    dataSource:
+                      table: quotes
+                      bindTo: quotes
+                      sharedFilter: {}
+                      filter:
+                        - { field: status, operator: in, value: [Sent, Signed] }
+                        - { field: sent, operator: gte, value: $today-45d }
+                    props:
+                      className: h-40
+                    chartAggregate:
+                      { function: count, groupBy: sent, interval: week, color: chart-2 }
+                    emptyMessage: Quotes appear here once one is sent.
+              - type: table
+                dataSource:
+                  table: quotes
+                  bindTo: quotes
+                  sharedFilter: {}
+                  filter:
+                    - { field: status, operator: in, value: [Sent, Signed] }
+                  sort:
+                    - { field: quote, direction: desc }
+                columns:
+                  - { field: quote, label: Quote }
+                  - { field: client, label: Client }
+                  - { field: project, label: Project }
+                  - { field: amount, label: Amount }
+                  - { field: status, label: Status }
+                  - { field: sent, label: Sent }
+                  - { field: valid_until, label: Valid until }
+                  - { field: owner, label: Owner }

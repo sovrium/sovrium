@@ -1,0 +1,21 @@
+# Ideas, posts with a version for each network, the weeks ahead and what is due
+# today, in English and in French. Built on the shared tables-base archetype.
+archetype: tables-base
+name: 'Social media'
+description: 'Prepare posts, plan the weeks, publish by hand what is due. English and French.'
+category: tables
+topics: ['sovrium', 'template', 'self-hosted', 'social-media', 'content-calendar']
+replaces: [content-calendar]
+jobs:
+  need: plan
+  en:
+    name: 'Social media posts'
+    does: 'Note ideas, prepare each post for each network, plan the weeks and publish by hand what is due.'
+  fr:
+    name: 'Publications sur les réseaux'
+    does: 'Note tes idées, prépare chaque publication, prévois tes semaines et publie à la main le jour dit.'
+drop: ['config/pages/home.yaml', 'config/pages/_shell.yaml']
+# The demo business, named here and nowhere else in the app.
+substitutions:
+  'Tables Base App': 'Marrowfern'
+  'tables-base-app': 'marrowfern'

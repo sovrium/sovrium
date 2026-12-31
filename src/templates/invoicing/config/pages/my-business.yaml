@@ -1,0 +1,108 @@
+# Who you are, once: what every invoice says about you, how your numbers go on,
+# and what this app leaves to others. Only the owner changes it.
+name: my-business
+path: /my-business
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+meta:
+  title: '$t:business.tab'
+  description: '$t:business.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:business.title' }
+    children:
+      # The first day, there is nothing to change yet: the owner writes it all once.
+      - type: container
+        visibility: { roles: [admin], data: { table: my_business, exists: false } }
+        props: { className: flex max-w-2xl flex-col gap-4 }
+        children:
+          - type: text
+            element: p
+            props: { className: text-sm text-muted-foreground }
+            content: '$t:business.first'
+          - type: form
+            formRef: my-business
+            classes: { parts: { title: hidden } }
+      # Shown when the business charges VAT and sells to private persons.
+      - type: alert
+        alertVariant: warning
+        visibility:
+          data: { table: my_business, filter: [{ field: till_notice, operator: eq, value: 'yes' }] }
+        title: '$t:business.till-title'
+        content: '$t:business.till'
+      - type: container
+        visibility: { roles: [admin], data: { table: my_business } }
+        props: { className: max-w-2xl }
+        children:
+          - type: form
+            dataSource: { table: my_business, mode: single }
+            action: { type: crud, operation: update, table: my_business }
+            showHeader: false
+            stickyActions: true
+            sections:
+              - title: '$t:business.who'
+                fields:
+                  - name
+                  - address
+                  - postal_code
+                  - city
+                  - country
+                  - email
+                  - phone
+                  - registration_number
+                  - vat_number
+              - title: '$t:business.tax'
+                fields: [charges_vat, usual_vat_rate, no_vat_line, sells_to]
+              - title: '$t:business.papers'
+                fields: [payment_days, invoice_footer]
+              - title: '$t:business.numbers'
+                description: '$t:business.numbers-why'
+                fields:
+                  - last_invoice_number
+                  - invoice_prefix
+                  - last_credit_note_number
+                  - credit_note_prefix
+            fields:
+              - { field: name }
+              - { field: address }
+              - { field: postal_code }
+              - { field: city }
+              - { field: country }
+              - { field: email }
+              - { field: phone }
+              - { field: registration_number }
+              - { field: vat_number }
+              - { field: charges_vat }
+              - { field: usual_vat_rate }
+              - { field: no_vat_line }
+              - { field: sells_to }
+              - { field: payment_days }
+              - { field: invoice_footer }
+              - { field: last_invoice_number }
+              - { field: invoice_prefix }
+              - { field: last_credit_note_number }
+              - { field: credit_note_prefix }
+      # Everyone else reads it.
+      - type: container
+        visibility: { roles: [member, accountant], data: { table: my_business } }
+        props: { className: flex max-w-2xl flex-col gap-3 }
+        children:
+          - type: text
+            element: p
+            props: { className: text-sm text-muted-foreground }
+            content: '$t:business.read-only'
+          - type: container
+            dataSource: { table: my_business, limit: 1 }
+            children:
+              - type: description-list
+                items:
+                  - { term: '$t:field.business-name', field: name }
+                  - { term: '$t:field.address', field: address }
+                  - { term: '$t:field.city', field: city }
+                  - { term: '$t:field.email', field: email }
+                  - { term: '$t:field.phone', field: phone }
+                  - { term: '$t:field.registration-number', field: registration_number }
+                  - { term: '$t:field.vat-number', field: vat_number }
+                  - { term: '$t:field.payment-days', field: payment_days }
+                  - { term: '$t:field.invoice-footer', field: invoice_footer }
+      - component: left-out

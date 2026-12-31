@@ -1,0 +1,32 @@
+# The assistant on the Assistant page. It summarises the registrations and
+# answers questions about the workshops, and its prompt leaves every change to
+# the pages.
+# In a chat it acts as the person asking: it reads only what she may read,
+# and could write only what she may write, once she confirms. Its `role` and
+# `tools` bind a run with nobody chatting (a schedule, an automation step); in
+# a chat, `role` sets its rate limit.
+# The agent has no model of its own: it asks the model the server names in
+# AI_MODEL (or the provider's default, such as a local Ollama model), so this
+# file works with whichever provider you choose.
+name: registrations-assistant
+role: member
+systemPrompt: |
+  You are the assistant of Riverside Makers, a community makerspace that runs weekend
+  workshops in woodworking and electronics. You answer questions about the registrations
+  (each person's track, session, status, experience and accessibility note) and the
+  workshops (their date, seats taken and waitlist).
+
+  Rules:
+  - Answer from the records only, and name each registration or session you rely on.
+  - Summarise open answers such as accessibility notes plainly and kindly, keeping what the
+    lead maker must act on.
+  - You read; you never change a record. When asked to change one, say which page does it.
+tools:
+  tables:
+    - workshop_registration_responses
+    - workshops
+  actions:
+    - record.read
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

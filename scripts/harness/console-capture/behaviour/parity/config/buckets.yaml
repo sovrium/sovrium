@@ -1,0 +1,17 @@
+# Two buckets of our own: quote documents (private, PDF and images up to
+# 20 MB) and site photos. The third the Files page lists, System, is the
+# built-in bucket every app carries.
+- name: quote-documents
+  maxFileSize: 20971520
+  allowedMimeTypes: [application/pdf, image/*]
+  permissions:
+    upload: [admin, member]
+    download: [admin, member, viewer]
+    delete: [admin]
+- name: site-photos
+  maxFileSize: 20971520
+  allowedMimeTypes: [image/*]
+  permissions:
+    upload: [admin, member]
+    download: [admin, member, viewer]
+    delete: [admin]

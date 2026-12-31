@@ -1,0 +1,363 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * The two entry points of server-side page rendering.
+ *
+ * `renderPageByPath` is the request pipeline read top to bottom: find the
+ * declared page, resolve who is asking, refuse or redirect, resolve the page,
+ * then assemble the document. Every step it names lives in a sibling module —
+ * the gates in `page-access-gating.tsx` and `page-crud-gating.tsx`, the filter
+ * pipeline in `page-component-filters.tsx`, the request/collection resolution
+ * in `page-collection-resolver.ts` and `page-row-scope-resolver.ts`, the
+ * document itself in `page-document-assembly.tsx` — so that this file stays the
+ * ORDER those steps run in and nothing else.
+ *
+ * `renderPage` wraps it with the one fallback owed to an app with no home page.
+ */
+
+import { renderToString } from 'react-dom/server'
+import { embeddedFormsServe } from '@/domain/models/app/pages/embedded-forms-service'
+import * as literalTokens from '@/domain/models/app/pages/literal-token-service'
+import { checkPageAccess } from '@/domain/models/app/pages/page-access-check'
+import { findDeclaredPage } from '@/domain/models/app/pages/page-path-resolvability'
+import {
+  extractBeaconSettings,
+  shouldInjectAnalytics,
+} from '@/presentation/render/page/analytics-helpers'
+import { DefaultHomePage } from '@/presentation/render/page/default-home-page'
+import { withoutLinkedFields } from '@/presentation/render/resolve/linked-field-tokens'
+import { retryAddressOf } from '@/presentation/render/resolve/read-failure-alert'
+import { routeParamsAreServed } from '@/presentation/render/resolve/route-param-allow-list-resolver'
+import { signingPageAdmitted } from '@/presentation/render/resolve/signing-context-resolver'
+import { requestPathOf } from './head-references'
+import { resolveOrganizationPageStep } from './organization-page-step'
+import { noopDb, resolvePreRenderRedirect, toAccessDeniedResult } from './page-access-gating'
+import { resolveCollectionAndFilter } from './page-collection-resolver'
+import { type IslandBuilder } from './page-document-assembly'
+import { finishPageDocument } from './page-document-finish'
+import { matchedPageInLanguage } from './page-draft-language'
+import { readerOfPage } from './page-reader-facts'
+import { definedOnly } from './page-row-scope-resolver'
+import { finishInSections } from './page-sections'
+import { pageWithRegions } from './region-render'
+import type {
+  ReadEndpointRows,
+  ReadEndpointRecord,
+} from '@/application/ports/services/page-endpoint-reads'
+import type { PageRegions } from '@/application/ports/services/page-regions'
+import type { PageRenderResult } from '@/application/ports/services/page-renderer'
+import type { PageSections } from '@/application/ports/services/page-sections'
+import type { App } from '@/domain/models/app'
+import type { SessionInfo } from '@/domain/models/app/auth/session-info'
+import type { CallerCapability } from '@/domain/models/app/pages/components/visibility'
+import type { DataSourceDb } from '@/presentation/render/resolve/data-source-contracts'
+
+/**
+ * Renders a page by path to HTML for server-side rendering: static and `:param`
+ * routes, page access enforced before anything renders.
+ */
+// eslint-disable-next-line complexity, max-lines-per-function -- composed access guard (page access + formRef gate + landing redirect + collection resolution + permission overlay)
+async function renderDeclaredPage(
+  app: App,
+  path: string,
+  options?: {
+    readonly detectedLanguage?: string
+    readonly session?: SessionInfo
+    readonly cookies?: Readonly<Record<string, string>>
+    readonly db?: DataSourceDb
+    readonly islandBuilder?: IslandBuilder
+    readonly previewMode?: boolean
+    /**
+     * The path is a SAMPLE address a design-system specimen chose for a page it
+     * names (a routed page drawn at `/records/<sample>`), not one a visitor
+     * asked for. The gates telling a served address from a dead one — the
+     * page's `params` allow-list, a route-bound table or form naming nothing
+     * declared — are not asked of it; every other rule still is.
+     */
+    readonly sampleAddress?: boolean
+    /** Host request query for embedded `$query` prefill. */
+    readonly requestQuery?: Readonly<Record<string, string>>
+    /**
+     * The scheme + host this request arrived on, feeding `$app.origin`. Absent
+     * outside a request, where the token is left verbatim rather than guessed.
+     */
+    readonly requestOrigin?: string
+    /**
+     * The app whose OWN facts `$app.*` prints, when it is not the app being
+     * rendered. A mounted embedded app renders its own preset pages, but the
+     * name, version and brand a console must show are the OPERATOR's — a fact
+     * the preset config cannot contain. Absent for a standalone app, where the
+     * two are the same object.
+     */
+    readonly hostApp?: App
+    /**
+     * The mount base every derived breadcrumb href hangs off. The path this
+     * function receives has already had the base stripped, so the segments are
+     * right and every href would otherwise point OUT of the mount — at a page of
+     * the operator's app. Absent for a standalone app, where the base is empty.
+     */
+    readonly basePath?: string
+    /**
+     * The version of the SOVRIUM ENGINE serving this render, feeding
+     * `$app.engineVersion`. Resolved ONCE at boot and injected by the renderer
+     * Layer, because it is a process constant rather than anything a request or
+     * a config can vary. Under a mount it is deliberately NOT `$app.version`:
+     * that one is the operator's own declared version, and the two must be free
+     * to differ or the identity row says the same thing twice.
+     */
+    readonly engineVersion?: string
+    /**
+     * The reader of a rows ENDPOINT, as the page's reader, for
+     * `page.redirectToFirst`; absent, the redirect does not fire.
+     */
+    readonly fetchSystemRows?: ReadEndpointRows
+    /**
+     * The record reader of a page-level `{ system }` binding, as the page's
+     * reader; absent, the binding falls back to the client-side marker.
+     */
+    readonly fetchSystemRecord?: ReadEndpointRecord
+    /**
+     * The `/:lang/` URL-prefix locale, when the request
+     * carried one. Distinct from `detectedLanguage` (which also carries the
+     * browser `Accept-Language` guess) because only the URL prefix outranks a
+     * page's own `meta.lang`.
+     */
+    readonly urlLanguage?: string
+    /**
+     * The caller's resolved powers. A mounted console renders session-less, so
+     * without this the capability gates are inert there — see `holdsCapability`
+     * (`visibility-filter.ts`).
+     */
+    readonly callerCapabilities?: readonly CallerCapability[]
+    /**
+     * The path the visitor asked for, feeding `$app.path`. Absent, it is the
+     * path being rendered; passed as `undefined`, the request named no single
+     * address (a static 404) and the token is left verbatim.
+     */
+    readonly requestPath?: string | undefined
+    /**
+     * `false` keeps the hosting environment's dev-mode notice out of this document:
+     * a design-system frame pictures the operator's template, not the instance.
+     */
+    readonly devNotice?: false
+    readonly servesDraftLanguages?: boolean
+    readonly readsBegan?: number // when the page's reads began: its connection replays from there
+    readonly sections?: PageSections // a request that may be answered in parts
+    readonly regions?: PageRegions // a request answered with some of the page's regions alone
+    readonly askedAddress?: string // the path and query asked for, language prefix included
+  }
+): Promise<PageRenderResult> {
+  const {
+    detectedLanguage,
+    session: rawSession,
+    cookies,
+    db: requestDb,
+    previewMode,
+    sampleAddress,
+    requestQuery,
+    requestOrigin,
+    hostApp,
+    basePath,
+    engineVersion,
+    fetchSystemRows,
+    fetchSystemRecord,
+    urlLanguage,
+    callerCapabilities,
+    readsBegan = Date.now(),
+  } = options ?? {}
+  // Every pass reads the tree, `{ component }` references inlined, in a language it may be drawn in.
+  const found = matchedPageInLanguage(app, path, options)
+  if (!found) return undefined
+  const { params: routeParams, indexBasePathPattern } = found
+  // Each region is named before any pass reads the page: its id is the config's, for every reader.
+  const regions = pageWithRegions(found.page, app, {
+    mounted: hostApp !== undefined,
+    regions: options?.regions,
+  })
+
+  const { session, db } = await readerOfPage(rawSession, regions.page, requestDb, { app, hostApp })
+
+  // A person working in none of her organisations is sent to choose or open one, before the
+  // page's access refuses her what only an organisation would open.
+  const step = await resolveOrganizationPageStep({
+    app,
+    page: regions.page,
+    session,
+    read: hostApp === undefined ? db?.readOrganizationPages : undefined,
+    askedAddress: options?.askedAddress ?? path,
+    requestQuery,
+    detectedLanguage,
+    urlLanguage,
+  })
+  if ('redirect' in step) return step
+  const matchedPage = step.page
+
+  // Page access first, then the `formRef` gates (404 — S1).
+  const [judged, askedAs] = step.backTo === undefined ? [session, path] : [undefined, step.backTo]
+  const denied = toAccessDeniedResult(checkPageAccess(matchedPage.access, app, judged, askedAs))
+  if (denied !== false) return denied
+  //
+  // The pages route params specs shares this refusal, because it is the same sentence: this
+  // address does not name a page for this caller. `page.params` is the page's own statement of
+  // which URLs it serves, so it is answered before anything is resolved, fetched or drawn — a
+  // segment outside the declared set is not a page that renders empty, it is a page that was
+  // never served, and 404 is what keeps the two from looking the same (S1). The set is read AS
+  // THE CALLER, so a segment vouched for only by rows this visitor cannot see is not vouched
+  // for at all; and `||` short-circuits, so a page already refused above never spends the read.
+  if (
+    !signingPageAdmitted(matchedPage, { app, db }) ||
+    !embeddedFormsServe(matchedPage.components, app, session) ||
+    !(
+      sampleAddress === true ||
+      (await routeParamsAreServed(matchedPage, routeParams, fetchSystemRows))
+    )
+  )
+    return undefined
+
+  // Both redirects decided BEFORE any rendering, in one step (the post-login landing
+  // target, the first-object answer to a bare collection path): one decision.
+  const preRenderRedirect = await resolvePreRenderRedirect({
+    app,
+    path,
+    page: matchedPage,
+    session,
+    db,
+    ...(fetchSystemRows !== undefined ? { fetchSystemRows } : {}),
+    ...(requestQuery !== undefined ? { requestQuery } : {}),
+  })
+  if (preRenderRedirect !== undefined) return preRenderRedirect
+
+  // Collection resolution is fused with the component-filter pipeline (complexity cap).
+  const request = {
+    // A text naming a field through a link prints nothing in its place, whatever fills it.
+    matchedPage: await withoutLinkedFields(matchedPage, routeParams, {
+      app,
+      session,
+      db: db ?? noopDb,
+    }),
+    app,
+    routeParams,
+    session,
+    cookies,
+    db: db ?? noopDb,
+    previewMode: previewMode === true,
+    // `''` is an ANSWER here, not a guess, and this is the only frame that can
+    // say so. Every mount passes its own base explicitly (see
+    // `mounted-app-routes.ts`), so an absent one at this point is a standalone
+    // app served at the site root — whose base is the empty string. Defaulting
+    // any deeper would let a mounted page that was simply never threaded the
+    // value print a root-relative address: well-formed, into the OPERATOR's own
+    // app, and a 404 — which is why `resolveAppVarValues` leaves an absent base
+    // verbatim rather than blank.
+    basePath: basePath ?? '',
+    // The optional members in one bag (`exactOptionalPropertyTypes` would make each a
+    // conditional spread). `engineVersion` has no `?? ''`: an absent one is a wiring fault.
+    ...definedOnly({
+      hostApp,
+      requestOrigin,
+      engineVersion,
+      fetchSystemRows,
+      fetchSystemRecord,
+      detectedLanguage,
+      requestQuery,
+      urlLanguage,
+      callerCapabilities,
+      sampleAddress,
+      requestPath: requestPathOf(path, options),
+    }),
+  }
+  const context = { app, path, session, routeParams, indexBasePathPattern, readsBegan, options }
+  // From the head phase on, the page is finished whole, or around the sections sent after it.
+  return resolveCollectionAndFilter(request, (bound, finish) =>
+    finishInSections(
+      regions.kept(bound),
+      {
+        resolve: finish,
+        draw: (resolved, held) => finishPageDocument(resolved, context, held),
+        isPage: (resolved) => resolved !== undefined && !('unauthorized' in resolved),
+      },
+      {
+        sections: options?.sections,
+        templates: app.components,
+        sealed: literalTokens.releaseLiteralTokens,
+        failure: {
+          retryAddress: retryAddressOf(path, requestQuery),
+          words: { locale: urlLanguage ?? detectedLanguage, languages: app.languages },
+        },
+      }
+    )
+  )
+}
+
+/** What `renderPage` takes beside the app and the path: exactly `renderPageByPath`'s options. */
+type RenderPageByPathOptions = Parameters<typeof renderDeclaredPage>[2]
+
+/** {@link renderDeclaredPage}, `\$name` protected before every pass and released after the last. */
+export const renderPageByPath = (app: App, path: string, options?: RenderPageByPathOptions) =>
+  literalTokens.withLiteralTokens(app, (protectedApp) =>
+    renderDeclaredPage(protectedApp, path, options)
+  )
+
+/**
+ * Renders any page by path to HTML string for server-side rendering
+ *
+ * For the homepage ('/'), falls back to a default homepage when no custom page is configured.
+ * For all other paths, returns undefined if no matching page is found.
+ *
+ * @param app - Validated application data from AppSchema
+ * @param path - Page path to render (e.g., '/', '/about')
+ * @param detectedLanguage - Optional detected language from Accept-Language header
+ * @returns Complete HTML document as string with DOCTYPE, or undefined if page not found
+ */
+export async function renderPage(
+  app: App,
+  path: string,
+  options?: RenderPageByPathOptions
+): Promise<PageRenderResult> {
+  const result = await renderPageByPath(app, path, options)
+  if (result) return result
+
+  if (shouldServeDefaultHomePage(app, path, options)) {
+    const injectAnalytics = shouldInjectAnalytics(app.analytics, '/')
+    const beaconSettings = extractBeaconSettings(app.consent, app.languages)
+    const html = renderToString(
+      <DefaultHomePage
+        app={app}
+        builtInAnalyticsEnabled={injectAnalytics}
+        builtInAnalyticsSettings={beaconSettings}
+      />
+    )
+    return `<!DOCTYPE html>\n${html}`
+  }
+
+  return undefined
+}
+
+/**
+ * Whether `/` falls back to the engine's placeholder homepage.
+ *
+ * Only for a standalone app that declares NO page at `/`. An app that declares
+ * one has said what its homepage is, so when that page refuses to render — its
+ * page-level record is unreadable for this caller, say — the honest answer is
+ * the ordinary 404, the same one any other record-bound page gives. Serving
+ * the placeholder instead turns a data refusal into a 200 that prints the
+ * app's name, version and description as if they were the homepage.
+ *
+ * A mounted app never falls back either: its placeholder could only print the
+ * embedded preset's own identity, which no operator configured. The mount
+ * answers with its own not-found.
+ */
+function shouldServeDefaultHomePage(
+  app: App,
+  path: string,
+  options: { readonly hostApp?: App; readonly basePath?: string } | undefined
+): boolean {
+  if (path !== '/') return false
+  if (options?.hostApp !== undefined || options?.basePath !== undefined) return false
+  return findDeclaredPage(app, '/') === undefined
+}

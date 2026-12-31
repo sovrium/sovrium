@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=loans-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20loan&newSheet=loans-record&searchLabel=&searchPlaceholder=Search%20loans&table=loans&toolbarLabel=Loan%20controls
+name: loans-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Loan controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search loans
+    props:
+      aria-label: Search loans
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: loans-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: loans
+      field: status
+    publishes:
+      bindTo: loans-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: loans-filter
+    fieldsFrom:
+      table: loans
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: loans-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/loans/export?format=csv
+          filename: loans.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: loans-filter
+          state: failed
+        action:
+          action: openImport
+          table: loans
+      - type: button
+        label: New loan
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: loans-filter
+          state: failed
+        action:
+          action: openSheet
+          component: loans-record

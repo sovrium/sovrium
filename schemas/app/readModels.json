@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/$defs/ReadModel"
+      },
+      "minItems": 1,
+      "title": "Read Models",
+      "description": "Named reads across tables, read with the permissions of the reader, bound by components with dataSource.readModel and served at /api/read-models/<name>"
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

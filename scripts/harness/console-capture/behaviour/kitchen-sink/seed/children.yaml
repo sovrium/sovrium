@@ -1,0 +1,26 @@
+# Twelve children spread unevenly over four parents.
+records:
+  - key: c01
+    fields: { label: Desk lamp, parent: '@parents.north', amount: 45 }
+  - key: c02
+    fields: { label: Monitor arm, parent: '@parents.north', amount: 120 }
+  - key: c03
+    fields: { label: Standing desk, parent: '@parents.north', amount: 640 }
+  - key: c04
+    fields: { label: Chair, parent: '@parents.north', amount: 310 }
+  - key: c05
+    fields: { label: Whiteboard, parent: '@parents.south', amount: 90 }
+  - key: c06
+    fields: { label: Projector, parent: '@parents.south', amount: 780 }
+  - key: c07
+    fields: { label: Coffee machine, parent: '@parents.south', amount: 260 }
+  - key: c08
+    fields: { label: Plant, parent: '@parents.east', amount: 35 }
+  - key: c09
+    fields: { label: Headset, parent: '@parents.east', amount: 150 }
+  - key: c10
+    fields: { label: Webcam, parent: '@parents.east', amount: 95 }
+  - key: c11
+    fields: { label: Bookshelf, parent: '@parents.west', amount: 210 }
+  - key: c12
+    fields: { label: Rug, parent: '@parents.west', amount: 180 }

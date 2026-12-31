@@ -1,0 +1,41 @@
+# The shelf count inside the app, beside the sidebar. The form itself is
+# config/forms/stock-count.yaml, also served on its own at /forms/stock-count.
+name: movements-stock-count
+path: /movements/stock-count
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Count the stock · Copperleaf Tea Co.
+  description: Count one product on the shelf and record the difference.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Counting
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: max-w-xl
+                children:
+                  - type: form
+                    formRef: stock-count

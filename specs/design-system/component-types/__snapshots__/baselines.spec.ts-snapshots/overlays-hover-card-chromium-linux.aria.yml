@@ -1,0 +1,5 @@
+- group:
+  - heading "hover-card" [level=2]
+  - group:
+    - paragraph: "Hover over the name to reveal more details:"
+    - text: Open

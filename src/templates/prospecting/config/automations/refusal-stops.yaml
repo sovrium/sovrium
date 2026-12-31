@@ -1,0 +1,27 @@
+# She asked not to be written to again: whatever was under way for her stops,
+# and the message that was waiting goes with it (follow-up-moved.yaml).
+name: refusal-stops
+label: Stop the sequence of someone who refused
+description: Stop whatever is under way for a person who asked not to be written to again.
+enabled: true
+confidential: true
+trigger:
+  type: record
+  table: contacts
+  events: [update]
+  watchFields: [refused]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.refused}}', operator: equals, value: true }
+actions:
+  - name: stop
+    type: record
+    operator: update
+    props:
+      table: follow_ups
+      filter:
+        logic: and
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.data.record.id}}' }
+          - { field: state, operator: in, value: [In progress, Paused] }
+      data: { state: Stopped, why_stopped: They asked you to stop, outcome: Refused }

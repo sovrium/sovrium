@@ -1,0 +1,175 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e2f6a7c3-5931-44d3-8aad-ce52cfbe7ded",
+  "prevIds": [
+    "c90cbd77-1033-4d97-b200-d87d649c081f"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "sovrium_app_drafts"
+      ],
+      "writes": [
+        "s|tbl|system.sovrium_app_drafts",
+        "n|tbl|system.sovrium_app_drafts",
+        "e|tbl|system.sovrium_app_drafts",
+        "n|rel|system.sovrium_app_drafts",
+        "n|type|system.sovrium_app_drafts"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "sovrium_app_versions"
+      ],
+      "writes": [
+        "s|tbl|system.sovrium_app_versions",
+        "n|tbl|system.sovrium_app_versions",
+        "e|tbl|system.sovrium_app_versions",
+        "n|rel|system.sovrium_app_versions",
+        "n|type|system.sovrium_app_versions"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "sovrium_preview_sessions"
+      ],
+      "writes": [
+        "s|tbl|system.sovrium_preview_sessions",
+        "n|tbl|system.sovrium_preview_sessions",
+        "e|tbl|system.sovrium_preview_sessions",
+        "n|rel|system.sovrium_preview_sessions",
+        "n|type|system.sovrium_preview_sessions"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"system\",\"sovrium_app_drafts\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"system\",\"sovrium_app_versions\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"system\",\"sovrium_preview_sessions\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_drafts\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_drafts\",\"snapshot\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_drafts\",\"base_version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_drafts\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_drafts\",\"updated_by_user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"version_number\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"snapshot\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"checksum\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"created_by_user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"source\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"file_checksum\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"message\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_app_versions\",\"restored_from_version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_preview_sessions\",\"preview_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_preview_sessions\",\"port\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_preview_sessions\",\"draft_snapshot\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_preview_sessions\",\"expires_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_preview_sessions\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_preview_sessions\",\"created_by_user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"system\",\"sovrium_preview_sessions\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"system\",\"sovrium_app_drafts\",\"sovrium_app_drafts_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"system\",\"sovrium_app_versions\",\"sovrium_app_versions_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"system\",\"sovrium_preview_sessions\",\"sovrium_preview_sessions_pkey\"]"
+    }
+  ]
+}

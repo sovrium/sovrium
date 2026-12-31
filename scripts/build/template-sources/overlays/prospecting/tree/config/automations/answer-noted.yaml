@@ -1,0 +1,95 @@
+# An answer is noted, or corrected: the rest of the sequence stops for that
+# person, she moves to where the answer puts her, and her colleagues' messages
+# wait until you have looked. Nobody likes the third letter that arrives after
+# the answer.
+name: answer-noted
+label: Act on an answer
+description: Stop the sequence of someone who answered, and hold her colleagues' messages.
+enabled: true
+confidential: true
+trigger:
+  type: record
+  table: answers
+  events: [create, update]
+  watchFields: [what_next, write_again_on]
+actions:
+  - name: act
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        answer: '{{trigger.data.record.id}}'
+        today: '{{today}}'
+      code: |
+        // For each choice: where the person stands, and what her sequence got.
+        const MEANS: any = {
+          'They answered': { state: 'Answered', outcome: 'Answered' },
+          Interested: { state: 'Interested', outcome: 'Interested' },
+          'Write again later': { state: 'Later', outcome: 'Answered' },
+          'Not interested': { state: 'Not interested', outcome: 'Not interested' },
+          'Do not write to me again': { state: 'Not interested', outcome: 'Refused' },
+        }
+
+        async function execute(context: CodeContext) {
+          const { answer: id, today } = context.inputData as any
+          const record = context.actions.record as any
+          const find = async (table: string, conditions: any[], sort?: any[]) =>
+            (await record.list({ table, filter: { logic: 'and', conditions }, limit: 1000, ...(sort ? { sort } : {}) })).records
+          const is = (field: string, value: any) => ({ field, operator: 'equals', value })
+
+          const [answer] = await find('answers', [is('id', id)])
+          const [person] = answer ? await find('contacts', [is('id', answer.contact)]) : []
+          if (!person) return { noted: false }
+          // Correcting an old answer changes nothing: the latest one counts.
+          const [latestAnswer] = await find('answers', [is('contact', person.id)], [{ field: 'id', direction: 'desc' }])
+          if (String(latestAnswer.id) !== String(id)) return { noted: false }
+          const received = String(answer.received_on || today).slice(0, 10)
+          if (!answer.received_on) await record.update({ table: 'answers', id, data: { received_on: received } })
+          const refused = answer.what_next === 'Do not write to me again'
+          const { state, outcome } = MEANS[answer.what_next]
+
+          // “Later” with no day given comes back in about three months.
+          const inThreeMonths = new Date(Date.parse(today) + 91 * 86_400_000).toISOString().slice(0, 10)
+          const again = state === 'Later' ? String(answer.write_again_on || inThreeMonths).slice(0, 10) : null
+          await record.update({
+            table: 'contacts',
+            id: person.id,
+            data: {
+              last_heard_on: received,
+              write_again_on: again,
+              put_in: null,
+              ...(person.refused ? {} : { state }),
+              ...(refused ? { refused: true, state } : {}),
+            },
+          })
+
+          // The sequence under way stops; if it had ended, it still got an answer.
+          const [latest] = await find('follow_ups', [is('contact', person.id)], [{ field: 'id', direction: 'desc' }])
+          if (latest) {
+            const running = ['In progress', 'Paused'].includes(latest.state)
+            const why_stopped = refused ? 'They asked you to stop' : 'They answered'
+            const data = running ? { state: 'Stopped', why_stopped, outcome } : { outcome }
+            await record.update({ table: 'follow_ups', id: latest.id, data })
+          }
+
+          if (refused) {
+            const address = person.email || person.phone || person.name
+            const lines = await find('do_not_contact', [is('address', address)])
+            if (!lines.some((line: any) => !line.lifted)) {
+              const data = { address, who_asked: person.name, asked_on: received, how: 'Answered a message' }
+              await record.create({ table: 'do_not_contact', data })
+            }
+          }
+
+          if (!person.company) return { noted: true, waiting: 0 }
+          const colleagues = (await find('contacts', [is('company', person.company)]))
+            .map((one: any) => String(one.id))
+            .filter((one: string) => one !== String(person.id))
+          if (colleagues.length === 0) return { noted: true, waiting: 0 }
+          const { updated } = await record.update({
+            table: 'follow_ups',
+            filter: { logic: 'and', conditions: [{ field: 'contact', operator: 'in', value: colleagues }, is('state', 'In progress')] },
+            data: { state: 'Paused', why_stopped: 'A colleague answered' },
+          })
+          return { noted: true, waiting: updated }
+        }

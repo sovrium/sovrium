@@ -1,0 +1,59 @@
+# The requests sent through the group registration, newest first. A row opens
+# the whole request in a drawer; only an admin deletes one.
+name: group-registration-responses
+path: /group_registration_responses
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Group requests · Riverside Makers
+  description: The schools and associations that asked to bring a group.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Group requests
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: group_registration_responses
+                columns:
+                  - { field: organisation, label: School or association }
+                  - { field: contact_name, label: Contact }
+                  - { field: email, label: Email }
+                  - { field: track, label: Track }
+                  - { field: people, label: People }
+                  - { field: submitted, label: Submitted }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: group_registration_responses-record
+                emptyMessage: No group requests yet.
+                emptyDescription: Give a school the address /forms/group-registration and the shared password; its request lands here.
+              - type: sheet
+                title: $record.organisation
+                id: group_registration_responses-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: group_registration_responses

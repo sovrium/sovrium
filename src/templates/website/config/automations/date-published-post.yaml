@@ -1,0 +1,41 @@
+# A post put live by hand takes today as its date, so it is dated on its page
+# and sits at the top of the blog, where the newest post belongs. That covers
+# a draft published with no date, and a scheduled post published before its
+# day (it would otherwise go live dated next week). A draft that already has a
+# date keeps it. The hourly publish-scheduled run puts a post live in the
+# first hour of its day, when its date is today already, so writing today
+# changes nothing there.
+name: date-published-post
+label: Date a post put live by hand
+description: When a post becomes Published with no date, or straight from Scheduled, set its date to today.
+enabled: true
+trigger:
+  type: record
+  table: posts
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.status}}', operator: equals, value: Published }
+      - { field: '{{trigger.data.previousRecord.status}}', operator: notEquals, value: Published }
+actions:
+  # Either case is enough. A trigger condition is all-of, so the "or" sits in
+  # this step, and any other post stops here, as a success.
+  - name: onlyWhenItNeedsToday
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: or
+        conditions:
+          - { field: '{{trigger.data.record.published_at}}', operator: isEmpty }
+          - { field: '{{trigger.data.previousRecord.status}}', operator: equals, value: Scheduled }
+      onFalse: stop
+  - name: dateIt
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.data.record.id}}'
+      data:
+        published_at: '{{today}}'

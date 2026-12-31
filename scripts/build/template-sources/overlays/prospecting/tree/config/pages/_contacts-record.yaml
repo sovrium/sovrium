@@ -1,0 +1,20 @@
+# A person's details, to change.
+type: sheet
+id: contacts-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: contacts }
+recordFields:
+  - { name: first_name, type: single-line-text }
+  - { name: last_name, type: single-line-text }
+  - { name: email, type: email }
+  - { name: phone, type: phone-number }
+  - { name: company, type: relationship }
+  - { name: role, type: single-line-text }
+  - { name: found_in, type: single-select }
+  - { name: found_in_words, type: single-line-text }
+  - { name: personal_line, type: long-text }
+  - { name: state, type: single-select }
+  - { name: write_again_on, type: date }
+  - { name: profile_address, type: url }
+  - { name: notes, type: long-text }

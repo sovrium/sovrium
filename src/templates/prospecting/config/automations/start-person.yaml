@@ -1,0 +1,85 @@
+# Somebody is put in a sequence: check that she may be, then start.
+#
+# Several people can be put in at once, and each is looked at on her own: one
+# who cannot be started is told why on her page, and the others go on.
+name: start-person
+label: Start a sequence for one person
+description: Put a person in a sequence, or say why she is not started.
+enabled: true
+confidential: true
+# One at a time, so that a person put in twice at once is started once.
+concurrency: { limit: 1 }
+trigger:
+  type: record
+  table: contacts
+  events: [create, update]
+  watchFields: [put_in]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.put_in}}', operator: isNotEmpty }
+actions:
+  # Asked again here, on purpose: she may have been brought in a second ago.
+  - name: refusal
+    type: automation
+    operator: call
+    props:
+      name: check-address
+      inputData: { contact: '{{trigger.data.record.id}}' }
+  - name: start
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        contact: '{{trigger.data.record.id}}'
+        sequence: '{{trigger.data.record.put_in}}'
+        today: '{{today}}'
+        reader: '{{trigger.user.language}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const { contact, sequence, today, reader } = context.inputData as any
+          const record = context.actions.record as any
+          const find = async (table: string, conditions: any[], sort?: any[]) =>
+            (await record.list({ table, filter: { logic: 'and', conditions }, limit: 100, ...(sort ? { sort } : {}) })).records
+
+          const [person] = await find('contacts', [{ field: 'id', operator: 'equals', value: contact }])
+          const [chosen] = await find('sequences', [{ field: 'id', operator: 'equals', value: sequence }])
+          if (!person || !chosen) return { started: false }
+          // The reasons are in the language you chose for the app, else in the sequence's.
+          const french = reader ? String(reader).startsWith('fr') : chosen.language === 'French'
+          const [current] = await find('follow_ups', [
+            { field: 'contact', operator: 'equals', value: contact },
+            { field: 'state', operator: 'in', value: ['In progress', 'Paused'] },
+          ])
+          const [first] = await find(
+            'steps',
+            [{ field: 'sequence', operator: 'equals', value: sequence }],
+            [{ field: 'position', direction: 'asc' }]
+          )
+
+          const whyNot = async (): Promise<string> => {
+            if (person.refused) return french ? 'A demandé à ne plus recevoir de message.' : 'Asked not to be written to.'
+            if (chosen.state !== 'On') return french ? `« ${chosen.name} » n’est pas en marche.` : `${chosen.name} is not turned on.`
+            if (current) {
+              const [other] = await find('sequences', [{ field: 'id', operator: 'equals', value: current.sequence }])
+              return french ? `Déjà dans « ${other?.name} ».` : `Already in ${other?.name}.`
+            }
+            if (!first) return french ? `« ${chosen.name} » n’a aucun message.` : `${chosen.name} has no message yet.`
+            return ''
+          }
+          const not_started = await whyNot()
+          if (not_started !== '') {
+            await record.update({ table: 'contacts', id: contact, data: { put_in: null, not_started } })
+            return { started: false }
+          }
+
+          await record.create({
+            table: 'follow_ups',
+            data: { contact, sequence, state: 'In progress', step_reached: first.position, started_on: today },
+          })
+          await record.update({
+            table: 'contacts',
+            id: contact,
+            data: { put_in: null, not_started: '', state: 'In progress', write_again_on: null },
+          })
+          return { started: true }
+        }

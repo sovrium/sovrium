@@ -1,0 +1,8 @@
+{
+  "specs/pages/data-loading/page-data-plan.spec.ts": 6,
+  "specs/pages/data-loading/read-models/query-read-models.spec.ts": 6,
+  "specs/pages/data-loading/read-set-cache.spec.ts": 6,
+  "specs/records-api/batch-operations/batch-create-and-update-records.spec.ts": 4,
+  "specs/records-api/filtering-sorting/related-rows-nested-in-one-read.spec.ts": 1,
+  "specs/records-api/query-cost.spec.ts": 12
+}

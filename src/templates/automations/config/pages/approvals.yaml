@@ -1,0 +1,83 @@
+# The orders waiting for an admin's decision. capture-order holds a wholesale
+# sale of 1,000 euros or more before writing it; complete-order holds a
+# wholesale order of 1,000 euros or more, or one with no total, that came by
+# the order form, the reorder form, a CSV or an email, which is already in
+# Orders, marked Awaiting approval. The run waits until an admin takes or
+# turns it down here (or from the email the approval sends). The list reads the platform's own approvals, so it is
+# never out of date.
+name: approvals
+path: /approvals
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Approvals · Birch & Co
+  description: The wholesale orders waiting for your decision.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Approvals
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: A wholesale order of 1,000 euros or more, a reorder from a stockist that is not priced yet, and a reorder sent by email wait here. Take one and the order goes on; turn it down and it is not written, or goes to Deleted orders. What nobody decides within seven days is turned down.
+              - type: table
+                props:
+                  id: approvals-inbox
+                  aria-label: Sales waiting for a decision
+                dataSource:
+                  system:
+                    endpoint: /api/automations/approvals
+                    rowsKey: approvals
+                    idKey: approvalId
+                    query: { status: pending }
+                columns:
+                  - { field: message, label: Sale }
+                  - { field: requestedAt, label: Received, format: day-relative-time }
+                  - { field: expiresAt, label: Turned down if undecided, format: short-date }
+                  - type: actions
+                    actions:
+                      - label: Take the order
+                        confirm:
+                          title: Take this order?
+                          message: The order goes on. A sale is written to Orders; an order already there gets its number, its owner and its label.
+                          confirmLabel: Take the order
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/runs/$record.runId/approvals/$record.approvalId/approve
+                          onSuccess: { type: toast, message: Order taken }
+                      - label: Turn it down
+                        confirm:
+                          title: Turn this order down?
+                          message: The order is not taken. A sale is never written; an order already in Orders goes to Deleted orders. Reply to the buyer yourself to say why.
+                          confirmLabel: Turn it down
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/runs/$record.runId/approvals/$record.approvalId/reject
+                          onSuccess: { type: toast, message: Order turned down }
+                emptyMessage: Nothing is waiting for you.
+                emptyDescription: A big or unpriced wholesale order, or a reorder sent by email, appears here before it goes on.

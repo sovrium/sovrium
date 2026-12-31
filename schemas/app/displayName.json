@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "string",
+      "title": "Display Name",
+      "description": "The name people read in the app's chrome (the operator console, the sign-in card, the page title), where `name` stays the identifier. One line, at most 100 characters. When absent, those surfaces print `name`.",
+      "examples": [
+        "Acme CRM",
+        "Café Dupont",
+        "Atelier d'Anna"
+      ],
+      "pattern": "^[^\\r\\n]*$",
+      "allOf": [
+        {
+          "pattern": "^\\S(?:.*\\S)?$"
+        }
+      ],
+      "maxLength": 100
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

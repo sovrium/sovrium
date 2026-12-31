@@ -1,0 +1,56 @@
+# Columns the engine fills in by itself: who created, changed and deleted a
+# row, when, and a running number. A `deleted-at` column makes deletes soft:
+# the row is hidden, not erased, until it is purged.
+id: 4
+name: audit
+fields:
+  - id: 1
+    name: ref
+    type: autonumber
+  - id: 2
+    name: subject
+    type: single-line-text
+    required: true
+  - id: 3
+    name: created_at
+    type: created-at
+  - id: 4
+    name: updated_at
+    type: updated-at
+  - id: 5
+    name: deleted_at
+    type: deleted-at
+  - id: 6
+    name: created_by
+    type: created-by
+  - id: 7
+    name: updated_by
+    type: updated-by
+  - id: 8
+    name: deleted_by
+    type: deleted-by
+  # Which parent the entry is about, and its name read back through a lookup.
+  - id: 9
+    name: about
+    type: relationship
+    relatedTable: parents
+    relationType: many-to-one
+    displayField: name
+  - id: 10
+    name: about_name
+    type: lookup
+    relationshipField: about
+    relatedField: name
+
+# An auditor reads this table; only an admin writes to it.
+permissions:
+  read:
+    - admin
+    - auditor
+    - editor
+  create:
+    - admin
+  update:
+    - admin
+  delete:
+    - admin

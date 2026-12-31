@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=services-filter&exportLabel=Export%20CSV&facetField=phase&facetLabel=Phase&hideExportWhenEmpty=&importLabel=Import%20CSV&moreLabel=&newLabel=New%20service&newSheet=services-record&searchLabel=&searchPlaceholder=Search%20services&table=services&toolbarLabel=Service%20controls
+name: services-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Service controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search services
+    props:
+      aria-label: Search services
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: services-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Phase
+      aria-label: Phase
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: services
+      field: phase
+    publishes:
+      bindTo: services-filter
+      field: phase
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: services-filter
+    fieldsFrom:
+      table: services
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: services-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/services/export?format=csv
+          filename: services.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: services-filter
+          state: failed
+        action:
+          action: openImport
+          table: services
+      - type: button
+        label: New service
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: services-filter
+          state: failed
+        action:
+          action: openSheet
+          component: services-record

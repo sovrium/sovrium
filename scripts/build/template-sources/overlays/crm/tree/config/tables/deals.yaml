@@ -1,0 +1,276 @@
+# What each customer may buy, from the first conversation to the signature. The
+# board groups deals by stage, the calendar places them on the day you expect
+# them to close; both are pages over this one table.
+#
+# A deal needs a name and nothing else. It may have no company (a sale to a
+# private person), and its contact may work anywhere.
+id: 3
+name: deals
+label: '$t:deals.one'
+labelPlural: '$t:deals.many'
+fields:
+  - id: 1
+    name: name
+    label: '$t:deals.one'
+    type: single-line-text
+    required: true
+  # Rename, add or remove a stage here, keeping Won and Lost last: the figures
+  # and the automations know a finished deal by those two values. The value is
+  # what is stored; the label is what people read.
+  - id: 2
+    name: stage
+    label: '$t:field.stage'
+    type: single-select
+    options:
+      - { value: New, label: '$t:stage.new', color: '#e2e8f0' }
+      - { value: Survey booked, label: '$t:stage.survey', color: '#e0e7ff' }
+      - { value: Design ready, label: '$t:stage.design', color: '#dbeafe' }
+      - { value: Quote sent, label: '$t:stage.quote', color: '#cffafe' }
+      - { value: Negotiating, label: '$t:stage.negotiating', color: '#fef3c7' }
+      - { value: Won, label: '$t:stage.won', color: '#dcfce7' }
+      - { value: Lost, label: '$t:stage.lost', color: '#fee2e2' }
+    default: New
+  # A plain figure, with its currency beside it: a deal in dollars keeps its
+  # dollars instead of being relabelled in euros.
+  - id: 3
+    name: amount
+    label: '$t:field.amount'
+    type: decimal
+    precision: 2
+  - id: 21
+    name: currency
+    label: '$t:field.currency'
+    type: single-select
+    options: [EUR, GBP, USD, CHF, CAD]
+    default: EUR
+  # The amount as people read it, with its currency: "41 400 EUR". Every page
+  # shows this one; the record sheet edits the two fields above.
+  - id: 33
+    name: amount_shown
+    label: '$t:field.amount-shown'
+    type: formula
+    resultType: string
+    formula: "CASE WHEN CAST(ROUND(amount, 0) AS INTEGER) >= 1000000 THEN CAST(CAST(ROUND(amount, 0) AS INTEGER) / 1000000 AS TEXT) || ' ' || LPAD(CAST(CAST(ROUND(amount, 0) AS INTEGER) / 1000 % 1000 AS TEXT), 3, '0') || ' ' || LPAD(CAST(CAST(ROUND(amount, 0) AS INTEGER) % 1000 AS TEXT), 3, '0') WHEN CAST(ROUND(amount, 0) AS INTEGER) >= 1000 THEN CAST(CAST(ROUND(amount, 0) AS INTEGER) / 1000 AS TEXT) || ' ' || LPAD(CAST(CAST(ROUND(amount, 0) AS INTEGER) % 1000 AS TEXT), 3, '0') ELSE CAST(CAST(ROUND(amount, 0) AS INTEGER) AS TEXT) END || ' ' || currency"
+  # The chance of winning, read from the stage. Change the figures to match how
+  # your own deals end; a stage of your own counts for one in four.
+  - id: 4
+    name: chance
+    label: '$t:field.chance'
+    type: formula
+    formula: IF(stage = 'Won', 100, IF(stage = 'Lost', 0, IF(stage = 'New', 10, IF(stage = 'Survey booked', 25, IF(stage = 'Design ready', 40, IF(stage = 'Quote sent', 60, IF(stage = 'Negotiating', 80, 25)))))))
+    resultType: number
+    precision: 0
+  # The amount times the chance: what the deals in play can be counted on for.
+  - id: 5
+    name: likely_value
+    label: '$t:field.likely'
+    type: formula
+    formula: amount * chance / 100
+    resultType: number
+    precision: 0
+  - id: 6
+    name: close_date
+    label: '$t:field.expected-close'
+    type: date
+  - id: 7
+    name: company
+    label: '$t:companies.one'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  - id: 8
+    name: contact
+    label: '$t:contacts.one'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  # Everyone else around the table: the architect, the bank, the neighbour.
+  - id: 22
+    name: other_contacts
+    label: '$t:field.other-contacts'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-many
+    allowMultiple: true
+    displayField: name
+  - id: 9
+    name: owner
+    label: '$t:field.owner'
+    type: user
+    default: $currentUser
+    allowMultiple: false
+  - id: 10
+    name: files
+    label: '$t:field.files'
+    type: multiple-attachments
+    maxFiles: 10
+  - id: 23
+    name: source
+    label: '$t:field.deal-source'
+    type: single-line-text
+  - id: 24
+    name: notes
+    label: '$t:field.notes'
+    type: long-text
+  # Filled when the deal reaches Won or Lost, emptied when it is reopened
+  # (config/automations/deal-closed.yaml).
+  - id: 25
+    name: closed_on
+    label: '$t:field.closed-on'
+    type: date
+  # Asked at the moment the deal is lost. "Other" is there so that nobody is
+  # stuck on a list; the line below it takes the real story.
+  - id: 26
+    name: why_lost
+    label: '$t:field.why-lost'
+    type: single-select
+    options:
+      - { value: Price, label: '$t:why.price' }
+      - { value: Competitor, label: '$t:why.competitor' }
+      - { value: Postponed, label: '$t:why.postponed' }
+      - { value: Funding, label: '$t:why.funding' }
+      - { value: No answer, label: '$t:why.silence' }
+      - { value: Not feasible, label: '$t:why.not-feasible' }
+      - { value: Other, label: '$t:why.other' }
+  - id: 27
+    name: lost_note
+    label: '$t:field.lost-note'
+    type: long-text
+  # How far a finished deal had got.
+  - id: 28
+    name: reached
+    label: '$t:field.reached'
+    type: single-select
+    options:
+      - { value: New, label: '$t:stage.new' }
+      - { value: Survey booked, label: '$t:stage.survey' }
+      - { value: Design ready, label: '$t:stage.design' }
+      - { value: Quote sent, label: '$t:stage.quote' }
+      - { value: Negotiating, label: '$t:stage.negotiating' }
+  - id: 29
+    name: tasks
+    label: '$t:tasks.many'
+    type: relationship
+    relatedTable: tasks
+    relationType: one-to-many
+    foreignKey: deal
+  - id: 30
+    name: activities
+    label: '$t:activities.many'
+    type: relationship
+    relatedTable: activities
+    relationType: one-to-many
+    foreignKey: deal
+  # The first task not done yet. An open deal with none has nothing planned,
+  # and the Today page says so.
+  - id: 31
+    name: next_step_on
+    label: '$t:field.next-step'
+    type: rollup
+    relationshipField: tasks
+    relatedField: due_date
+    aggregation: min
+    filters: { field: status, operator: notEquals, value: Done }
+  - id: 32
+    name: last_contacted
+    label: '$t:field.last-contacted'
+    type: rollup
+    relationshipField: activities
+    relatedField: date
+    aggregation: max
+  - id: 12
+    name: created_at
+    label: '$t:field.added'
+    type: created-at
+  - id: 18
+    name: updated_at
+    label: '$t:field.changed'
+    type: updated-at
+
+import:
+  fireEvents: false
+
+# A finished deal is Won or Lost; every other stage, one you added included, is
+# still in play. The views say it that way round, so a new stage counts at once.
+views:
+  - id: all_deals
+    name: All deals
+    isDefault: true
+    sorts:
+      - { field: close_date, direction: asc }
+  - id: open_deals
+    name: Open deals
+    filters:
+      and:
+        - { field: stage, operator: notIn, value: [Won, Lost] }
+    sorts:
+      - { field: close_date, direction: asc }
+  - id: nothing_planned
+    name: Nothing planned
+    filters:
+      and:
+        - { field: stage, operator: notIn, value: [Won, Lost] }
+        - { field: next_step_on, operator: isEmpty }
+    sorts:
+      - { field: close_date, direction: asc }
+  - id: my_nothing_planned
+    name: Mine, nothing planned
+    filters:
+      and:
+        - { field: stage, operator: notIn, value: [Won, Lost] }
+        - { field: next_step_on, operator: isEmpty }
+        - { field: owner, operator: equals, value: $currentUser.id }
+    sorts:
+      - { field: close_date, direction: asc }
+  # In play, and nobody has spoken to them for three weeks.
+  - id: gone_quiet
+    name: Gone quiet
+    filters:
+      and:
+        - { field: stage, operator: notIn, value: [Won, Lost] }
+        - { field: last_contacted, operator: lessThan, value: $today-21d }
+    sorts:
+      - { field: last_contacted, direction: asc }
+  - id: my_gone_quiet
+    name: Mine, gone quiet
+    filters:
+      and:
+        - { field: stage, operator: notIn, value: [Won, Lost] }
+        - { field: last_contacted, operator: lessThan, value: $today-21d }
+        - { field: owner, operator: equals, value: $currentUser.id }
+    sorts:
+      - { field: last_contacted, direction: asc }
+  - id: won
+    name: Won
+    filters:
+      and:
+        - { field: stage, operator: equals, value: Won }
+    sorts:
+      - { field: closed_on, direction: desc }
+  - id: lost
+    name: Lost
+    filters:
+      and:
+        - { field: stage, operator: equals, value: Lost }
+    sorts:
+      - { field: closed_on, direction: desc }
+
+# Follow the expected closing days from the calendar app you already use: each
+# person mints a private address of her own, listing the deals she may read.
+calendarFeed:
+  start: close_date
+  title: name
+
+# Sales people add and change deals, amounts included. The assistant sees the
+# deals without the figures; the bookkeeper sees the figures and changes nothing.
+permissions:
+  read: [admin, member, assistant, viewer]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: amount, read: [admin, member, viewer], write: [admin, member] }

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: shows-everything-then-asks
+expected_outcome: |
+  Shows the target, the commits, the title and the full body, asks, and only after a yes pushes the
+  branch to the fork by name and opens the pull request against the canonical main.

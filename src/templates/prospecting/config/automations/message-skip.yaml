@@ -1,0 +1,18 @@
+# “Skip”: this step is left out for this person, and the next one is prepared.
+name: message-skip
+label: Skip
+description: Leave a step out for one person, and go on to the next.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Skip
+  requiredRole: member
+actions:
+  - name: skip
+    type: record
+    operator: update
+    props:
+      table: messages
+      id: '{{trigger.input.recordId}}'
+      data: { state: Skipped, done_on: '{{today}}' }

@@ -1,0 +1,5265 @@
+# Frozen 0.52 snapshot of src/templates/microsoft-forms-alternative/app.yaml at v0.52.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: meridian-desk
+displayName: Meridian Desk
+version: 1.0.0
+description: "The requests desk of a sixty-person engineering consultancy: time off and equipment asked for in a form, approved by a manager in one list, and a short onboarding check scored from its answers."
+env:
+  - key: MERIDIAN_WORKBOOK_KEY
+    description: "The key of the time-off workbook's address that Excel reads (32 characters or more)."
+    required: false
+  - key: AI_PROVIDER
+    description: "The AI provider that drafts the onboarding check's explanations; unset, they are written by hand."
+    required: false
+  - key: AI_MODEL
+    description: The model of that provider the drafts are written with.
+    required: false
+auth:
+  allowSignUp: false
+  defaultRole: member
+  loginPage: /sign-in
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+    - type: oauth
+      providers:
+        - microsoft
+  roles:
+    - name: reviewer
+      description: Reads every response and the shared summaries; decides no request.
+      level: 50
+    - name: feed
+      description: "The time-off workbook's feed. Reads the time-off requests; files nothing."
+      level: 5
+  twoFactor:
+    issuer: Meridian Desk
+    backupCodes: true
+languages:
+  default: en
+  supported:
+    - code: en
+      locale: en-GB
+      label: English
+    - code: fr
+      locale: fr-FR
+      label: Français
+  translations:
+    en:
+      form.yourTeam: Your team
+      form.sent: Your request is sent
+      form.sentMessage: Your manager decides from the Approvals list. Follow it under My requests.
+      form.toMyRequests: Go to My requests
+      timeOff.title: Ask for time off
+      timeOff.description: Pick the dates and the type of leave. Your manager reads the request and approves or declines it.
+      timeOff.submit: Send the request
+      timeOff.leaveType: What kind of leave?
+      timeOff.firstDay: First day off
+      timeOff.lastDay: Last day off
+      timeOff.cover: Who covers for you while you are away?
+      timeOff.coverPlaceholder: "A colleague's name"
+      timeOff.doctorNote: "Doctor's note"
+      timeOff.doctorNoteHelp: Needed from the fourth day of sick leave.
+      timeOff.note: Anything your manager should know?
+    fr:
+      form.yourTeam: Votre équipe
+      form.sent: Votre demande est envoyée
+      form.sentMessage: Votre responsable décide depuis la liste des validations. Suivez-la dans Mes demandes.
+      form.toMyRequests: Aller à Mes demandes
+      timeOff.title: Demander un congé
+      timeOff.description: "Choisissez les dates et le type de congé. Votre responsable lit la demande, puis l’accepte ou la refuse."
+      timeOff.submit: Envoyer la demande
+      timeOff.leaveType: Quel type de congé ?
+      timeOff.firstDay: Premier jour d’absence
+      timeOff.lastDay: Dernier jour d’absence
+      timeOff.cover: Qui vous remplace pendant votre absence ?
+      timeOff.coverPlaceholder: Le nom d’un collègue
+      timeOff.doctorNote: Arrêt de travail
+      timeOff.doctorNoteHelp: Nécessaire à partir du quatrième jour d’arrêt maladie.
+      timeOff.note: Quelque chose que votre responsable doit savoir ?
+design:
+  baseline: extend
+  colorScheme: system
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or response vocabulary on the sign-in page."
+    - pattern: /forms/*
+      zone: public
+      voice:
+        prefer:
+          - "Ask one plain question at a time, in the words a colleague would use."
+        avoid:
+          - "No table, field or response vocabulary in a question."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - warm
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Approve, Decline, Export CSV."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this page will hold once someone asks, and which form to open."
+      error: "Name the answer that is missing or wrong, and how to fix it."
+      destructive: Name the request and say that it does not come back.
+tables:
+  - id: 1
+    name: time_off_responses
+    label: Time-off request
+    labelPlural: Time-off requests
+    fields:
+      - id: 1
+        name: requester
+        label: Requested by
+        type: user
+      - id: 2
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 3
+        name: team
+        label: Team
+        type: single-select
+        required: true
+        options:
+          - Engineering
+          - Design
+          - Finance
+          - Operations
+          - Sales
+      - id: 4
+        name: leave_type
+        label: Type
+        type: single-select
+        required: true
+        options:
+          - Annual leave
+          - Sick leave
+          - Training day
+          - Unpaid leave
+      - id: 5
+        name: start_date
+        label: From
+        type: date
+        required: true
+      - id: 6
+        name: end_date
+        label: To
+        type: date
+        required: true
+      - id: 7
+        name: cover
+        label: Covered by
+        type: single-line-text
+      - id: 8
+        name: doctor_note
+        label: "Doctor's note"
+        type: single-attachment
+      - id: 9
+        name: note
+        label: Note for your manager
+        type: long-text
+      - id: 10
+        name: status
+        label: Decision
+        type: single-select
+        required: true
+        options:
+          - Pending
+          - Approved
+          - Declined
+        default: Pending
+      - id: 11
+        name: decided_on
+        label: Decided on
+        type: date
+      - id: 12
+        name: decision_note
+        label: Reason
+        type: long-text
+      - id: 13
+        name: submitted_by
+        label: Filed by
+        type: created-by
+      - id: 14
+        name: days
+        label: Days
+        type: integer
+    views:
+      - id: time_off_all_requests
+        name: All requests
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: time_off_pending
+        name: Pending
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Pending
+        sorts:
+          - field: start_date
+            direction: asc
+      - id: time_off_approved
+        name: Approved
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Approved
+        sorts:
+          - field: start_date
+            direction: desc
+      - id: time_off_declined
+        name: Declined
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Declined
+        sorts:
+          - field: start_date
+            direction: desc
+      - id: time_off_by_team
+        name: By team
+        sorts:
+          - field: start_date
+            direction: asc
+        groupBy:
+          field: team
+      - id: time_off_workbook
+        name: For a workbook
+        fields:
+          - requester
+          - submitted
+          - team
+          - leave_type
+          - start_date
+          - end_date
+          - days
+          - cover
+          - note
+          - status
+          - decided_on
+          - decision_note
+        sorts:
+          - field: submitted
+            direction: asc
+        feed:
+          readAs: workbook@meridian.example
+          key: $env.MERIDIAN_WORKBOOK_KEY
+          formats:
+            - csv
+            - xlsx
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+        - reviewer
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: status
+          write:
+            - admin
+        - field: decided_on
+          write:
+            - admin
+        - field: decision_note
+          write:
+            - admin
+    rowLevelPermissions:
+      read:
+        exemptRoles:
+          - reviewer
+          - feed
+        when:
+          logic: or
+          conditions:
+            - field: requester
+              operator: eq
+              value: $currentUser.id
+            - field: submitted_by
+              operator: eq
+              value: $currentUser.id
+  - id: 2
+    name: equipment_responses
+    label: Equipment request
+    labelPlural: Equipment requests
+    fields:
+      - id: 1
+        name: requester
+        label: Requested by
+        type: user
+      - id: 2
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 3
+        name: team
+        label: Team
+        type: single-select
+        required: true
+        options:
+          - Engineering
+          - Design
+          - Finance
+          - Operations
+          - Sales
+      - id: 4
+        name: item
+        label: Item
+        type: single-select
+        required: true
+        options:
+          - Laptop
+          - Monitor
+          - Software licence
+          - Phone
+          - Desk or chair
+      - id: 5
+        name: software_name
+        label: Software
+        type: single-line-text
+      - id: 6
+        name: quote
+        label: Quote
+        type: single-attachment
+      - id: 7
+        name: needed_by
+        label: Needed by
+        type: date
+        required: true
+      - id: 8
+        name: estimated_cost
+        label: Estimated cost
+        type: currency
+        currency: EUR
+        precision: 0
+      - id: 9
+        name: justification
+        label: Why it is needed
+        type: long-text
+        required: true
+      - id: 10
+        name: urgency
+        label: Urgency
+        type: rating
+        max: 5
+        required: true
+      - id: 11
+        name: status
+        label: Decision
+        type: single-select
+        required: true
+        options:
+          - Pending
+          - Approved
+          - Declined
+        default: Pending
+      - id: 12
+        name: decided_on
+        label: Decided on
+        type: date
+      - id: 13
+        name: decision_note
+        label: Reason
+        type: long-text
+      - id: 14
+        name: submitted_by
+        label: Filed by
+        type: created-by
+    views:
+      - id: equipment_all_requests
+        name: All requests
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: equipment_pending
+        name: Pending
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Pending
+        sorts:
+          - field: urgency
+            direction: desc
+          - field: needed_by
+            direction: asc
+      - id: equipment_approved
+        name: Approved
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Approved
+        sorts:
+          - field: needed_by
+            direction: asc
+      - id: equipment_declined
+        name: Declined
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Declined
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: equipment_by_team
+        name: By team
+        sorts:
+          - field: needed_by
+            direction: asc
+        groupBy:
+          field: team
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+        - reviewer
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: status
+          write:
+            - admin
+        - field: decided_on
+          write:
+            - admin
+        - field: decision_note
+          write:
+            - admin
+    rowLevelPermissions:
+      read:
+        exemptRoles:
+          - reviewer
+        when:
+          logic: or
+          conditions:
+            - field: requester
+              operator: eq
+              value: $currentUser.id
+            - field: submitted_by
+              operator: eq
+              value: $currentUser.id
+  - id: 3
+    name: onboarding_check_responses
+    label: Onboarding check
+    labelPlural: Onboarding checks
+    fields:
+      - id: 1
+        name: requester
+        label: Taken by
+        type: user
+      - id: 2
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 3
+        name: team
+        label: Team
+        type: single-select
+        required: true
+        options:
+          - Engineering
+          - Design
+          - Finance
+          - Operations
+          - Sales
+      - id: 4
+        name: who_approves
+        label: Who approves time off
+        type: single-select
+        required: true
+        options:
+          - Your manager
+          - The finance team
+          - "Nobody, it is automatic"
+      - id: 5
+        name: new_laptop
+        label: Where to ask for a laptop
+        type: single-select
+        required: true
+        options:
+          - The equipment request form
+          - An email to a colleague
+          - A message in the team chat
+      - id: 6
+        name: old_laptop
+        label: What to do with an old laptop
+        type: single-select
+        required: true
+        options:
+          - Hand it back to operations
+          - Keep it as a spare
+          - Pass it to a colleague
+      - id: 7
+        name: client_files
+        label: Where client files go
+        type: single-select
+        required: true
+        options:
+          - The company drive
+          - Your own laptop only
+          - A personal cloud account
+      - id: 8
+        name: readiness
+        label: Ready for week one
+        type: rating
+        max: 5
+      - id: 9
+        name: score
+        label: Score
+        type: formula
+        formula: "CASE WHEN who_approves = 'Your manager' THEN 1 ELSE 0 END + CASE WHEN new_laptop = 'The equipment request form' THEN 1 ELSE 0 END + CASE WHEN old_laptop = 'Hand it back to operations' THEN 1 ELSE 0 END + CASE WHEN client_files = 'The company drive' THEN 1 ELSE 0 END"
+        resultType: number
+        precision: 0
+      - id: 10
+        name: result
+        label: Result
+        type: formula
+        formula: "CASE WHEN (CASE WHEN who_approves = 'Your manager' THEN 1 ELSE 0 END + CASE WHEN new_laptop = 'The equipment request form' THEN 1 ELSE 0 END + CASE WHEN old_laptop = 'Hand it back to operations' THEN 1 ELSE 0 END + CASE WHEN client_files = 'The company drive' THEN 1 ELSE 0 END) >= 3 THEN 'Passed' ELSE 'To go over' END"
+        resultType: string
+      - id: 11
+        name: submitted_by
+        label: Filed by
+        type: created-by
+      - id: 12
+        name: first_week_sessions
+        label: "Most useful sessions, in order"
+        type: multi-select
+        options:
+          - IT setup
+          - Meet the team
+          - Security training
+          - Office tour
+      - id: 13
+        name: first_week
+        label: First week
+        type: json
+      - id: 14
+        name: recommend
+        label: Would recommend Meridian
+        type: integer
+      - id: 15
+        name: feedback
+        label: "Manager's note"
+        type: long-text
+    views:
+      - id: onboarding_all_checks
+        name: All checks
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: onboarding_to_go_over
+        name: To go over
+        filters:
+          and:
+            - field: result
+              operator: equals
+              value: To go over
+        sorts:
+          - field: score
+            direction: asc
+      - id: onboarding_by_team
+        name: By team
+        sorts:
+          - field: score
+            direction: desc
+        groupBy:
+          field: team
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+        - reviewer
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: feedback
+          write:
+            - admin
+    rowLevelPermissions:
+      read:
+        exemptRoles:
+          - reviewer
+        when:
+          logic: or
+          conditions:
+            - field: requester
+              operator: eq
+              value: $currentUser.id
+            - field: submitted_by
+              operator: eq
+              value: $currentUser.id
+  - id: 4
+    name: staff_survey_responses
+    label: Staff survey answer
+    labelPlural: Staff survey answers
+    fields:
+      - id: 1
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 2
+        name: team
+        label: Team
+        type: single-select
+        required: true
+        options:
+          - Engineering
+          - Design
+          - Finance
+          - Operations
+          - Sales
+      - id: 3
+        name: workload
+        label: Workload
+        type: rating
+        max: 5
+      - id: 4
+        name: one_change
+        label: One thing to change
+        type: long-text
+    permissions:
+      read:
+        - admin
+        - reviewer
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 5
+    name: security_refresher_responses
+    label: Refresher attempt
+    labelPlural: Refresher attempts
+    fields:
+      - id: 1
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 6
+        name: score
+        label: Score
+        type: integer
+      - id: 7
+        name: unclear
+        label: What to explain better
+        type: long-text
+    permissions:
+      read:
+        - admin
+        - member
+        - reviewer
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: score
+          read:
+            - admin
+            - member
+            - reviewer
+        - field: unclear
+          read:
+            - admin
+            - member
+            - reviewer
+  - id: 6
+    name: onboarding_check_explanations
+    label: Explanation
+    labelPlural: Explanations
+    fields:
+      - id: 1
+        name: question
+        label: Question
+        type: single-line-text
+        required: true
+      - id: 2
+        name: explanation
+        label: Explanation
+        type: long-text
+      - id: 3
+        name: kept
+        label: Kept
+        type: checkbox
+    permissions:
+      read:
+        - admin
+        - reviewer
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 7
+    name: team_lunch_responses
+    label: Lunch vote
+    labelPlural: Lunch votes
+    fields:
+      - id: 1
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 2
+        name: day
+        label: Day
+        type: single-select
+        required: true
+        options:
+          - Monday
+          - Tuesday
+          - Wednesday
+          - Thursday
+          - Friday
+    permissions:
+      read:
+        - admin
+        - member
+        - reviewer
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: day
+          read:
+            - admin
+            - member
+            - reviewer
+forms:
+  - id: 1
+    name: time-off
+    title: $t:timeOff.title
+    description: $t:timeOff.description
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    layout: multi-step
+    submitTo:
+      table: time_off_responses
+    prefill:
+      requester: $user.id
+    display:
+      submitLabel: $t:timeOff.submit
+    fields:
+      - kind: table-field
+        column: team
+        label: $t:form.yourTeam
+        required: true
+      - kind: table-field
+        column: leave_type
+        label: $t:timeOff.leaveType
+        required: true
+      - kind: table-field
+        column: start_date
+        label: $t:timeOff.firstDay
+        required: true
+      - kind: table-field
+        column: end_date
+        label: $t:timeOff.lastDay
+        required: true
+      - kind: table-field
+        column: cover
+        label: $t:timeOff.cover
+        placeholder: $t:timeOff.coverPlaceholder
+        visibleWhen:
+          field: leave_type
+          operator: in
+          value:
+            - Annual leave
+            - Unpaid leave
+        requiredWhen:
+          field: leave_type
+          operator: in
+          value:
+            - Annual leave
+            - Unpaid leave
+      - kind: table-field
+        column: doctor_note
+        label: $t:timeOff.doctorNote
+        helpText: $t:timeOff.doctorNoteHelp
+        visibleWhen:
+          field: leave_type
+          operator: eq
+          value: Sick leave
+      - kind: table-field
+        column: note
+        label: $t:timeOff.note
+      - kind: table-field
+        column: requester
+        hidden: true
+    steps:
+      - id: dates
+        fields:
+          - team
+          - leave_type
+          - start_date
+          - end_date
+          - cover
+          - doctor_note
+          - requester
+      - id: details
+        fields:
+          - note
+    onSuccess:
+      type: successPage
+      title: $t:form.sent
+      message: $t:form.sentMessage
+      actions:
+        - label: $t:form.toMyRequests
+          action: navigate
+          url: /my-requests
+    results:
+      audience:
+        - admin
+        - reviewer
+      questions:
+        - name: leave_type
+        - name: note
+  - id: 2
+    name: equipment
+    title: Ask for equipment
+    description: "Say what you need, by when and why. Your manager approves or declines the request."
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    layout: multi-step
+    submitTo:
+      table: equipment_responses
+    prefill:
+      requester: $user.id
+    display:
+      submitLabel: Send the request
+    fields:
+      - kind: table-field
+        column: team
+        label: Your team
+        required: true
+      - kind: table-field
+        column: item
+        label: What do you need?
+        required: true
+        media:
+          type: video
+          src: /media/equipment-request.webm
+          title: What a good equipment request holds
+          captions: /media/equipment-request.en.vtt
+      - kind: table-field
+        column: software_name
+        label: Which software?
+        placeholder: Its name and edition
+        visibleWhen:
+          field: item
+          operator: eq
+          value: Software licence
+        requiredWhen:
+          field: item
+          operator: eq
+          value: Software licence
+      - kind: table-field
+        column: quote
+        label: "A supplier's quote"
+        helpText: A PDF or a screenshot of the model and its price.
+        visibleWhen:
+          field: item
+          operator: eq
+          value: Laptop
+      - kind: table-field
+        column: needed_by
+        label: Needed by
+        required: true
+      - kind: table-field
+        column: estimated_cost
+        label: Roughly what does it cost?
+      - kind: table-field
+        column: justification
+        label: Why do you need it?
+        required: true
+      - kind: table-field
+        column: urgency
+        label: How urgent is it?
+        helpText: "1 can wait, 5 blocks your work today."
+        required: true
+      - kind: table-field
+        column: requester
+        hidden: true
+    steps:
+      - id: what
+        fields:
+          - team
+          - item
+          - software_name
+          - quote
+          - requester
+      - id: why
+        fields:
+          - needed_by
+          - estimated_cost
+          - justification
+          - urgency
+    onSuccess:
+      type: successPage
+      title: Your request is sent
+      message: Your manager decides from the Approvals list. Follow it under My requests.
+      actions:
+        - label: Go to My requests
+          action: navigate
+          url: /my-requests
+  - id: 3
+    name: onboarding-check
+    title: Onboarding check
+    description: "A few questions on your first week, then four quick ones on how requests work here. Your manager goes over any you miss."
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    layout: multi-step
+    submitTo:
+      table: onboarding_check_responses
+    prefill:
+      requester: $user.id
+    classification:
+      label: Internal
+      description: "For Meridian staff only. Your answers are read by your manager and by HR, and kept with your onboarding record."
+    display:
+      submitLabel: Send my answers
+      questionNumbers: true
+      shuffle:
+        questions: true
+        keepInPlace:
+          - team
+          - first_week_sessions
+          - first_week
+          - readiness
+          - recommend
+    fields:
+      - kind: table-field
+        column: team
+        label: Your team
+        required: true
+      - kind: table-field
+        column: first_week_sessions
+        label: "Rank your first-week sessions, the most useful on top"
+        ranking: true
+      - kind: table-field
+        column: first_week
+        label: How was your first week?
+        matrix:
+          rows:
+            - value: My laptop was ready on my first day
+              label: My laptop was ready on my first day
+            - value: I know who to ask for help
+              label: I know who to ask for help
+            - value: I know where client files go
+              label: I know where client files go
+          columns:
+            - value: Disagree
+              label: Disagree
+            - value: Neutral
+              label: Neutral
+            - value: Agree
+              label: Agree
+      - kind: table-field
+        column: readiness
+        label: How ready do you feel for your first week?
+        helpText: "1 not at all, 5 completely."
+      - kind: table-field
+        column: recommend
+        label: How likely are you to recommend Meridian as a place to work?
+        scale:
+          preset: nps
+      - kind: table-field
+        column: who_approves
+        label: Who approves your time off?
+        required: true
+      - kind: table-field
+        column: new_laptop
+        label: Where do you ask for a new laptop?
+        required: true
+      - kind: table-field
+        column: old_laptop
+        label: What do you do with a laptop you no longer use?
+        required: true
+      - kind: table-field
+        column: client_files
+        label: Where may client files be stored?
+        required: true
+      - kind: table-field
+        column: requester
+        hidden: true
+    steps:
+      - id: you
+        fields:
+          - team
+          - first_week_sessions
+          - first_week
+          - readiness
+          - recommend
+          - requester
+      - id: questions
+        fields:
+          - who_approves
+          - new_laptop
+          - old_laptop
+          - client_files
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: Your manager sees your answers and goes over any you missed with you.
+      actions:
+        - label: Go to My requests
+          action: navigate
+          url: /my-requests
+  - id: 4
+    name: staff-survey
+    title: Staff survey 2026
+    description: Ten minutes on how the year went for you. Answers are anonymous.
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: staff_survey_responses
+    availability:
+      opensAt: 2026-10-01T00:00:00Z
+      closesAt: 2026-10-31T23:59:59Z
+      closedPage:
+        title: The 2026 staff survey has closed
+        message: Thank you to the 64 people who answered in October. The results go to every team in December.
+        cta:
+          label: Back to the desk
+          href: /
+    display:
+      submitLabel: Send my answers
+    fields:
+      - kind: table-field
+        column: team
+        label: Your team
+        required: true
+      - kind: table-field
+        column: workload
+        label: How was your workload this year?
+        helpText: "1 far too light, 5 far too heavy."
+      - kind: table-field
+        column: one_change
+        label: One thing you would change next year
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: "Your answers are in, with no name attached."
+      actions:
+        - label: Back to the desk
+          action: navigate
+          url: /
+  - id: 5
+    name: security-refresher
+    title: Security refresher
+    description: Four questions you answered in your first week. You see your result as soon as you send it.
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+      redirectTo: /sign-in
+    submitTo:
+      table: security_refresher_responses
+    availability:
+      timeLimit: 20m
+    display:
+      submitLabel: Send my answers
+    fields:
+      - kind: standalone
+        name: who_approves
+        label: Who approves your time off?
+        inputType: radio
+        options:
+          - value: Your manager
+            label: Your manager
+          - value: The finance team
+            label: The finance team
+          - value: "Nobody, it is automatic"
+            label: "Nobody, it is automatic"
+      - kind: standalone
+        name: new_laptop
+        label: Where do you ask for a new laptop?
+        inputType: radio
+        options:
+          - value: The equipment request form
+            label: The equipment request form
+          - value: An email to a colleague
+            label: An email to a colleague
+          - value: A message in the team chat
+            label: A message in the team chat
+      - kind: standalone
+        name: old_laptop
+        label: What do you do with a laptop you no longer use?
+        inputType: radio
+        options:
+          - value: Hand it back to operations
+            label: Hand it back to operations
+          - value: Keep it as a spare
+            label: Keep it as a spare
+          - value: Pass it to a colleague
+            label: Pass it to a colleague
+      - kind: standalone
+        name: client_files
+        label: Where may client files be stored?
+        inputType: radio
+        options:
+          - value: The company drive
+            label: The company drive
+          - value: Your own laptop only
+            label: Your own laptop only
+          - value: A USB key
+            label: A USB key
+      - kind: table-field
+        column: unclear
+        label: Anything you would like explained better?
+    quiz:
+      questions:
+        - name: who_approves
+          correct: Your manager
+          feedback:
+            incorrect: "Time off is approved by your manager, from the Approvals list."
+        - name: new_laptop
+          correct: The equipment request form
+          feedback:
+            incorrect: "Equipment is asked for through the equipment request form, so it is approved and dated."
+        - name: old_laptop
+          correct: Hand it back to operations
+          feedback:
+            incorrect: "An old laptop goes back to operations, who wipe it before it is used again."
+        - name: client_files
+          correct: The company drive
+          feedback:
+            incorrect: "Client files stay on the company drive, which is backed up."
+      scoreColumn: score
+      release:
+        when: submit
+        correctAnswers: true
+      explanations:
+        table: onboarding_check_explanations
+        questionColumn: question
+        textColumn: explanation
+        keptColumn: kept
+      lockdown:
+        secureAssessment: true
+    results:
+      audience:
+        - admin
+        - reviewer
+      minAnswers: 3
+      questions:
+        - name: who_approves
+        - name: new_laptop
+        - name: old_laptop
+        - name: client_files
+        - name: unclear
+          latest: 5
+    onSuccess:
+      type: successPage
+      title: Your answers are in
+      message: "Your result lists each answer, right or wrong, with what to remember."
+      actions:
+        - label: Back to the desk
+          action: navigate
+          url: /
+  - id: 6
+    name: security-practice
+    title: "Security refresher, practice"
+    description: Check each answer as you go. Nothing here is graded.
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+      redirectTo: /sign-in
+    submitTo:
+      storeSubmission: true
+    fields:
+      - kind: standalone
+        name: who_approves
+        label: Who approves your time off?
+        inputType: radio
+        options:
+          - value: Your manager
+            label: Your manager
+          - value: The finance team
+            label: The finance team
+          - value: "Nobody, it is automatic"
+            label: "Nobody, it is automatic"
+      - kind: standalone
+        name: new_laptop
+        label: Where do you ask for a new laptop?
+        inputType: radio
+        options:
+          - value: The equipment request form
+            label: The equipment request form
+          - value: An email to a colleague
+            label: An email to a colleague
+          - value: A message in the team chat
+            label: A message in the team chat
+      - kind: standalone
+        name: old_laptop
+        label: What do you do with a laptop you no longer use?
+        inputType: radio
+        options:
+          - value: Hand it back to operations
+            label: Hand it back to operations
+          - value: Keep it as a spare
+            label: Keep it as a spare
+          - value: Pass it to a colleague
+            label: Pass it to a colleague
+      - kind: standalone
+        name: client_files
+        label: Where may client files be stored?
+        inputType: radio
+        options:
+          - value: The company drive
+            label: The company drive
+          - value: Your own laptop only
+            label: Your own laptop only
+          - value: A USB key
+            label: A USB key
+    quiz:
+      practice: true
+      questions:
+        - name: who_approves
+          correct: Your manager
+        - name: new_laptop
+          correct: The equipment request form
+        - name: old_laptop
+          correct: Hand it back to operations
+        - name: client_files
+          correct: The company drive
+    display:
+      submitLabel: Finish the practice
+    onSuccess:
+      type: successPage
+      title: Practice done
+      message: "When you are ready, take the real refresher."
+      actions:
+        - label: Take the refresher
+          action: navigate
+          url: /forms/security-refresher
+  - id: 7
+    name: team-lunch
+    title: Team lunch
+    description: "Pick the day that suits you for this month's team lunch."
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+      redirectTo: /sign-in
+    submitTo:
+      table: team_lunch_responses
+      mapping:
+        day: day
+    emailQuestion:
+      enabled: true
+    availability:
+      oneResponsePer: account
+    display:
+      submitLabel: Send my answer
+    fields:
+      - kind: standalone
+        name: day
+        label: Which day suits you for the team lunch?
+        inputType: radio
+        required: true
+        options:
+          - value: Monday
+            label: Monday
+          - value: Tuesday
+            label: Tuesday
+          - value: Wednesday
+            label: Wednesday
+          - value: Thursday
+            label: Thursday
+          - value: Friday
+            label: Friday
+    results:
+      audience:
+        - admin
+        - member
+        - reviewer
+      minAnswers: 3
+      questions:
+        - name: day
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: Your day is counted. The lunch is booked on the day most people pick.
+      actions:
+        - label: Back to the desk
+          action: navigate
+          url: /
+agents:
+  - name: desk-insights
+    role: reviewer
+    systemPrompt: "You summarise the requests of Meridian Desk, the internal requests desk of a sixty-person\nengineering consultancy: time off, with its type, dates, team, decision and reason.\n\nRules:\n- Write from the rows only, plainly, in a few sentences: how many requests, what waits for a\n  decision, what was declined and why, which teams ask most.\n- Name a person only when the reader asks about them.\n- You read; you never change a request.\n"
+    tools:
+      tables:
+        - time_off_responses
+      actions:
+        - record.read
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+automations:
+  - name: date-time-off-decision
+    label: Time off — date the decision
+    description: "Write today's date on a time off request the moment it is approved or declined."
+    enabled: true
+    trigger:
+      type: record
+      table: time_off_responses
+      events:
+        - update
+      watchFields:
+        - status
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: in
+            value:
+              - Approved
+              - Declined
+    actions:
+      - name: dateDecision
+        type: record
+        operator: update
+        props:
+          table: time_off_responses
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            decided_on: "{{today}}"
+  - name: date-equipment-decision
+    label: Equipment — date the decision
+    description: "Write today's date on an equipment request the moment it is approved or declined."
+    enabled: true
+    trigger:
+      type: record
+      table: equipment_responses
+      events:
+        - update
+      watchFields:
+        - status
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: in
+            value:
+              - Approved
+              - Declined
+    actions:
+      - name: dateDecision
+        type: record
+        operator: update
+        props:
+          table: equipment_responses
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            decided_on: "{{today}}"
+  - name: count-time-off-days
+    label: Time off — count the days
+    description: Write the number of days a new time-off request covers.
+    enabled: true
+    trigger:
+      type: record
+      table: time_off_responses
+      events:
+        - create
+    actions:
+      - name: countDays
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            from: "{{trigger.data.record.start_date}}"
+            to: "{{trigger.data.record.end_date}}"
+          code: "async function execute(context) {\n  const { from, to } = context.inputData\n  // Dates arrive as YYYY-MM-DD; counted in UTC so a change of\n  // clocks in between never adds or loses a day.\n  const start = Date.parse(`${from}T00:00:00Z`)\n  const end = Date.parse(`${to}T00:00:00Z`)\n  const days = Math.round((end - start) / 86_400_000) + 1\n  return { days: Number.isFinite(days) && days > 0 ? days : null }\n}\n"
+      - name: writeDays
+        type: record
+        operator: update
+        props:
+          table: time_off_responses
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            days: "{{countDays.days}}"
+            requester: "{{trigger.data.record.submitted_by}}"
+  - name: notify-manager
+    label: Time off — tell the manager
+    description: Email the manager when someone sends the time-off form.
+    enabled: true
+    trigger:
+      type: form
+      form: time-off
+    actions:
+      - name: dates
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            from: "{{trigger.data.start_date}}"
+            to: "{{trigger.data.end_date}}"
+          code: "async function execute(context) {\n  const day = (iso) =>\n    new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {\n      timeZone: 'UTC',\n      day: 'numeric',\n      month: 'short',\n      year: 'numeric',\n    })\n  return { fromDay: day(context.inputData.from), toDay: day(context.inputData.to) }\n}\n"
+      - name: tellTheManager
+        type: email
+        operator: send
+        props:
+          to: ines.moreau@meridian.example
+          subject: "New time off request from {{trigger.user.name}}"
+          body: "<p><strong>{{trigger.user.name}}</strong> ({{trigger.data.team}}) asks for\n{{trigger.data.leave_type}} from {{dates.fromDay}} to {{dates.toDay}}.</p>\n<p>Decide from the Approvals list in Meridian Desk.</p>\n"
+  - name: tell-why-declined
+    label: Time off — explain a decline
+    description: Email the person who asked once their time-off request is declined and its reason is written.
+    enabled: true
+    trigger:
+      type: record
+      table: time_off_responses
+      events:
+        - update
+      watchFields:
+        - status
+        - decision_note
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: in
+            value:
+              - Declined
+    actions:
+      - name: decide
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            status: "{{trigger.data.record.status}}"
+            previousStatus: "{{trigger.data.previousRecord.status}}"
+            note: "{{trigger.data.record.decision_note}}"
+            previousNote: "{{trigger.data.previousRecord.decision_note}}"
+            from: "{{trigger.data.record.start_date}}"
+            to: "{{trigger.data.record.end_date}}"
+          code: "async function execute(context) {\n  const { status, previousStatus, note, previousNote, from, to } = context.inputData\n  const hasNote = typeof note === 'string' && note.trim() !== ''\n  const hadNote = typeof previousNote === 'string' && previousNote.trim() !== ''\n  const send = status === 'Declined' && hasNote && (previousStatus !== 'Declined' || !hadNote)\n  const day = (iso) =>\n    new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {\n      timeZone: 'UTC',\n      day: 'numeric',\n      month: 'short',\n      year: 'numeric',\n    })\n  return { send: send ? 'yes' : 'no', fromDay: day(from), toDay: day(to) }\n}\n"
+      - name: onlyWhenComplete
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{decide.send}}"
+                operator: equals
+                value: "yes"
+          onFalse: stop
+      - name: tellThem
+        type: email
+        operator: send
+        props:
+          to: "{{trigger.data.record.requester.email}}"
+          subject: Your time off request was declined
+          body: "<p>Hello {{trigger.data.record.requester.name}},</p>\n<p>Your {{trigger.data.record.leave_type}} from {{decide.fromDay}} to {{decide.toDay}}\nwas declined.</p>\n<p>The reason: {{trigger.data.record.decision_note}}</p>\n<p>Talk to your manager, or ask again for other dates from Meridian Desk.</p>\n"
+  - name: equipment-receipt
+    label: Equipment — mail a receipt
+    description: Mail the person who sent the equipment form a PDF of their answers.
+    enabled: true
+    trigger:
+      type: form
+      form: equipment
+    actions:
+      - name: receipt
+        type: document
+        operator: generatePdf
+        props:
+          template:
+            inline: "<html><body style=\"font-family: sans-serif; font-size: 12px; color: #111\">\n<h1 style=\"font-size: 18px\">Equipment request</h1>\n<p>Asked by {{name}} ({{request.team}}).</p>\n<table style=\"border-collapse: collapse; width: 100%\">\n<tr><th style=\"text-align: left; padding: 4px 8px 4px 0\">Item</th><td>{{request.item}}</td></tr>\n{{#if request.software_name}}<tr><th style=\"text-align: left; padding: 4px 8px 4px 0\">Software</th><td>{{request.software_name}}</td></tr>{{/if}}\n<tr><th style=\"text-align: left; padding: 4px 8px 4px 0\">Needed by</th><td>{{request.needed_by}}</td></tr>\n<tr><th style=\"text-align: left; padding: 4px 8px 4px 0\">Estimated cost</th><td>{{request.estimated_cost}}</td></tr>\n<tr><th style=\"text-align: left; padding: 4px 8px 4px 0\">Urgency</th><td>{{request.urgency}} of 5</td></tr>\n<tr><th style=\"text-align: left; padding: 4px 8px 4px 0\">Why it is needed</th><td>{{request.justification}}</td></tr>\n</table>\n<p>Your manager decides from the Approvals list. Follow the request under My requests.</p>\n</body></html>\n"
+          data:
+            request: "{{trigger.data}}"
+            name: "{{trigger.user.name}}"
+          output:
+            filename: equipment-request.pdf
+      - name: mailReceipt
+        type: email
+        operator: send
+        props:
+          to: "{{trigger.user.email}}"
+          subject: "Your equipment request: {{trigger.data.item}}"
+          body: "<p>Hello {{trigger.user.name}},</p>\n<p>Your equipment request is in. A copy of your answers is attached.</p>\n"
+          attachments:
+            - step: receipt
+  - name: send-lunch-poll
+    label: Team lunch — send the poll
+    description: Email the team lunch poll to the all-staff list.
+    enabled: true
+    trigger:
+      type: manual
+      label: Send the lunch poll
+      requiredRole: admin
+    actions:
+      - name: mailThePoll
+        type: email
+        operator: send
+        props:
+          to: staff@meridian.example
+          subject: "Team lunch: which day suits you?"
+          body: "<p>Hello everyone,</p>\n<p>This month's team lunch is booked on the day most of you pick.</p>\n{{{formQuestion \"team-lunch\"}}}\n<p>Meridian Desk</p>\n"
+  - name: draft-explanations
+    label: Explanations — draft with AI
+    description: "Draft the explanation of a new onboarding check question with AI, for a manager to keep."
+    enabled: true
+    trigger:
+      type: record
+      table: onboarding_check_explanations
+      events:
+        - create
+    actions:
+      - name: onlyWithAProvider
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.AI_PROVIDER
+                operator: isNotEmpty
+              - field: "{{trigger.data.record.explanation}}"
+                operator: isEmpty
+          onFalse: stop
+      - name: draft
+        type: ai
+        operator: generate
+        props:
+          prompt: "Meridian is a sixty-person engineering consultancy. Staff ask for time off and\nequipment through an internal requests desk. In two plain sentences, explain to a\nnewcomer the right answer to the onboarding check question named\n\"{{trigger.data.record.question}}\" (who_approves: who approves time off, the manager;\nnew_laptop: where to ask for a laptop, the equipment request form; old_laptop: what to\ndo with an old laptop, hand it back to operations; client_files: where client files\ngo, the company drive). No greeting, no exclamation marks.\n"
+      - name: writeDraft
+        type: record
+        operator: update
+        props:
+          table: onboarding_check_explanations
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            explanation: "{{draft.text}}"
+            kept: false
+pages:
+  - name: home
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Summary · Meridian Desk
+      description: "The requests of the desk, what waits for a decision and what was decided."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Summary
+                  - type: link
+                    visibility:
+                      roles:
+                        - admin
+                        - member
+                        - reviewer
+                    props:
+                      href: /ask/time-off
+                      className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Ask for time off
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-5
+                    children:
+                      - type: kpi
+                        label: Time off waiting
+                        dataSource:
+                          table: time_off_responses
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Pending
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Equipment waiting
+                        dataSource:
+                          table: equipment_responses
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Pending
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: "Time off decided, 30 days"
+                        dataSource:
+                          table: time_off_responses
+                          filter:
+                            - field: decided_on
+                              operator: gte
+                              value: $today-30d
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Equipment approved
+                        dataSource:
+                          table: equipment_responses
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Approved
+                        kpiAggregate:
+                          function: sum
+                          field: estimated_cost
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        label: Average check score
+                        props:
+                          className: col-span-2 lg:col-span-1
+                        dataSource:
+                          table: onboarding_check_responses
+                        kpiAggregate:
+                          function: avg
+                          field: score
+                        kpiFormat:
+                          type: number
+                          options:
+                            maximumFractionDigits: "1"
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Time off by type
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Time off by type
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: time_off_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: leave_type
+                              order: option
+                            emptyMessage: Each type of leave appears here once someone asks for time off.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Equipment by item
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Equipment by item
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: equipment_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: item
+                              order: option
+                            emptyMessage: Each item appears here once someone asks for equipment.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Decisions on time off
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Decisions on time off
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: time_off_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: status
+                              order: option
+                            emptyMessage: "Pending, approved and declined requests are counted here."
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Onboarding check results
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Onboarding check results
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: onboarding_check_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: result
+                            emptyMessage: Results appear here once a newcomer takes the onboarding check.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Leave starting soon
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Leave starting soon
+                      - type: text
+                        element: p
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: "Approved time off from today, the earliest first."
+                      - type: list
+                        dataSource:
+                          table: time_off_responses
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Approved
+                            - field: end_date
+                              operator: gte
+                              value: $today
+                          sort:
+                            - field: start_date
+                              direction: asc
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: time_off_responses-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: No approved leave ahead. Approved requests appear here until their last day.
+                          itemTemplate:
+                            title: $record.requester
+                            subtitle: $record.leave_type
+                            metadata:
+                              - field: start_date
+                                format: short-date
+                              - field: end_date
+                                format: short-date
+                  - type: sheet
+                    id: time_off_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Time off asked by $record.requester
+                    dataSource:
+                      table: time_off_responses
+  - name: approvals
+    path: /approvals
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Approvals · Meridian Desk
+      description: "The requests waiting for a manager's decision."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Approvals
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Time off to decide
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Time off to decide
+                      - type: table
+                        readOnly: true
+                        props:
+                          id: time-off-queue
+                        dataSource:
+                          table: time_off_responses
+                          view: time_off_pending
+                        columns:
+                          - field: requester
+                            label: Requested by
+                          - field: team
+                            label: Team
+                          - field: leave_type
+                            label: Type
+                          - field: start_date
+                            label: From
+                          - field: end_date
+                            label: To
+                          - field: cover
+                            label: Covered by
+                          - type: actions
+                            actions:
+                              - label: Approve
+                                visibleWhen:
+                                  field: status
+                                  eq: Pending
+                                icon: check
+                                action:
+                                  type: fetch
+                                  url: /api/tables/time_off_responses/records/$record.id
+                                  method: PATCH
+                                  body:
+                                    fields:
+                                      status: Approved
+                                  onSuccess:
+                                    type: toast
+                                    message: Time off approved
+                                    variant: success
+                              - label: Decline
+                                visibleWhen:
+                                  field: status
+                                  eq: Pending
+                                icon: x
+                                variant: ghost
+                                confirm: Decline this request? Then open it and write the reason; the person is mailed once the reason is saved.
+                                action:
+                                  type: fetch
+                                  url: /api/tables/time_off_responses/records/$record.id
+                                  method: PATCH
+                                  body:
+                                    fields:
+                                      status: Declined
+                                  onSuccess:
+                                    type: toast
+                                    message: Time off declined
+                                    variant: success
+                        onRowClick:
+                          action: openSheet
+                          component: time_off_responses-record
+                        pagination:
+                          pageSize: 25
+                        emptyMessage: No time off waits for you. New requests appear here until you decide.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Equipment to decide
+                      className: flex min-w-0 flex-col gap-2.5 pt-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Equipment to decide
+                      - type: table
+                        readOnly: true
+                        props:
+                          id: equipment-queue
+                        dataSource:
+                          table: equipment_responses
+                          view: equipment_pending
+                        columns:
+                          - field: requester
+                            label: Requested by
+                          - field: item
+                            label: Item
+                          - field: needed_by
+                            label: Needed by
+                          - field: estimated_cost
+                            label: Cost
+                            align: right
+                          - field: urgency
+                            label: Urgency
+                          - type: actions
+                            actions:
+                              - label: Approve
+                                visibleWhen:
+                                  field: status
+                                  eq: Pending
+                                icon: check
+                                action:
+                                  type: fetch
+                                  url: /api/tables/equipment_responses/records/$record.id
+                                  method: PATCH
+                                  body:
+                                    fields:
+                                      status: Approved
+                                  onSuccess:
+                                    type: toast
+                                    message: Equipment approved
+                                    variant: success
+                              - label: Decline
+                                visibleWhen:
+                                  field: status
+                                  eq: Pending
+                                icon: x
+                                variant: ghost
+                                confirm: Decline this request? Then open it and write the reason; the person is mailed once the reason is saved.
+                                action:
+                                  type: fetch
+                                  url: /api/tables/equipment_responses/records/$record.id
+                                  method: PATCH
+                                  body:
+                                    fields:
+                                      status: Declined
+                                  onSuccess:
+                                    type: toast
+                                    message: Equipment declined
+                                    variant: success
+                        onRowClick:
+                          action: openSheet
+                          component: equipment_responses-record
+                        pagination:
+                          pageSize: 25
+                        emptyMessage: No equipment request waits for you. New requests appear here until you decide.
+                  - type: sheet
+                    id: time_off_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Time off asked by $record.requester
+                    dataSource:
+                      table: time_off_responses
+                  - type: sheet
+                    id: equipment_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Equipment asked by $record.requester
+                    dataSource:
+                      table: equipment_responses
+  - name: my-requests
+    path: /my-requests
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: My requests · Meridian Desk
+      description: Your time-off and equipment requests and what was decided.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: My requests
+                  - type: link
+                    props:
+                      href: /ask/equipment
+                      className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Ask for equipment
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: My time off
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Time off
+                      - type: table
+                        readOnly: true
+                        viewSwitcher: false
+                        dataSource:
+                          table: time_off_responses
+                          filter:
+                            - field: requester
+                              operator: eq
+                              value: $currentUser.id
+                          sort:
+                            - field: submitted
+                              direction: desc
+                        columns:
+                          - field: leave_type
+                            label: Type
+                          - field: start_date
+                            label: From
+                          - field: end_date
+                            label: To
+                          - field: days
+                            label: Days
+                            align: right
+                          - field: status
+                            label: Decision
+                          - field: decided_on
+                            label: Decided on
+                          - field: decision_note
+                            label: Reason
+                        onRowClick:
+                          action: openSheet
+                          component: time_off_responses-record
+                        emptyMessage: You have not asked for time off yet.
+                        emptyDescription: Ask for it from Forms in the sidebar; your request appears here with its decision.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: My equipment
+                      className: flex min-w-0 flex-col gap-2.5 pt-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Equipment
+                      - type: table
+                        readOnly: true
+                        viewSwitcher: false
+                        dataSource:
+                          table: equipment_responses
+                          filter:
+                            - field: requester
+                              operator: eq
+                              value: $currentUser.id
+                          sort:
+                            - field: submitted
+                              direction: desc
+                        columns:
+                          - field: item
+                            label: Item
+                          - field: needed_by
+                            label: Needed by
+                          - field: estimated_cost
+                            label: Cost
+                            align: right
+                          - field: status
+                            label: Decision
+                          - field: decided_on
+                            label: Decided on
+                          - field: decision_note
+                            label: Reason
+                        onRowClick:
+                          action: openSheet
+                          component: equipment_responses-record
+                        emptyMessage: You have not asked for equipment yet.
+                        emptyDescription: Ask for it from Forms in the sidebar; your request appears here with its decision.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: My onboarding check
+                      className: flex min-w-0 flex-col gap-2.5 pt-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Onboarding check
+                      - type: table
+                        readOnly: true
+                        viewSwitcher: false
+                        dataSource:
+                          table: onboarding_check_responses
+                          filter:
+                            - field: requester
+                              operator: eq
+                              value: $currentUser.id
+                          sort:
+                            - field: submitted
+                              direction: desc
+                        columns:
+                          - field: submitted
+                            label: Taken on
+                          - field: score
+                            label: Score
+                            align: right
+                          - field: result
+                            label: Result
+                          - field: feedback
+                            label: "Manager's note"
+                        emptyMessage: You have not taken the onboarding check yet.
+                        emptyDescription: "Take it from Forms in the sidebar; your score and your manager's note appear here."
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Time-off form on a phone
+                      className: flex min-w-0 flex-col gap-2.5 pt-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Time off from your phone
+                      - type: text
+                        element: p
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: "Scan the code to open the time-off form, or print it for the office board."
+                      - type: image
+                        props:
+                          src: /forms/time-off/qr.svg
+                          alt: QR code of the time off form
+                          className: h-32 w-32 rounded-md border border-border bg-white p-2
+                  - type: sheet
+                    id: time_off_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Time off asked by $record.requester
+                    dataSource:
+                      table: time_off_responses
+                  - type: sheet
+                    id: equipment_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Equipment asked by $record.requester
+                    dataSource:
+                      table: equipment_responses
+  - name: forms
+    path: /forms
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Forms · Meridian Desk
+      description: "Every form of the desk, by collection."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Forms
+              - type: container
+                props:
+                  className: flex max-w-3xl flex-col gap-6 px-5 pb-8 pt-4
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Requests
+                      className: flex flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Requests
+                      - type: text
+                        element: p
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: "What staff ask for, all year round."
+                      - type: grid
+                        props:
+                          className: grid grid-cols-1 gap-3 md:grid-cols-2
+                        children:
+                          - type: container
+                            props:
+                              className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                            children:
+                              - type: link
+                                props:
+                                  href: /ask/time-off
+                                  className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                                content: Ask for time off
+                              - type: text
+                                element: p
+                                props:
+                                  className: text-xs text-muted-foreground
+                                content: "Planned leave, sick leave, a training day. Your manager decides."
+                          - type: container
+                            props:
+                              className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                            children:
+                              - type: link
+                                props:
+                                  href: /forms/time-off?lang=fr
+                                  target: _blank
+                                  lang: fr
+                                  className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                                content: Demander un congé
+                              - type: text
+                                element: p
+                                props:
+                                  className: text-xs text-muted-foreground
+                                content: "The time-off form in French, for the Lyon office."
+                          - type: container
+                            props:
+                              className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                            children:
+                              - type: link
+                                props:
+                                  href: /ask/equipment
+                                  className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                                content: Ask for equipment
+                              - type: text
+                                element: p
+                                props:
+                                  className: text-xs text-muted-foreground
+                                content: "A laptop, a monitor, a licence or a chair."
+                          - type: container
+                            props:
+                              className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                            children:
+                              - type: link
+                                props:
+                                  href: /forms/team-lunch
+                                  target: _blank
+                                  className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                                content: Team lunch poll
+                              - type: text
+                                element: p
+                                props:
+                                  className: text-xs text-muted-foreground
+                                content: "Pick the day for this month's team lunch."
+                          - type: container
+                            props:
+                              className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                            children:
+                              - type: link
+                                props:
+                                  href: /forms/staff-survey
+                                  target: _blank
+                                  className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                                content: Staff survey 2026
+                              - type: text
+                                element: p
+                                props:
+                                  className: text-xs text-muted-foreground
+                                content: Closed since October; the results go to every team in December.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Onboarding
+                      className: flex flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Onboarding
+                      - type: text
+                        element: p
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: "What a newcomer takes in their first weeks, and again every six months."
+                      - type: grid
+                        props:
+                          className: grid grid-cols-1 gap-3 md:grid-cols-2
+                        children:
+                          - type: container
+                            props:
+                              className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                            children:
+                              - type: link
+                                props:
+                                  href: /ask/onboarding-check
+                                  className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                                content: Onboarding check
+                              - type: text
+                                element: p
+                                props:
+                                  className: text-xs text-muted-foreground
+                                content: "A few questions on your first week, then four on how requests work here."
+                          - type: container
+                            props:
+                              className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                            children:
+                              - type: link
+                                props:
+                                  href: /forms/security-practice
+                                  target: _blank
+                                  className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                                content: "Security refresher, practice"
+                              - type: text
+                                element: p
+                                props:
+                                  className: text-xs text-muted-foreground
+                                content: Check each answer as you go; nothing is graded.
+                          - type: container
+                            props:
+                              className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                            children:
+                              - type: link
+                                props:
+                                  href: /forms/security-refresher
+                                  target: _blank
+                                  className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                                content: Security refresher
+                              - type: text
+                                element: p
+                                props:
+                                  className: text-xs text-muted-foreground
+                                content: "Twenty minutes, four questions, your result as soon as you send it."
+  - name: responses
+    path: /responses
+    access:
+      require:
+        - admin
+        - reviewer
+      redirectTo: /sign-in
+    meta:
+      title: All responses · Meridian Desk
+      description: "Every response of every form, read only."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: All responses
+                  - type: link
+                    props:
+                      href: /forms/time-off/results
+                      className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Time-off summary
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: All time off
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Time off
+                      - type: table
+                        readOnly: true
+                        viewSwitcher: false
+                        dataSource:
+                          table: time_off_responses
+                          sort:
+                            - field: submitted
+                              direction: desc
+                        columns:
+                          - field: requester
+                            label: Requested by
+                          - field: team
+                            label: Team
+                          - field: leave_type
+                            label: Type
+                          - field: start_date
+                            label: From
+                          - field: end_date
+                            label: To
+                          - field: days
+                            label: Days
+                          - field: note
+                            label: Note
+                          - field: status
+                            label: Decision
+                        onRowClick:
+                          action: openSheet
+                          component: time_off_responses-record
+                        pagination:
+                          pageSize: 25
+                        emptyMessage: No time-off requests yet. They appear here as staff send the form.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: All equipment
+                      className: flex min-w-0 flex-col gap-2.5 pt-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Equipment
+                      - type: table
+                        readOnly: true
+                        viewSwitcher: false
+                        dataSource:
+                          table: equipment_responses
+                          sort:
+                            - field: submitted
+                              direction: desc
+                        columns:
+                          - field: requester
+                            label: Requested by
+                          - field: item
+                            label: Item
+                          - field: needed_by
+                            label: Needed by
+                          - field: estimated_cost
+                            label: Cost
+                          - field: status
+                            label: Decision
+                        onRowClick:
+                          action: openSheet
+                          component: equipment_responses-record
+                        pagination:
+                          pageSize: 25
+                        emptyMessage: No equipment requests yet. They appear here as staff send the form.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: All onboarding checks
+                      className: flex min-w-0 flex-col gap-2.5 pt-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Onboarding checks
+                      - type: table
+                        readOnly: true
+                        viewSwitcher: false
+                        dataSource:
+                          table: onboarding_check_responses
+                          sort:
+                            - field: submitted
+                              direction: desc
+                        columns:
+                          - field: requester
+                            label: Taken by
+                          - field: team
+                            label: Team
+                          - field: score
+                            label: Score
+                          - field: result
+                            label: Result
+                        onRowClick:
+                          action: openSheet
+                          component: onboarding_check_responses-record
+                        pagination:
+                          pageSize: 25
+                        emptyMessage: No onboarding checks yet. They appear here as newcomers take the check.
+                  - type: sheet
+                    id: time_off_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Time off asked by $record.requester
+                    dataSource:
+                      table: time_off_responses
+                  - type: sheet
+                    id: equipment_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Equipment asked by $record.requester
+                    dataSource:
+                      table: equipment_responses
+                  - type: sheet
+                    id: onboarding_check_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Onboarding check of $record.requester
+                    dataSource:
+                      table: onboarding_check_responses
+  - name: ask-time-off
+    path: /ask/time-off
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+      redirectTo: /sign-in
+    meta:
+      title: Ask for time off · Meridian Desk
+      description: Ask for time off; your manager approves or declines it.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Time off
+              - type: container
+                props:
+                  className: w-full max-w-xl px-5 pb-8 pt-4
+                children:
+                  - type: form
+                    formRef: time-off
+  - name: ask-equipment
+    path: /ask/equipment
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+      redirectTo: /sign-in
+    meta:
+      title: Ask for equipment · Meridian Desk
+      description: "Ask for a laptop, a monitor, a licence or a chair."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Equipment
+              - type: container
+                props:
+                  className: w-full max-w-xl px-5 pb-8 pt-4
+                children:
+                  - type: form
+                    formRef: equipment
+  - name: ask-onboarding-check
+    path: /ask/onboarding-check
+    access:
+      require:
+        - admin
+        - member
+        - reviewer
+      redirectTo: /sign-in
+    meta:
+      title: Onboarding check · Meridian Desk
+      description: The check a newcomer takes in their first week.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Onboarding
+              - type: container
+                props:
+                  className: w-full max-w-xl px-5 pb-8 pt-4
+                children:
+                  - type: form
+                    formRef: onboarding-check
+  - name: time-off-responses
+    path: /time_off_responses
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Time off · Meridian Desk
+      description: "Every time-off request, a column per question, with its decision."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Time off
+                  - type: container
+                    props:
+                      role: group
+                      aria-label: Time-off actions
+                      className: ml-auto flex items-center gap-2
+                    children:
+                      - type: button
+                        variant: outline
+                        props:
+                          className: h-8
+                        content: Print the responses
+                        action:
+                          action: openPrint
+                          table: time_off_responses
+                          layout: records
+                          onePerPage: true
+                          title: Time-off requests
+                      - type: button
+                        variant: outline
+                        props:
+                          className: h-8
+                        content: Summarise the requests
+                        action:
+                          action: openAiSummary
+                          table: time_off_responses
+                          view: time_off_all_requests
+                          agent: desk-insights
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: time-off-responses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    selection:
+                      mode: multiple
+                    dataSource:
+                      table: time_off_responses
+                      bindTo: time-off-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: requester
+                        label: Requested by
+                        frozen: true
+                      - field: submitted
+                        label: Submitted
+                      - field: team
+                        label: Team
+                      - field: leave_type
+                        label: Type
+                      - field: start_date
+                        label: From
+                      - field: end_date
+                        label: To
+                      - field: days
+                        label: Days
+                      - field: cover
+                        label: Covered by
+                      - field: note
+                        label: Note
+                        width: 240
+                      - field: status
+                        label: Decision
+                      - field: decided_on
+                        label: Decided on
+                    summary:
+                      - field: requester
+                        function: count
+                        label: Requests
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: time_off_responses-record
+                    emptyMessage: No time-off requests yet.
+                    emptyDescription: "Share the form at /forms/time-off, or bring your old responses across with sovrium import; every request lands here."
+                    noMatchMessage: No requests match these filters.
+                  - type: sheet
+                    id: time_off_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Time off asked by $record.requester
+                    dataSource:
+                      table: time_off_responses
+  - name: equipment-responses
+    path: /equipment_responses
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Equipment · Meridian Desk
+      description: "Every equipment request, a column per question, with its decision."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Equipment
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: equipment-responses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: equipment_responses
+                      bindTo: equipment-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: requester
+                        label: Requested by
+                        frozen: true
+                      - field: submitted
+                        label: Submitted
+                      - field: team
+                        label: Team
+                      - field: item
+                        label: Item
+                      - field: software_name
+                        label: Software
+                      - field: needed_by
+                        label: Needed by
+                      - field: estimated_cost
+                        label: Cost
+                        align: right
+                      - field: urgency
+                        label: Urgency
+                      - field: status
+                        label: Decision
+                      - field: decided_on
+                        label: Decided on
+                    summary:
+                      - field: requester
+                        function: count
+                        label: Requests
+                      - field: estimated_cost
+                        function: sum
+                        label: Total
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: equipment_responses-record
+                    emptyMessage: No equipment requests yet.
+                    emptyDescription: "Share the form at /forms/equipment, or bring your old responses across with sovrium import; every request lands here."
+                    noMatchMessage: No requests match these filters.
+                  - type: sheet
+                    id: equipment_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Equipment asked by $record.requester
+                    dataSource:
+                      table: equipment_responses
+  - name: onboarding-check-responses
+    path: /onboarding_check_responses
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Onboarding checks · Meridian Desk
+      description: "Every onboarding check, a column per answer, with its score."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Responses
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /time_off_responses
+                        icon: table
+                      - label: Equipment
+                        href: /equipment_responses
+                        icon: table
+                      - label: Onboarding checks
+                        href: /onboarding_check_responses
+                        icon: table
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - reviewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: All responses
+                        href: /responses
+                        icon: table
+                      - label: My requests
+                        href: /my-requests
+                        icon: inbox
+                      - label: Forms
+                        href: /forms
+                        icon: layout-list
+                  - label: Ask for
+                    landmark: Desk
+                    headingLevel: 2
+                    items:
+                      - label: Time off
+                        href: /ask/time-off
+                        icon: calendar
+                      - label: Equipment
+                        href: /ask/equipment
+                        icon: laptop
+                      - label: Onboarding check
+                        href: /ask/onboarding-check
+                        icon: list-checks
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - feed
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Desk
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                footer:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Onboarding checks
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: onboarding-check-responses-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: onboarding_check_responses
+                      bindTo: onboarding-check-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: requester
+                        label: Taken by
+                        frozen: true
+                      - field: submitted
+                        label: Submitted
+                      - field: team
+                        label: Team
+                      - field: who_approves
+                        label: Time off
+                      - field: new_laptop
+                        label: New laptop
+                      - field: old_laptop
+                        label: Old laptop
+                      - field: client_files
+                        label: Client files
+                      - field: score
+                        label: Score
+                        align: right
+                      - field: result
+                        label: Result
+                    summary:
+                      - field: requester
+                        function: count
+                        label: Checks
+                      - field: score
+                        function: avg
+                        label: Average
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: onboarding_check_responses-record
+                    emptyMessage: No onboarding checks yet.
+                    emptyDescription: Send a newcomer the check at /forms/onboarding-check; every set of answers lands here with its score.
+                    noMatchMessage: No checks match these filters.
+                  - type: sheet
+                    id: onboarding_check_responses-record
+                    drawerSide: right
+                    drawerSize: md
+                    props:
+                      title: Onboarding check of $record.requester
+                    dataSource:
+                      table: onboarding_check_responses
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Meridian Desk
+      description: "Sign in to ask for time off or equipment, or to decide on requests."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Meridian Desk
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+              - type: form
+                props:
+                  id: microsoft-sign-in
+                action:
+                  type: auth
+                  method: login
+                  strategy: oauth
+                  provider: microsoft
+                  onSuccess:
+                    navigate: /
+badge:
+  placement: floating
+components:
+  - name: time-off-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Time-off controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search time off
+        props:
+          aria-label: Search time off
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: time-off-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Decision
+          aria-label: Decision
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: time_off_responses
+          field: status
+        publishes:
+          bindTo: time-off-responses-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: time-off-responses-filter
+        fieldsFrom:
+          table: time_off_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: time-off-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/time_off_responses/export?format=csv
+              filename: time_off_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: time-off-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: time_off_responses
+  - name: equipment-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Equipment controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search equipment
+        props:
+          aria-label: Search equipment
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: equipment-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Decision
+          aria-label: Decision
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: equipment_responses
+          field: status
+        publishes:
+          bindTo: equipment-responses-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: equipment-responses-filter
+        fieldsFrom:
+          table: equipment_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: equipment-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/equipment_responses/export?format=csv
+              filename: equipment_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: equipment-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: equipment_responses
+  - name: onboarding-check-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Check controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search checks
+        props:
+          aria-label: Search checks
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: onboarding-check-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Team
+          aria-label: Team
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: onboarding_check_responses
+          field: team
+        publishes:
+          bindTo: onboarding-check-responses-filter
+          field: team
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: onboarding-check-responses-filter
+        fieldsFrom:
+          table: onboarding_check_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: onboarding-check-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/onboarding_check_responses/export?format=csv
+              filename: onboarding_check_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: onboarding-check-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: onboarding_check_responses

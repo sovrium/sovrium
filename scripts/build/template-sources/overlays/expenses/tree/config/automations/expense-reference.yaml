@@ -1,0 +1,30 @@
+# Each new expense gets a reference such as EXP0016, worked out from its row
+# number by a code step: the number written on the receipt and quoted to the
+# accountant.
+name: expense-reference
+label: 'New expense: give it a reference'
+description: Give each new expense a reference such as EXP0016, worked out by a code step.
+enabled: true
+trigger:
+  type: record
+  table: expenses
+  events: [create]
+actions:
+  - name: makeReference
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { id: '{{trigger.data.record.id}}' }
+      code: |
+        async function execute(context) {
+          const digits = String(context.inputData.id).padStart(4, '0')
+          return { reference: `EXP${digits}` }
+        }
+  - name: saveReference
+    type: record
+    operator: update
+    props:
+      table: expenses
+      id: '{{trigger.data.record.id}}'
+      data:
+        reference: '{{makeReference.result.reference}}'

@@ -1,0 +1,24 @@
+# Month-end close. The admin presses Close the month on the expense sheet: a
+# review is raised on the expense and budget sheets together, and while it
+# waits both are frozen, for everyone, admins included, so the figures she
+# reviews are the ones that go to the accountant. She approves or rejects it
+# in Month-end review above the expense sheet (or from the email's links when
+# the app sends mail), and either opens the sheets again.
+name: close-the-month
+label: Close the month, freezing the sheets for review
+description: Raise a review on the expense and budget sheets and freeze both until it is decided.
+enabled: true
+trigger:
+  type: manual
+  label: Close the month
+  requiredRole: admin
+actions:
+  - name: monthEndReview
+    type: approval
+    operator: request
+    props:
+      approvers: all-admins
+      message: The month's expenses and budgets are ready for review. Nothing can be changed until you approve or reject it in Month-end review, above the expense sheet.
+      tables:
+        names: [expenses, budgets]
+        lock: true

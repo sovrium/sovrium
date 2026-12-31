@@ -1,0 +1,23 @@
+# A small team's customer relations: contacts and companies, deals by stage, the
+# calls and meetings, the tasks of the day and the enquiries from a website, in
+# English and in French. Built on the shared tables-base archetype.
+archetype: tables-base
+name: 'CRM'
+description: 'Contacts, companies, deals, calls and what to do today, in English and French.'
+category: tables
+topics: ['sovrium', 'template', 'self-hosted', 'crm', 'sales']
+importFrom: [airtable]
+formerly: [airtable, airtable-alternative]
+jobs:
+  need: sell
+  en:
+    name: 'Contacts and deals'
+    does: 'Follow your contacts, companies and deals, log your calls and see what to do today.'
+  fr:
+    name: 'Contacts et affaires'
+    does: 'Suis tes contacts, entreprises et affaires, note tes appels et vois quoi faire aujourd’hui.'
+drop: ['config/pages/home.yaml', 'config/pages/_shell.yaml']
+# The demo company, named here and nowhere else in the app.
+substitutions:
+  'Tables Base App': 'Quillmoor Solar'
+  'tables-base-app': 'quillmoor'

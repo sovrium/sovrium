@@ -1,0 +1,62 @@
+# Who is in which sequence. Three are under way, and four stopped with an answer.
+records:
+  - key: marenholt
+    fields:
+      contact: '@contacts.marenholt'
+      sequence: '@sequences.bike-day'
+      state: 'In progress'
+      outcome: 'No answer'
+      step_reached: 1
+      started_on: '{{today}}'
+  - key: jossvane
+    fields:
+      contact: '@contacts.jossvane'
+      sequence: '@sequences.bike-day'
+      state: 'In progress'
+      outcome: 'No answer'
+      step_reached: 2
+      started_on: '{{today-4d}}'
+  - key: owenfairley
+    fields:
+      contact: '@contacts.owenfairley'
+      sequence: '@sequences.fair'
+      state: 'In progress'
+      outcome: 'No answer'
+      step_reached: 1
+      started_on: '{{today-1d}}'
+  - key: milosorrel
+    fields:
+      contact: '@contacts.milosorrel'
+      sequence: '@sequences.bike-day'
+      state: 'Stopped'
+      why_stopped: 'They answered'
+      outcome: 'Answered'
+      step_reached: 1
+      started_on: '{{today-12d}}'
+  - key: quinnastley
+    fields:
+      contact: '@contacts.quinnastley'
+      sequence: '@sequences.bike-day'
+      state: 'Stopped'
+      why_stopped: 'They answered'
+      outcome: 'Interested'
+      step_reached: 1
+      started_on: '{{today-12d}}'
+  - key: thealang
+    fields:
+      contact: '@contacts.thealang'
+      sequence: '@sequences.bike-day'
+      state: 'Stopped'
+      why_stopped: 'They answered'
+      outcome: 'Answered'
+      step_reached: 1
+      started_on: '{{today-12d}}'
+  - key: willacroft
+    fields:
+      contact: '@contacts.willacroft'
+      sequence: '@sequences.bike-day'
+      state: 'Stopped'
+      why_stopped: 'They asked you to stop'
+      outcome: 'Refused'
+      step_reached: 1
+      started_on: '{{today-12d}}'

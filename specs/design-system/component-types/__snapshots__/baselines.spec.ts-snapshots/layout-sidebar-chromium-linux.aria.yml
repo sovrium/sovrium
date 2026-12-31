@@ -1,0 +1,10 @@
+- group:
+  - heading "sidebar" [level=2]
+  - group:
+    - paragraph: Workspace
+    - link "Dashboard":
+      - /url: /dashboard
+    - link "Projects":
+      - /url: /projects
+    - link "Settings":
+      - /url: /settings

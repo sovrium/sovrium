@@ -1,0 +1,110 @@
+{
+  "responses": [
+    {
+      "formId": "1FAIpQLSexampleFormId0000000000000000000000",
+      "responseId": "ACYDBNexampleResponse0001",
+      "createTime": "2026-10-15T08:30:00.123Z",
+      "lastSubmittedTime": "2026-10-15T08:30:00.123Z",
+      "respondentEmail": "ada@example.com",
+      "answers": {
+        "4e5f6a01": {
+          "questionId": "4e5f6a01",
+          "textAnswers": { "answers": [{ "value": "Ada Example" }] }
+        },
+        "4e5f6a02": {
+          "questionId": "4e5f6a02",
+          "textAnswers": { "answers": [{ "value": "Beginner" }] }
+        },
+        "4e5f6a11": {
+          "questionId": "4e5f6a11",
+          "textAnswers": { "answers": [{ "value": "How to model a CRM.\nAnd automations." }] }
+        },
+        "4e5f6a12": {
+          "questionId": "4e5f6a12",
+          "textAnswers": { "answers": [{ "value": "Spreadsheets" }, { "value": "Notebooks" }] }
+        },
+        "4e5f6a31": {
+          "questionId": "4e5f6a31",
+          "textAnswers": { "answers": [{ "value": "4" }] }
+        },
+        "4e5f6a32": {
+          "questionId": "4e5f6a32",
+          "textAnswers": { "answers": [{ "value": "2026-11-05 09:30" }] }
+        },
+        "4e5f6a33": {
+          "questionId": "4e5f6a33",
+          "textAnswers": { "answers": [{ "value": "09:15" }] }
+        },
+        "4e5f6a35": {
+          "questionId": "4e5f6a35",
+          "textAnswers": { "answers": [{ "value": "Great" }] }
+        },
+        "4e5f6a36": {
+          "questionId": "4e5f6a36",
+          "textAnswers": { "answers": [{ "value": "Good" }] }
+        },
+        "4e5f6a37": {
+          "questionId": "4e5f6a37",
+          "fileUploadAnswers": {
+            "answers": [
+              {
+                "fileId": "1exampleDriveFileId00000000000001",
+                "fileName": "cv-ada.pdf",
+                "mimeType": "application/pdf"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "formId": "1FAIpQLSexampleFormId0000000000000000000000",
+      "responseId": "ACYDBNexampleResponse0002",
+      "createTime": "2026-10-16T14:02:11.456Z",
+      "lastSubmittedTime": "2026-10-16T14:05:40.000Z",
+      "respondentEmail": "bob@example.com",
+      "totalScore": 2,
+      "answers": {
+        "4e5f6a01": {
+          "questionId": "4e5f6a01",
+          "textAnswers": { "answers": [{ "value": "Bob Sample" }] }
+        },
+        "4e5f6a02": {
+          "questionId": "4e5f6a02",
+          "textAnswers": { "answers": [{ "value": "Advanced" }] }
+        },
+        "4e5f6a21": {
+          "questionId": "4e5f6a21",
+          "textAnswers": { "answers": [{ "value": "6+" }] }
+        },
+        "4e5f6a22": {
+          "questionId": "4e5f6a22",
+          "grade": { "score": 2, "correct": true },
+          "textAnswers": { "answers": [{ "value": "const" }] }
+        },
+        "4e5f6a34": {
+          "questionId": "4e5f6a34",
+          "textAnswers": { "answers": [{ "value": "5" }] }
+        }
+      }
+    },
+    {
+      "formId": "1FAIpQLSexampleFormId0000000000000000000000",
+      "responseId": "ACYDBNexampleResponse0003",
+      "createTime": "2026-10-18T19:44:01.789Z",
+      "lastSubmittedTime": "2026-10-18T19:44:01.789Z",
+      "respondentEmail": "chloe@example.com",
+      "answers": {
+        "4e5f6a01": {
+          "questionId": "4e5f6a01",
+          "textAnswers": { "answers": [{ "value": "Chloe Demo" }] }
+        },
+        "4e5f6a02": {
+          "questionId": "4e5f6a02",
+          "textAnswers": { "answers": [{ "value": "Just browsing" }] }
+        }
+      }
+    }
+  ],
+  "nextPageToken": "exampleNextPageToken0001"
+}

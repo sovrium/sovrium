@@ -1,0 +1,374 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * Read-only data-table cell renderers for field-types that have no
+ * implicit `column.format` literal (DEC-026).
+ *
+ * TanStack Table's default `String(value)` passthrough produces unusable
+ * cells for these 8 field-types:
+ *   - user / created-by / updated-by / deleted-by  → raw user-id text
+ *   - relationship / lookup                        → raw foreign-id text
+ *   - status                                       → raw option value (no color)
+ *   - formula                                      → raw computed value (no kind awareness)
+ *   - geolocation                                  → raw "{lat,lng}" object
+ *   - json                                         → "[object Object]" or huge stringified blob
+ *   - array                                        → comma-separated raw string
+ *   - code                                         → unformatted text in proportional font
+ *
+ * Each renderer here owns the *chrome* — the visual identity of the
+ * field-type (avatar pill, status pill, mono code chip, etc.) — and threads
+ * its className through `cell-affordances-default-classes.ts` so a tenant
+ * override of `app.design.*` still wins. The renderers are deliberately
+ * minimal pure-presentation components: they receive a value and an optional
+ * options blob, return SSR-safe JSX, and never read window / document /
+ * fetch / mutation hooks.
+ *
+ * The field-type → renderer dispatch map lives in `./cell-renderer-registry.ts`
+ * (separate file so this module exports React components only, satisfying the
+ * fast-refresh `only-export-components` rule).
+ */
+
+import {
+  optionColor,
+  optionLabel,
+  optionValue,
+  type SelectOptionLike,
+} from '@/domain/models/app/tables/select-option'
+import {
+  computeArrayChipClasses,
+  computeCodeInlineClasses,
+  computeJsonPreviewClasses,
+  computeLinkedRecordPillClasses,
+  computeStatusPillClasses,
+  computeUserAvatarClasses,
+  computeUserNameClasses,
+  computeUserPillClasses,
+} from '../../design/cell-affordances-default-classes'
+import { cn } from '../../design/class-merge'
+import {
+  resolveOptionChipPaint,
+  type BadgeForm,
+  type OptionChipPaint,
+} from '../../design/option-chip-paint'
+import { readsAsList, sheetNamesOf } from '../runtime/cell-value-semantics'
+import { EMPTY_VALUE, isMissing } from './cell-empty'
+import { LinkedRecordChips, ValueChipLine } from './chip-line'
+import { chipWordsClasses } from './chip-words'
+import type { FieldDisplayMeta } from '../hooks/use-inline-editing'
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Shared types
+// ──────────────────────────────────────────────────────────────────────────────
+
+/** Field options blob passed from the column-def builder per cell. */
+export interface CellFieldOptions {
+  /**
+   * The options the app author declared on this field, exactly as authored —
+   * bare strings or `{ value, label?, color? }` objects. Shared by all three
+   * selection field-types (`status`, `single-select`, `multi-select`), which
+   * agree on one option grammar.
+   */
+  readonly selectOptions?: readonly SelectOptionLike[]
+  /** When the schema knows the formula's return kind (typed formulas). */
+  readonly formulaKind?: 'number' | 'text' | 'date' | 'error'
+  /**
+   * The field's declared DISPLAY properties — `rating.max`, `rating.style`,
+   * `progress.color`, `barcode.format`, `duration.displayFormat` and the
+   * currency treatment. `type-specific-props-builder.ts` carries them in
+   * `dataTableFieldMeta`.
+   */
+  readonly display?: FieldDisplayMeta
+  /**
+   * The active page locale, so a cell that formats an instant reads the same
+   * way as the rest of the page rather than the browser's own default.
+   */
+  readonly locale?: string
+  /**
+   * The zone an instant is resolved into, forwarded from the field's declared
+   * `timeZone`. The editor already receives it; a read-only cell that ignored
+   * it would show one calendar day and open on another.
+   */
+  readonly timeZone?: string
+  /**
+   * The column's heading, so a cell drawn as a widget rather than as text — a
+   * progress bar — can be named by the label a sighted reader sees above it.
+   */
+  readonly columnLabel?: string
+}
+
+/**
+ * Resolve the chip paint for one rendered value against the field's declared
+ * options.
+ *
+ * Returns `undefined` when the value matches no option, or matches one that
+ * declared no `color` — in which case the caller renders its existing default
+ * chrome untouched. An opt-in never invents a hue for an author who did not ask
+ * for one ([ADR-024 A7](../../../../docs/architecture/decisions/024-restraint-as-the-design-default.md)
+ * ruling 5).
+ */
+function resolveChipPaint(
+  display: string,
+  options: readonly SelectOptionLike[] | undefined,
+  form?: BadgeForm
+): OptionChipPaint | undefined {
+  const match = options?.find((option) => optionValue(option) === display)
+  // The declared hue is the FILL and never the text (ruling 4): `darkColors` is
+  // inert, so one hex is the author's whole vocabulary and a hue used as text
+  // would be unreadable on one of the two surfaces. The paint itself — and the
+  // outline-and-dot form `design.badgeForm` may pick — is decided in ONE place
+  // for the grid, the list and the board (`option-chip-paint.ts`).
+  return resolveOptionChipPaint(match ? optionColor(match) : undefined, form, 'grid')
+}
+
+/**
+ * The words a chip prints for one stored value: its option's label, resolved
+ * in the page language on the server, else the value itself. A label still
+ * written as a `$t:` key reached the browser unresolved, and printing the key
+ * would be worse than printing the value.
+ */
+function optionText(display: string, options: readonly SelectOptionLike[] | undefined): string {
+  const match = options?.find((option) => optionValue(option) === display)
+  const label = match === undefined ? display : optionLabel(match)
+  return label.startsWith('$t:') ? display : label
+}
+
+/** Common renderer signature consumed by the dispatch map. */
+export type CellRenderer = (props: {
+  value: unknown
+  fieldOptions?: CellFieldOptions
+}) => React.ReactNode
+
+// ──────────────────────────────────────────────────────────────────────────────
+// USER pill (user-field + created-by / updated-by / deleted-by aliases)
+// ──────────────────────────────────────────────────────────────────────────────
+
+const initialsOf = (name: string): string => {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0]!.charAt(0).toUpperCase()
+  return (parts[0]!.charAt(0) + parts[parts.length - 1]!.charAt(0)).toUpperCase()
+}
+
+/**
+ * Render a user reference as an avatar pill. `value` is the user-id or a
+ * display name string (the consumer hydrates the id → name elsewhere; this
+ * renderer paints whichever string lands in the cell). Falls back to the
+ * em-dash placeholder for null / undefined.
+ */
+export function UserPillCell({ value }: { value: unknown }): React.ReactNode {
+  if (isMissing(value)) return EMPTY_VALUE
+  const display = String(value)
+  return (
+    <span className={computeUserPillClasses()}>
+      <span
+        aria-hidden="true"
+        data-component-type="avatar"
+        className={computeUserAvatarClasses()}
+      >
+        {initialsOf(display)}
+      </span>
+      <span className={computeUserNameClasses()}>{display}</span>
+    </span>
+  )
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// LINKED RECORD pill (relationship / lookup)
+// ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Render a linked-record value (relationship / lookup). If the cell value is
+ * an array (a lookup that resolved to many records), draw one line of pills
+ * with a « +N » pill for those past the column's edge (`LinkedRecordChips`);
+ * if scalar, render a single pill.
+ *
+ * Each pill carries `data-linked-record` so one link and several can be told
+ * apart without parsing the cell's text: a renderer that joined every related
+ * row into a single pill would still contain all the right words.
+ */
+export function LinkedRecordPillCell({ value }: { value: unknown }): React.ReactNode {
+  if (isMissing(value)) return EMPTY_VALUE
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return EMPTY_VALUE
+    return <LinkedRecordChips entries={value.map((entry) => String(entry))} />
+  }
+
+  return (
+    <span
+      className={computeLinkedRecordPillClasses()}
+      data-linked-record=""
+    >
+      {String(value)}
+    </span>
+  )
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// STATUS pill (colored bg per option, schema-driven)
+// ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Render a `status` or `single-select` value as a pill.
+ *
+ * Both field-types dispatch here because they are the same thing on screen —
+ * one value chosen from a declared option list — and since the three selection
+ * types converged on one option grammar there is nothing left to tell apart.
+ *
+ * A matching option's `color` paints the fill, with the foreground and border
+ * derived from it; an option without one keeps the neutral chrome.
+ *
+ * The pill shows the option's `label`, which the server resolved in the page
+ * language before the options reached the island (`option-labels.ts`), and
+ * never the stored value an option labels — see {@link optionText}.
+ */
+export function StatusPillCell({
+  value,
+  fieldOptions,
+}: {
+  value: unknown
+  fieldOptions?: CellFieldOptions
+}): React.ReactNode {
+  if (isMissing(value)) return EMPTY_VALUE
+
+  const display = String(value)
+  const { selectOptions, display: displayMeta } = fieldOptions ?? {}
+  const paint = resolveChipPaint(display, selectOptions, displayMeta?.badgeForm)
+
+  return (
+    <span
+      data-component-type="badge"
+      className={cn(
+        computeStatusPillClasses({ form: displayMeta?.badgeForm }),
+        displayMeta?.chipClassName
+      )}
+      style={paint?.style}
+    >
+      {paint?.dot && (
+        <span
+          data-badge-dot=""
+          className={paint.dot.className}
+          style={paint.dot.style}
+        />
+      )}
+      {optionText(display, selectOptions)}
+    </span>
+  )
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// JSON preview
+// ──────────────────────────────────────────────────────────────────────────────
+
+const previewJson = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return String(value)
+  }
+}
+
+/**
+ * Render a json-field value as a single-line mono preview. Stringifies the
+ * value (or uses the value as-is if already a string) and truncates via CSS
+ * `truncate` so a large JSON blob collapses to ellipsis.
+ */
+export function JsonPreviewCell({ value }: { value: unknown }): React.ReactNode {
+  if (isMissing(value)) return EMPTY_VALUE
+  return <span className={computeJsonPreviewClasses()}>{previewJson(value)}</span>
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// ARRAY chips
+// ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Render an array-valued cell as one line of small chips — the `array` field-type,
+ * and `multi-select`, which is an array of declared options. Accepts a real
+ * array, a JSON-encoded array string, or a comma-separated string; falls through
+ * to the em-dash when nothing readable survives. The chips past the column's
+ * edge leave it for a « +N » chip naming them (`ChipLine`).
+ *
+ * The shape decoding is {@link readsAsList}, shared with the multi-select
+ * editor that opens over this very cell. Two decodings that disagreed on an empty
+ * comma segment would render two chips for `'a,,b'`, seed the editor with three,
+ * and commit an `''` that PostgreSQL refuses against the per-entry membership
+ * CHECK.
+ *
+ * Each chip resolves its own paint, so a cell holding two options paints two
+ * colours: the colour belongs to the option, not to the column. An `array`
+ * field carries no options and every chip keeps the default chrome.
+ */
+export function ArrayChipsCell({
+  value,
+  fieldOptions,
+}: {
+  value: unknown
+  fieldOptions?: CellFieldOptions
+}): React.ReactNode {
+  if (isMissing(value)) return EMPTY_VALUE
+  const items = readsAsList(value)
+  if (items.length === 0) return EMPTY_VALUE
+  const names = items.map((item) => optionText(item, fieldOptions?.selectOptions))
+  return (
+    <ValueChipLine
+      names={names}
+      chips={items.map((item, i) => (
+        <span
+          key={`chip-${String(i)}`}
+          className={chipWordsClasses(computeArrayChipClasses())}
+          style={resolveChipPaint(item, fieldOptions?.selectOptions)?.style}
+          data-chip-text=""
+        >
+          {names[i]}
+        </span>
+      ))}
+    />
+  )
+}
+
+/**
+ * A `sheet` field: its sheets' names, one badge each, in tab order. Never a
+ * cell value and never an input: a sheet is edited on a page by a spreadsheet
+ * component.
+ */
+export function SheetNamesCell({ value }: { value: unknown }): React.ReactNode {
+  const names = sheetNamesOf(value)
+  if (names.length === 0) return EMPTY_VALUE
+  return (
+    <ValueChipLine
+      names={names}
+      chips={names.map((name, i) => (
+        <span
+          key={`sheet-${String(i)}`}
+          data-slot="badge"
+          data-variant="secondary"
+          className={chipWordsClasses(computeArrayChipClasses())}
+          data-chip-text=""
+        >
+          {name}
+        </span>
+      ))}
+    />
+  )
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// CODE inline
+// ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Render a code-field value as an inline mono code chip. Single-line preview
+ * — the full lang-aware editor lives in the CRUD form; this is just the
+ * scannable cell readout.
+ */
+export function CodeInlineCell({ value }: { value: unknown }): React.ReactNode {
+  if (isMissing(value)) return EMPTY_VALUE
+  return <code className={computeCodeInlineClasses()}>{String(value)}</code>
+}

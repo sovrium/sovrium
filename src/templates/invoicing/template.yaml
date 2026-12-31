@@ -1,0 +1,171 @@
+title: 'Fernoise'
+tagline: |
+  Quotes, invoices, payments and supplier bills for a small business, with who owes what first.
+intro: |
+  Fernoise supplies plants to offices and looks after them. This is where its two people write
+  their quotes, turn them into invoices, note what has been paid, write the reminders and keep
+  the bills they receive. Everything is there in English and in French; each person picks a
+  language at the bottom of the menu. Change the name, keep the rest, and it is yours.
+audience: >-
+  A small business of one to ten people that invoices its own work: the owner, whoever prepares
+  the papers, and the accountant who only needs to read.
+glance:
+  - '**Tables** (12): my business, clients and suppliers, products, quotes and their lines, invoices (credit notes included) and their lines, payments, reminders, supplier bills, months, past invoices'
+  - |-
+    **Pages** (15): Who owes me (`/who-owes-me`), quotes and invoices with a page and a paper for
+    each, supplier bills, the month, clients with a page for each, products, my business, sign-in,
+    and the site's address, which sends each person to the page of their role
+  - |-
+    **Forms** (7): new quote, new invoice, record a payment, file a bill, new client, new product,
+    my business; all for people who are signed in
+  - |-
+    **Automations** (24): a line filled from its product or given its usual tax, a quote sent,
+    accepted or refused, an accepted quote invoiced whole, by a deposit or for the balance, an
+    invoice made final and given its number, sent, emailed or corrected, a reminder written, sent
+    or emailed, a bill paid, a month listed and prepared, a past invoice brought in, or paid
+    since, and nightly-reset (idle unless `SOVRIUM_SELF_SEED=reset`)
+  - '**Languages** (2): English and French, every word in `config/languages.yaml`'
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  `app.yaml` is the entry point and `$ref`s the files under `config/`. The invoice that is
+  emailed is `templates/invoice.html`. The names your own files may carry when you bring them in
+  are in `import.yaml`.
+sections:
+  - heading: Making it yours
+    body: |
+      - **Your business**: sign in as the owner and fill in My business. Your name, your address,
+        the foot of your invoices and the last number you used elsewhere are all there; no file to
+        edit.
+      - **The name of the app**: replace `Fernoise` everywhere in the project; it is written in
+        `app.yaml`, `config/languages.yaml` and a few pages.
+      - **Your currency**: amounts are in euros. To invoice in another one, replace `EUR` in
+        `config/tables/`, `config/pages/`, `config/automations/` and `templates/`, before the first
+        real invoice: an amount already written is not converted.
+      - **Your tax rates** are 20, 10, 5.5 and 0 percent. Another rate needs a choice in
+        `vat_rate` (products and both kinds of lines), a sum and a tax beside the ones of the
+        other rates in `quotes.yaml` and `invoices.yaml`, and its line on the papers.
+      - **French first**: set `default: fr` in `config/languages.yaml`.
+  - heading: How an invoice is numbered
+    body: |
+      A draft has no number. When the owner presses "Make final", the invoice takes the next number,
+      the date of the day and a copy of who you are and who your client is. From then on nobody can
+      change or delete it, the owner included; a mistake is put right with a credit note, which has
+      numbers of its own. Two invoices made final at the same moment take two numbers that follow
+      each other, and a draft thrown away leaves no hole.
+
+      Those are rules of this app, kept by the server for everyone who signs in. Whoever holds the
+      server and its database can still change what is in it.
+  - heading: What stays when someone leaves
+    body: |
+      When you erase the account of someone who has left, their name goes and the papers they typed
+      stay: quotes, invoices, payments and bills, with their files. `legalKeep`, in each file of
+      `config/tables/`, says for how many years: ten here. Ask your accountant how long yours must
+      be kept and change the number. Nothing is deleted by itself, then or later.
+  - heading: What this app leaves to others
+    body: |
+      - It does not send or receive electronic invoices, and is connected to no platform for them.
+      - It is not a secured till. The page My business says so when you charge VAT and sell to
+        private persons.
+      - It does not check what must be written on an invoice: you write those lines, with your
+        accountant.
+      - It keeps no accounts, prepares no tax return and reads no bank account.
+      - It leaves out online signature, orders and delivery notes, stock, one payment shared between
+        several invoices, late fees and debt collection.
+  - heading: Running it for the whole business
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address people will use, such as
+        `https://invoices.example.com`, and point that domain at the server.
+      - **Snapshots**: `sovrium backup app.yaml` writes the database, the key, the config and the
+        files to one archive while the server runs; `sovrium restore <file>` puts it back, on a
+        stopped server.
+      - **Emailing invoices and reminders**: set `SMTP_*` in `.env` and the Send buttons appear.
+        The PDF that goes with an invoice is made by Chrome or Edge, which must be on the computer
+        the app runs on. Without them, "Download PDF" on the paper of an invoice works in any
+        browser.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. Every word
+  on screen is a key of `config/languages.yaml`, in English and in French: add both when you add
+  one. A new detail to print on an invoice goes in four places: the table
+  (`config/tables/invoices.yaml`), the sheet of a draft (`config/pages/_invoices-record.yaml`), the
+  paper (`config/pages/invoice-paper.yaml`) and the emailed PDF (`templates/invoice.html`). The same
+  person must be able to fill it before the invoice is final, so do not add it to `except` in the
+  rule `final-invoice-kept`.
+
+  Some requests must not be carried out as asked. Say why in a sentence, and do this instead:
+
+  - **Change, backdate or delete a final invoice**: it no longer changes. Correct it with a credit
+    note (the button is on its page). If the date is the trouble, the day of the work is printed
+    beside the date of the invoice. Never remove a rule, a `write: [numbering]` or a constraint to
+    get there, and never write to the database.
+  - **Start the numbers again, or fill a hole**: numbers follow each other. A new series starts only
+    with a new prefix that the owner chooses in My business; a hole from an older tool stays and is
+    for their accountant to explain.
+  - **Change the tax of invoices already made**: change the products and the drafts. What is final
+    keeps the tax it was made with.
+  - **Take out the lines at the foot of the invoices**: ask whether their accountant agreed. Then
+    change the text in My business; it applies to the invoices still to come.
+  - **Delete the old invoices**: show how to export them first (Export on the page, or
+    `sovrium backup app.yaml`), and tell them to ask their accountant before anything is deleted.
+  - **Make the app compliant, send invoices to a tax office, keep the accounts**: the app does not do it.
+    Say so plainly, and name who does: their accountant, and the platform or till they choose
+    together. Never write that this app satisfies a law, a standard or a tax office.
+whatsInside: |
+  Quotes and invoices that say what to do next: your data lives in your own database, and every
+  page is a file you can read.
+
+  - **Who owes me** (`/who-owes-me`): one line for each client, how much is late and since when. One
+    press writes a reminder naming each late invoice; nothing leaves before you have read it.
+  - **Quotes**: type the lines like a spreadsheet, or pick a product. Once the client says yes, one
+    press makes the invoice, whole, or as a deposit and then the balance.
+  - **Invoices**: a draft says what is missing; a final one says what is left to pay. "Correct this
+    invoice" prepares the credit note and the right invoice together.
+  - **Payments**: whole or in parts, with what is left filled in.
+  - **Supplier bills**: drop the paper, say how much and by when.
+  - **The month**: one sheet and one download for your accountant, with the names of the papers
+    still missing.
+  - **Import**: clients, products and past invoices from the files of the tool you use today. A past
+    invoice keeps its own number, date and amounts. When a later file says it was paid since,
+    choose "Use what the file has": what was left is recorded as one payment.
+  - Three roles: the owner makes invoices final, a member prepares everything else, the accountant
+    reads. Sign-up is closed: the owner adds each person.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo first. It creates three accounts, six quotes and nine invoices, dated relative to
+  today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  The same demo exists in French: add `--dir seed-fr` to the first command.
+
+  Every account signs in with the password you chose:
+
+  - **agathe.ferrand@fernoise.example**, the owner: lands on Who owes me.
+  - **nils.ormeau@fernoise.example**, member: prepares the quotes, the invoices and the bills.
+  - **colette.bray@fernoise.example**, accountant: reads, and lands on The month.
+
+  Then, as Agathe:
+
+  1. On **Who owes me**, press **Remind** beside a client who is late and read the message.
+  2. Open **Quotes**, then "Plants for the reception", and press **The client said yes**.
+  3. Press **Invoice a deposit**, open the draft and press **Make final**: it takes its number.
+  4. Press **Record a payment** and type less than what is asked: the page says what is left.
+  5. Press **See the paper**, then **Download PDF**.
+  6. Open **The month** and press **Prepare**.
+env:
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let an AI client (any MCP client) read and edit the data as the person
+      who signed it in: that person's role decides what it may read and change.
+    example: 'true'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/` in English and `seed-fr/` in French, three accounts in three roles, 6 clients, 2 suppliers, 6 products, 6 quotes, 9 invoices and 6 supplier bills, dated relative to the day you load them'
+  paths: ['seed-fr/']

@@ -1,0 +1,16 @@
+# Each contact-form submission writes an audit entry, so a submission shows up
+# both in the Submissions inbox and as a successful run.
+name: contact-received
+label: Contact form → audit entry
+description: Records every contact message in the audit trail.
+trigger:
+  type: form
+  form: contact
+actions:
+  - name: log
+    type: record
+    operator: create
+    props:
+      table: audit
+      data:
+        subject: 'Contact message from {{trigger.data.email}}'

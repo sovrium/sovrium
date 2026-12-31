@@ -1,0 +1,8 @@
+# The public site's footer links.
+name: public-footer
+type: menubar
+menus:
+  - label: Atelier Nord
+    items:
+      - { label: Contact }
+      - { label: Mentions légales }

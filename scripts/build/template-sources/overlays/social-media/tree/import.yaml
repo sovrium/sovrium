@@ -1,0 +1,53 @@
+# The other names your lists, columns and choices may have in the file you come
+# from, in English and in French. This list is what puts a column called "Caption"
+# in Text. The Import button of a page reads it each time, so a word you add counts
+# from the next import.
+#
+# Add your own words to it. Capitals, accents, spaces and punctuation do not
+# matter, but the whole name has to match. The names this app already shows always
+# match, in both languages, so they are not repeated here.
+#
+# A post arrives on hold, whatever the file says of its future: the five questions
+# are asked before it is planned. One the file says is out arrives published, on
+# the day the file gives.
+#
+# None of your data is ever written here. From the terminal, `sovrium import`
+# reads this list too, and writes what it decided at the end, below your words,
+# which it never changes.
+words:
+  networks:
+    names: [channel, channels, account, accounts, profile, profiles, canal, canaux, compte, comptes]
+    fields:
+      name: [channel, account, profile, canal, compte]
+      address: [url, website, page, adresse]
+      longest_text: [character limit, max length, limite de caractères]
+  posts:
+    names:
+      - content
+      - content calendar
+      - editorial calendar
+      - planning
+      - calendrier éditorial
+      - contenus
+      - publication
+    fields:
+      title: [name, subject, topic, headline, nom, sujet, titre du post]
+      text: [caption, copy, message, content, body, post text, légende, contenu, message du post]
+      pictures: [image, images, media, visual, photo, photos, visuel, visuels, média]
+      picture_words: [alt text, alt, texte alternatif]
+      link: [url, lien url]
+      networks: [channel, channels, platform, platforms, network, canal, canaux, plateforme]
+      day_in_the_file: [day, publish date, scheduled date, date de publication]
+      hour_in_the_file: [hour, publish time, heure de publication]
+      theme: [category, pillar, topic type, catégorie, pilier, rubrique]
+      campaign: [campaign name, opération]
+      notes: [comment, remarks, remarque, commentaire]
+      state: [status, stage, statut, étape]
+      address: [post link, post url, permalink, lien du post]
+    choices:
+      state:
+        Idea: [backlog, to write, à écrire]
+        Draft: [in progress, writing, en cours]
+        On hold: [paused, to review, waiting, scheduled, planned, à valider, programmé, prévue]
+        Published: [posted, done, live, publié, fait]
+        Cancelled: [canceled, dropped, abandonné, annulé]

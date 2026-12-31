@@ -1,0 +1,110 @@
+# The lines of the quotes, in the order they are printed.
+records:
+  - key: terrace-1
+    fields:
+      quote: '@quotes.terrace'
+      product: '@products.large'
+      label: 'Grande plante, 150 cm'
+      quantity: 6
+      unit: 'plante'
+      price: 85
+      vat_rate: '10'
+  - key: terrace-2
+    fields:
+      quote: '@quotes.terrace'
+      product: '@products.pot'
+      label: 'Pot à réserve d’eau'
+      quantity: 6
+      unit: 'pot'
+      price: 32
+      vat_rate: '20'
+  - key: shop-window-1
+    fields:
+      quote: '@quotes.shop-window'
+      product: '@products.medium'
+      label: 'Plante moyenne, 80 cm'
+      quantity: 5
+      unit: 'plante'
+      price: 45
+      vat_rate: '10'
+  - key: shop-window-2
+    fields:
+      quote: '@quotes.shop-window'
+      product: '@products.pot'
+      label: 'Pot à réserve d’eau'
+      quantity: 5
+      unit: 'pot'
+      price: 32
+      vat_rate: '20'
+  - key: corridors-1
+    fields:
+      quote: '@quotes.corridors'
+      product: '@products.large'
+      label: 'Grande plante, 150 cm'
+      quantity: 8
+      unit: 'plante'
+      price: 85
+      vat_rate: '10'
+  - key: corridors-2
+    fields:
+      quote: '@quotes.corridors'
+      product: '@products.placing'
+      label: 'Livraison et installation'
+      quantity: 4
+      unit: 'heure'
+      price: 40
+      vat_rate: '20'
+  - key: yearly-care-1
+    fields:
+      quote: '@quotes.yearly-care'
+      product: '@products.visit'
+      label: 'Visite d’entretien'
+      quantity: 12
+      unit: 'visite'
+      price: 120
+      vat_rate: '20'
+  - key: reception-1
+    fields:
+      quote: '@quotes.reception'
+      product: '@products.medium'
+      label: 'Plante moyenne, 80 cm'
+      quantity: 20
+      unit: 'plante'
+      price: 45
+      vat_rate: '10'
+  - key: reception-2
+    fields:
+      quote: '@quotes.reception'
+      product: '@products.visit'
+      label: 'Visite d’entretien'
+      quantity: 2
+      unit: 'visite'
+      price: 120
+      vat_rate: '20'
+  - key: reception-3
+    fields:
+      quote: '@quotes.reception'
+      product: '@products.check'
+      label: 'Contrôle après les congés'
+      quantity: 1
+      unit: 'visite'
+      price: 60
+      vat_rate: '20'
+  - key: meeting-room-1
+    fields:
+      quote: '@quotes.meeting-room'
+      product: '@products.large'
+      label: 'Grande plante, 150 cm'
+      quantity: 2
+      unit: 'plante'
+      price: 85
+      vat_rate: '10'
+  - key: meeting-room-2
+    fields:
+      quote: '@quotes.meeting-room'
+      product: '@products.pot'
+      label: 'Pot à réserve d’eau'
+      quantity: 2
+      unit: 'pot'
+      price: 32
+      vat_rate: '20'

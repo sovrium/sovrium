@@ -1,0 +1,236 @@
+{
+  "tool": "webflow-cms",
+  "kinds": [
+    "tables"
+  ],
+  "version": "v2-2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Webflow CMS as a tables source: Data API v2 list collections, get collection (field schema and type enum), list staged items (offset/limit pagination, fieldData by slug), per-plan rate limits with Retry-After, asset URLs, and the per-Collection CSV export as the offline fallback.",
+  "pageContract": "webflow/2.2.2",
+  "account": "A Webflow site on a CMS site plan with one Collection using every field type (incl. MultiImage, File, Reference, MultiReference, Option) and at least 3 items (one draft, one archived), a site token with cms:read for the API captures, and one CSV exported from that Collection's CMS panel to replace samples/collection-export.synthetic.csv and samples/list-items.synthetic.json.",
+  "sources": [
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/llms.txt",
+      "what": "Data API v2 reference index; each page read as Markdown by appending .md, 2026-10-19."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/cms/collections/list.md",
+      "what": "List Collections."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/cms/collections/get.md",
+      "what": "Get Collection Details: fields and the type enum."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/cms/collection-items/staged-items/list-items.md",
+      "what": "List Items: offset/limit (max 100), pagination object, item envelope."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/field-types-item-values.md",
+      "what": "Field types and their read/write value formats."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/rate-limits.md",
+      "what": "Rate limits per plan, 429 with Retry-After, example error body."
+    },
+    {
+      "url": "https://developers.webflow.com/data/v2.0.0/reference/assets/assets/list.md",
+      "what": "Assets API example hostedUrl host."
+    },
+    {
+      "url": "https://help.webflow.com/api/v2/help_center/en-us/articles/33961290794771.json",
+      "what": "Help Center: import/export Collection items via CSV, how fields are exported (updated 2026-08-18)."
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, fetch surface, CSV fallback, link to the webflow/2.2.2 page contract",
+      "bytes": 1210,
+      "sha256": "1a285378cdad830b1e960947cff0fd20beda38bf34db0a09f62bfac464f5dc2f"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "endpoints, auth, pagination, field type vocabulary and values, assets, rate limits, CSV export, with verdicts; CSV and code-export rows linked to the pages facts",
+      "bytes": 13672,
+      "sha256": "7b368284a4333c8162f90b56f1e3fb9f80377c75da38c680af349c5ae1864603"
+    },
+    {
+      "path": "samples/list-items.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/cms/collection-items/staged-items/list-items.md",
+      "what": "List Items response {items, pagination} following the documented item envelope and the field-types read formats, with three items of the Guide Entries collection (one draft, one archived), image/file URLs on cdn.prod.website-files.com",
+      "bytes": 3168,
+      "sha256": "3334c4e4b4eb92a31fa67d8c824d36190b4b22af340bf9d2bd53224aaba17fed"
+    },
+    {
+      "path": "samples/error-429.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/reference/rate-limits",
+      "what": "The 429 body, written here from the documented keys and code.",
+      "bytes": 114,
+      "sha256": "32b3ab3f77c518cb07dbd8f273e642f35dcf9494603d783bafc37543b88adf4c"
+    },
+    {
+      "path": "samples/collection-export.synthetic.csv",
+      "origin": "synthetic",
+      "source": "https://help.webflow.com/api/v2/help_center/en-us/articles/33961290794771.json",
+      "what": "A Collection CSV export of the same three items following 'How Collection fields are exported' (Item ID column, rich text as HTML, assets as URLs, references as text, multi-references comma-separated); the system column names and the date format are GUESSES (facts f3)",
+      "bytes": 1949,
+      "sha256": "a959b2b2fd2030093180a5bb53a0a7c504fdb1a9e04f821d375c09c243b4127e"
+    },
+    {
+      "path": "samples/list-collections-site.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/cms/collections/get-collection-details",
+      "what": "GET /v2/sites/{site_id}/collections for the pinned site 580e63e98c9a982ac9b8b741: two collections, Guide Entries and Encyclopedia Entries, each served under its own id.",
+      "bytes": 567,
+      "sha256": "3ec18e1111ee3c40ec3dd6bb7e49844044d4311e7097fd2f80261afbd820a56e"
+    },
+    {
+      "path": "samples/get-collection-guide-entries.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/cms/collections/get-collection-details",
+      "what": "get-collection.json with its Reference and MultiReference validations pointing at Encyclopedia Entries instead of itself.",
+      "bytes": 5716,
+      "sha256": "0ab5434587952c9952305a9b546d8ba63656a0bd26555d1afe9258cf03b43c75"
+    },
+    {
+      "path": "samples/get-collection-encyclopedia.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/cms/collections/get-collection-details",
+      "what": "GET /v2/collections/{collection_id} for Encyclopedia Entries, the collection the Guide Entries references name.",
+      "bytes": 1076,
+      "sha256": "833cd07351adb5061bcb0ab53b8f1037c0ae4e5ede2c08bd4436aabf4c852363"
+    },
+    {
+      "path": "samples/list-items-guide-entries.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/cms/collections/get-collection-details",
+      "what": "list-items.synthetic.json with its reference values naming Encyclopedia Entries items.",
+      "bytes": 3218,
+      "sha256": "0fb83e786e619d828a32aa424c26b44a1fd580fdb52a420c8c3b9826072a71c8"
+    },
+    {
+      "path": "samples/list-items-encyclopedia.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.webflow.com/data/v2.0.0/reference/cms/collections/get-collection-details",
+      "what": "GET /v2/collections/{collection_id}/items for Encyclopedia Entries: the 3 items the Guide Entries references resolve to.",
+      "bytes": 1380,
+      "sha256": "7496820c74107ea304233dcf9960f9ab768350f0b41dff165c8437619078130c"
+    }
+  ],
+  "verified": [
+    "Endpoints GET /v2/sites/{site_id}/collections, GET /v2/collections/{collection_id}, GET /v2/collections/{collection_id}/items with Authorization: Bearer and scope cms:read",
+    "Items are offset/limit paginated, limit max 100, pagination {limit, offset, total}",
+    "Item values are in fieldData keyed by field slug",
+    "Field type enum: Color, DateTime, Email, ExtFileRef, File, Image, Link, MultiImage, MultiReference, Number, Option, Phone, PlainText, Reference, RichText, Switch, VideoLink",
+    "Reference and MultiReference hold item ids; Option holds option ids resolved through validations.options",
+    "60 req/min (Starter, Basic) or 120 (CMS, eCommerce, Business); 429 with Retry-After",
+    "Asset URLs break only when the source site is deleted",
+    "The CSV export has an Item ID column, exports references as text and multi-references comma-separated"
+  ],
+  "unverified": [
+    "The default limit on List Items",
+    "The host of CMS asset URLs returned by the CMS API",
+    "The CSV export's system columns and date format",
+    "Whether a Reference cell in the CSV holds a slug or a name",
+    "Any lockout beyond Retry-After"
+  ],
+  "disproved": [],
+  "repull": "Re-fetch each reference page by appending .md to its URL under https://developers.webflow.com/data/v2.0.0/reference/ and diff the type enum, the limit maximum and the rate-limit table; re-read Help Center article 33961290794771 through https://help.webflow.com/api/v2/help_center/en-us/articles/33961290794771.json. A Data API version other than v2 is a new folder. Replacing a synthetic sample with a real capture is a re-pull.",
+  "fake": {
+    "realBaseUrl": "https://api.webflow.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "attachmentUrlPattern": "^https://(cdn\\.prod\\.website-files\\.com/|s3\\.amazonaws\\.com/webflow-prod-assets/)",
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": true,
+      "body": {
+        "message": "Too Many Requests",
+        "code": "too_many_requests",
+        "externalReference": null,
+        "details": []
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v2/sites/{site_id}/collections",
+        "sample": "samples/list-collections-site.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v2/collections/{collection_id}",
+        "sample": "samples/get-collection-guide-entries.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v2/collections/{collection_id}/items",
+        "sample": "samples/list-items.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "items",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/sites/580e63e98c9a982ac9b8b741/collections",
+        "sample": "samples/list-collections-site.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v2/collections/7f15043107e2fc95644e93807ee25dd6",
+        "sample": "samples/get-collection-guide-entries.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v2/collections/8a26154218f3fd06755f04918ff36ee7",
+        "sample": "samples/get-collection-encyclopedia.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v2/collections/7f15043107e2fc95644e93807ee25dd6/items",
+        "sample": "samples/list-items-guide-entries.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "items",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v2/collections/8a26154218f3fd06755f04918ff36ee7/items",
+        "sample": "samples/list-items-encyclopedia.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "items",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "totalKey": "pagination.total",
+          "offsetKey": "pagination.offset",
+          "limitKey": "pagination.limit"
+        }
+      }
+    ]
+  }
+}

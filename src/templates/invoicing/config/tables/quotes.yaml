@@ -1,0 +1,278 @@
+# An offer to a client, from the draft to her answer. Only an accepted quote
+# can be invoiced: all of it at once, or a deposit first and the balance later.
+id: 4
+name: quotes
+label: '$t:quotes.one'
+labelPlural: '$t:quotes.many'
+fields:
+  - id: 1
+    name: client
+    label: '$t:clients.one'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+    required: true
+  - { id: 2, name: subject, label: '$t:field.subject', type: single-line-text }
+  - { id: 3, name: quoted_on, label: '$t:field.quoted-on', type: date, default: today }
+  # Empty when the offer has no last day.
+  - { id: 4, name: valid_until, label: '$t:field.valid-until', type: date }
+  # What was done with it. The buttons of its page change this, never a clock.
+  - id: 5
+    name: status
+    label: '$t:field.status'
+    type: single-select
+    options:
+      - { value: draft, label: '$t:standing.draft', color: '#e2e8f0' }
+      - { value: sent, label: '$t:standing.sent', color: '#dbeafe' }
+      - { value: accepted, label: '$t:standing.accepted', color: '#dcfce7' }
+      - { value: refused, label: '$t:standing.refused', color: '#fee2e2' }
+    default: draft
+  - { id: 6, name: sent_on, label: '$t:field.sent-on', type: date }
+  - { id: 7, name: answered_on, label: '$t:field.answered-on', type: date }
+  - {
+      id: 8,
+      name: deposit_percent,
+      label: '$t:field.deposit-percent',
+      type: decimal,
+      precision: 2,
+      min: 0,
+      max: 100,
+      default: 30,
+    }
+  # Printed under the lines, on the paper of the quote.
+  - { id: 9, name: note, label: '$t:field.note', type: long-text }
+  # The copy the client signed, when there is one.
+  - {
+      id: 10,
+      name: signed_copy,
+      label: '$t:field.signed-copy',
+      type: single-attachment,
+      bucket: papers,
+    }
+  - { id: 11, name: sequence, label: '$t:field.sequence', type: autonumber }
+  # A quote has a reference to be found by, not a number that must follow.
+  - id: 12
+    name: reference
+    label: '$t:field.reference'
+    type: formula
+    formula: LPAD(CAST(sequence AS TEXT), 4, '0')
+    resultType: string
+  - id: 13
+    name: lines
+    label: '$t:lines.many'
+    type: relationship
+    relatedTable: quote_lines
+    relationType: one-to-many
+    foreignKey: quote
+  - id: 14
+    name: invoices
+    label: '$t:invoices.many'
+    type: relationship
+    relatedTable: invoices
+    relationType: one-to-many
+    foreignKey: quote
+  # The totals. The lines are added up for each rate, and the tax of a rate is
+  # rounded once, on its sum: rounding line by line would drift by a cent.
+  - id: 15
+    name: lines_total
+    label: '$t:field.lines-total'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+  - id: 16
+    name: base_20
+    label: '$t:field.base-20'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+    filters: { field: vat_rate, operator: equals, value: '20' }
+    format: currency
+    currency: EUR
+  - id: 17
+    name: base_10
+    label: '$t:field.base-10'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+    filters: { field: vat_rate, operator: equals, value: '10' }
+    format: currency
+    currency: EUR
+  - id: 18
+    name: base_5_5
+    label: '$t:field.base-5-5'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+    filters: { field: vat_rate, operator: equals, value: '5.5' }
+    format: currency
+    currency: EUR
+  - id: 19
+    name: base_0
+    label: '$t:field.base-0'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+    filters: { field: vat_rate, operator: equals, value: '0' }
+    format: currency
+    currency: EUR
+  - id: 20
+    name: before_tax
+    label: '$t:field.before-tax'
+    type: formula
+    formula: ROUND(lines_total, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 21
+    name: tax_20
+    label: '$t:field.tax-20'
+    type: formula
+    formula: ROUND(base_20 * 0.2, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 22
+    name: tax_10
+    label: '$t:field.tax-10'
+    type: formula
+    formula: ROUND(base_10 * 0.1, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 23
+    name: tax_5_5
+    label: '$t:field.tax-5-5'
+    type: formula
+    formula: ROUND(base_5_5 * 0.055, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 24
+    name: tax
+    label: '$t:field.tax'
+    type: formula
+    formula: ROUND(tax_20 + tax_10 + tax_5_5, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 25
+    name: total
+    label: '$t:field.total'
+    type: formula
+    formula: ROUND(before_tax + tax, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  # Where the quote stands today. A quote runs out by itself when its last day is
+  # past, so this is worked out on reading: `total` is read through the lines,
+  # which is what makes a formula follow the calendar instead of keeping the
+  # answer of the day it was saved.
+  - id: 26
+    name: standing
+    label: '$t:field.standing'
+    type: formula
+    formula: "IF(status = 'sent' AND CAST(valid_until AS TEXT) < CAST(CURRENT_DATE AS TEXT) AND total IS NOT NULL, 'expired', IF(status = 'sent', 'waiting', status))"
+    resultType: string
+  - {
+      id: 34,
+      name: client_address,
+      label: '$t:field.client-address',
+      type: lookup,
+      relationshipField: client,
+      relatedField: address,
+    }
+  - {
+      id: 35,
+      name: client_postal_code,
+      label: '$t:field.postal-code',
+      type: lookup,
+      relationshipField: client,
+      relatedField: postal_code,
+    }
+  - {
+      id: 36,
+      name: client_city,
+      label: '$t:field.city',
+      type: lookup,
+      relationshipField: client,
+      relatedField: city,
+    }
+  - {
+      id: 27,
+      name: invoice_count,
+      label: '$t:field.invoice-count',
+      type: count,
+      relationshipField: invoices,
+    }
+  - id: 28
+    name: mark_sent
+    type: button
+    label: '$t:action.quote-sent'
+    action: automation
+    automation: quote-sent
+    visibleWhen: { field: status, eq: draft }
+  - id: 29
+    name: accept
+    type: button
+    label: '$t:action.quote-accepted'
+    action: automation
+    automation: quote-accepted
+    visibleWhen: { field: status, eq: sent }
+  - id: 30
+    name: refuse
+    type: button
+    label: '$t:action.quote-refused'
+    action: automation
+    automation: quote-refused
+    visibleWhen: { field: status, eq: sent }
+  - id: 31
+    name: invoice_all
+    type: button
+    label: '$t:action.invoice-all'
+    action: automation
+    automation: invoice-quote
+    visibleWhen: { field: status, eq: accepted }
+  - id: 32
+    name: invoice_deposit
+    type: button
+    label: '$t:action.invoice-deposit'
+    action: automation
+    automation: invoice-deposit
+    visibleWhen: { field: status, eq: accepted }
+  - id: 33
+    name: invoice_balance
+    type: button
+    label: '$t:action.invoice-balance'
+    action: automation
+    automation: invoice-balance
+    visibleWhen: { field: status, eq: accepted }
+
+views:
+  - id: all_quotes
+    name: All quotes
+    isDefault: true
+    sorts:
+      - { field: quoted_on, direction: desc }
+      - { field: sequence, direction: desc }
+
+rules:
+  - name: invoiced-quote-kept
+    kind: lock
+    when: { field: invoice_count, operator: neq, value: 0 }
+    blocks: [delete]
+    message: '$t:rule.quote-kept'
+
+legalKeep: { years: 10 }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

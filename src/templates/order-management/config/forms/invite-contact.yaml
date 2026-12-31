@@ -1,0 +1,26 @@
+# "Invite a customer contact" on Settings > Team: an admin gives a trade
+# customer's contact a sign-in to the portal. The invitation email lets her
+# choose her own password; she then reads her company's orders on /portal.
+id: 3
+name: invite-contact
+title: '$t:ui.invite-a-customer-contact'
+access:
+  require: [admin]
+  redirectTo: /sign-in
+submitTo:
+  automation: invite-contact
+  storeSubmission: false
+display:
+  submitLabel: '$t:ui.send-the-invitation'
+onSuccess:
+  type: message
+  message: '$t:ui.invitation-sent-she-signs-in-to-the-portal-once'
+fields:
+  - { kind: standalone, name: name, inputType: short-text, label: '$t:ui.name', required: true }
+  - { kind: standalone, name: email, inputType: email, label: '$t:ui.email', required: true }
+  - kind: standalone
+    name: company
+    inputType: short-text
+    label: '$t:ui.company'
+    required: true
+    helpText: '$t:ui.the-customer-s-name-exactly-as-in-customers-such'

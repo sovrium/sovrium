@@ -1,0 +1,8 @@
+{
+  "automations": {
+    "env": {
+      "ORDERS_WEBHOOK_TOKEN": { "generate": true }
+    },
+    "never": []
+  }
+}

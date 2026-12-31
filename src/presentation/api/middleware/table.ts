@@ -1,0 +1,217 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { getUserGroups } from '@/application/use-cases/tables/user-groups'
+import { getUserRole } from '@/application/use-cases/tables/user-role'
+import { isRecordKeyShaped } from '@/domain/models/app/tables/record-id-service'
+import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
+import { runDomainPromise } from '@/infrastructure/logging/request-effect'
+import { notFound } from '@/presentation/api/runtime/auth-helpers'
+import { batchedReadCallerOf } from '@/presentation/api/runtime/batched-read-caller'
+import type { ContextWithSession } from './auth'
+import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { App } from '@/domain/models/app'
+import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
+import type { Context, Next } from 'hono'
+
+// ============================================================================
+// Extended Context Types
+// ============================================================================
+
+/**
+ * Combined context with session, validated table, and user role
+ *
+ * Available after full middleware chain:
+ * `authMiddleware` → `requireAuth` → `validateTable` → `enrichUserRole`
+ *
+ * **Session is guaranteed to exist** because `requireAuth()` rejects
+ * requests without a valid session.
+ */
+export type ContextWithTableAndRole = Context & {
+  readonly var: {
+    readonly session: UserSession // Non-optional - guaranteed by requireAuth()
+    readonly tableName: string
+    readonly tableId: string
+    readonly userRole: string
+    /**
+     * Names of the groups the user belongs to (un-prefixed). Used by the
+     * permission gates to evaluate `group:<name>` table permissions with
+     * most-permissive-wins semantics. Empty array when not group-enabled.
+     */
+    readonly userGroups: readonly string[]
+  }
+}
+
+// ============================================================================
+// Middleware Functions
+// ============================================================================
+
+/**
+ * Middleware to validate table exists and resolve table name
+ *
+ * Extracts :tableId param, validates table exists in app schema,
+ * and attaches resolved table name to context.
+ *
+ * **Context Variables Set**:
+ * - `tableName`: The resolved table name
+ * - `tableId`: The original tableId parameter
+ *
+ * **Usage**:
+ * ```typescript
+ * app.use('/api/tables/:tableId/*', validateTable(app))
+ * app.get('/api/tables/:tableId/records', (c: ContextWithTableAndRole) => {
+ *   const { tableName } = c.var  // Already validated!
+ * })
+ * ```
+ *
+ * @param app - Application configuration containing table definitions
+ * @returns Hono middleware function
+ */
+export function validateTable(app: App) {
+  return async (c: Context, next: Next) => {
+    const tableId = c.req.param('tableId')
+
+    if (!tableId) {
+      return c.json(
+        { success: false, message: 'Table ID parameter required', code: 'VALIDATION_ERROR' },
+        400
+      )
+    }
+
+    const table = findTableByIdOrName(app.tables, tableId)
+
+    if (!table) {
+      return notFound(c)
+    }
+
+    // Attach to context for downstream handlers
+    c.set('tableName', table.name)
+    c.set('tableId', tableId)
+
+    await next()
+  }
+}
+
+/**
+ * The fixed words a records path takes where a record id would otherwise sit
+ * (`/records/batch`, `/records/upsert`, …) — they route to their own handlers.
+ */
+const RECORDS_PATH_WORDS: ReadonlySet<string> = new Set([
+  'batch',
+  'bulk-delete',
+  'bulk-update',
+  'import',
+  'upsert',
+])
+
+/**
+ * Middleware answering 404 to a record id that cannot be a key of the table.
+ *
+ * Mounted on the single-record routes after `validateTable`. An id that no key
+ * of the table's type could hold — `abc`, `1.5`, an integer past the key's
+ * range — names no record, and is answered exactly as a key no record holds,
+ * before any query runs, whatever the database.
+ */
+export function rejectNonKeyRecordId(app: App) {
+  return async (c: Context, next: Next) => {
+    const recordId = c.req.param('recordId')
+    if (recordId === undefined || RECORDS_PATH_WORDS.has(recordId)) {
+      await next()
+      return undefined
+    }
+    const tableId = c.req.param('tableId')
+    const table = tableId === undefined ? undefined : findTableByIdOrName(app.tables, tableId)
+    if (table !== undefined && !isRecordKeyShaped(recordId, table, app.auth?.scopeTables)) {
+      return notFound(c)
+    }
+    await next()
+    return undefined
+  }
+}
+
+/**
+ * Middleware to enrich context with user role
+ *
+ * Fetches user role from database and attaches to context.
+ * Requires session to exist (use after `requireAuth()` middleware).
+ *
+ * **Context Variables Set**:
+ * - `userRole`: The user's role in the organization
+ *
+ * **Usage**:
+ * ```typescript
+ * app.use('/api/tables/*', authMiddleware(auth))
+ * app.use('/api/tables/*', requireAuth())
+ * app.use('/api/tables/:tableId/*', enrichUserRole())
+ * app.get('/api/tables/:tableId/records', (c: ContextWithTableAndRole) => {
+ *   const { userRole } = c.var  // Already fetched!
+ * })
+ * ```
+ *
+ * Also resolves the user's group memberships (`userGroups`) so the permission
+ * gates can evaluate `group:<name>` table permissions with most-permissive-wins
+ * semantics.
+ *
+ * THE ROLE IS NORMALISED HERE, ONCE, against the app's role vocabulary: a
+ * stored role that is absent, empty or not declared by the app becomes
+ * `NO_GRANT_ROLE`, so no evaluator downstream ever sees `''` or an unknown
+ * string — both of which would otherwise take the open bare-table default.
+ *
+ * @param app - The app whose role vocabulary judges the stored
+ *   role. Omitted, only an absent or empty role is closed.
+ * @returns Hono middleware function
+ */
+export function enrichUserRole(app?: AdminRoleResolvable) {
+  // What this mount's role reading depends on besides the caller: its `app`.
+  const scope = {}
+  return async (c: Context, next: Next) => {
+    // Resolved per request, not once at mount: both reads run on the services
+    // THIS request carries, so the role and group lookups share its fiber and
+    // its span. The reads of one batch, all from its one caller, read them once
+    // for the batch (`batched-read-caller.ts`).
+    const batch = batchedReadCallerOf(c.env)
+    const forBatch = <A>(userId: string, key: string, read: () => Promise<A>): Promise<A> =>
+      batch !== undefined && batch.session?.userId === userId
+        ? batch.once(scope, key, read)
+        : read()
+    const resolveRole = (userId: string) =>
+      forBatch(userId, 'role', () => runDomainPromise(c, getUserRole(userId, app ?? {})))
+    const resolveGroups = (userId: string) =>
+      forBatch(userId, 'groups', () => runDomainPromise(c, getUserGroups(userId)))
+
+    const { session } = (c as ContextWithSession).var
+
+    // Defensive check (should not happen if requireAuth() used before)
+    if (!session) {
+      return c.json(
+        { success: false, message: 'Authentication required', code: 'UNAUTHORIZED' },
+        401
+      )
+    }
+
+    // Guest-comment exemption: `requireAuthOrGuestComment` stashes a
+    // synthetic session with `userId: 'guest'` and already populates
+    // `userRole: SIGNED_OUT_VISITOR_ROLE` + `userGroups: []`. Skip the DB
+    // lookups so a guest visitor doesn't hit auth tables on every comment
+    // submission — and so `resolveRole('guest')` does not fail on a
+    // user-not-found.
+    if (session.userId === 'guest') {
+      await next()
+      return
+    }
+
+    const [userRole, userGroups] = await Promise.all([
+      resolveRole(session.userId),
+      resolveGroups(session.userId),
+    ])
+
+    c.set('userRole', userRole)
+    c.set('userGroups', userGroups)
+
+    await next()
+  }
+}

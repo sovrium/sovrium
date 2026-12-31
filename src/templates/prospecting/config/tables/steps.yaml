@@ -1,0 +1,50 @@
+# The steps of a sequence, in order: an email, a call, or something you do
+# yourself (a letter, a visit, a note on a network).
+#
+# In the words of a step, {first name}, {last name}, {company}, {job title} and
+# {my line} are filled in for each person, in English or in French ({prénom}…).
+# A word in braces the app does not know is named as missing, and the message
+# waits.
+id: 4
+name: steps
+label: '$t:steps.one'
+labelPlural: '$t:steps.many'
+fields:
+  - id: 1
+    name: sequence
+    label: '$t:sequences.one'
+    type: relationship
+    relatedTable: sequences
+    relationType: many-to-one
+    displayField: name
+    required: true
+    onDelete: cascade
+  - { id: 2, name: position, label: '$t:field.position', type: integer }
+  - id: 3
+    name: kind
+    label: '$t:field.kind'
+    type: single-select
+    default: Email
+    options:
+      - { value: Email, label: '$t:kind.email', color: '#dbeafe' }
+      - { value: Call, label: '$t:kind.call', color: '#dcfce7' }
+      - { value: By hand, label: '$t:kind.by-hand', color: '#fef3c7' }
+  # Working days after the step before: weekends and your closed days
+  # (config/tables/closed_days.yaml) do not count.
+  - { id: 4, name: wait_days, label: '$t:field.wait-days', type: integer, default: 3, min: 0 }
+  - { id: 5, name: subject, label: '$t:field.subject', type: single-line-text }
+  - { id: 6, name: text, label: '$t:field.text', type: long-text }
+  - { id: 7, name: what_to_do, label: '$t:field.what-to-do', type: long-text }
+  # What it is about: the subject of an email, or what there is to do.
+  - id: 8
+    name: about
+    label: '$t:steps.one'
+    type: formula
+    formula: "COALESCE(NULLIF(subject, ''), NULLIF(what_to_do, ''), '')"
+    resultType: string
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2d385fd2-971c-4440-91fc-3afef2743ab0",
+  "prevIds": [
+    "86278c9e-1548-438b-b9b8-73d265554599"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_pauses",
+        "reason"
+      ],
+      "writes": [
+        "s|col|system.automation_pauses.reason",
+        "n|col|system.automation_pauses.reason",
+        "e|col|system.automation_pauses.reason"
+      ],
+      "reads": [
+        "n|tbl|system.automation_pauses",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_pauses",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

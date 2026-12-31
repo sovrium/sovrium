@@ -1,0 +1,64 @@
+{
+  "responseCode": 200,
+  "message": "success",
+  "content": {
+    "id": "241000000000001",
+    "formWidth": "690",
+    "activeRedirect": "thanktext",
+    "alignment": "Top",
+    "expireDate": "No Limit",
+    "font": "Inter",
+    "fontcolor": "#555",
+    "fontsize": "14",
+    "hash": "exhash001",
+    "labelWidth": "150",
+    "limitSubmission": "No Limit",
+    "messageOfLimitedForm": "This form is currently unavailable!",
+    "pagetitle": "Event Registration",
+    "styles": "nova",
+    "thanktext": "Thanks for registering!",
+    "title": "Event Registration",
+    "unique": "None",
+    "uniqueField": "",
+    "conditions": [
+      {
+        "action": "[{\"id\":\"action_0\",\"visibility\":\"Show\",\"isError\":false,\"field\":\"5\"}]",
+        "id": "1760000000001",
+        "index": "0",
+        "link": "Any",
+        "priority": "0",
+        "terms": "[{\"id\":\"term_0\",\"field\":\"4\",\"operator\":\"equals\",\"value\":\"Student\",\"isError\":false}]",
+        "type": "field"
+      },
+      {
+        "action": "[{\"id\":\"action_0\",\"skipTo\":\"page-3\",\"isError\":false}]",
+        "id": "1760000000002",
+        "index": "1",
+        "link": "All",
+        "priority": "1",
+        "terms": "[{\"id\":\"term_0\",\"field\":\"4\",\"operator\":\"equals\",\"value\":\"VIP\",\"isError\":false}]",
+        "type": "page"
+      },
+      {
+        "action": "[{\"id\":\"action_0\",\"resultField\":\"9\",\"equation\":\"{8}*25\",\"isError\":false}]",
+        "id": "1760000000003",
+        "index": "2",
+        "link": "Any",
+        "priority": "2",
+        "terms": "[{\"id\":\"term_0\",\"field\":\"8\",\"operator\":\"isFilled\",\"value\":\"\",\"isError\":false}]",
+        "type": "calculation"
+      }
+    ],
+    "emails": [
+      {
+        "from": "default|",
+        "name": "Notification",
+        "replyTo": "none",
+        "subject": "New submission: {form_title}",
+        "to": "events@example.com",
+        "type": "notification"
+      }
+    ]
+  },
+  "limit-left": 9982
+}

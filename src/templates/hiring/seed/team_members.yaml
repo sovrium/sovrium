@@ -1,0 +1,13 @@
+# Which café each member of the hiring team works at. The staff referral
+# fills the referrer's café from here, by her email.
+records:
+  - key: t01
+    fields:
+      email: elise.moreau@harborandco.example
+      full_name: 'Elise Moreau'
+      cafe: Lighthouse
+  - key: t02
+    fields:
+      email: marc.duval@harborandco.example
+      full_name: 'Marc Duval'
+      cafe: Old Port

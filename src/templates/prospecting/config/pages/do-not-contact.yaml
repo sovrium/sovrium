@@ -1,0 +1,45 @@
+# Who asked to be left alone. Anyone brought in afterwards is compared with
+# this list, whatever file she comes from.
+name: do-not-contact
+path: /do-not-contact
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:refusals.tab'
+  description: '$t:refusals.why'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:refusals.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.import'
+          size: sm
+          variant: outline
+          action: { action: openImport, table: do_not_contact }
+        - type: button
+          content: '$t:refusals.add'
+          size: sm
+          action: { type: navigate, path: '/do-not-contact?record=new&drawer=refusals-record' }
+    children:
+      - type: text
+        element: p
+        props: { className: max-w-prose text-sm text-muted-foreground }
+        content: '$t:refusals.why'
+      - type: table
+        dataSource:
+          table: do_not_contact
+          sort: [{ field: asked_on, direction: desc }]
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: address, frozen: true }
+          - { field: who_asked }
+          - { field: asked_on, format: short-date }
+          - { field: how }
+          - { field: lifted, format: yes-no }
+          - { field: why_lifted }
+        pagination: { pageSize: 50 }
+        onRowClick: { action: openSheet, component: refusals-record }
+        emptyMessage: '$t:refusals.empty'
+      - $ref: ./_refusals-record.yaml

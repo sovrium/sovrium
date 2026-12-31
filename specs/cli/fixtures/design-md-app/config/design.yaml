@@ -1,0 +1,52 @@
+# A declared light accent and its dark counterpart, a ladder of six rungs with
+# a title face, one radius and one spacing step. Every other token is the
+# platform's, which the export must call inherited.
+colors:
+  primary: '#1f4e79'
+  signature: '#6b7f5e'
+darkColors:
+  primary: '#8fb3d9'
+  signature: '#a3b899'
+radius:
+  md: 0.5rem
+spacing:
+  section: 4rem
+typeScale:
+  families:
+    title:
+      family: Fraunces
+  steps:
+    display:
+      size: 3.5rem
+      lineHeight: 1.05
+      weight: 700
+      font: title
+    h1:
+      size: 2.25rem
+      lineHeight: 1.15
+      weight: 600
+    h2:
+      size: 1.5rem
+    lead:
+      size: 1.25rem
+    body:
+      size: 1rem
+      lineHeight: 1.6
+    caption:
+      size: 0.8125rem
+      lineHeight: 1.4
+
+# Four zones, one per way the Mode is inferred:
+#   product    named for a product surface        -> Operate
+#   reference  no telling name, a /docs/ pattern  -> Read
+#   atelier    no telling name, no telling path   -> not inferred
+#   marketing  named for a persuasive surface     -> Persuade
+zones:
+  - pattern: /app/*
+    zone: product
+  - pattern: /docs/*
+    zone: reference
+  - pattern: /studio
+    zone: atelier
+  - pattern: everything else
+    zone: marketing

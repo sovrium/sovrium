@@ -1,0 +1,18 @@
+# “I have sent it” on a reminder. Until someone presses it the reminder has not
+# been sent, and the next one asked for replaces it instead of being firmer.
+name: reminder-sent
+label: Note that a reminder was sent
+description: Write today as the day a reminder was sent.
+enabled: true
+trigger:
+  type: manual
+  label: Note that a reminder was sent
+  requiredRole: member
+actions:
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: reminders
+      id: '{{trigger.input.recordId}}'
+      data: { sent_on: '{{today}}' }

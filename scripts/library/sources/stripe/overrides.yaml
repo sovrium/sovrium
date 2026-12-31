@@ -1,0 +1,17 @@
+# Stripe — the official OpenAPI description published by Stripe on GitHub.
+# Pinned to a commit rather than `master` so a refresh is a deliberate act.
+provider: stripe
+title: Stripe
+docsUrl: https://docs.stripe.com/api
+sources:
+  - url: https://raw.githubusercontent.com/stripe/openapi/06c88694e985cda4c9601ce697dd59ea9ce6eeed/openapi/spec3.json
+    file: spec3.json
+# The spec carries no info.license; the repository that publishes it is MIT.
+licence:
+  name: MIT
+  url: https://github.com/stripe/openapi/blob/master/LICENSE
+baseUrl: https://api.stripe.com
+auth:
+  type: bearer
+# The spec has no tags: group by the resource segment after /v1.
+groupByPath: true

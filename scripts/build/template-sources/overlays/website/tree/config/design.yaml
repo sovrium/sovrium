@@ -1,0 +1,94 @@
+# The design system of Kestrel & Finch.
+#
+# `baseline: extend` keeps Sovrium's built-in design system, shadcn/ui's
+# neutral palette with the Geist faces, and changes only what is declared
+# here. Type stays on the faces the platform already self-hosts: a face pulled
+# from a font CDN would hand every visitor's address to a third party.
+#
+# Two registers share it. The public site is read once by a stranger deciding
+# whether to get in touch, so it is roomy and carries the studio's one accent.
+# The pages behind the sign-in are where the team works every day, so they are
+# denser and quiet.
+baseline: extend
+
+# Follow the visitor's operating system: light by day, dark by night.
+colorScheme: system
+
+# One accent, a warm rust, marks what a visitor or an editor acts on: the
+# main call to action, a link in a post, the current entry of the sidebar,
+# the focus ring. It is the studio's colour; replace it with yours here and
+# every page follows. It is dark enough that white text on it, and the
+# closing banner's softened white, both pass WCAG AA contrast. The dark scheme names every companion itself, so a pale
+# accent keeps a dark label.
+colors:
+  primary: oklch(0.45 0.12 40)
+  primary-hover: oklch(0.41 0.11 40)
+  primary-active: oklch(0.37 0.1 40)
+  primary-foreground: oklch(0.985 0.004 60)
+  ring: oklch(0.55 0.13 40)
+
+darkColors:
+  primary: oklch(0.76 0.12 45)
+  primary-hover: oklch(0.81 0.1 45)
+  primary-active: oklch(0.85 0.08 45)
+  primary-foreground: oklch(0.18 0.01 45)
+  ring: oklch(0.7 0.12 45)
+
+# A post's state is an outlined chip with a dot of its colour, so a column of
+# states stays quiet and only the dot tells them apart.
+badgeForm: outline-dot
+
+# The team's pages run at `cozy`, the public site at `roomy` (the `marketing`
+# zone below). The three steps are the platform's own values, written out so
+# one number can be tuned.
+density:
+  default: cozy
+  byZone:
+    marketing: roomy
+  steps:
+    compact: { rowY: 5px, controlH: 36px, buttonH: 28px, gap: 7px, text: 11px }
+    cozy: { rowY: 8px, controlH: 40px, buttonH: 32px, gap: 10px, text: 13px }
+    roomy: { rowY: 14px, controlH: 44px, buttonH: 36px, gap: 16px, text: 14px }
+
+# Which pages speak to whom. The pages behind `/admin` are the team's working
+# space. Everything else, the sign-in page, the contact form and the 404
+# included, is read by people outside the studio. A page added
+# later under `/admin` is covered by the first line, any other by the last.
+zones:
+  - pattern: /admin/*
+    zone: product
+    voice:
+      avoid:
+        - No marketing superlatives behind the sign-in.
+  - pattern: everything else
+    zone: marketing
+    voice:
+      prefer:
+        - Say what the studio did and what changed for the client, with the number when there is one.
+      avoid:
+        - No claim a case study does not show.
+
+# How the studio speaks. Nothing reads these at runtime; they are the brief
+# anyone writing a headline, a label, an empty state or an error follows.
+voice:
+  personality:
+    - plain
+    - warm
+    - precise
+  pronoun: you
+  prefer:
+    - 'Lead a button with its verb: Publish, Send, Get in touch.'
+    - Every empty state says what the page will hold, then the one action that fills it.
+  avoid:
+    - No exclamation marks.
+    - No adjective the work does not prove.
+  tone:
+    empty: Say what this list will hold, then the action that fills it.
+    error: State what stopped, then the one thing that unblocks it.
+    success: Say what happened and where it now lives.
+    destructive: Name what is deleted and that it does not come back.
+
+principles:
+  - A visitor reaches any post or case study from the home page in two clicks.
+  - Only a published post is on the public pages.
+  - The accent marks an action, never decoration.

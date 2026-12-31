@@ -1,0 +1,43 @@
+# The businesses the people work for.
+name: companies
+path: /companies
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:companies.tab'
+  description: '$t:companies.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:companies.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:companies.add'
+          size: sm
+          action: { type: navigate, path: '/companies?record=new&drawer=companies-record' }
+    children:
+      - type: search-input
+        placeholder: '$t:companies.search'
+        props:
+          aria-label: '$t:companies.search'
+          className: 'h-8 w-full sm:w-[250px]'
+        publishes: { bindTo: companies-filter, param: q }
+      - type: table
+        dataSource:
+          table: companies
+          sort: [{ field: name, direction: asc }]
+          bindTo: companies-filter
+          sharedFilter: {}
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: name, frozen: true }
+          - { field: sector }
+          - { field: place }
+          - { field: people_count }
+          - { field: website }
+        pagination: { pageSize: 50 }
+        onRowClick: { type: navigate, path: /companies/$record.id }
+        emptyMessage: '$t:companies.empty'
+        noMatchMessage: '$t:companies.none'
+      - $ref: ./_companies-record.yaml

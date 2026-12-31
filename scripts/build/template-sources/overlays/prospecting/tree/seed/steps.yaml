@@ -1,0 +1,69 @@
+# The messages of each sequence, in order: two for each. One is a letter by hand, and one
+# is a call.
+records:
+  - key: bike-day-1
+    fields:
+      sequence: '@sequences.bike-day'
+      position: 1
+      kind: 'Email'
+      wait_days: 0
+      subject: 'Bicycles at {company}'
+      text: |-
+        Hello {first name},
+
+        We spend a day at a company, and by the evening every bicycle in the shed has working brakes and lights.
+
+        How many of you ride to {company}?
+  - key: bike-day-2
+    fields:
+      sequence: '@sequences.bike-day'
+      position: 2
+      kind: 'Email'
+      wait_days: 3
+      subject: 'One day, about twenty bicycles'
+      text: |-
+        Hello {first name},
+
+        A day covers about twenty bicycles. We bring the stand, the tools and the parts.
+
+        Would a day this month suit you?
+  - key: fair-1
+    fields:
+      sequence: '@sequences.fair'
+      position: 1
+      kind: 'Email'
+      wait_days: 0
+      subject: 'The bicycles we talked about'
+      text: |-
+        Hello {first name},
+
+        Thank you for stopping at our stand. You told me about the bicycles at {company}.
+
+        Shall I come and look at them?
+  - key: fair-2
+    fields:
+      sequence: '@sequences.fair'
+      position: 2
+      kind: 'By hand'
+      wait_days: 2
+      subject: 'Send the leaflet'
+      what_to_do: 'Put the leaflet of the workshop in an envelope, with a line in ink.'
+  - key: winter-1
+    fields:
+      sequence: '@sequences.winter'
+      position: 1
+      kind: 'Email'
+      wait_days: 0
+      subject: 'Spring is here'
+      text: |-
+        Hello {first name},
+
+        You asked me to write again when the days are longer.
+  - key: winter-2
+    fields:
+      sequence: '@sequences.winter'
+      position: 2
+      kind: 'Call'
+      wait_days: 3
+      subject: 'Call them'
+      what_to_do: 'Offer a day in April, before the first rides.'

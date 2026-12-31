@@ -1,0 +1,4 @@
+- group:
+  - heading "search-input" [level=2]
+  - group:
+    - searchbox "Search..."

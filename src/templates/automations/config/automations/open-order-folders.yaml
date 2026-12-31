@@ -1,0 +1,68 @@
+# Every night at 02:00, each wholesale order taken since the last night gets a
+# folder on the shop's file server, where the team keeps its purchase order
+# and its delivery notes.
+#
+# The command is fixed here and runs on the file server, through its own SSH
+# server (the shop-files connection); the order's reference reaches it as one
+# quoted argument, after `--`, so whatever the reference holds, the shell
+# never reads it. Only a schedule starts this workflow: a command that reads
+# what someone typed must never be started by a stranger.
+#
+# 1. Until SHOP_FILES_HOST is set, each run stops here, as a success.
+# 2. The wholesale orders that were taken and have no folder yet.
+# 3. For each, the script makes the folder, and the order is stamped.
+#
+# The script itself is yours to write on the server, for instance:
+#   #!/bin/sh
+#   mkdir -p "/srv/shop/orders/$2"
+name: open-order-folders
+label: Every night → folders for wholesale orders
+description: Every night, open a folder on the shop's file server for each wholesale order taken since.
+enabled: true
+trigger:
+  type: cron
+  expression: '0 2 * * *'
+  timezone: Europe/Paris
+actions:
+  - name: onlyWithAServer
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.SHOP_FILES_HOST
+            operator: isNotEmpty
+      onFalse: stop
+  - name: takenOrders
+    type: record
+    operator: list
+    props:
+      table: orders
+      filter:
+        logic: and
+        conditions:
+          - { field: channel, operator: equals, value: Wholesale }
+          - { field: status, operator: notEquals, value: Awaiting approval }
+          - { field: folder_opened_at, operator: isEmpty }
+      limit: 50
+  - name: eachTakenOrder
+    type: loop
+    operator: each
+    props:
+      items: '{{takenOrders.records}}'
+      actions:
+        - name: openFolder
+          type: ssh
+          operator: command
+          props:
+            connection: shop-files
+            command: /srv/shop/bin/open-order-folder
+            args: ['--', '{{loop.item.order_ref}}']
+        - name: stampOrder
+          type: record
+          operator: update
+          props:
+            table: orders
+            id: '{{loop.item.id}}'
+            data:
+              folder_opened_at: '{{now}}'

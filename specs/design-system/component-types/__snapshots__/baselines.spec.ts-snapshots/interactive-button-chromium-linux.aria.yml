@@ -1,0 +1,9 @@
+- group:
+  - heading "button" [level=2]
+  - group:
+    - button "Default"
+    - button "Secondary"
+    - button "Destructive"
+    - button "Outline"
+    - button "Ghost"
+    - button "Link"

@@ -1,0 +1,18 @@
+# The reminder already sent to the client who always pays late.
+records:
+  - key: r2
+    fields:
+      client: '@companies.brumaire'
+      which: 1
+      written_on: '{{today-9d}}'
+      sent_to: 'compta@brumaire.example'
+      subject: 'Payment reminder (1)'
+      message: |-
+        Hello, a short reminder: unless we are mistaken, these invoices are still to be paid.
+
+        - Invoice F-0128: €780.00
+
+        That is €780.00 in all. If you have just paid, please ignore this message.
+
+        Fernoise
+      sent_on: '{{today-9d}}'

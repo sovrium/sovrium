@@ -1,0 +1,195 @@
+# The dashboard, where everyone lands: a page assembled from the tables rather
+# than a table itself. Four figures, the stock by category, what needs
+# reordering and the latest movements. Each part reads its table on every
+# visit, so nothing here is typed in; a row opens its record in the same
+# drawer as on the table's own page.
+#
+# A short script of the page's own (`scripts.inlineScripts`) writes the time
+# the figures were read beside the title, so a dashboard left open on the
+# warehouse screen says how fresh it is.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Dashboard · Copperleaf Tea Co.
+  description: Stock value, what to reorder and what moved this week, on one page.
+  favicon: ./favicon.svg
+scripts:
+  inlineScripts:
+    - position: body-end
+      code: |
+        const stamp = document.getElementById('figures-read-at')
+        if (stamp) {
+          const now = new Date()
+          const time = now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0')
+          stamp.textContent = 'Figures read at ' + time
+        }
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Dashboard
+              - type: text
+                element: p
+                props:
+                  id: figures-read-at
+                  className: flex-1 text-xs text-muted-foreground
+                content: ''
+              # Writes a reorder list of the products under their level
+              # (config/automations/reorder-list.yaml), for the admin only.
+              - type: button
+                variant: outline
+                visibility: { roles: [admin] }
+                props:
+                  className: h-7 px-2.5 text-xs
+                content: Write a reorder list
+                action:
+                  type: fetch
+                  method: POST
+                  url: /api/automations/reorder-list/trigger
+                  onSuccess:
+                    type: toast
+                    message: Reorder list written. Open it under Reorder lists.
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Four figures, each computed from the tables on every visit.
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4
+                children:
+                  # The stock value reads the prices, so only an admin sees it.
+                  - type: kpi
+                    label: Stock value
+                    visibility: { roles: [admin] }
+                    dataSource:
+                      table: products
+                    kpiAggregate: { function: sum, field: stock_value }
+                    kpiFormat: { type: currency, options: { currency: GBP } }
+                  - type: kpi
+                    label: Below reorder level
+                    dataSource:
+                      table: products
+                      filter:
+                        - { field: stock_state, operator: eq, value: Reorder }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Movements this week
+                    dataSource:
+                      table: movements
+                      filter:
+                        - { field: moved_at, operator: gte, value: $today-7d }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Units in stock
+                    dataSource:
+                      table: movements
+                    kpiAggregate: { function: sum, field: quantity }
+                    kpiFormat: { type: number }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Products by category
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Products by category
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: products
+                        chartAggregate:
+                          function: count
+                          groupBy: category
+                          order: option
+                        emptyMessage: Products appear here by category. Add a product to start.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Below reorder level
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Below reorder level
+                      # A list rather than a grid: the dashboard reads what to reorder, it does
+                      # not offer the table's saved views.
+                      - type: list
+                        dataSource:
+                          table: products
+                          filter:
+                            - { field: stock_state, operator: eq, value: Reorder }
+                          sort:
+                            - { field: on_hand, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: products-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: Nothing to reorder. A product appears here once its stock falls under its reorder level.
+                          itemTemplate:
+                            title: $record.name
+                            metadata:
+                              - { field: on_hand }
+                              - { field: supplier }
+              - type: container
+                element: section
+                props:
+                  aria-label: Latest movements
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Latest movements
+                  - type: list
+                    dataSource:
+                      table: movements
+                      sort:
+                        - { field: moved_at, direction: desc }
+                      limit: 6
+                    onRowClick:
+                      action: openSheet
+                      component: movements-record
+                    listDisplay:
+                      maxItems: 6
+                      emptyMessage: No movements yet. Record the first delivery to start the ledger.
+                      itemTemplate:
+                        title: $record.product
+                        metadata:
+                          - { field: kind }
+                          - { field: quantity }
+                          - { field: moved_at, format: short-date }
+              - $ref: ./_products-record.yaml
+              - $ref: ./_movements-record.yaml

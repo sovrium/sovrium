@@ -1,0 +1,39 @@
+# The answers to the 2026 staff survey, kept after the survey closed. The
+# survey was anonymous: nothing here names who answered, and only a manager
+# or a reviewer reads the answers. Staff answered through the form only.
+id: 4
+name: staff_survey_responses
+label: Staff survey answer
+labelPlural: Staff survey answers
+fields:
+  - id: 1
+    name: submitted
+    label: Submitted
+    type: created-at
+  - id: 2
+    name: team
+    label: Team
+    type: single-select
+    required: true
+    options:
+      - Engineering
+      - Design
+      - Finance
+      - Operations
+      - Sales
+  - id: 3
+    name: workload
+    label: Workload
+    type: rating
+    max: 5
+  - id: 4
+    name: one_change
+    label: One thing to change
+    type: long-text
+permissions:
+  read: [admin, reviewer]
+  # A new answer comes through its form only, which fills who asked and
+  # keeps the form's own rules; a manager may still add one by hand.
+  create: [admin]
+  update: [admin]
+  delete: [admin]

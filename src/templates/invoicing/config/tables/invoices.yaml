@@ -1,0 +1,496 @@
+# Invoices and credit notes. A draft belongs to whoever prepares it: change it,
+# throw it away. Made final by the owner, it takes the next number and the date
+# of the day, and from then on nobody changes or deletes it, the owner included.
+# A mistake is put right by a credit note, which has its own series of numbers.
+#
+# Three things keep the numbers without a hole:
+#   1. only `number-invoice.yaml` writes a number, one invoice at a time. The
+#      fields it fills are writable by the role `numbering`, which nobody holds.
+#   2. the number is given in the very write that makes the invoice final, so a
+#      draft thrown away never had one.
+#   3. the two conditions under `constraints` are kept by the database itself.
+id: 6
+name: invoices
+label: '$t:invoices.one'
+labelPlural: '$t:invoices.many'
+fields:
+  - { id: 1, name: number, label: '$t:field.number', type: single-line-text }
+  # The place of the number in its series. Empty on an invoice brought in.
+  - { id: 2, name: rank, label: '$t:field.rank', type: integer }
+  - id: 3
+    name: kind
+    label: '$t:field.kind'
+    type: single-select
+    options:
+      - { value: invoice, label: '$t:kind.invoice' }
+      - { value: deposit, label: '$t:kind.deposit' }
+      - { value: balance, label: '$t:kind.balance' }
+      - { value: credit-note, label: '$t:kind.credit-note' }
+    default: invoice
+  # `finalising` lasts the moment it takes to be given a number.
+  - id: 4
+    name: status
+    label: '$t:field.status'
+    type: single-select
+    options:
+      - { value: draft, label: '$t:standing.draft' }
+      - { value: finalising, label: '$t:standing.finalising' }
+      - { value: final, label: '$t:standing.final' }
+    default: draft
+  - { id: 5, name: requested_at, label: '$t:field.requested-at', type: datetime }
+  - id: 6
+    name: client
+    label: '$t:clients.one'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+    required: true
+  - id: 7
+    name: quote
+    label: '$t:quotes.one'
+    type: relationship
+    relatedTable: quotes
+    relationType: many-to-one
+    displayField: reference
+  # On a credit note, the invoice it corrects.
+  - id: 8
+    name: corrects
+    label: '$t:field.corrects'
+    type: relationship
+    relatedTable: invoices
+    relationType: many-to-one
+    displayField: number
+  - { id: 9, name: subject, label: '$t:field.subject', type: single-line-text }
+  # An invoice is dated the day it is made final. When the work was done on
+  # another day, that day is written here and printed beside the date.
+  - { id: 10, name: worked_on, label: '$t:field.worked-on', type: date }
+  - { id: 11, name: issued_on, label: '$t:field.issued-on', type: date }
+  # Left empty on a draft, it is worked out from the days you give your clients.
+  - { id: 12, name: due_on, label: '$t:field.due-on', type: date }
+  # Noted when a person says she sent it, or when the app has emailed it.
+  - { id: 13, name: sent_on, label: '$t:field.sent-on', type: date }
+  - { id: 14, name: disputed, label: '$t:field.disputed', type: checkbox, default: false }
+  # Printed under the lines.
+  - { id: 15, name: note, label: '$t:field.note', type: long-text }
+  - id: 16
+    name: origin
+    label: '$t:field.origin'
+    type: single-select
+    options:
+      - { value: here, label: '$t:value.here' }
+      - { value: imported, label: '$t:value.imported' }
+    default: here
+  - { id: 17, name: came_from, label: '$t:field.came-from', type: single-line-text }
+  # The paper of an invoice made elsewhere, or a copy you want to keep here.
+  - { id: 18, name: file, label: '$t:field.file', type: single-attachment, bucket: papers }
+  # What a final invoice was made with, copied once. The client may move and you
+  # may change your own address: the paper keeps saying what it said.
+  - { id: 19, name: client_name, label: '$t:field.client-name', type: single-line-text }
+  - { id: 20, name: client_address, label: '$t:field.client-address', type: long-text }
+  - { id: 21, name: client_numbers, label: '$t:field.client-numbers', type: single-line-text }
+  - { id: 22, name: seller, label: '$t:field.seller', type: long-text }
+  - { id: 23, name: footer, label: '$t:field.footer', type: long-text }
+  - {
+      id: 24,
+      name: final_before_tax,
+      label: '$t:field.before-tax',
+      type: currency,
+      currency: EUR,
+      precision: 2,
+    }
+  - { id: 25, name: final_tax, label: '$t:field.tax', type: currency, currency: EUR, precision: 2 }
+  - {
+      id: 26,
+      name: final_total,
+      label: '$t:field.total',
+      type: currency,
+      currency: EUR,
+      precision: 2,
+    }
+  # An amount in another currency, kept as it was written and counted in no total.
+  - { id: 27, name: other_amount, label: '$t:field.other-amount', type: single-line-text }
+  - id: 28
+    name: lines
+    label: '$t:lines.many'
+    type: relationship
+    relatedTable: invoice_lines
+    relationType: one-to-many
+    foreignKey: invoice
+  - id: 29
+    name: payments
+    label: '$t:payments.many'
+    type: relationship
+    relatedTable: payments
+    relationType: one-to-many
+    foreignKey: invoice
+  - id: 30
+    name: corrections
+    label: '$t:field.corrections'
+    type: relationship
+    relatedTable: invoices
+    relationType: one-to-many
+    foreignKey: corrects
+  # The client as she is today, for a draft.
+  - {
+      id: 31,
+      name: name_now,
+      label: '$t:field.client-name',
+      type: lookup,
+      relationshipField: client,
+      relatedField: name,
+    }
+  - {
+      id: 32,
+      name: address_now,
+      label: '$t:field.address',
+      type: lookup,
+      relationshipField: client,
+      relatedField: address,
+    }
+  - {
+      id: 64,
+      name: postal_code_now,
+      label: '$t:field.postal-code',
+      type: lookup,
+      relationshipField: client,
+      relatedField: postal_code,
+    }
+  - {
+      id: 65,
+      name: city_now,
+      label: '$t:field.city',
+      type: lookup,
+      relationshipField: client,
+      relatedField: city,
+    }
+  - {
+      id: 33,
+      name: corrects_number,
+      label: '$t:field.corrects',
+      type: lookup,
+      relationshipField: corrects,
+      relatedField: number,
+    }
+  - { id: 34, name: line_count, label: '$t:lines.many', type: count, relationshipField: lines }
+  # Lines with a price and no rate: the tax would be short without a word.
+  - id: 35
+    name: unrated_lines
+    label: '$t:field.unrated-lines'
+    type: rollup
+    relationshipField: lines
+    relatedField: price
+    aggregation: count
+    filters:
+      and:
+        - { field: vat_rate, operator: isEmpty }
+        - { field: price, operator: isNotEmpty }
+  # The totals of the lines, each rate added up and rounded once.
+  - id: 36
+    name: lines_total
+    label: '$t:field.lines-total'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+  - id: 37
+    name: base_20
+    label: '$t:field.base-20'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+    filters: { field: vat_rate, operator: equals, value: '20' }
+    format: currency
+    currency: EUR
+  - id: 38
+    name: base_10
+    label: '$t:field.base-10'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+    filters: { field: vat_rate, operator: equals, value: '10' }
+    format: currency
+    currency: EUR
+  - id: 39
+    name: base_5_5
+    label: '$t:field.base-5-5'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+    filters: { field: vat_rate, operator: equals, value: '5.5' }
+    format: currency
+    currency: EUR
+  - id: 40
+    name: base_0
+    label: '$t:field.base-0'
+    type: rollup
+    relationshipField: lines
+    relatedField: amount
+    aggregation: sum
+    filters: { field: vat_rate, operator: equals, value: '0' }
+    format: currency
+    currency: EUR
+  - id: 41
+    name: tax_20
+    label: '$t:field.tax-20'
+    type: formula
+    formula: ROUND(base_20 * 0.2, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 42
+    name: tax_10
+    label: '$t:field.tax-10'
+    type: formula
+    formula: ROUND(base_10 * 0.1, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 43
+    name: tax_5_5
+    label: '$t:field.tax-5-5'
+    type: formula
+    formula: ROUND(base_5_5 * 0.055, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 44
+    name: lines_tax
+    label: '$t:field.tax'
+    type: formula
+    formula: ROUND(tax_20 + tax_10 + tax_5_5, 2)
+    resultType: number
+    format: currency
+    currency: EUR
+  # What the invoice says: its lines while it is a draft, the amounts it was made
+  # with once it is final. One brought in has no lines, only its amounts.
+  - id: 45
+    name: before_tax
+    label: '$t:field.before-tax'
+    type: formula
+    formula: "IF(status = 'final', final_before_tax, ROUND(lines_total, 2))"
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 46
+    name: tax
+    label: '$t:field.tax'
+    type: formula
+    formula: "IF(status = 'final', final_tax, lines_tax)"
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 47
+    name: total
+    label: '$t:field.total'
+    type: formula
+    formula: "IF(status = 'final', final_total, ROUND(lines_total + lines_tax, 2))"
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 48
+    name: paid
+    label: '$t:field.paid'
+    type: rollup
+    relationshipField: payments
+    relatedField: amount
+    aggregation: sum
+  - id: 49
+    name: credited
+    label: '$t:field.credited'
+    type: rollup
+    relationshipField: corrections
+    relatedField: final_total
+    aggregation: sum
+  - id: 50
+    name: still_due
+    label: '$t:field.still-due'
+    type: formula
+    formula: "IF(status = 'final' AND kind != 'credit-note', GREATEST(0, ROUND(COALESCE(final_total, 0) - paid - credited, 2)), 0)"
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 51
+    name: overpaid
+    label: '$t:field.overpaid'
+    type: formula
+    formula: "IF(status = 'final' AND kind != 'credit-note', GREATEST(0, ROUND(paid + credited - COALESCE(final_total, 0), 2)), 0)"
+    resultType: number
+    format: currency
+    currency: EUR
+  # One word for where it stands today, worked out on reading.
+  - id: 52
+    name: standing
+    label: '$t:field.standing'
+    type: formula
+    formula: "IF(status != 'final', 'draft', IF(kind = 'credit-note', 'credit note', IF(COALESCE(other_amount, '') != '', 'other currency', IF(credited > 0 AND credited >= final_total, 'corrected', IF(still_due <= 0, 'paid', IF(disputed, 'in dispute', IF(CAST(due_on AS TEXT) < CAST(CURRENT_DATE AS TEXT), 'late', IF(still_due < final_total, 'part paid', 'to pay'))))))))"
+    resultType: string
+  - id: 53
+    name: late_left
+    label: '$t:field.late'
+    type: formula
+    formula: "IF(standing = 'late', still_due, 0)"
+    resultType: number
+    format: currency
+    currency: EUR
+  - id: 54
+    name: late_due_on
+    label: '$t:field.late-since'
+    type: formula
+    formula: "IF(standing = 'late', due_on, NULL)"
+    resultType: date
+  # `here`, `imported`, or `no` while it is not final: what the rules below read.
+  - id: 55
+    name: closed
+    label: '$t:field.closed'
+    type: formula
+    formula: "IF(status = 'final', origin, 'no')"
+    resultType: string
+  # The paper of an invoice made elsewhere is still there, not here.
+  - id: 56
+    name: paper_elsewhere
+    label: '$t:field.paper-elsewhere'
+    type: formula
+    formula: "IF(origin = 'imported' AND file IS NULL, 'yes', 'no')"
+    resultType: string
+  # What the app can see is missing before the invoice can go; empty when
+  # nothing is. Whether the text at the foot is the right one is for you and
+  # your accountant to say.
+  - id: 57
+    name: missing
+    label: '$t:field.missing'
+    type: formula
+    formula: "IF(COALESCE(address_now, '') = '', 'address ', '') || IF(line_count = 0, 'line ', '') || IF(unrated_lines > 0, 'rate', '')"
+    resultType: string
+  # What its page is headed with: its number, or its client while it has none.
+  - id: 58
+    name: heading
+    label: '$t:invoices.one'
+    type: formula
+    formula: COALESCE(number, client_name, name_now, '')
+    resultType: string
+  # What the list is ordered by: the drafts first, then the latest.
+  - id: 63
+    name: listed_on
+    label: '$t:field.listed-on'
+    type: formula
+    formula: COALESCE(CAST(issued_on AS TEXT), '9999')
+    resultType: string
+  - id: 59
+    name: make_final
+    type: button
+    label: '$t:action.make-final'
+    action: automation
+    automation: make-final
+    visibleWhen: { field: status, in: [draft, finalising] }
+    disabledWhen: { field: missing, isNotEmpty: true }
+    disabledReason: '$t:invoice.not-yet'
+  - id: 60
+    name: mark_sent
+    type: button
+    label: '$t:action.invoice-sent'
+    action: automation
+    automation: invoice-sent
+    visibleWhen: { field: status, eq: final }
+  - id: 61
+    name: send
+    type: button
+    label: '$t:action.send'
+    action: automation
+    automation: send-invoice
+    visibleWhen: { field: status, eq: final }
+  - id: 62
+    name: correct
+    type: button
+    label: '$t:action.correct'
+    action: automation
+    automation: correct-invoice
+    visibleWhen: { field: standing, in: [to pay, late, part paid, paid, in dispute] }
+
+views:
+  - id: all_invoices
+    name: All invoices
+    isDefault: true
+    sorts:
+      - { field: listed_on, direction: desc }
+      - { field: id, direction: desc }
+
+constraints:
+  - name: chk_only_final_is_numbered
+    check: "status = 'final' OR number IS NULL"
+  - name: chk_final_is_numbered
+    check: "status != 'final' OR number IS NOT NULL"
+
+rules:
+  - name: made-final-from-a-draft
+    kind: transition
+    field: status
+    initial: [draft, final]
+    allow:
+      - { from: draft, to: [finalising] }
+      - { from: finalising, to: [final, draft] }
+    message: '$t:rule.final-from-draft'
+  - name: born-final-only-when-brought-in
+    kind: validate
+    on: [create]
+    if: { field: status, operator: eq, value: final }
+    require: { field: origin, operator: eq, value: imported }
+    message: '$t:rule.final-from-draft'
+  - name: nothing-missing
+    kind: validate
+    on: [update]
+    if: { field: status, operator: eq, value: finalising }
+    require: { field: missing, operator: eq, value: '' }
+    message: '$t:rule.still-missing'
+  # `sent_on`, `disputed` and `file` are notes about the invoice, not what it says.
+  - name: final-invoice-kept
+    kind: lock
+    when: { field: status, operator: eq, value: final }
+    except: [sent_on, disputed, file]
+    blocks: [update]
+    message: '$t:rule.final-kept'
+  - name: final-invoice-never-deleted
+    kind: lock
+    when: { field: closed, operator: eq, value: here }
+    blocks: [delete]
+    message: '$t:rule.final-kept'
+  # One brought in by mistake can be taken out again, by the owner alone.
+  - name: brought-in-taken-out-by-the-owner
+    kind: lock
+    when: { field: closed, operator: eq, value: imported }
+    blocks: [delete]
+    exemptRoles: [admin]
+    message: '$t:rule.owner-takes-out'
+
+# The invoices stay when the person who prepared them leaves and her account is
+# erased. Ten years from the date of each here: ask your accountant how long
+# yours must be kept.
+legalKeep: { years: 10, field: issued_on }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]
+  fields:
+    # Making final is the owner's.
+    - { field: status, write: [admin] }
+    - { field: requested_at, write: [admin] }
+    # Written by the app alone: nobody holds the role `numbering`.
+    - { field: number, write: [numbering] }
+    - { field: rank, write: [numbering] }
+    - { field: issued_on, write: [numbering] }
+    - { field: final_before_tax, write: [numbering] }
+    - { field: final_tax, write: [numbering] }
+    - { field: final_total, write: [numbering] }
+    - { field: client_name, write: [numbering] }
+    - { field: client_address, write: [numbering] }
+    - { field: client_numbers, write: [numbering] }
+    - { field: seller, write: [numbering] }
+    - { field: footer, write: [numbering] }
+    - { field: origin, write: [numbering] }
+    - { field: other_amount, write: [numbering] }

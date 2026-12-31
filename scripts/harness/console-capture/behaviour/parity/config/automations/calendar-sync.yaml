@@ -1,0 +1,32 @@
+# Copies planned visits to the crews' calendars every quarter of an hour.
+name: calendar-sync
+label: Calendar sync
+description: Keeps the crews' Google calendars in step with the planned visits.
+trigger:
+  type: cron
+  expression: '*/15 * * * *'
+  timezone: Europe/Paris
+actions:
+  - name: planned
+    type: record
+    operator: list
+    props:
+      table: site_visits
+      limit: 100
+  - name: diff
+    type: data
+    operator: set
+    props:
+      value: '{{json planned.records}}'
+  - name: push
+    type: state
+    operator: set
+    props:
+      key: calendar-pushed
+      value: '{{now}}'
+  - name: done
+    type: state
+    operator: set
+    props:
+      key: calendar-synced
+      value: '{{now}}'

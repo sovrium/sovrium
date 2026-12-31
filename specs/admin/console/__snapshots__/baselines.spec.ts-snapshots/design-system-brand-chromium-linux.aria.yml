@@ -1,0 +1,83 @@
+- main:
+  - heading "Brand" [level=1]
+  - group:
+    - group:
+      - group:
+        - heading "The mark" [level=2]
+        - group:
+          - group:
+            - link "Your config":
+              - /url: "?mark=example"
+            - link "Worked example":
+              - /url: "?mark=example"
+          - group:
+            - group:
+              - paragraph: Not configured
+              - paragraph: This app documents no mark, so nothing records its clear space, its smallest reproduction width or the ways it must never be used. The pair below is what a declared one publishes.
+              - link "Declare design.logo →":
+                - /url: https://sovrium.com/en/docs/design
+            - group:
+              - group:
+                - group: Console Baselines App
+                - text: "The dashed edge is the clear space: declared as clearSpace and kept free of every other element. minWidth 96px is the smallest width the mark may be reproduced at before its counters close up."
+              - group:
+                - group:
+                  - group: Console Baselines App
+                  - text: On its own ground, at or above its minimum width.
+                - group:
+                  - group: Console Baselines App
+                  - text: Never restyled, re-spaced or set in another face.
+          - link "How brand placement is declared →":
+            - /url: https://sovrium.com/en/docs/design
+        - heading "Colour roles" [level=2]
+        - group:
+          - list:
+            - listitem:
+              - group:
+                - group:
+                  - paragraph: Not configured
+                  - paragraph: This app records nothing about what its colours are FOR, so every role resolves to the platform’s own and nothing says which ground it was designed to sit against.
+                  - link "Declare design.colorRoles →":
+                    - /url: https://sovrium.com/en/docs/design-components
+        - heading "Imagery" [level=2]
+        - group:
+          - group:
+            - group:
+              - paragraph: Prefer
+              - list:
+                - listitem:
+                  - group:
+                    - paragraph: Real people at work, never staged.
+            - group:
+              - paragraph: Never
+              - list
+          - list:
+            - listitem:
+              - group:
+                - group:
+                  - group:
+                    - group: the running app
+                    - text: A screenshot of the real thing, on its own ground.
+                  - group:
+                    - group: a device bezel around it
+                    - text: No mockup frames, no perspective, no device bezels.
+        - heading "Zones" [level=2]
+        - group:
+          - table "Zones":
+            - rowgroup:
+              - row "This app declares no zones. Declare design.zones with a route pattern and a zone name to record which register each route family reads in.":
+                - cell "This app declares no zones. Declare design.zones with a route pattern and a zone name to record which register each route family reads in."
+          - list
+    - group:
+      - group:
+        - group:
+          - paragraph: On this page
+        - group:
+          - link "The mark":
+            - /url: "#design-system-brand-mark"
+          - link "Colour roles":
+            - /url: "#design-system-brand-color-roles"
+          - link "Imagery":
+            - /url: "#design-system-brand-imagery"
+          - link "Zones":
+            - /url: "#design-system-brand-zones"

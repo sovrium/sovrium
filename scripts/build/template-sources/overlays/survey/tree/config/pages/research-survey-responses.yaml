@@ -1,0 +1,138 @@
+# Every completed survey, newest first, as a grid with a column per question.
+# The views narrow it to the people who joined the panel, or group it by
+# role; a row opens the full response in its drawer.
+#
+# The page sits at /<table>, the path `sovrium import --pages` gives a table's
+# page, so the responses of a survey brought in later get a page of the same
+# shape at their own /<form>_responses.
+name: research-survey-responses
+path: /research_survey_responses
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Responses · Northlight
+  description: Every completed research survey, a column per question.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Responses
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Search, filters, export, import and New are the team's: a viewer
+              # reads the rows and changes nothing.
+              - type: container
+                visibility:
+                  roles: [admin, member]
+                children:
+                  - component: research-survey-responses-toolbar
+              # The insights agent (config/agents/insights.yaml) summarises the
+              # responses this person may read, and answers a question about
+              # them, in a panel under the button. The button is drawn once an AI
+              # provider is set (AI_PROVIDER, see .env.example); until then the
+              # page shows nothing here and nothing is sent.
+              # Shown to the roles the agent admits (`permissions.trigger`).
+              - type: container
+                visibility:
+                  roles: [admin, member]
+                props:
+                  role: group
+                  aria-label: AI on the responses
+                  className: flex flex-col gap-2
+                children:
+                  - type: button
+                    variant: outline
+                    size: sm
+                    props:
+                      className: self-start
+                    content: Summarise the responses
+                    action:
+                      action: openAiSummary
+                      table: research_survey_responses
+                      view: all_responses
+                      agent: insights
+              # The team's grid.
+              - type: table
+                visibility:
+                  roles: [admin, member]
+                showRowNumbers: true
+                dataSource:
+                  table: research_survey_responses
+                  bindTo: research-survey-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: role, label: Role, frozen: true }
+                  - { field: team_size, label: Team size }
+                  - { field: satisfaction, label: Satisfaction }
+                  - { field: likely_to_recommend, label: Recommend }
+                  - { field: score, label: Score }
+                  - { field: join_panel, label: Panel }
+                  - { field: email, label: Email }
+                  - { field: segment, label: Segment }
+                  - { field: utm_source, label: Source }
+                  - { field: submitted, label: Submitted }
+                summary:
+                  - { field: role, function: count, label: Responses }
+                  - { field: satisfaction, function: avg, label: Average }
+                  - { field: likely_to_recommend, function: avg, label: Average }
+                  - { field: score, function: avg, label: Average }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: research_survey_responses-record
+                emptyMessage: No responses yet.
+                emptyDescription: Share the survey at /forms/research-survey; every completed survey lands here.
+                noMatchMessage: No responses match these filters.
+              # A viewer's grid: the answers without the email of the person who gave them.
+              - type: table
+                visibility:
+                  roles: [viewer]
+                showRowNumbers: true
+                dataSource:
+                  table: research_survey_responses
+                  bindTo: research-survey-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: role, label: Role, frozen: true }
+                  - { field: team_size, label: Team size }
+                  - { field: satisfaction, label: Satisfaction }
+                  - { field: likely_to_recommend, label: Recommend }
+                  - { field: score, label: Score }
+                  - { field: join_panel, label: Panel }
+                  - { field: segment, label: Segment }
+                  - { field: utm_source, label: Source }
+                  - { field: submitted, label: Submitted }
+                summary:
+                  - { field: role, function: count, label: Responses }
+                  - { field: satisfaction, function: avg, label: Average }
+                  - { field: likely_to_recommend, function: avg, label: Average }
+                  - { field: score, function: avg, label: Average }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: research_survey_responses-record
+                emptyMessage: No responses yet.
+                emptyDescription: Share the survey at /forms/research-survey; every completed survey lands here.
+                noMatchMessage: No responses match these filters.
+              - $ref: ./_research_survey_responses-record.yaml

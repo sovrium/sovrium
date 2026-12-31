@@ -1,0 +1,24 @@
+# One buyer opened in place: who they are, their orders, and what the web says
+# of their company. A toast cannot quote the run, so it says what the person
+# did and where the outcome lands.
+type: sheet
+id: buyers-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: buyers
+title: $record.name
+actions:
+  - label: Look up on the web
+    action:
+      type: fetch
+      method: POST
+      url: /api/automations/look-up-buyer/trigger
+      body: { recordId: $record.id }
+      onSuccess:
+        type: toast
+        message: 'Asked. Reopen the buyer: About this buyer shows what was found, and Looked up when. If Looked up does not change, the web search is not set up yet (an admin sets SOVRIUM_SEARCH_URL).'
+      onError:
+        type: toast
+        variant: error
+        message: The search did not start. Try again in a moment.

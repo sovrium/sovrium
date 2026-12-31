@@ -1,0 +1,36 @@
+# What only PostgreSQL does with the tables under config/tables/.
+
+# `citext` compares text without regard to case: two display names that
+# differ only by capitals are the same name.
+extensions:
+  - name: citext
+columns:
+  notes.client_ref: uuid
+  profiles.display_name: citext
+functions:
+  # A count of a team's notes, called over HTTP:
+  #   POST /api/database-functions/count_team_notes  {"team": 1}  ->  {"result": 3}
+  # A function runs with the reach of the caller's role, and reads only the
+  # tables that role reads with no row rule binding it. Only the admin reads
+  # the notes that way, so only the admin may call it; anyone else gets the
+  # 404 of a function that does not exist.
+  - name: count_team_notes
+    arguments:
+      - { name: team, type: integer }
+    returns: integer
+    language: sql
+    body: SELECT count(*)::integer FROM notes WHERE notes.team = count_team_notes.team
+    call: [admin]
+  # Run by the trigger below, never called over HTTP.
+  - name: tidy_note_title
+    returns: trigger
+    language: plpgsql
+    body: BEGIN NEW.title := btrim(NEW.title); RETURN NEW; END
+# A note's title is stored without the spaces a phone keyboard leaves around
+# it, whoever writes it: the API, an import, the seed or SQL.
+triggers:
+  - name: notes_tidy_title
+    table: notes
+    timing: before
+    events: [insert, update]
+    function: tidy_note_title

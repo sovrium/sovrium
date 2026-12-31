@@ -1,0 +1,33 @@
+# The tasks as rows, shared by the two tabs of the Tasks page.
+name: tasks-grid
+type: table
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+  empty: { kind: text, required: true }
+dataSource: $rows
+viewSwitcher: false
+phoneLayout: rows
+columns:
+  - { field: title, frozen: true }
+  - { field: due_date, format: relative-date }
+  - { field: contact }
+  - { field: company }
+  - { field: deal }
+  - { field: owner }
+  - { field: kind }
+  - type: actions
+    label: '$t:ui.actions'
+    actions:
+      - label: '$t:task.tick'
+        icon: check
+        visibleWhen: { field: status, neq: Done }
+        action: { type: crud, operation: update, table: tasks, data: { status: Done } }
+      - label: '$t:task.untick'
+        icon: undo-2
+        visibleWhen: { field: status, eq: Done }
+        action: { type: crud, operation: update, table: tasks, data: { status: To do } }
+pagination: { pageSize: 50 }
+onRowClick: { action: openSheet, component: tasks-record }
+emptyMessage: $empty
+noMatchMessage: '$t:tasks.none'

@@ -1,0 +1,31 @@
+# Shown until the first post is there: an empty page teaches nothing. Two links,
+# in the order to follow them.
+name: first-steps
+type: container
+render: transparent
+element: section
+visibility: { data: { table: posts, exists: false } }
+props:
+  aria-labelledby: first-title
+  className: flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 px-4 py-3
+children:
+  - type: container
+    props: { className: flex min-w-0 flex-1 basis-72 flex-col gap-0.5 }
+    children:
+      - type: text
+        element: h2
+        props: { id: first-title, className: text-sm font-semibold text-foreground }
+        content: '$t:first.title'
+      - type: text
+        element: p
+        props: { className: text-sm text-muted-foreground }
+        content: '$t:first.text'
+  - type: container
+    props: { className: flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium }
+    children:
+      - type: link
+        content: '$t:first.networks'
+        props: { href: /networks, className: underline underline-offset-4 }
+      - type: link
+        content: '$t:first.post'
+        props: { href: /posts/new, className: underline underline-offset-4 }

@@ -1,0 +1,4509 @@
+# Frozen 0.52 snapshot of src/templates/n8n-alternative/app.yaml at v0.52.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: bramblewood
+displayName: Bramblewood
+version: 1.0.0
+description: "The lead desk of a small design studio: leads scored by a code step, split by a two-way condition and a three-way switch, turned into tasks by a loop, chased after a wait, failures caught by an error workflow, and every run kept in your own database."
+env:
+  - key: LEADS_WEBHOOK_TOKEN
+    description: Bearer token the contact form must send to the capture-lead webhook.
+    required: true
+  - key: SLACK_BOT_TOKEN
+    description: The chat bot token failure-to-chat posts the failed runs with.
+    required: false
+  - key: ENRICHMENT_API_URL
+    description: "The address capture-lead POSTs each lead's email and company to, answering its sector."
+    required: false
+  - key: STUDIO_CRM_URL
+    description: "The API root of the studio's CRM."
+    required: false
+  - key: STUDIO_CRM_TOKEN
+    description: "The token the CRM gave you, sent as a bearer token."
+    required: false
+  - key: BOOKINGS_FEED_URL
+    description: "The address of the booking page's feed of booked calls."
+    required: false
+  - key: GOOGLE_CALENDAR_CLIENT_ID
+    description: The OAuth client id of the calendar connection.
+    required: false
+  - key: GOOGLE_CALENDAR_CLIENT_SECRET
+    description: The OAuth client secret of the calendar connection.
+    required: false
+  - key: STUDIO_FILES_HOST
+    description: "The file server's host name."
+    required: false
+  - key: STUDIO_FILES_USER
+    description: The account open-project-folders signs in with.
+    required: false
+  - key: STUDIO_FILES_KEY
+    description: "That account's private key (PEM)."
+    required: false
+  - key: STUDIO_FILES_FINGERPRINT
+    description: "The file server's host key fingerprint (SHA256:…)."
+    required: false
+  - key: SSO_SAML_CERT
+    description: "Your identity provider's SAML signing certificate (PEM), for the company account button."
+    required: false
+  - key: AI_PROVIDER
+    description: "The AI provider (ollama for a model on your own machine, or openai, anthropic…)."
+    required: false
+auth:
+  allowSignUp: false
+  defaultRole: member
+  loginPage: /sign-in
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+  apiKeys: true
+  twoFactor:
+    issuer: Bramblewood
+    backupCodes: true
+  sso:
+    - id: company
+      type: saml
+      label: Sign in with your company account
+      allowSignUp: false
+      saml:
+        entityId: https://idp.bramblewood.example/metadata
+        entryPoint: https://idp.bramblewood.example/sso/saml
+        cert: $env.SSO_SAML_CERT
+design:
+  baseline: extend
+  colorScheme: system
+  badgeForm: outline-dot
+  density:
+    default: compact
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No workflow, step or run vocabulary on a page a visitor reads once."
+    - pattern: /forms/*
+      zone: public
+      voice:
+        avoid:
+          - "No workflow, step or run vocabulary on a page a visitor reads once."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - exact
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Run now, Open, Export CSV."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+      - "Name a workflow by what it does, a run by how it ended."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this page will hold once a workflow runs, and how to start one."
+      error: "Name the step that failed, what it returned, and the one thing that fixes it."
+      destructive: Name the record and say that it does not come back.
+tables:
+  - id: 1
+    name: leads
+    label: Lead
+    labelPlural: Leads
+    fields:
+      - id: 3
+        name: company
+        label: Company
+        type: single-line-text
+      - id: 1
+        name: email
+        label: Email
+        type: email
+        required: true
+      - id: 2
+        name: name
+        label: Name
+        type: single-line-text
+      - id: 4
+        name: plan
+        label: Plan
+        type: single-select
+        required: true
+        options:
+          - Solo
+          - Team
+          - Studio
+        default: Solo
+      - id: 5
+        name: budget
+        label: Budget
+        type: currency
+        currency: EUR
+        precision: 0
+      - id: 6
+        name: message
+        label: Message
+        type: long-text
+      - id: 7
+        name: score
+        label: Score
+        type: integer
+      - id: 8
+        name: verdict
+        label: Verdict
+        type: single-select
+        options:
+          - Qualified
+          - Nurture
+      - id: 9
+        name: team
+        label: Team
+        type: single-select
+        options:
+          - Sales
+          - Partnerships
+          - Self-serve
+      - id: 10
+        name: status
+        label: Status
+        type: single-select
+        options:
+          - New
+          - Contacted
+          - Won
+          - Lost
+        default: New
+      - id: 11
+        name: owner
+        label: Owner
+        type: user
+      - id: 12
+        name: received_at
+        label: Received
+        type: datetime
+      - id: 13
+        name: reminded_at
+        label: Reminded
+        type: datetime
+      - id: 14
+        name: routing_note
+        label: Routing
+        type: single-line-text
+      - id: 15
+        name: summary
+        label: Summary
+        type: ai-generate
+        sourceFields:
+          - message
+        prompt: "In one short sentence for a design studio, say what this enquiry asks for and why: {{message}}"
+        temperature: 0
+      - id: 16
+        name: sector
+        label: Sector
+        type: single-line-text
+      - id: 17
+        name: crm_xml
+        label: CRM export (XML)
+        type: long-text
+      - id: 18
+        name: call_booked_at
+        label: Discovery call
+        type: datetime
+      - id: 19
+        name: folder_opened_at
+        label: Project folder
+        type: datetime
+      - id: 22
+        name: rescore_requested_at
+        label: Score asked
+        type: datetime
+    views:
+      - id: leads_all
+        name: All leads
+        isDefault: true
+        sorts:
+          - field: received_at
+            direction: desc
+      - id: leads_qualified
+        name: Qualified
+        filters:
+          and:
+            - field: verdict
+              operator: equals
+              value: Qualified
+        sorts:
+          - field: score
+            direction: desc
+      - id: leads_nurture
+        name: Nurture
+        filters:
+          and:
+            - field: verdict
+              operator: equals
+              value: Nurture
+        sorts:
+          - field: received_at
+            direction: desc
+      - id: leads_by_team
+        name: By team
+        sorts:
+          - field: received_at
+            direction: desc
+        groupBy:
+          field: team
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: score
+          read: authenticated
+          write:
+            - admin
+        - field: verdict
+          read: authenticated
+          write:
+            - admin
+        - field: team
+          read: authenticated
+          write:
+            - admin
+        - field: routing_note
+          read: authenticated
+          write:
+            - admin
+        - field: crm_xml
+          read: authenticated
+          write:
+            - admin
+        - field: sector
+          read: authenticated
+          write:
+            - admin
+        - field: reminded_at
+          read: authenticated
+          write:
+            - admin
+        - field: folder_opened_at
+          read: authenticated
+          write:
+            - admin
+        - field: summary
+          read:
+            - admin
+          write:
+            - admin
+        - field: rescore_requested_at
+          read:
+            - admin
+          write:
+            - admin
+            - member
+  - id: 2
+    name: tasks
+    label: Task
+    labelPlural: Tasks
+    fields:
+      - id: 1
+        name: title
+        label: Task
+        type: single-line-text
+        required: true
+      - id: 2
+        name: service
+        label: Service
+        type: single-select
+        options:
+          - Brand identity
+          - Website
+          - Product design
+          - Illustration
+      - id: 3
+        name: company
+        label: Company
+        type: single-line-text
+      - id: 4
+        name: lead_email
+        label: Lead email
+        type: email
+      - id: 5
+        name: team
+        label: Team
+        type: single-select
+        options:
+          - Sales
+          - Partnerships
+          - Self-serve
+      - id: 6
+        name: status
+        label: Status
+        type: single-select
+        required: true
+        options:
+          - To do
+          - Doing
+          - Done
+        default: To do
+      - id: 7
+        name: created_at
+        label: Created
+        type: datetime
+    views:
+      - id: tasks_open
+        name: Open
+        isDefault: true
+        filters:
+          and:
+            - field: status
+              operator: notEquals
+              value: Done
+        sorts:
+          - field: created_at
+            direction: desc
+      - id: tasks_all
+        name: All tasks
+        sorts:
+          - field: created_at
+            direction: desc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 3
+    name: failures
+    label: Failure
+    labelPlural: Failures
+    fields:
+      - id: 1
+        name: workflow
+        label: Workflow
+        type: single-line-text
+        required: true
+      - id: 2
+        name: error
+        label: Error
+        type: long-text
+      - id: 3
+        name: attempts
+        label: Attempts
+        type: integer
+      - id: 4
+        name: run_id
+        label: Run
+        type: single-line-text
+      - id: 5
+        name: failed_at
+        label: Failed
+        type: datetime
+      - id: 6
+        name: status
+        label: Status
+        type: single-select
+        required: true
+        options:
+          - Open
+          - Resolved
+        default: Open
+    views:
+      - id: failures_open
+        name: Open
+        isDefault: true
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Open
+        sorts:
+          - field: failed_at
+            direction: desc
+      - id: failures_all
+        name: All failures
+        sorts:
+          - field: failed_at
+            direction: desc
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: workflow
+          read:
+            - admin
+            - member
+          write:
+            - admin
+        - field: error
+          read:
+            - admin
+            - member
+          write:
+            - admin
+        - field: attempts
+          read:
+            - admin
+            - member
+          write:
+            - admin
+        - field: run_id
+          read:
+            - admin
+          write:
+            - admin
+        - field: failed_at
+          read:
+            - admin
+            - member
+          write:
+            - admin
+automations:
+  - name: capture-lead
+    label: "New lead → score, route, qualify"
+    description: "Score each lead the contact form or the enquiry form sends, hand it to a team, qualify it and open its tasks."
+    enabled: true
+    triggers:
+      - name: contact-form
+        type: webhook
+        method: POST
+        auth:
+          type: bearer
+          token: $env.LEADS_WEBHOOK_TOKEN
+      - name: by-hand
+        type: manual
+      - name: enquiry-form
+        type: form
+        form: enquiry
+    actions:
+      - name: skipTestLeads
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{trigger.data.body.test}}"
+                operator: notEquals
+                value: true
+              - field: "{{trigger.data.body.email}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: scoreLead
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            budget: "{{trigger.data.body.budget}}"
+            plan: "{{trigger.data.body.plan}}"
+            email: "{{trigger.data.body.email}}"
+          code: "// Rewritten by hand from the JavaScript step \"Score lead\". The original,\n// kept for reference:\n//\n//   const lead = $input.first().json.body\n//   let score = lead.budget >= 10000 ? 50 : lead.budget >= 3000 ? 30 : 10\n//   score += { Studio: 30, Team: 20 }[lead.plan] ?? 5\n//   if (!/@(gmail|yahoo|outlook|hotmail)\\./.test(lead.email)) score += 20\n//   return [{ json: { score: Math.min(score, 100) } }]\n//\n// The step reads its inputs from inputData, declared above, and returns\n// an object the next steps read as {{scoreLead.result.score}}.\nasync function execute(context) {\n  const { budget, plan, email } = context.inputData\n  if (typeof budget !== 'number') {\n    throw new Error(`budget must be a number of euros, got ${JSON.stringify(budget)}`)\n  }\n  const planPoints = { Studio: 30, Team: 20 }[plan] ?? 5\n  const workEmail = /@(gmail|yahoo|outlook|hotmail)\\./.test(String(email)) ? 0 : 20\n  const base = budget >= 10000 ? 50 : budget >= 3000 ? 30 : 10\n  return { score: Math.min(base + planPoints + workEmail, 100) }\n}\n"
+      - name: createLead
+        type: record
+        operator: create
+        props:
+          table: leads
+          data:
+            email: "{{trigger.data.body.email}}"
+            name: "{{trigger.data.body.name}}"
+            company: "{{trigger.data.body.company}}"
+            plan: "{{trigger.data.body.plan}}"
+            budget: "{{trigger.data.body.budget}}"
+            message: "{{trigger.data.body.message}}"
+            score: "{{scoreLead.result.score}}"
+            received_at: "{{now}}"
+        retry:
+          maxAttempts: 3
+      - name: enrichCompany
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Enrich
+              condition:
+                conditions:
+                  - field: $env.ENRICHMENT_API_URL
+                    operator: isNotEmpty
+              actions:
+                - name: askEnrichment
+                  type: http
+                  operator: request
+                  continueOnError: true
+                  props:
+                    method: POST
+                    url: $env.ENRICHMENT_API_URL
+                    body:
+                      email: "{{trigger.data.body.email}}"
+                      company: "{{trigger.data.body.company}}"
+                - name: keepSector
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{createLead.result.id}}"
+                    data:
+                      sector: "{{askEnrichment.body.sector}}"
+            - name: No enrichment
+              actions: []
+      - name: routeByPlan
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Sales
+              condition:
+                conditions:
+                  - field: "{{trigger.data.body.plan}}"
+                    operator: equals
+                    value: Team
+              actions:
+                - name: toSales
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{createLead.result.id}}"
+                    data:
+                      team: Sales
+            - name: Partnerships
+              condition:
+                conditions:
+                  - field: "{{trigger.data.body.plan}}"
+                    operator: equals
+                    value: Studio
+              actions:
+                - name: toPartnerships
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{createLead.result.id}}"
+                    data:
+                      team: Partnerships
+            - name: Self-serve
+              actions:
+                - name: toSelfServe
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{createLead.result.id}}"
+                    data:
+                      team: Self-serve
+      - name: qualify
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Qualified
+              condition:
+                conditions:
+                  - field: "{{scoreLead.result.score}}"
+                    operator: greaterThanOrEqual
+                    value: 50
+              actions:
+                - name: markQualified
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{createLead.result.id}}"
+                    data:
+                      verdict: Qualified
+                      routing_note: "{{at routeByPlan.matched 0}} · Qualified"
+                - name: holdLargeStudio
+                  type: path
+                  operator: branch
+                  props:
+                    mode: first-match
+                    paths:
+                      - name: Large Studio project
+                        condition:
+                          conditions:
+                            - field: "{{trigger.data.body.plan}}"
+                              operator: equals
+                              value: Studio
+                            - field: "{{trigger.data.body.budget}}"
+                              operator: greaterThan
+                              value: 20000
+                        actions:
+                          - name: askDana
+                            type: approval
+                            operator: request
+                            props:
+                              approvers: all-admins
+                              message: "{{trigger.data.body.company}} asks for a Studio project of {{formatCurrency trigger.data.body.budget \"EUR\" \"en-GB\"}} ({{trigger.data.body.email}}): take it on?"
+                              options:
+                                - value: approve
+                                  label: Take it on
+                                - value: reject
+                                  label: Pass
+                              timeout: 7d
+                              onTimeout: reject
+                      - name: Any other
+                        actions: []
+                - name: startClaimReminder
+                  type: automation
+                  operator: call
+                  props:
+                    name: claim-reminder
+                    mode: async
+                    inputData:
+                      leadId: "{{createLead.result.id}}"
+                - name: serviceList
+                  type: data
+                  operator: lineItems
+                  props:
+                    fields:
+                      service: "{{trigger.data.body.services}}"
+                - name: uniqueServices
+                  type: data
+                  operator: deduplicate
+                  props:
+                    input: "{{serviceList.result}}"
+                    key: service
+                - name: eachService
+                  type: loop
+                  operator: each
+                  props:
+                    items: "{{uniqueServices.result}}"
+                    maxIterations: 10
+                    actions:
+                      - name: openTask
+                        type: record
+                        operator: create
+                        props:
+                          table: tasks
+                          data:
+                            title: "Scope {{loop.item.service}} for {{trigger.data.body.company}}"
+                            service: "{{loop.item.service}}"
+                            company: "{{trigger.data.body.company}}"
+                            lead_email: "{{trigger.data.body.email}}"
+                            team: "{{at routeByPlan.matched 0}}"
+                            created_at: "{{now}}"
+                - name: toCrmXml
+                  type: data
+                  operator: buildXml
+                  props:
+                    root: lead
+                    value:
+                      email: "{{trigger.data.body.email}}"
+                      name: "{{trigger.data.body.name}}"
+                      company: "{{trigger.data.body.company}}"
+                      plan: "{{trigger.data.body.plan}}"
+                      budget: "{{trigger.data.body.budget}}"
+                      score: "{{scoreLead.result.score}}"
+                      team: "{{at routeByPlan.matched 0}}"
+                - name: keepCrmXml
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{createLead.result.id}}"
+                    data:
+                      crm_xml: "{{toCrmXml.result}}"
+            - name: Nurture
+              actions:
+                - name: markNurture
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    filter:
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{createLead.result.id}}"
+                    data:
+                      verdict: Nurture
+                - name: thankTheLead
+                  type: email
+                  operator: send
+                  props:
+                    to: "{{trigger.data.body.email}}"
+                    subject: Thanks for writing to Bramblewood
+                    body: "<p>Thanks, {{trigger.data.body.name}}. We read every message and will write\nback within a week with a few examples of work like yours.</p>\n"
+      - name: decisions
+        type: data
+        operator: set
+        props:
+          fields:
+            teams:
+              - team: "{{at routeByPlan.matched 0}}"
+            verdicts:
+              - verdict: "{{at qualify.matched 0}}"
+      - name: joinRouting
+        type: data
+        operator: merge
+        props:
+          by: position
+          left: "{{decisions.result.teams}}"
+          right: "{{decisions.result.verdicts}}"
+      - name: writeRoutingNote
+        type: record
+        operator: update
+        props:
+          table: leads
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{createLead.result.id}}"
+          data:
+            routing_note: "{{joinRouting.result.0.team}} · {{joinRouting.result.0.verdict}}"
+  - name: claim-reminder
+    label: Qualified lead → wait 15 min → chase if unclaimed
+    description: "Fifteen minutes after a qualified lead arrives, chase it if nobody has claimed it."
+    enabled: true
+    trigger:
+      type: automation-call
+    actions:
+      - name: giveTheTeamTime
+        type: delay
+        operator: wait
+        props:
+          duration: 15m
+      - name: findLead
+        type: record
+        operator: list
+        props:
+          table: leads
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.input.leadId}}"
+          limit: 1
+      - name: onlyWhenUnclaimed
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{findLead.records.0.owner}}"
+                operator: isEmpty
+          onFalse: stop
+      - name: chaseTheLead
+        type: email
+        operator: send
+        props:
+          to: dana.reyes@bramblewood.example
+          subject: "Nobody has claimed {{findLead.records.0.company}} yet"
+          body: "<p>{{findLead.records.0.name}} ({{findLead.records.0.email}}) scored\n{{findLead.records.0.score}} fifteen minutes ago and has no owner. It is in Leads,\non the Qualified view.</p>\n"
+      - name: stampReminded
+        type: record
+        operator: update
+        props:
+          table: leads
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.input.leadId}}"
+          data:
+            reminded_at: "{{now}}"
+  - name: rescore-lead
+    label: Score a lead again
+    description: "Score one lead again and hand it to its team, from the Score again action on the lead."
+    enabled: true
+    trigger:
+      type: manual
+      requiredRole: member
+      inputSchema:
+        type: object
+        properties:
+          leadId:
+            type:
+              - string
+              - number
+            description: The id of the lead to score again
+    actions:
+      - name: askForScore
+        type: record
+        operator: update
+        props:
+          table: leads
+          id: "{{default trigger.input.leadId trigger.input.recordId}}"
+          data:
+            rescore_requested_at: "{{now}}"
+      - name: giveItAMoment
+        type: delay
+        operator: wait
+        props:
+          duration: 4s
+      - name: readLead
+        type: record
+        operator: read
+        props:
+          table: leads
+          id: "{{default trigger.input.leadId trigger.input.recordId}}"
+      - name: answer
+        type: data
+        operator: set
+        props:
+          fields:
+            message: "{{readLead.record.company}} scores {{readLead.record.score}}: {{readLead.record.team}}, {{readLead.record.verdict}}."
+  - name: qualify-lead
+    label: Score and route a lead (called)
+    description: "Score one lead, hand it to its team and qualify it; called by complete-lead."
+    enabled: true
+    trigger:
+      type: automation-call
+    actions:
+      - name: readLead
+        type: record
+        operator: read
+        props:
+          table: leads
+          id: "{{trigger.input.leadId}}"
+      - name: scoreLead
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            budget: "{{readLead.record.budget}}"
+            plan: "{{readLead.record.plan}}"
+            email: "{{readLead.record.email}}"
+          code: "// capture-lead's rule: 10 to 50 points for the budget, 5 to 30 for the\n// plan, and 20 for a work address. Change both together.\nasync function execute(context) {\n  const { plan, email } = context.inputData\n  const budget = context.inputData.budget ?? 0\n  if (typeof budget !== 'number') {\n    throw new Error(`budget must be a number of euros, got ${JSON.stringify(budget)}`)\n  }\n  const planPoints = { Studio: 30, Team: 20 }[plan] ?? 5\n  const workEmail = /@(gmail|yahoo|outlook|hotmail)\\./.test(String(email)) ? 0 : 20\n  const base = budget >= 10000 ? 50 : budget >= 3000 ? 30 : 10\n  return { score: Math.min(base + planPoints + workEmail, 100) }\n}\n"
+      - name: routeByPlan
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Sales
+              condition:
+                conditions:
+                  - field: "{{readLead.record.plan}}"
+                    operator: equals
+                    value: Team
+              actions: []
+            - name: Partnerships
+              condition:
+                conditions:
+                  - field: "{{readLead.record.plan}}"
+                    operator: equals
+                    value: Studio
+              actions: []
+            - name: Self-serve
+              actions: []
+      - name: qualify
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Qualified
+              condition:
+                conditions:
+                  - field: "{{scoreLead.result.score}}"
+                    operator: greaterThanOrEqual
+                    value: 50
+              actions:
+                - name: toCrmXml
+                  type: data
+                  operator: buildXml
+                  props:
+                    root: lead
+                    value:
+                      email: "{{readLead.record.email}}"
+                      name: "{{readLead.record.name}}"
+                      company: "{{readLead.record.company}}"
+                      plan: "{{readLead.record.plan}}"
+                      budget: "{{readLead.record.budget}}"
+                      score: "{{scoreLead.result.score}}"
+                      team: "{{at routeByPlan.matched 0}}"
+                - name: keepCrmXml
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    id: "{{readLead.record.id}}"
+                    data:
+                      crm_xml: "{{toCrmXml.result}}"
+            - name: Nurture
+              actions: []
+      - name: saveScore
+        type: record
+        operator: update
+        props:
+          table: leads
+          id: "{{readLead.record.id}}"
+          data:
+            score: "{{scoreLead.result.score}}"
+            team: "{{at routeByPlan.matched 0}}"
+            verdict: "{{at qualify.matched 0}}"
+            routing_note: "{{at routeByPlan.matched 0}} · {{at qualify.matched 0}}"
+      - name: answer
+        type: automation
+        operator: return
+        props:
+          data:
+            verdict: "{{at qualify.matched 0}}"
+            message: "{{readLead.record.company}} scores {{scoreLead.result.score}}: {{at routeByPlan.matched 0}}, {{at qualify.matched 0}}."
+  - name: complete-lead
+    label: "Lead typed in, imported or rescored → scored and routed"
+    description: "Score and route every lead that was typed in or imported, the way the forms' leads are."
+    enabled: true
+    triggers:
+      - name: typed-in
+        type: record
+        table: leads
+        events:
+          - create
+        condition:
+          conditions:
+            - field: "{{trigger.data.record.score}}"
+              operator: isEmpty
+      - name: score-again
+        type: record
+        table: leads
+        events:
+          - update
+        watchFields:
+          - rescore_requested_at
+    actions:
+      - name: stampArrival
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: No arrival time
+              condition:
+                conditions:
+                  - field: "{{trigger.name}}"
+                    operator: equals
+                    value: typed-in
+                  - field: "{{trigger.data.record.received_at}}"
+                    operator: isEmpty
+              actions:
+                - name: stampReceived
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    id: "{{trigger.data.record.id}}"
+                    data:
+                      received_at: "{{now}}"
+            - name: Has one
+              actions: []
+      - name: scoreAndRoute
+        type: automation
+        operator: call
+        props:
+          name: qualify-lead
+          inputData:
+            leadId: "{{trigger.data.record.id}}"
+      - name: chaseIfQualified
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Qualified
+              condition:
+                conditions:
+                  - field: "{{trigger.name}}"
+                    operator: equals
+                    value: typed-in
+                  - field: "{{scoreAndRoute.result.verdict}}"
+                    operator: equals
+                    value: Qualified
+              actions:
+                - name: startClaimReminder
+                  type: automation
+                  operator: call
+                  props:
+                    name: claim-reminder
+                    mode: async
+                    inputData:
+                      leadId: "{{trigger.data.record.id}}"
+            - name: Nurture
+              actions: []
+  - name: push-to-crm
+    label: Qualified lead → studio CRM
+    description: "Send each qualified lead to the studio's CRM, as the XML document kept on the lead."
+    enabled: true
+    trigger:
+      type: record
+      table: leads
+      events:
+        - update
+      watchFields:
+        - crm_xml
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.crm_xml}}"
+            operator: isNotEmpty
+    actions:
+      - name: onlyWithACrm
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.STUDIO_CRM_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: sendToCrm
+        type: connection
+        operator: call
+        props:
+          connection: studio-crm
+          operation: import-lead
+          params:
+            xml: "{{trigger.data.record.crm_xml}}"
+  - name: book-discovery-call
+    label: Book a discovery call
+    description: "Put a 30-minute discovery call with a lead in your own calendar, from the action on the lead."
+    enabled: true
+    trigger:
+      type: manual
+      requiredRole: member
+    actions:
+      - name: calendarSetUp
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: Not set up
+              condition:
+                conditions:
+                  - field: $env.GOOGLE_CALENDAR_CLIENT_ID
+                    operator: isEmpty
+              actions: []
+            - name: Set up
+              actions:
+                - name: readLead
+                  type: record
+                  operator: read
+                  props:
+                    table: leads
+                    id: "{{default trigger.input.leadId trigger.input.recordId}}"
+                - name: nextMorning
+                  type: date
+                  operator: add
+                  props:
+                    input: "{{today}}T10:00:00"
+                    days: 1
+                - name: callEnds
+                  type: date
+                  operator: add
+                  props:
+                    input: "{{nextMorning.instant}}"
+                    minutes: 30
+                - name: addToCalendar
+                  type: connection
+                  operator: call
+                  props:
+                    connection: google-calendar
+                    operation: create-event
+                    params:
+                      summary: "Discovery call: {{readLead.record.company}}"
+                      description: "{{readLead.record.name}} ({{readLead.record.email}}), {{readLead.record.plan}} plan. {{readLead.record.message}}"
+                      start:
+                        dateTime: "{{nextMorning.instant}}"
+                      end:
+                        dateTime: "{{callEnds.instant}}"
+                - name: stampLead
+                  type: record
+                  operator: update
+                  props:
+                    table: leads
+                    id: "{{readLead.record.id}}"
+                    data:
+                      call_booked_at: "{{nextMorning.instant}}"
+      - name: answer
+        type: data
+        operator: set
+        props:
+          fields:
+            message: "{{#if readLead.record.company}}Discovery call with {{readLead.record.company}} added to your calendar for tomorrow at 10:00.{{else}}Nothing booked: the calendar is not set up yet. An admin sets GOOGLE_CALENDAR_CLIENT_ID and GOOGLE_CALENDAR_CLIENT_SECRET.{{/if}}"
+  - name: poll-bookings
+    label: Every 15 minutes → booked calls
+    description: "Read the booking page's feed every 15 minutes and stamp each lead with its discovery call."
+    enabled: true
+    trigger:
+      type: cron
+      expression: "*/15 * * * *"
+      timezone: Europe/London
+    actions:
+      - name: onlyWithAFeed
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.BOOKINGS_FEED_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: readFeed
+        type: http
+        operator: get
+        props:
+          url: $env.BOOKINGS_FEED_URL
+      - name: newBookings
+        type: state
+        operator: filterNew
+        props:
+          input: "{{readFeed.body.bookings}}"
+          key: id
+          namespace: bookings
+          initial: emit
+      - name: eachBooking
+        type: loop
+        operator: each
+        props:
+          items: "{{newBookings.items}}"
+          actions:
+            - name: stampLead
+              type: record
+              operator: update
+              props:
+                table: leads
+                filter:
+                  conditions:
+                    - field: email
+                      operator: equals
+                      value: "{{loop.item.email}}"
+                data:
+                  call_booked_at: "{{loop.item.start}}"
+  - name: open-project-folders
+    label: Every night → project folders for won leads
+    description: "Every night, open a project folder on the studio's file server for each lead won since."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 0 2 * * *
+      timezone: Europe/London
+    actions:
+      - name: onlyWithAServer
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.STUDIO_FILES_HOST
+                operator: isNotEmpty
+          onFalse: stop
+      - name: wonLeads
+        type: record
+        operator: list
+        props:
+          table: leads
+          filter:
+            conditions:
+              - field: status
+                operator: equals
+                value: Won
+              - field: folder_opened_at
+                operator: isEmpty
+          limit: 50
+      - name: eachWonLead
+        type: loop
+        operator: each
+        props:
+          items: "{{wonLeads.records}}"
+          actions:
+            - name: openFolder
+              type: ssh
+              operator: command
+              props:
+                connection: studio-files
+                command: /srv/studio/bin/open-project-folder
+                args:
+                  - "--"
+                  - "{{loop.item.company}}"
+            - name: stampLead
+              type: record
+              operator: update
+              props:
+                table: leads
+                id: "{{loop.item.id}}"
+                data:
+                  folder_opened_at: "{{now}}"
+  - name: weekly-digest
+    label: Every Monday → week of leads
+    description: "Every Monday at 09:00, email the week's leads, their budgets and the qualified ones, keeping none of it in the run history."
+    enabled: true
+    confidential: true
+    trigger:
+      type: cron
+      expression: 0 9 * * 1
+      timezone: Europe/London
+    actions:
+      - name: since
+        type: date
+        operator: subtract
+        props:
+          input: "{{now}}"
+          days: 7
+      - name: week
+        type: record
+        operator: aggregate
+        props:
+          table: leads
+          filter:
+            conditions:
+              - field: received_at
+                operator: greaterThanOrEqual
+                value: "{{since.instant}}"
+          aggregations:
+            - field: budget
+              op: count
+            - field: budget
+              op: sum
+      - name: qualified
+        type: record
+        operator: aggregate
+        props:
+          table: leads
+          filter:
+            conditions:
+              - field: received_at
+                operator: greaterThanOrEqual
+                value: "{{since.instant}}"
+              - field: verdict
+                operator: equals
+                value: Qualified
+          aggregations:
+            - field: budget
+              op: count
+      - name: emailDana
+        type: email
+        operator: send
+        props:
+          to: dana.reyes@bramblewood.example
+          subject: "The week: {{week.rows.0.budget_count}} {{pluralize week.rows.0.budget_count \"lead\"}}, {{qualified.rows.0.budget_count}} qualified"
+          body: "<p>{{week.rows.0.budget_count}} {{pluralize week.rows.0.budget_count \"lead\"}} came in\nthis week, asking for {{formatCurrency (default week.rows.0.budget_sum 0) \"EUR\" \"en-GB\"}} in all.\n{{qualified.rows.0.budget_count}} of them qualified.</p>\n<p>Sign in and open Leads, on the Qualified view, to see who still has no owner.</p>\n"
+  - name: log-failure
+    label: Failed run → Failures
+    description: "Write every run that failed after its last attempt to the Failures table, by the workflow's label."
+    enabled: true
+    trigger:
+      type: automation-failure
+    actions:
+      - name: workflowNames
+        type: data
+        operator: set
+        props:
+          fields:
+            workflows:
+              - name: capture-lead
+                label: "New lead → score, route, qualify"
+              - name: claim-reminder
+                label: Qualified lead → wait 15 min → chase if unclaimed
+              - name: rescore-lead
+                label: Score a lead again
+              - name: qualify-lead
+                label: Score and route a lead (called)
+              - name: complete-lead
+                label: Lead typed in or imported → scored and routed
+              - name: push-to-crm
+                label: Qualified lead → studio CRM
+              - name: book-discovery-call
+                label: Book a discovery call
+              - name: poll-bookings
+                label: Every 15 minutes → booked calls
+              - name: open-project-folders
+                label: Every night → project folders for won leads
+              - name: weekly-digest
+                label: Every Monday → week of leads
+              - name: failure-to-chat
+                label: Failed run → chat alert
+      - name: workflowLabel
+        type: data
+        operator: lookup
+        props:
+          input: "{{workflowNames.result.workflows}}"
+          key: name
+          value: "{{trigger.data.body.automationName}}"
+      - name: logFailure
+        type: record
+        operator: create
+        props:
+          table: failures
+          data:
+            workflow: "{{default workflowLabel.result.label trigger.data.body.automationName}}"
+            error: "{{trigger.data.body.error}}"
+            attempts: "{{trigger.data.body.attempt}}"
+            run_id: "{{trigger.data.body.runId}}"
+            failed_at: "{{now}}"
+  - name: failure-to-chat
+    label: Failed run → chat alert
+    description: "Post each failed run to the team's chat channel."
+    enabled: false
+    trigger:
+      type: automation-failure
+    actions:
+      - name: formatAlert
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            workflow: "{{trigger.data.body.automationName}}"
+            error: "{{trigger.data.body.error}}"
+          code: "// TODO: rewrite the JavaScript step \"Format alert\"\n// The original is kept below as comments; it is never run. Rewrite it in TypeScript,\n// then switch the automation on.\n//\n// const failed = $input.first().json\n// return [{ json: { text: `:warning: ${failed.workflow.name} failed: ${failed.execution.error.message}` } }]\nasync function execute(context) {\n  return {}\n}\n"
+      - name: postAlert
+        type: connection
+        operator: call
+        props:
+          connection: slack
+          operation: post-message
+          params:
+            channel: "{{todo.alert_channel}}"
+            text: "{{formatAlert.result.text}}"
+forms:
+  - id: 1
+    name: enquiry
+    title: Start a project with Bramblewood
+    description: Tell us about you and your project. We reply within two working days.
+    layout: multi-step
+    display:
+      submitLabel: Send the enquiry
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: "We have your enquiry. Someone from the studio writes back within two working days, with a few examples of work like yours."
+    submitTo:
+      storeSubmission: true
+    fields:
+      - kind: standalone
+        name: name
+        inputType: short-text
+        label: Your name
+        required: true
+      - kind: standalone
+        name: email
+        inputType: email
+        label: Work email
+        required: true
+      - kind: standalone
+        name: company
+        inputType: short-text
+        label: Company
+        required: true
+      - kind: standalone
+        name: plan
+        inputType: radio
+        label: How you would like to work with us
+        required: true
+        options:
+          - value: Solo
+            label: "Solo: one piece of work"
+          - value: Team
+            label: "Team: a project with a few people"
+          - value: Studio
+            label: "Studio: a long engagement"
+      - kind: standalone
+        name: services
+        inputType: multi-select
+        label: What you need
+        options:
+          - value: Brand identity
+          - value: Website
+          - value: Product design
+          - value: Illustration
+      - kind: standalone
+        name: budget
+        inputType: number
+        label: Budget in euros
+        required: true
+      - kind: standalone
+        name: message
+        inputType: long-text
+        label: Tell us about the project
+        required: true
+    steps:
+      - id: about-you
+        title: About you
+        fields:
+          - name
+          - email
+          - company
+      - id: the-project
+        title: The project
+        fields:
+          - plan
+          - services
+          - budget
+          - message
+agents:
+  - name: lead-assistant
+    role: member
+    systemPrompt: "You are the assistant of Bramblewood, a small brand and web design studio. You answer the\nteam's questions about its leads (with their plan, budget, score, verdict, team, status\nand owner) and the scoping tasks opened for them.\n\nRules:\n- Answer from the records only, and name each lead you rely on by its company.\n- Never invent a figure; say so when the records do not hold the answer.\n- You read; you never change a record. When asked to change one, say which page does it.\n"
+    instructions:
+      - Budgets are in euros. A lead nobody has claimed has no owner.
+    tools:
+      tables:
+        - leads
+        - tasks
+      actions:
+        - record.read
+    mcp:
+      servers:
+        - crm
+    permissions:
+      type: agent
+      trigger:
+        - admin
+        - member
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+connections:
+  - name: slack
+    type: bearer
+    label: Slack
+    description: "Slack Web API, authenticated with a bot token"
+    props:
+      token: $env.SLACK_BOT_TOKEN
+    baseUrl: https://slack.com/api
+    operations:
+      - name: post-message
+        method: POST
+        path: /chat.postMessage
+        summary: "Post a message to a channel, a private group or a direct message"
+        params:
+          channel:
+            in: body
+            type: string
+            required: true
+            description: Channel id or name
+          text:
+            in: body
+            type: string
+            description: Message text (mrkdwn)
+          thread_ts:
+            in: body
+            type: string
+            description: "Timestamp of the parent message, to reply in its thread"
+      - name: update-message
+        method: POST
+        path: /chat.update
+        summary: Replace the text of a message the bot posted
+        params:
+          channel:
+            in: body
+            type: string
+            required: true
+            description: Channel id
+          ts:
+            in: body
+            type: string
+            required: true
+            description: Timestamp of the message to update
+          text:
+            in: body
+            type: string
+            description: New message text
+      - name: list-channels
+        method: GET
+        path: /conversations.list
+        summary: List the channels of the workspace
+        params:
+          types:
+            in: query
+            type: string
+            description: "Comma-separated: public_channel, private_channel, mpim, im"
+          exclude_archived:
+            in: query
+            type: boolean
+          limit:
+            in: query
+            type: integer
+            description: At most 1000 per page
+          cursor:
+            in: query
+            type: string
+            description: Cursor of the next page
+  - name: studio-crm
+    label: Studio CRM
+    description: "The studio's CRM. push-to-crm sends it each qualified lead."
+    type: bearer
+    baseUrl: $env.STUDIO_CRM_URL
+    props:
+      token: $env.STUDIO_CRM_TOKEN
+    operations:
+      - name: import-lead
+        method: POST
+        path: /leads/import
+        summary: "Import one lead, its XML document in the JSON field xml"
+        params:
+          xml:
+            in: body
+            type: string
+            required: true
+  - name: google-calendar
+    label: Calendar
+    description: "Each team member's own calendar, where book-discovery-call puts the call."
+    type: oauth2
+    baseUrl: https://www.googleapis.com/calendar/v3
+    props:
+      provider: google
+      clientId: $env.GOOGLE_CALENDAR_CLIENT_ID
+      clientSecret: $env.GOOGLE_CALENDAR_CLIENT_SECRET
+      scopes:
+        - https://www.googleapis.com/auth/calendar.events
+      scope: user
+    operations:
+      - name: create-event
+        method: POST
+        path: /calendars/primary/events
+        summary: "Add an event to the person's own calendar"
+        params:
+          summary:
+            in: body
+            type: string
+            required: true
+          description:
+            in: body
+            type: string
+          start:
+            in: body
+            type: object
+            required: true
+          end:
+            in: body
+            type: object
+            required: true
+  - name: studio-files
+    label: Studio file server
+    description: "The studio's file server, where open-project-folders opens each new client's folder."
+    type: ssh
+    props:
+      host: $env.STUDIO_FILES_HOST
+      username: $env.STUDIO_FILES_USER
+      privateKey: $env.STUDIO_FILES_KEY
+      hostKeyFingerprint: $env.STUDIO_FILES_FINGERPRINT
+pages:
+  - name: home
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Overview · Bramblewood
+      description: "This week's leads, the qualified ones still new, and the open failures."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Overview
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: "Leads, last 7 days"
+                        dataSource:
+                          table: leads
+                          filter:
+                            - field: received_at
+                              operator: gte
+                              value: $now-7d
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: "Qualified, last 7 days"
+                        dataSource:
+                          table: leads
+                          filter:
+                            - field: received_at
+                              operator: gte
+                              value: $now-7d
+                            - field: verdict
+                              operator: eq
+                              value: Qualified
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Tasks to do
+                        dataSource:
+                          table: tasks
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: To do
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Open failures
+                        dataSource:
+                          table: failures
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Open
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: "Leads per team, last 7 days"
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: "Leads per team, last 7 days"
+                      - type: chart
+                        chartType: bar
+                        height: 180
+                        dataSource:
+                          table: leads
+                          filter:
+                            - field: received_at
+                              operator: gte
+                              value: $now-7d
+                        chartAggregate:
+                          function: count
+                          groupBy: team
+                          order: option
+                        emptyMessage: "Each new lead adds to its team's bar."
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: "Qualified, still new"
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: "Qualified, still new"
+                          - type: list
+                            dataSource:
+                              table: leads
+                              filter:
+                                - field: verdict
+                                  operator: eq
+                                  value: Qualified
+                                - field: status
+                                  operator: eq
+                                  value: New
+                              sort:
+                                - field: score
+                                  direction: desc
+                              limit: 6
+                            onRowClick:
+                              action: openSheet
+                              component: leads-record
+                            listDisplay:
+                              emptyMessage: No qualified lead waiting. A lead scoring 50 or more appears here until someone contacts it.
+                              itemTemplate:
+                                title: $record.company
+                                subtitle: $record.email
+                                metadata:
+                                  - field: team
+                                  - field: received_at
+                                    format: relative-date
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Open failures
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Open failures
+                          - type: list
+                            dataSource:
+                              table: failures
+                              filter:
+                                - field: status
+                                  operator: eq
+                                  value: Open
+                              sort:
+                                - field: failed_at
+                                  direction: desc
+                              limit: 6
+                            onRowClick:
+                              action: openSheet
+                              component: failures-record
+                            listDisplay:
+                              emptyMessage: "No open failure. A run that fails after its retries appears here, until someone marks it resolved."
+                              itemTemplate:
+                                title: $record.workflow
+                                subtitle: $record.error
+                                metadata:
+                                  - field: failed_at
+                                    format: relative-date
+                  - type: sheet
+                    id: leads-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: leads
+                    title: $record.company
+                    actions:
+                      - label: Score again
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/rescore-lead/trigger
+                          body:
+                            leadId: $record.id
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: "Asked. The score, team, verdict and routing on this lead update in a few seconds; if they do not, an admin finds why in Run history."
+                          onError:
+                            type: toast
+                            variant: error
+                            message: The lead could not be scored again. An admin finds why in Run history.
+                      - label: Book a discovery call
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/book-discovery-call/trigger
+                          body:
+                            leadId: $record.id
+                          onSuccess:
+                            type: toast
+                            message: "Asked. Look at this lead's Discovery call. A time there means the call is in your calendar; empty means nothing was booked, as the calendar is not set up yet (an admin sets GOOGLE_CALENDAR_CLIENT_ID)."
+                          onError:
+                            type: toast
+                            variant: error
+                            message: "The call could not be booked. Connect your calendar (Connect my calendar, on the Leads page) and try again."
+                  - type: sheet
+                    id: failures-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: failures
+                    title: $record.workflow
+  - name: workflows
+    path: /workflows
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Workflows · Bramblewood
+      description: "Each workflow of this app, its trigger, its state and what it still needs."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Workflows
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: "max-w-[68ch] text-sm text-muted-foreground"
+                    content: "Each workflow is a trigger and the steps after it, declared in config/automations/. A workflow that is Off runs nothing. To switch one on, set what its To set column names (an imported workflow lists there what it still needs), change enabled to true in its file, and restart."
+                  - type: table
+                    props:
+                      aria-label: Workflows
+                    dataSource:
+                      system:
+                        endpoint: /api/admin/automations
+                        rowsKey: items
+                        idKey: name
+                    columns:
+                      - field: label
+                        label: Workflow
+                        frozen: true
+                      - field: name
+                        label: File
+                      - field: triggers
+                        label: Trigger
+                      - field: state
+                        label: State
+                        cellStyle:
+                          - when:
+                              eq: active
+                            className: font-medium text-foreground
+                          - when:
+                              eq: paused
+                            className: text-muted-foreground
+                          - when:
+                              eq: disabled
+                            className: text-muted-foreground
+                        valueLabels:
+                          active: "On"
+                          paused: Paused
+                          disabled: "Off"
+                      - field: placeholders
+                        label: To set
+                    emptyMessage: No workflow yet.
+                    emptyDescription: "Declare one in config/automations/, or bring yours with sovrium import ./workflows.json."
+  - name: runs
+    path: /runs
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Run history · Bramblewood
+      description: "Every run of every workflow, with how it ended and why."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Run history
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: search-input
+                    placeholder: Search runs by workflow or error
+                    props:
+                      aria-label: Search runs
+                      className: "max-w-[360px]"
+                    publishes:
+                      bindTo: runs
+                      param: q
+                  - type: table
+                    props:
+                      aria-label: Runs
+                    dataSource:
+                      system:
+                        endpoint: /api/admin/automations/runs
+                        rowsKey: items
+                        idKey: id
+                        totalKey: total
+                        pollIntervalMs: 15000
+                        bindTo: runs
+                        sharedFilter: {}
+                    columns:
+                      - field: automationLabel
+                        label: Workflow
+                        frozen: true
+                      - field: triggerLabel
+                        label: Trigger
+                      - field: status
+                        label: Status
+                        cellStyle:
+                          - when:
+                              in:
+                                - failed
+                                - exhausted
+                                - timed-out
+                                - completed-with-errors
+                            className: font-medium text-destructive
+                        valueLabels:
+                          completed: Succeeded
+                          completed-with-errors: Partly failed
+                          failed: Failed
+                          exhausted: Failed after retries
+                          timed-out: Timed out
+                          skipped: Stopped by a condition
+                          cancelled: Cancelled
+                          rejected: Rejected
+                          queued: Queued
+                          running: Running
+                          waiting-approval: Waiting for approval
+                          waiting-delay: Waiting
+                      - field: startedAt
+                        label: Started
+                        format: day-relative-time
+                      - field: durationMs
+                        label: Duration
+                        format: duration
+                        align: right
+                      - field: stepsLabel
+                        label: Steps run
+                      - field: error
+                        label: Error
+                        truncate: true
+                    pagination:
+                      pageSize: 25
+                    onRowClick:
+                      type: navigate
+                      path: /_admin/runs/$record.id
+                    emptyMessage: No run yet.
+                    emptyDescription: "A run appears here each time a workflow starts: from a webhook, a form, a schedule, a button or another workflow."
+  - name: approvals
+    path: /approvals
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Approvals · Bramblewood
+      description: The large projects waiting for your decision before they are scoped.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Approvals
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: "max-w-[68ch] text-sm text-muted-foreground"
+                    content: "A Studio project of more than 20,000 euros waits here before the team scopes it. Take it on and its tasks are opened; pass and it opens none, and the lead stays in Leads. What nobody decides within seven days is passed."
+                  - type: table
+                    props:
+                      id: approvals-inbox
+                      aria-label: Projects waiting for a decision
+                    dataSource:
+                      system:
+                        endpoint: /api/automations/approvals
+                        rowsKey: approvals
+                        idKey: approvalId
+                        query:
+                          status: pending
+                    columns:
+                      - field: message
+                        label: Project
+                      - field: requestedAt
+                        label: Received
+                        format: day-relative-time
+                      - field: expiresAt
+                        label: Turned down if undecided
+                        format: short-date
+                      - type: actions
+                        actions:
+                          - label: Take it on
+                            confirm:
+                              title: Take this project on?
+                              message: Its scoping tasks are opened and the team is reminded to claim it.
+                              confirmLabel: Take it on
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/approve
+                              onSuccess:
+                                type: toast
+                                message: Project taken on
+                          - label: Pass
+                            confirm:
+                              title: Pass on this project?
+                              message: No task is opened. The lead stays in Leads; write back to them yourself.
+                              confirmLabel: Pass
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/reject
+                              onSuccess:
+                                type: toast
+                                message: Project passed
+                    emptyMessage: Nothing is waiting for you.
+                    emptyDescription: "A Studio project of more than 20,000 euros appears here before its tasks are opened."
+  - name: assistant
+    path: /assistant
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Assistant · Bramblewood
+      description: Ask questions about the leads and their tasks.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Assistant
+                  - type: text
+                    element: span
+                    props:
+                      className: text-xs text-muted-foreground max-sm:hidden
+                    content: Answers from the leads and their tasks
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    props:
+                      className: "mx-auto flex w-full max-w-[760px] flex-col"
+                    children:
+                      - type: ai-chat
+                        agent: lead-assistant
+                        placeholder: Ask about a lead or its tasks
+                        showHistory: true
+                        chatHeight: 520
+                        props:
+                          suggestions:
+                            - Which qualified leads are still unclaimed?
+                            - What did Orbit Analytics ask for?
+                            - Which tasks are open for Partnerships?
+                  - type: container
+                    element: section
+                    visibility:
+                      roles:
+                        - admin
+                    props:
+                      aria-label: Outside tools
+                      className: "mx-auto flex w-full max-w-[760px] flex-col gap-2.5"
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Outside tools
+                      - type: text
+                        element: p
+                        props:
+                          className: "max-w-[68ch] text-sm text-muted-foreground"
+                        content: "The assistant can also look up a client's past projects in the studio CRM, through the CRM's MCP server. Until the server is declared, it answers from the leads alone. To declare it, set MCP_CLIENT_SERVERS to crm=<the CRM's MCP address>, with MCP_AUTH_TYPE_CRM and MCP_AUTH_TOKEN_CRM, and restart."
+                      - type: table
+                        props:
+                          aria-label: Outside tools
+                        dataSource:
+                          system:
+                            endpoint: /api/ai/mcp/client/status
+                            rowsKey: servers
+                            idKey: name
+                        columns:
+                          - field: name
+                            label: Server
+                            frozen: true
+                          - field: status
+                            label: State
+                            valueLabels:
+                              connected: Connected
+                              undeclared: Not declared yet
+                              unavailable: Cannot be reached
+                              refused: Refused by the outbound guard
+                              error: Not answering as an MCP server
+                          - field: toolCount
+                            label: Tools
+                          - field: reason
+                            label: Why
+                        emptyMessage: No outside tool.
+                        emptyDescription: No agent names an MCP server.
+  - name: leads
+    path: /leads
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Leads · Bramblewood
+      description: "Every lead, its score, the verdict and team the workflow gave it, and its status."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Leads
+                  - type: link
+                    props:
+                      href: /api/connections/google-calendar/authorize
+                      className: ml-auto text-xs text-muted-foreground underline-offset-4 hover:underline
+                    content: Connect my calendar
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: leads-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: leads
+                      bindTo: leads-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: company
+                        label: Company
+                        frozen: true
+                      - field: name
+                        label: Name
+                      - field: email
+                        label: Email
+                      - field: plan
+                        label: Plan
+                      - field: budget
+                        label: Budget
+                      - field: score
+                        label: Score
+                      - field: routing_note
+                        label: Routing
+                      - field: status
+                        label: Status
+                      - field: owner
+                        label: Owner
+                      - field: call_booked_at
+                        label: Discovery call
+                      - field: received_at
+                        label: Received
+                    summary:
+                      - field: email
+                        function: count
+                        label: Leads
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: leads-record
+                    emptyMessage: No leads yet.
+                    emptyDescription: "A lead appears here when someone writes in through the contact form or the enquiry form. One you type in or import is scored and routed as soon as it is saved, and opens no task; add its tasks on the Tasks page."
+                    noMatchMessage: No leads match these filters.
+                  - type: sheet
+                    id: leads-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: leads
+                    title: $record.company
+                    actions:
+                      - label: Score again
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/rescore-lead/trigger
+                          body:
+                            leadId: $record.id
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: "Asked. The score, team, verdict and routing on this lead update in a few seconds; if they do not, an admin finds why in Run history."
+                          onError:
+                            type: toast
+                            variant: error
+                            message: The lead could not be scored again. An admin finds why in Run history.
+                      - label: Book a discovery call
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/book-discovery-call/trigger
+                          body:
+                            leadId: $record.id
+                          onSuccess:
+                            type: toast
+                            message: "Asked. Look at this lead's Discovery call. A time there means the call is in your calendar; empty means nothing was booked, as the calendar is not set up yet (an admin sets GOOGLE_CALENDAR_CLIENT_ID)."
+                          onError:
+                            type: toast
+                            variant: error
+                            message: "The call could not be booked. Connect your calendar (Connect my calendar, on the Leads page) and try again."
+  - name: leads-board
+    path: /leads/board
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Leads board · Bramblewood
+      description: "The leads in one column per status, from New to Won or Lost."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Leads board
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: leads-toolbar
+                  - type: kanban
+                    dataSource:
+                      table: leads
+                      bindTo: leads-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: score
+                          direction: desc
+                    kanbanGroupBy:
+                      field: status
+                      columnSizing: fill
+                    drag:
+                      enabled: true
+                    emptyColumnMessage: No lead at this stage.
+                    card:
+                      children:
+                        - type: text
+                          element: h2
+                          props:
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.company
+                        - type: text
+                          element: p
+                          props:
+                            className: text-xs text-muted-foreground
+                          content: $record.email
+                      footer:
+                        - field: team
+                          format: badge
+                        - field: verdict
+                          format: badge
+                      onClick:
+                        action: openSheet
+                        component: leads-record
+                  - type: sheet
+                    id: leads-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: leads
+                    title: $record.company
+                    actions:
+                      - label: Score again
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/rescore-lead/trigger
+                          body:
+                            leadId: $record.id
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: "Asked. The score, team, verdict and routing on this lead update in a few seconds; if they do not, an admin finds why in Run history."
+                          onError:
+                            type: toast
+                            variant: error
+                            message: The lead could not be scored again. An admin finds why in Run history.
+                      - label: Book a discovery call
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/book-discovery-call/trigger
+                          body:
+                            leadId: $record.id
+                          onSuccess:
+                            type: toast
+                            message: "Asked. Look at this lead's Discovery call. A time there means the call is in your calendar; empty means nothing was booked, as the calendar is not set up yet (an admin sets GOOGLE_CALENDAR_CLIENT_ID)."
+                          onError:
+                            type: toast
+                            variant: error
+                            message: "The call could not be booked. Connect your calendar (Connect my calendar, on the Leads page) and try again."
+  - name: tasks
+    path: /tasks
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Tasks · Bramblewood
+      description: "The scoping tasks opened for each lead, by service and team."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Tasks
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: tasks-toolbar
+                  - type: table
+                    dataSource:
+                      table: tasks
+                      bindTo: tasks-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: title
+                        label: Task
+                        frozen: true
+                      - field: service
+                        label: Service
+                      - field: company
+                        label: Company
+                      - field: team
+                        label: Team
+                      - field: status
+                        label: Status
+                      - field: lead_email
+                        label: Lead email
+                      - field: created_at
+                        label: Created
+                    summary:
+                      - field: title
+                        function: count
+                        label: Tasks
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: tasks-record
+                    emptyMessage: No tasks yet.
+                    emptyDescription: "Each service a qualified lead asks for opens a task here, for the team that owns the lead."
+                    noMatchMessage: No tasks match these filters.
+                  - type: sheet
+                    id: tasks-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: tasks
+  - name: failures
+    path: /failures
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Failures · Bramblewood
+      description: "The runs that failed after their retries, until someone marks them resolved."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Failures
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: failures-toolbar
+                  - type: table
+                    dataSource:
+                      table: failures
+                      bindTo: failures-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: workflow
+                        label: Workflow
+                        frozen: true
+                      - field: error
+                        label: Error
+                      - field: attempts
+                        label: Attempts
+                      - field: failed_at
+                        label: Failed
+                      - field: status
+                        label: Status
+                      - field: run_id
+                        label: Run
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: failures-record
+                    emptyMessage: No failures.
+                    emptyDescription: "When a workflow fails after its retries, the run is logged here with its error."
+                    noMatchMessage: No failures match these filters.
+                  - type: sheet
+                    id: failures-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: failures
+                    title: $record.workflow
+  - name: account
+    path: /account
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Account · Bramblewood
+      description: Two-step sign-in and API keys for your own account.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Workflows
+                        href: /workflows
+                        icon: workflow
+                      - label: Run history
+                        href: /runs
+                        icon: history
+                      - label: Approvals
+                        href: /approvals
+                        icon: check-check
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: workflow
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Bramblewood
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Overview
+                        href: /
+                        icon: house
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Tables
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Leads
+                        href: /leads
+                        icon: inbox
+                      - label: Leads board
+                        href: /leads/board
+                        icon: kanban
+                      - label: Tasks
+                        href: /tasks
+                        icon: list-checks
+                      - label: Failures
+                        href: /failures
+                        icon: triangle-alert
+                        badge:
+                          endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+                          valuePath: pagination.total
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Account
+              - type: container
+                props:
+                  className: "flex max-w-[760px] flex-col gap-8 px-5 pb-5 pt-4"
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Two-step sign-in
+                      className: flex flex-col gap-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Two-step sign-in
+                      - type: text
+                        element: p
+                        props:
+                          className: "max-w-[68ch] text-sm text-muted-foreground"
+                        content: "After your password, a code from an authenticator app on your phone. Keep the recovery codes it shows you somewhere safe, for a lost phone."
+                      - type: form
+                        visibility:
+                          condition:
+                            field: $user.twoFactorEnabled
+                            operator: eq
+                            value: false
+                        props:
+                          id: account-two-factor-on
+                          aria-label: Turn on two-step sign-in
+                        action:
+                          type: auth
+                          method: enableTwoFactor
+                          submitLabel: Turn on two-step sign-in
+                          fields:
+                            - name: password
+                              label: Your password
+                          onSuccess:
+                            navigate: /account
+                      - type: form
+                        visibility:
+                          condition:
+                            field: $user.twoFactorEnabled
+                            operator: eq
+                            value: true
+                        props:
+                          id: account-two-factor-off
+                          aria-label: Turn off two-step sign-in
+                        action:
+                          type: auth
+                          method: disableTwoFactor
+                          submitLabel: Turn off two-step sign-in
+                          submitVariant: outline
+                          fields:
+                            - name: password
+                              label: Your password
+                          onSuccess:
+                            navigate: /account
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: API keys
+                      className: flex flex-col gap-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: API keys
+                      - type: text
+                        element: p
+                        props:
+                          className: "max-w-[68ch] text-sm text-muted-foreground"
+                        content: "A key lets a tool of yours act as you, with your role. It is shown once, when you create it. Revoke one you no longer use."
+                      - type: form
+                        props:
+                          id: account-new-key
+                          aria-label: Create an API key
+                        action:
+                          type: auth
+                          method: createApiKey
+                          submitLabel: Create a key
+                      - type: table
+                        props:
+                          aria-label: Your API keys
+                        dataSource:
+                          auth: apiKeys
+                        columns:
+                          - field: name
+                            label: Name
+                          - type: actions
+                            label: Actions
+                            actions:
+                              - label: Revoke
+                                action:
+                                  type: auth
+                                  method: revokeApiKey
+                                  target: $record.id
+                                confirm:
+                                  title: Revoke this key?
+                                  message: Anything still using this key stops working at once.
+                                  confirmLabel: Revoke
+                        emptyMessage: No key yet.
+                        emptyDescription: Create one above for a tool that should act as you.
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Bramblewood
+      description: Sign in to work the leads of Bramblewood.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: workflow
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Bramblewood
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+                  onTwoFactor:
+                    navigate: /two-step
+              - type: form
+                props:
+                  id: sso-sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: sso
+                  onSuccess:
+                    navigate: /
+  - name: two-step
+    path: /two-step
+    meta:
+      title: Enter your code · Bramblewood
+      description: The second sign-in step.
+      favicon: ./favicon.svg
+    components:
+      - component: auth-two-factor
+badge:
+  placement: floating
+components:
+  - name: leads-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Lead controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search leads
+        props:
+          aria-label: Search leads
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: leads-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Status
+          aria-label: Status
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: leads
+          field: status
+        publishes:
+          bindTo: leads-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: leads-filter
+        fieldsFrom:
+          table: leads
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: leads-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/leads/export?format=csv
+              filename: leads.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: leads-filter
+              state: failed
+            action:
+              action: openImport
+              table: leads
+          - type: button
+            label: New lead
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: leads-filter
+              state: failed
+            action:
+              action: openSheet
+              component: leads-record
+  - name: tasks-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Task controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search tasks
+        props:
+          aria-label: Search tasks
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: tasks-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Status
+          aria-label: Status
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: tasks
+          field: status
+        publishes:
+          bindTo: tasks-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: tasks-filter
+        fieldsFrom:
+          table: tasks
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: tasks-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/tasks/export?format=csv
+              filename: tasks.csv
+          - type: button
+            label: New task
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: tasks-filter
+              state: failed
+            action:
+              action: openSheet
+              component: tasks-record
+  - name: failures-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Failure controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search failures
+        props:
+          aria-label: Search failures
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: failures-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Status
+          aria-label: Status
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: failures
+          field: status
+        publishes:
+          bindTo: failures-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: failures-filter
+        fieldsFrom:
+          table: failures
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: failures-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/failures/export?format=csv
+              filename: failures.csv
+  - name: auth-two-factor
+    type: container
+    element: section
+    props:
+      className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+    children:
+      - type: container
+        props:
+          data-slot: card
+          className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+        children:
+          - type: flex
+            props:
+              className: flex items-center gap-2 text-sm font-medium text-foreground
+            children:
+              - type: container
+                props:
+                  className: flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: workflow
+                      size: 16
+              - type: text
+                element: span
+                content: $app.label
+          - type: flex
+            props:
+              className: flex flex-col gap-1.5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold tracking-tight text-foreground
+                content: Enter your code
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-balance text-muted-foreground
+                content: Open your authenticator app and type the six-digit code for $app.label.
+          - type: form
+            action:
+              type: auth
+              method: verifyTwoFactor
+              factor: totp
+              trustDevice: true
+              submitLabel: Verify
+              onSuccess:
+                navigate: /
+          - type: button
+            variant: ghost
+            label: Use a recovery code instead
+            props:
+              aria-controls: auth-two-factor-recovery
+              className: self-start px-0
+            interactions:
+              click:
+                toggleElement: "#auth-two-factor-recovery"
+          - type: container
+            props:
+              id: auth-two-factor-recovery
+              style:
+                display: none
+              className: flex flex-col gap-3
+            children:
+              - type: form
+                action:
+                  type: auth
+                  method: verifyTwoFactor
+                  factor: backupCode
+                  submitLabel: Verify recovery code
+                  onSuccess:
+                    navigate: /
+          - type: flex
+            props:
+              data-slot: field-description
+              className: flex flex-wrap gap-1 text-sm text-muted-foreground
+            children:
+              - type: link
+                props:
+                  href: /sign-in
+                  className: text-foreground underline underline-offset-4 hover:text-primary
+                content: Back to sign in

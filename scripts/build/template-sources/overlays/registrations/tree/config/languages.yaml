@@ -1,0 +1,123 @@
+# The languages the registration form is offered in. English is the default; a
+# visitor whose browser asks for German, or who opens the form with ?lang=de,
+# reads it in German. The team's own pages stay in English.
+#
+# Each `$t:` key in the form is looked up here. A key missing in German falls
+# back to English, and a form's own words (Next, Back, "This field is
+# required") come in German from Sovrium itself. The choices of a select
+# (Woodworking, Electronics) are the values the team reads in the sheet, so
+# they stay as the table writes them, and the title of each step stays in
+# English: a step's title is not looked up here.
+default: en
+supported:
+  - { code: en, locale: en-GB, label: English }
+  - { code: de, locale: de-DE, label: Deutsch }
+translations:
+  en:
+    registration.title: Register for a workshop
+    registration.description: |
+      Weekend workshops at Riverside Makers, for beginners and up. It takes two minutes and needs no account.
+
+      What to bring:
+      - closed-toe shoes
+      - clothes you do not mind getting dusty
+      - long hair tied back
+
+      Registrations close on **31 December 2027**.
+    registration.submit: Register
+    registration.email: Email
+    registration.emailHelp: Where we send the details of your workshop.
+    registration.name: Your name
+    registration.phone: Phone (optional)
+    registration.phoneHelp: Country code first, as in +44 20 7946 0958. We call only on the day, if something changes.
+    registration.track: Which workshop would you like to join?
+    registration.readiness: How ready do you feel?
+    registration.nervous: Nervous
+    registration.ready: Ready
+    registration.lastWorkshop: If you have been before, how was your last workshop?
+    registration.heardAbout: How did you hear about the workshop?
+    registration.aFriend: A friend
+    registration.socialMedia: Social media
+    registration.aPoster: A poster
+    registration.somewhereElse: Somewhere else
+    registration.stepWoodworkingHelp: How well do you know each tool? Pick one answer per tool.
+    registration.handSaw: Hand saw
+    registration.chisel: Chisel
+    registration.router: Router
+    registration.components: Which of these do you already own?
+    registration.componentsHelp: Pick as many as apply. We lend the rest.
+    registration.componentsPick: Pick from the list
+    registration.skills: How well do you know each skill?
+    registration.soldering: Soldering
+    registration.diagram: Reading a circuit diagram
+    registration.multimeter: Using a multimeter
+    registration.never: Never
+    registration.some: Some
+    registration.confident: Confident
+    registration.date: Pick a date
+    registration.dateHelp: Pick a date on your track. A full date still takes your name, on its waitlist.
+    registration.arrival: When can you arrive?
+    registration.arrivalHelp: Doors open half an hour before the start.
+    registration.photo: A photo of your project (optional)
+    registration.photoHelp: Something you made, so the lead maker knows where to start.
+    registration.needs: Anything we should know to make the day work for you?
+    registration.needsHint: Access, seating, hearing, anything else
+    registration.photoConsent: You may photograph me during the workshop
+    registration.signLabel: Sign the workshop rules (optional)
+    registration.doneTitle: You are registered
+    registration.doneMessage: See you at the bench. If you picked a full date, you are on its waitlist, and the workshop lead will write as soon as a seat frees up. You can correct your answers for a week from Edit your answers.
+    registration.another: Register someone else
+  de:
+    registration.title: Für einen Workshop anmelden
+    registration.description: |
+      Wochenend-Workshops bei Riverside Makers, auch ohne Vorkenntnisse. Die Anmeldung dauert zwei Minuten und braucht kein Konto.
+
+      Bring mit:
+      - geschlossene Schuhe
+      - Kleidung, die staubig werden darf
+      - ein Haarband, wenn du lange Haare hast
+
+      Anmeldungen sind bis zum **31. Dezember 2027** möglich.
+    registration.submit: Anmelden
+    registration.email: E-Mail
+    registration.emailHelp: Dorthin schicken wir die Angaben zu deinem Workshop.
+    registration.name: Dein Name
+    registration.phone: Telefon (optional)
+    registration.phoneHelp: Mit Ländervorwahl, etwa +49 30 23125820. Wir rufen nur am Tag selbst an, falls sich etwas ändert.
+    registration.track: Bei welchem Workshop möchtest du mitmachen?
+    registration.readiness: Wie gut fühlst du dich vorbereitet?
+    registration.nervous: Nervös
+    registration.ready: Bereit
+    registration.lastWorkshop: Falls du schon einmal da warst, wie war dein letzter Workshop?
+    registration.heardAbout: Wie hast du vom Workshop erfahren?
+    registration.aFriend: Von Freunden
+    registration.socialMedia: Soziale Medien
+    registration.aPoster: Ein Plakat
+    registration.somewhereElse: Anderswo
+    registration.stepWoodworkingHelp: Wie gut kennst du jedes Werkzeug? Wähle eine Antwort pro Werkzeug.
+    registration.handSaw: Handsäge
+    registration.chisel: Stechbeitel
+    registration.router: Oberfräse
+    registration.components: Was davon hast du schon?
+    registration.componentsHelp: Wähle alles, was passt. Den Rest leihen wir dir.
+    registration.componentsPick: Aus der Liste wählen
+    registration.skills: Wie gut kannst du das schon?
+    registration.soldering: Löten
+    registration.diagram: Einen Schaltplan lesen
+    registration.multimeter: Mit dem Multimeter messen
+    registration.never: Noch nie
+    registration.some: Ein wenig
+    registration.confident: Sicher
+    registration.date: Wähle einen Termin
+    registration.dateHelp: Wähle einen Termin zu deinem Workshop. Ist er voll, kommst du auf die Warteliste.
+    registration.arrival: Wann kannst du da sein?
+    registration.arrivalHelp: Wir öffnen eine halbe Stunde vor Beginn.
+    registration.photo: Ein Foto von deinem Projekt (optional)
+    registration.photoHelp: Etwas, das du gemacht hast, damit wir wissen, wo wir anfangen.
+    registration.needs: Was sollten wir wissen, damit der Tag für dich gut läuft?
+    registration.needsHint: Zugang, Sitzplatz, Gehör oder etwas anderes
+    registration.photoConsent: Ihr dürft mich während des Workshops fotografieren
+    registration.signLabel: Die Werkstattregeln unterschreiben (optional)
+    registration.doneTitle: Du bist angemeldet
+    registration.doneMessage: Bis bald an der Werkbank. War dein Termin schon voll, stehst du auf der Warteliste, und wir schreiben dir, sobald ein Platz frei wird. Eine Woche lang kannst du deine Antworten noch ändern.
+    registration.another: Jemand anderen anmelden

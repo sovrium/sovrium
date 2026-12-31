@@ -1,0 +1,18 @@
+# The reminder already sent to the client who always pays late.
+records:
+  - key: r2
+    fields:
+      client: '@companies.brumaire'
+      which: 1
+      written_on: '{{today-9d}}'
+      sent_to: 'compta@brumaire.example'
+      subject: 'Rappel de paiement (1)'
+      message: |-
+        Bonjour, un petit rappel : sauf erreur de notre part, ces factures restent à payer.
+
+        - Facture F-0128 : 780,00 €
+
+        Soit 780,00 € en tout. Si vous venez de payer, merci de ne pas tenir compte de ce message.
+
+        Tables Base App
+      sent_on: '{{today-9d}}'

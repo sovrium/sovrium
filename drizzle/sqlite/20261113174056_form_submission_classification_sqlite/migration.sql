@@ -1,0 +1,1 @@
+ALTER TABLE `system_form_submissions` ADD `classification` text;

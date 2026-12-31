@@ -1,0 +1,3167 @@
+# Frozen 0.53 snapshot of src/templates/expenses/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: harbourline
+displayName: Harbourline Studio
+version: 1.0.0
+description: "The expenses of a small design studio, kept against a monthly budget per category: one sheet typed into like a spreadsheet, saved views, totals, and a summary of where the money goes."
+env:
+  - key: COMPANY_SSO_CLIENT_ID
+    description: "Client id your identity provider gave this app, for single sign-on."
+    required: false
+  - key: COMPANY_SSO_CLIENT_SECRET
+    description: "Client secret your identity provider gave this app, for single sign-on."
+    required: false
+  - key: APPROVALS_INBOX
+    description: Address that receives each expense submitted for approval.
+    required: false
+  - key: AI_MODEL
+    description: "The model the Read an invoice automation asks, on the provider AI_PROVIDER names."
+    required: false
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+  twoFactor: true
+  loginPage: /sign-in
+  sso:
+    - id: company
+      type: oidc
+      label: Sign in with your company account
+      domains:
+        - harbourline.example
+      oidc:
+        issuer: https://idp.harbourline.example
+        clientId: $env.COMPANY_SSO_CLIENT_ID
+        clientSecret: $env.COMPANY_SSO_CLIENT_SECRET
+      allowSignUp: true
+design:
+  baseline: extend
+  colorScheme: system
+  badgeForm: outline-dot
+  density:
+    default: compact
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or view vocabulary on a page a visitor reads once."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - exact
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Add record, Open, Export CSV."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this view will hold, then the one action that fills it."
+      error: State what did not save and the one thing that fixes it.
+      destructive: Name the record and say that it does not come back.
+buckets:
+  - name: receipts
+    allowedMimeTypes:
+      - image/avif
+      - image/webp
+      - image/png
+      - image/jpeg
+      - application/pdf
+    permissions:
+      upload:
+        - admin
+        - member
+      download: authenticated
+      delete:
+        - admin
+tables:
+  - id: 1
+    name: expenses
+    label: Expense
+    labelPlural: Expenses
+    fields:
+      - id: 1
+        name: date
+        label: Date
+        type: date
+        required: true
+      - id: 2
+        name: merchant
+        label: Merchant
+        type: single-line-text
+        required: true
+      - id: 3
+        name: category
+        label: Category
+        type: relationship
+        relatedTable: budgets
+        relationType: many-to-one
+        displayField: category
+        required: true
+      - id: 4
+        name: amount
+        label: Amount
+        type: currency
+        currency: EUR
+        precision: 2
+        required: true
+      - id: 5
+        name: vat_rate
+        label: VAT rate
+        type: percentage
+        precision: 1
+        min: 0
+        max: 100
+        default: 20
+      - id: 6
+        name: vat
+        label: VAT
+        type: formula
+        formula: "ROUND(amount * vat_rate / (100 + vat_rate), 2)"
+        resultType: number
+        format: currency
+        currency: EUR
+        precision: 2
+      - id: 7
+        name: paid_by
+        label: Paid by
+        type: user
+        default: $currentUser
+      - id: 8
+        name: status
+        label: Status
+        type: single-select
+        options:
+          - value: Submitted
+            color: "#8A5700"
+          - value: Approved
+            color: "#007B89"
+          - value: Reimbursed
+            color: "#6D7571"
+          - value: Rejected
+            color: "#BA3535"
+        default: Submitted
+      - id: 9
+        name: to_repay
+        label: To repay
+        type: formula
+        formula: "CASE WHEN status = 'Approved' THEN amount ELSE 0 END"
+        resultType: number
+        format: currency
+        currency: EUR
+        precision: 2
+      - id: 10
+        name: billable
+        label: Rebill to client
+        type: checkbox
+        default: false
+      - id: 11
+        name: receipt
+        label: Receipt
+        type: single-attachment
+        bucket: receipts
+      - id: 12
+        name: notes
+        label: Notes
+        type: long-text
+      - id: 13
+        name: created_at
+        label: Added
+        type: created-at
+      - id: 14
+        name: reference
+        label: Reference
+        type: single-line-text
+      - id: 15
+        name: call
+        label: Join the call
+        type: button
+        action: call
+      - id: 16
+        name: suggested_category
+        label: Suggested line
+        type: ai-categorize
+        sourceFields:
+          - merchant
+          - notes
+        categories:
+          - Travel
+          - Meals
+          - Office
+          - Software
+          - Equipment
+        review: true
+        computeOn: create
+      - id: 17
+        name: justification
+        label: Justification
+        type: ai-generate
+        sourceFields:
+          - merchant
+          - amount
+          - notes
+        prompt: "In one sentence for the accountant, say why a design studio paid {{amount}} euros to {{merchant}}, from these notes: {{notes}}"
+        temperature: 0.2
+    views:
+      - id: all_expenses
+        name: All expenses
+        isDefault: true
+        sorts:
+          - field: date
+            direction: desc
+        colors:
+          - target: amount
+            scale:
+              min: "#bbf7d0"
+              max: "#fecaca"
+      - id: spend_by_person
+        name: By person and line
+        filters:
+          and:
+            - field: status
+              operator: notEquals
+              value: Rejected
+        sorts:
+          - field: date
+            direction: desc
+        groupBy:
+          field: paid_by
+          thenBy:
+            - field: category
+      - id: to_approve
+        name: To approve
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Submitted
+        sorts:
+          - field: date
+            direction: asc
+        groupBy:
+          field: paid_by
+      - id: to_repay
+        name: To repay
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Approved
+        sorts:
+          - field: date
+            direction: asc
+      - id: by_category
+        name: By category
+        sorts:
+          - field: date
+            direction: desc
+        groupBy:
+          field: category
+      - id: by_person
+        name: By person
+        sorts:
+          - field: date
+            direction: desc
+        groupBy:
+          field: paid_by
+    cellColors: true
+    comments:
+      threading: true
+    retention:
+      field: date
+      days: 3650
+    dataProtection:
+      - detect: card-number
+        fields:
+          - notes
+        action: block
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      export:
+        - admin
+      comment:
+        - admin
+        - member
+      fields:
+        - field: status
+          write:
+            - admin
+        - field: paid_by
+          write:
+            - admin
+    rowLevelPermissions:
+      read:
+        when:
+          field: paid_by
+          operator: eq
+          value: $currentUser.id
+      write:
+        when:
+          field: paid_by
+          operator: eq
+          value: $currentUser.id
+  - id: 2
+    name: budgets
+    label: Budget line
+    labelPlural: Budgets
+    fields:
+      - id: 1
+        name: category
+        label: Category
+        type: single-line-text
+        required: true
+        unique: true
+      - id: 2
+        name: monthly_budget
+        label: Monthly budget
+        type: currency
+        currency: EUR
+        precision: 0
+        required: true
+      - id: 3
+        name: owner
+        label: Budget owner
+        type: user
+      - id: 4
+        name: expenses
+        label: Expenses
+        type: relationship
+        relatedTable: expenses
+        relationType: one-to-many
+      - id: 5
+        name: spent
+        label: Spent
+        type: rollup
+        relationshipField: expenses
+        relatedField: amount
+        aggregation: SUM
+        filters:
+          field: status
+          operator: in
+          value:
+            - Submitted
+            - Approved
+            - Reimbursed
+      - id: 6
+        name: remaining
+        label: Remaining
+        type: formula
+        formula: "monthly_budget - COALESCE(spent, 0)"
+        resultType: number
+        format: currency
+        currency: EUR
+        precision: 0
+      - id: 9
+        name: state
+        label: State
+        type: formula
+        formula: "CASE WHEN COALESCE(spent, 0) > monthly_budget THEN 'Over budget' ELSE 'Within budget' END"
+        resultType: text
+      - id: 8
+        name: cost_type
+        label: Cost type
+        type: single-select
+        options:
+          - Fixed
+          - Variable
+        default: Variable
+      - id: 7
+        name: notes
+        label: Notes
+        type: long-text
+    views:
+      - id: all_budgets
+        name: All budget lines
+        isDefault: true
+        sorts:
+          - field: category
+            direction: asc
+      - id: published_spend
+        name: Published budgets
+        fields:
+          - category
+          - monthly_budget
+        sorts:
+          - field: category
+            direction: asc
+        permissions:
+          public: true
+      - id: by_remaining
+        name: Least left first
+        sorts:
+          - field: remaining
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 3
+    name: workbooks
+    label: Workbook
+    labelPlural: Workbooks
+    fields:
+      - id: 1
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: description
+        label: What it is for
+        type: long-text
+      - id: 3
+        name: owner
+        label: Owner
+        type: user
+        default: $currentUser
+      - id: 4
+        name: book
+        label: Sheets
+        type: sheet
+        maxCells: 50000
+      - id: 5
+        name: updated_at
+        label: Last changed
+        type: updated-at
+    views:
+      - id: all_workbooks
+        name: All workbooks
+        isDefault: true
+        sorts:
+          - field: name
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+automations:
+  - name: nightly-reset
+    label: Reset the demo to its seed every night
+    description: "At 04:07 every night, bring the app back to its seed data — only when the host sets SOVRIUM_SELF_SEED=reset."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 7 4 * * *
+      history: minimal
+    actions:
+      - name: reset
+        type: app
+        operator: seed
+        props:
+          mode: reset
+  - name: expense-reference
+    label: "New expense: give it a reference"
+    description: "Give each new expense a reference such as EXP0016, worked out by a code step."
+    enabled: true
+    trigger:
+      type: record
+      table: expenses
+      events:
+        - create
+    actions:
+      - name: makeReference
+        type: code
+        operator: runTypescript
+        props:
+          inputData:
+            id: "{{trigger.data.record.id}}"
+          code: "async function execute(context) {\n  const digits = String(context.inputData.id).padStart(4, '0')\n  return { reference: `EXP${digits}` }\n}\n"
+      - name: saveReference
+        type: record
+        operator: update
+        props:
+          table: expenses
+          id: "{{trigger.data.record.id}}"
+          data:
+            reference: "{{makeReference.result.reference}}"
+  - name: expense-submitted
+    label: "Expense submitted: email the admin"
+    description: "Email APPROVALS_INBOX each expense submitted, with its amount and who paid it."
+    enabled: true
+    trigger:
+      type: record
+      table: expenses
+      events:
+        - create
+    actions:
+      - name: onlyWithAnInbox
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.APPROVALS_INBOX
+                operator: isNotEmpty
+          onFalse: stop
+      - name: tellTheAdmin
+        type: email
+        operator: send
+        props:
+          to: $env.APPROVALS_INBOX
+          subject: "Expense to approve: {{trigger.data.record.merchant}}, €{{trigger.data.record.amount}}"
+          body: "<p>{{trigger.data.record.merchant}}, €{{trigger.data.record.amount}}, waits for your approval.</p>\n<p>Open the To approve view of the expense sheet to approve or reject it.</p>\n"
+  - name: expense-status
+    label: "Expense status changed: tell the person who paid"
+    description: Notify whoever paid an expense when its status changes.
+    enabled: true
+    trigger:
+      type: record
+      table: expenses
+      events:
+        - update
+    actions:
+      - name: onlyAStatusChange
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{trigger.data.record.status}}"
+                operator: notEquals
+                value: "{{trigger.data.previousRecord.status}}"
+          onFalse: stop
+      - name: notify
+        type: notification
+        operator: create
+        props:
+          kind: expense-status
+          recipients:
+            - "{{trigger.data.record.paid_by}}"
+          source:
+            table: expenses
+            recordId: "{{trigger.data.record.id}}"
+          title: "{{trigger.data.record.merchant}} is now {{trigger.data.record.status}}"
+  - name: close-the-month
+    label: "Close the month, freezing the sheets for review"
+    description: Raise a review on the expense and budget sheets and freeze both until it is decided.
+    enabled: true
+    trigger:
+      type: manual
+      label: Close the month
+      requiredRole: admin
+    actions:
+      - name: monthEndReview
+        type: approval
+        operator: request
+        props:
+          approvers: all-admins
+          message: "The month's expenses and budgets are ready for review. Nothing can be changed until you approve or reject it in Month-end review, above the expense sheet."
+          tables:
+            names:
+              - expenses
+              - budgets
+            lock: true
+  - name: read-an-invoice
+    label: "Read an invoice: fill an expense from its PDF"
+    description: "Read the supplier, amount and date of an expense from the PDF invoice attached to it."
+    enabled: true
+    trigger:
+      type: manual
+      label: Read the invoice
+      requiredRole: member
+    actions:
+      - name: expense
+        type: record
+        operator: read
+        props:
+          table: expenses
+          id: "{{trigger.data.recordId}}"
+      - name: invoiceText
+        type: file
+        operator: extractText
+        props:
+          key: "{{expense.record.receipt.key}}"
+      - name: invoice
+        type: ai
+        operator: extract
+        props:
+          input: "{{invoiceText.text}}"
+          schema:
+            type: object
+            properties:
+              supplier:
+                type: string
+              amount:
+                type: number
+              date:
+                type: string
+                description: "The invoice date, as YYYY-MM-DD"
+      - name: fillTheExpense
+        type: record
+        operator: update
+        props:
+          table: expenses
+          id: "{{trigger.data.recordId}}"
+          data:
+            merchant: "{{invoice.result.supplier}}"
+            amount: "{{invoice.result.amount}}"
+            date: "{{invoice.result.date}}"
+agents:
+  - name: spending-assistant
+    role: member
+    systemPrompt: "You are the assistant of Harbourline Studio, a small design studio. You answer questions\nabout its spending: the expenses (what was paid, by whom, on which budget line, and their\nstatus) and the budget lines (the monthly budget, what was spent and what is left).\n\nRules:\n- Answer from the records only, and name each record you rely on.\n- Never invent a figure; say so when the records do not hold the answer.\n- You read; you never change a record. When asked to change one, say which page does it.\n"
+    instructions:
+      - Amounts are in euros. A Rejected expense does not count as spent.
+    tools:
+      tables:
+        - expenses
+        - budgets
+      actions:
+        - record.read
+    permissions:
+      type: agent
+      trigger:
+        - admin
+        - member
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+notifications:
+  kinds:
+    - name: expense-status
+      label: Status of my expenses
+      channels:
+        inApp: true
+        email: true
+analytics:
+  excludedPaths:
+    - /api/*
+forms:
+  - id: 1
+    name: submit-expense
+    title: Submit an expense
+    description: "What you paid, for which budget line, with a photo of the receipt."
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    submitTo:
+      table: expenses
+    prefill:
+      status: Submitted
+      paid_by: $user.id
+    display:
+      submitLabel: Submit expense
+    fields:
+      - kind: table-field
+        column: date
+        label: Date
+        required: true
+      - kind: table-field
+        column: merchant
+        label: Merchant
+        required: true
+      - kind: table-field
+        column: category
+        label: Budget line
+        required: true
+      - kind: table-field
+        column: amount
+        label: Amount
+        required: true
+      - kind: table-field
+        column: vat_rate
+        label: VAT rate
+      - kind: table-field
+        column: receipt
+        label: Receipt
+      - kind: table-field
+        column: notes
+        label: What it was for
+      - kind: table-field
+        column: status
+        hidden: true
+      - kind: table-field
+        column: paid_by
+        hidden: true
+    onSuccess:
+      type: reset
+      message: "Expense submitted. It waits in the sheet for the admin's approval."
+pages:
+  - name: home
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Summary · Harbourline Studio
+      description: "What the team spent, what waits for approval and what is left in each budget."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex min-h-12 flex-none flex-wrap items-center gap-3 border-b border-border bg-background px-5 py-2
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "flex-1 text-[15px] font-semibold text-foreground"
+                    content: Summary
+                  - type: container
+                    props:
+                      role: group
+                      aria-label: Report controls
+                      className: flex flex-wrap items-center gap-2
+                    children:
+                      - type: select
+                        props:
+                          placeholder: Budget line
+                          aria-label: Budget line
+                          className: h-8 w-auto
+                        dataSource:
+                          table: budgets
+                          displayField: category
+                          sort:
+                            - field: category
+                              direction: asc
+                        publishes:
+                          bindTo: summary-filter
+                          field: category
+                          operator: eq
+                      - type: button
+                        variant: outline
+                        size: sm
+                        content: Download PDF
+                        action:
+                          type: print
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Spent
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                          filter:
+                            - field: status
+                              operator: neq
+                              value: Rejected
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        label: Waiting for approval
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Submitted
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: To repay
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                        kpiAggregate:
+                          function: sum
+                          field: to_repay
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        label: Reclaimable VAT
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                          filter:
+                            - field: status
+                              operator: neq
+                              value: Rejected
+                        kpiAggregate:
+                          function: sum
+                          field: vat
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Spend by category
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Spend by category
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: expenses
+                              bindTo: summary-filter
+                              sharedFilter: {}
+                              filter:
+                                - field: status
+                                  operator: neq
+                                  value: Rejected
+                            chartAggregate:
+                              function: sum
+                              field: amount
+                              groupBy: category
+                            yAxis:
+                              field: amount
+                              format: currency
+                            emptyMessage: Spend appears here by category. Add an expense to start.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Budget lines
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Budget lines
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: "The whole studio's spending against each line, everyone's expenses included."
+                          - type: table
+                            readOnly: true
+                            viewSwitcher: false
+                            dataSource:
+                              table: budgets
+                              view: by_remaining
+                            columns:
+                              - field: category
+                                label: Category
+                              - field: monthly_budget
+                                label: Budget
+                                format: currency
+                                align: right
+                              - field: spent
+                                label: Spent
+                                format: currency
+                                align: right
+                              - field: remaining
+                                label: Remaining
+                                format: currency
+                                align: right
+                                cellStyle:
+                                  - when:
+                                      lt: 0
+                                    tone: error
+                              - field: state
+                                label: State
+                                cellStyle:
+                                  - when:
+                                      eq: Over budget
+                                    tone: error
+                            onRowClick:
+                              action: openSheet
+                              component: budgets-record
+                            emptyMessage: No budget lines yet.
+                            emptyDescription: Add one per spending category on the Budgets page.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Spend by person
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Spend by person
+                      - type: table
+                        readOnly: true
+                        viewSwitcher: false
+                        dataSource:
+                          table: expenses
+                          view: spend_by_person
+                        columns:
+                          - field: merchant
+                            label: Merchant
+                          - field: date
+                            label: Date
+                          - field: amount
+                            label: Amount
+                            format: currency
+                            align: right
+                        summary:
+                          - field: amount
+                            function: sum
+                            label: Total
+                        emptyMessage: Spend appears here by person once expenses are added.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Expense amounts
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Expense amounts
+                      - type: grid
+                        props:
+                          className: "grid grid-cols-1 gap-3 lg:grid-cols-[180px_180px_minmax(0,1fr)]"
+                        children:
+                          - type: kpi
+                            label: Expenses
+                            dataSource:
+                              table: expenses
+                              bindTo: summary-filter
+                              sharedFilter: {}
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: kpi
+                            label: Median expense
+                            dataSource:
+                              table: expenses
+                              bindTo: summary-filter
+                              sharedFilter: {}
+                            kpiAggregate:
+                              function: p50
+                              field: amount
+                            kpiFormat:
+                              type: currency
+                              options:
+                                currency: EUR
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: expenses
+                              bindTo: summary-filter
+                              sharedFilter: {}
+                            chartAggregate:
+                              function: count
+                              groupBy: amount
+                              bins:
+                                width: 100
+                            xAxis:
+                              field: amount
+                              label: Amount in euros
+                            yAxis:
+                              field: amount
+                              label: Expenses
+                            emptyMessage: The spread of amounts appears here once expenses are added.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Latest expenses
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Latest expenses
+                      - type: list
+                        dataSource:
+                          table: expenses
+                          bindTo: summary-filter
+                          sharedFilter: {}
+                          sort:
+                            - field: date
+                              direction: desc
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: expenses-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: No expenses yet. Add the first one on the Expenses page.
+                          itemTemplate:
+                            title: $record.merchant
+                            metadata:
+                              - field: date
+                                format: short-date
+                              - field: amount
+                                format: currency
+                              - field: status
+                  - type: sheet
+                    id: expenses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: expenses
+                    actions:
+                      - label: History
+                        action:
+                          type: navigate
+                          path: /expenses/$record.id/history
+                  - type: sheet
+                    id: budgets-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: budgets
+  - name: expenses
+    path: /expenses
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    presence: true
+    meta:
+      title: Expenses · Harbourline Studio
+      description: "Every expense the team paid for, with its category, VAT and status."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex min-h-12 flex-none flex-wrap items-center gap-3 border-b border-border bg-background px-5 py-2
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "flex-1 text-[15px] font-semibold text-foreground"
+                    content: Expenses
+                  - type: container
+                    props:
+                      role: group
+                      aria-label: Sheet actions
+                      className: flex flex-wrap items-center gap-2
+                    children:
+                      - type: link
+                        props:
+                          href: /submit-expense
+                          className: inline-flex h-8 items-center rounded-md border border-border px-3 text-sm hover:bg-accent hover:text-accent-foreground
+                        content: Submit an expense
+                      - type: button
+                        variant: outline
+                        size: sm
+                        content: Print
+                        action:
+                          action: openPrint
+                          table: expenses
+                          view: all_expenses
+                      - type: button
+                        variant: outline
+                        size: sm
+                        content: Email to accountant
+                        action:
+                          action: openEmailExport
+                          table: expenses
+                          view: all_expenses
+                      - type: button
+                        size: sm
+                        content: Close the month
+                        visibility:
+                          roles:
+                            - admin
+                        confirm: Freeze the expense and budget sheets for the month-end review? Nobody can change them until it is decided.
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/close-the-month/trigger
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: The month is under review. The sheets open again once it is decided.
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: expenses-toolbar
+                  - type: container
+                    element: section
+                    visibility:
+                      roles:
+                        - admin
+                    props:
+                      aria-label: Month-end review
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Month-end review
+                      - type: table
+                        readOnly: true
+                        props:
+                          id: month-end-review
+                        dataSource:
+                          system:
+                            endpoint: /api/automations/approvals
+                            rowsKey: approvals
+                        columns:
+                          - field: message
+                            label: Review
+                          - field: requestedAt
+                            label: Raised
+                            format: relative-time
+                          - type: actions
+                            label: Decision
+                            actions:
+                              - label: Approve
+                                icon: check
+                                confirm: Approve the month-end review? The expense and budget sheets open again.
+                                action:
+                                  type: fetch
+                                  method: POST
+                                  url: /api/automations/runs/$record.runId/approvals/$record.approvalId/approve
+                                  onSuccess:
+                                    type: toast
+                                    variant: success
+                                    message: Review approved. The sheets are open again.
+                              - label: Reject
+                                icon: x
+                                variant: ghost
+                                confirm: Reject the month-end review? The expense and budget sheets open again for corrections.
+                                action:
+                                  type: fetch
+                                  method: POST
+                                  url: /api/automations/runs/$record.runId/approvals/$record.approvalId/reject
+                                  onSuccess:
+                                    type: toast
+                                    variant: success
+                                    message: Review rejected. The sheets are open again for corrections.
+                        emptyMessage: No review waiting. Close the month when the expenses are in.
+                  - type: tabs
+                    panels:
+                      - id: sheet
+                        label: Sheet
+                      - id: timeline
+                        label: Timeline
+                    children:
+                      - type: table
+                        showRowNumbers: true
+                        striped: true
+                        bordered: true
+                        dataSource:
+                          table: expenses
+                          bindTo: expenses-filter
+                          sharedFilter: {}
+                        columns:
+                          - field: date
+                            label: Date
+                            frozen: true
+                            editable: true
+                          - field: merchant
+                            label: Merchant
+                            editable: true
+                          - field: category
+                            label: Category
+                            editable: true
+                          - field: amount
+                            label: Amount
+                            editable: true
+                            format: currency
+                            align: right
+                            cellStyle:
+                              - when:
+                                  isNotEmpty: true
+                                className: text-current
+                          - field: vat_rate
+                            label: VAT rate
+                            editable: true
+                          - field: vat
+                            label: VAT
+                            format: currency
+                            align: right
+                          - field: paid_by
+                            label: Paid by
+                            editable: true
+                          - field: status
+                            label: Status
+                            editable: true
+                            width: 140
+                          - field: to_repay
+                            label: To repay
+                            format: currency
+                            align: right
+                          - field: billable
+                            label: Rebill
+                            editable: true
+                          - field: receipt
+                            label: Receipt
+                          - type: actions
+                            label: Invoice
+                            actions:
+                              - label: Read the invoice
+                                variant: secondary
+                                visibleWhen:
+                                  field: receipt
+                                  isNotEmpty: true
+                                action:
+                                  type: automation
+                                  name: read-an-invoice
+                                  inputData:
+                                    recordId: $record.id
+                                  await: true
+                                  onSuccess:
+                                    toast:
+                                      message: "The invoice is read. Its supplier, amount and date are now on the expense."
+                                  onError:
+                                    toast:
+                                      variant: error
+                                      message: "The invoice could not be read. It needs a PDF with text in it, and an AI provider set up for the app (AI_PROVIDER)."
+                          - field: notes
+                            label: Notes
+                            visible: hidden
+                        summary:
+                          - field: date
+                            function: count
+                            label: Rows
+                          - field: amount
+                            function: sum
+                            label: Total
+                          - field: vat
+                            function: sum
+                            label: VAT
+                          - field: to_repay
+                            function: sum
+                            label: To repay
+                        pagination:
+                          pageSize: 100
+                        onRowClick:
+                          action: openSheet
+                          component: expenses-record
+                        emptyMessage: No expenses yet.
+                        emptyDescription: "Add the budget lines first, then type an expense into the blank row; or bring your spreadsheet in with sovrium import."
+                        noMatchMessage: No expenses match these filters.
+                      - type: timeline
+                        dataSource:
+                          table: expenses
+                        props:
+                          startField: date
+                          endField: date
+                          labelField: merchant
+                          groupBy: paid_by
+                          defaultZoom: day
+                          milestones: true
+                  - type: sheet
+                    id: expenses-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: expenses
+                    actions:
+                      - label: History
+                        action:
+                          type: navigate
+                          path: /expenses/$record.id/history
+  - name: expense-history
+    path: /expenses/:id/history
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    dataSource:
+      table: expenses
+      mode: single
+      param: id
+    meta:
+      title: History of $record.merchant · Harbourline Studio
+      description: "Every change made to one expense, and its earlier versions."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: link
+                    props:
+                      href: /expenses
+                      className: text-sm text-muted-foreground hover:text-foreground
+                    content: Expenses
+                  - type: text
+                    element: span
+                    props:
+                      aria-hidden: "true"
+                      className: text-sm text-muted-foreground
+                    content: /
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: History of $record.merchant
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    props:
+                      id: expense-versions
+                    dataSource:
+                      system:
+                        endpoint: /api/tables/expenses/records/$param.id/history
+                        rowsKey: history
+                    columns:
+                      - field: label
+                        label: Version
+                      - field: action
+                        label: Change
+                        valueLabels:
+                          create: Added
+                          update: Edited
+                          delete: Deleted
+                          restore: Restored
+                      - field: userName
+                        label: By
+                      - field: createdAt
+                        label: When
+                        format: relative-time
+                      - type: actions
+                        label: Actions
+                        actions:
+                          - label: Mark as checked
+                            icon: check
+                            action:
+                              type: fetch
+                              method: PUT
+                              url: /api/tables/expenses/records/$param.id/history/$record.id/label
+                              body:
+                                label: Checked
+                              onSuccess:
+                                type: toast
+                                variant: success
+                                message: This version is named Checked.
+                          - label: Restore
+                            icon: rotate-ccw
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/tables/expenses/records/$param.id/history/$record.id/restore
+                              onSuccess:
+                                type: toast
+                                variant: success
+                                message: The expense is back to this version.
+                    emptyMessage: No change yet.
+                    emptyDescription: "Each change to this expense appears here, with who made it."
+  - name: budgets
+    path: /budgets
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Budgets · Harbourline Studio
+      description: "Each category's monthly budget, what it has spent and what is left."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Budgets
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - component: budgets-toolbar
+                  - type: table
+                    showRowNumbers: true
+                    striped: true
+                    bordered: true
+                    dataSource:
+                      table: budgets
+                      bindTo: budgets-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: category
+                        label: Category
+                        frozen: true
+                        editable: true
+                      - field: monthly_budget
+                        label: Monthly budget
+                        editable: true
+                        format: currency
+                        align: right
+                      - field: spent
+                        label: Spent
+                        format: currency
+                        align: right
+                      - field: remaining
+                        label: Remaining
+                        format: currency
+                        align: right
+                        cellStyle:
+                          - when:
+                              lt: 0
+                            tone: error
+                      - field: state
+                        label: State
+                        cellStyle:
+                          - when:
+                              eq: Over budget
+                            tone: error
+                      - field: cost_type
+                        label: Cost type
+                        editable: true
+                      - field: owner
+                        label: Budget owner
+                        editable: true
+                    summary:
+                      - field: category
+                        function: count
+                        label: Lines
+                      - field: monthly_budget
+                        function: sum
+                        label: Budget
+                      - field: spent
+                        function: sum
+                        label: Spent
+                      - field: remaining
+                        function: sum
+                        label: Remaining
+                    onRowClick:
+                      action: openSheet
+                      component: budgets-record
+                    emptyMessage: No budget lines yet.
+                    emptyDescription: Add one per spending category; each expense then picks one as its category.
+                    noMatchMessage: No budget lines match this search.
+                  - type: sheet
+                    id: budgets-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: budgets
+  - name: workbooks
+    path: /workbooks
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Workbooks · Harbourline Studio
+      description: "The studio's spreadsheets, each one a grid of cells and formulas."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "flex-1 text-[15px] font-semibold text-foreground"
+                    content: Workbooks
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    dataSource:
+                      table: workbooks
+                    columns:
+                      - field: name
+                        label: Name
+                        editable: true
+                      - field: description
+                        label: What it is for
+                        editable: true
+                      - field: owner
+                        label: Owner
+                      - field: book
+                        label: Sheets
+                      - field: updated_at
+                        label: Last changed
+                        format: relative-time
+                    onRowClick:
+                      type: navigate
+                      path: /workbooks/$record.id
+                    emptyMessage: No workbook yet.
+                    emptyDescription: "A workbook is a spreadsheet of free cells and formulas. Type a name into the blank row, then open the workbook to start typing."
+  - name: workbook
+    path: /workbooks/:id
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    dataSource:
+      table: workbooks
+      mode: single
+      param: id
+    meta:
+      title: $record.name · Workbooks · Harbourline Studio
+      description: "A spreadsheet of the studio, typed into cell by cell."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-hidden
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: link
+                    props:
+                      href: /workbooks
+                      className: text-sm text-muted-foreground hover:text-foreground
+                    content: Workbooks
+                  - type: text
+                    element: span
+                    props:
+                      aria-hidden: "true"
+                      className: text-sm text-muted-foreground
+                    content: /
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: $record.name
+              - type: container
+                props:
+                  className: flex min-h-0 flex-1 flex-col px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: "mb-3 max-w-[80ch] text-sm text-muted-foreground"
+                    content: "$record.description Click a cell and type a value, or a formula starting with =, such as =SUM(B2:B13). Add sheet adds a tab; changes save as you type."
+                  - type: spreadsheet
+                    table: workbooks
+                    record: $param.id
+                    field: book
+  - name: submit-expense
+    path: /submit-expense
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Submit an expense · Harbourline Studio
+      description: Send an expense and its receipt for approval.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "flex-1 text-[15px] font-semibold text-foreground"
+                    content: Submit an expense
+              - type: container
+                props:
+                  className: flex w-full max-w-xl flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: form
+                    formRef: submit-expense
+  - name: trash
+    path: /trash
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Deleted expenses · Harbourline Studio
+      description: "The expenses that were deleted, ready to be restored."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "flex-1 text-[15px] font-semibold text-foreground"
+                    content: Deleted expenses
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: table
+                    props:
+                      id: deleted-expenses
+                    dataSource:
+                      system:
+                        endpoint: /api/tables/expenses/trash
+                        rowsKey: records
+                    columns:
+                      - field: merchant
+                        label: Merchant
+                      - field: amount
+                        label: Amount
+                        format: currency
+                        align: right
+                      - field: date
+                        label: Date
+                        format: short-date
+                      - field: deleted_at
+                        label: Deleted
+                        format: relative-time
+                      - type: actions
+                        label: Restore
+                        actions:
+                          - label: Restore
+                            icon: rotate-ccw
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/tables/expenses/records/$record.id/restore
+                              onSuccess:
+                                type: toast
+                                variant: success
+                                message: $record.merchant is back on the expense sheet.
+                    emptyMessage: No deleted expenses.
+                    emptyDescription: An expense an admin deletes waits here until it is restored.
+  - name: account
+    path: /account
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Your account · Harbourline Studio
+      description: Turn two-step verification on or off for your own account.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "flex-1 text-[15px] font-semibold text-foreground"
+                    content: Your account
+              - type: container
+                element: section
+                props:
+                  aria-label: Two-step verification
+                  className: flex w-full max-w-xl flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Two-step verification
+                  - type: text
+                    element: p
+                    visibility:
+                      when: authenticated
+                      condition:
+                        field: $user.twoFactorEnabled
+                        operator: eq
+                        value: true
+                    props:
+                      className: "max-w-[68ch] text-sm text-muted-foreground"
+                    content: Two-step verification is on. Each sign-in asks for a code from your authenticator app after your password.
+                  - type: form
+                    visibility:
+                      when: authenticated
+                      condition:
+                        field: $user.twoFactorEnabled
+                        operator: eq
+                        value: true
+                    action:
+                      type: auth
+                      method: disableTwoFactor
+                      submitLabel: Turn off two-step verification
+                      onSuccess:
+                        navigate: /account
+                  - type: text
+                    element: p
+                    visibility:
+                      when: authenticated
+                      condition:
+                        field: $user.twoFactorEnabled
+                        operator: eq
+                        value: false
+                    props:
+                      className: "max-w-[68ch] text-sm text-muted-foreground"
+                    content: "Two-step verification is off. Turn it on to be asked for a code from an authenticator app after your password, so a stolen password alone opens nothing."
+                  - type: form
+                    visibility:
+                      when: authenticated
+                      condition:
+                        field: $user.twoFactorEnabled
+                        operator: eq
+                        value: false
+                    action:
+                      type: auth
+                      method: enableTwoFactor
+                      submitLabel: Turn on two-step verification
+                      onSuccess:
+                        navigate: /account
+  - name: assistant
+    path: /assistant
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Assistant · Harbourline Studio
+      description: "Ask questions about the studio's spending."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: sidebar
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                header:
+                  - type: container
+                    props:
+                      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: receipt
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        props:
+                          className: flex-1
+                        content: Harbourline Studio
+                      - type: notification-bell
+                        emptyLabel: "Nothing new. When an expense of yours is approved or someone asks about it, it shows up here."
+                        sourceHrefs:
+                          expenses: "/expenses?record={recordId}"
+                footer:
+                  - type: container
+                    props:
+                      className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+                    children:
+                      - type: button
+                        variant: ghost
+                        props:
+                          className: h-7 px-2 text-xs
+                        content: Sign out
+                        action:
+                          type: auth
+                          method: logout
+                          onSuccess:
+                            navigate: /sign-in
+                groups:
+                  - landmark: Pages
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Sheets
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: Expenses
+                        href: /expenses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+                          valuePath: pagination.total
+                      - label: Budgets
+                        href: /budgets
+                        icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+                  - label: Workbooks
+                    landmark: Pages
+                    headingLevel: 2
+                    items:
+                      - label: All workbooks
+                        href: /workbooks
+                        icon: file-spreadsheet
+                  - label: All tables
+                    landmark: Pages
+                    headingLevel: 2
+                    source:
+                      endpoint: /api/tables
+                      labelKey: name
+                      hrefTemplate: "/{name}"
+                      icon: table
+                  - landmark: Pages
+                    items:
+                      - label: Account
+                        href: /account
+                        icon: user-round
+                  - landmark: Pages
+                    items:
+                      - label: Trash
+                        href: /trash
+                        icon: trash-2
+                        capability: administer-accounts
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "flex-1 text-[15px] font-semibold text-foreground"
+                    content: Assistant
+              - type: container
+                props:
+                  className: flex w-full max-w-3xl flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: ai-chat
+                    agent: spending-assistant
+                    placeholder: "Ask about an expense, a budget line or what is left this month"
+                    showHistory: true
+                    chatHeight: 520
+  - name: shared-spend
+    path: /shared/budgets
+    meta:
+      title: Budget by category · Harbourline Studio
+      description: What Harbourline Studio budgets each month for each line.
+      favicon: ./favicon.svg
+      noindex: true
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-4 bg-background px-5 py-8 text-foreground
+        children:
+          - type: text
+            element: p
+            props:
+              className: text-sm font-semibold text-muted-foreground
+            content: Harbourline Studio
+          - type: text
+            element: h1
+            props:
+              className: text-2xl font-semibold text-foreground
+            content: Budget by category
+          - type: text
+            element: p
+            props:
+              className: "max-w-[68ch] text-sm text-muted-foreground"
+            content: What the studio sets aside each month for each budget line. Updated whenever a budget changes.
+          - type: container
+            element: section
+            props:
+              aria-label: Budget by category
+              className: flex min-w-0 flex-col gap-2.5
+            children:
+              - type: chart
+                chartType: bar
+                dataSource:
+                  table: budgets
+                  view: published_spend
+                xAxis:
+                  field: category
+                yAxis:
+                  field: monthly_budget
+                  format: currency
+                emptyMessage: Nothing published yet.
+              - type: table
+                readOnly: true
+                viewSwitcher: false
+                dataSource:
+                  table: budgets
+                  view: published_spend
+                columns:
+                  - field: category
+                    label: Budget line
+                  - field: monthly_budget
+                    label: Monthly budget
+                    format: currency
+                    align: right
+                emptyMessage: Nothing published yet.
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Harbourline Studio
+      description: Sign in to Harbourline Studio.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: receipt
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Harbourline Studio
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+                  onTwoFactor:
+                    navigate: /two-step
+              - type: form
+                props:
+                  id: sso-sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: sso
+                  onSuccess:
+                    navigate: /
+  - name: two-step
+    path: /two-step
+    meta:
+      title: Enter your code · Harbourline Studio
+      description: The second sign-in step.
+      favicon: ./favicon.svg
+    components:
+      - component: two-step
+badge:
+  placement: floating
+components:
+  - name: expenses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Expense controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search expenses
+        props:
+          aria-label: Search expenses
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: expenses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Status
+          aria-label: Status
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: expenses
+          field: status
+        publishes:
+          bindTo: expenses-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: expenses-filter
+        fieldsFrom:
+          table: expenses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            visibility:
+              roles:
+                - admin
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: expenses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/expenses/export?format=csv
+              filename: expenses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: expenses-filter
+              state: failed
+            action:
+              action: openImport
+              table: expenses
+          - type: button
+            label: New expense
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: expenses-filter
+              state: failed
+            action:
+              action: openSheet
+              component: expenses-record
+  - name: budgets-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Budget controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search budget lines
+        props:
+          aria-label: Search budget lines
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: budgets-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Cost type
+          aria-label: Cost type
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: budgets
+          field: cost_type
+        publishes:
+          bindTo: budgets-filter
+          field: cost_type
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: budgets-filter
+        fieldsFrom:
+          table: budgets
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: budgets-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/budgets/export?format=csv
+              filename: budgets.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: budgets-filter
+              state: failed
+            action:
+              action: openImport
+              table: budgets
+          - type: button
+            label: New budget
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: budgets-filter
+              state: failed
+            action:
+              action: openSheet
+              component: budgets-record
+  - name: two-step
+    type: container
+    element: section
+    props:
+      className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+    children:
+      - type: container
+        props:
+          data-slot: card
+          className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+        children:
+          - type: flex
+            props:
+              className: flex items-center gap-2 text-sm font-medium text-foreground
+            children:
+              - type: container
+                props:
+                  className: flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: receipt
+                      size: 16
+              - type: text
+                element: span
+                content: $app.label
+          - type: flex
+            props:
+              className: flex flex-col gap-1.5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold tracking-tight text-foreground
+                content: Enter your code
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-balance text-muted-foreground
+                content: Open your authenticator app and type the six-digit code for $app.label.
+          - type: form
+            action:
+              type: auth
+              method: verifyTwoFactor
+              factor: totp
+              trustDevice: true
+              submitLabel: Verify
+              onSuccess:
+                navigate: /
+          - type: button
+            variant: ghost
+            label: Use a recovery code instead
+            props:
+              aria-controls: two-step-recovery
+              className: self-start px-0
+            interactions:
+              click:
+                toggleElement: "#two-step-recovery"
+          - type: container
+            props:
+              id: two-step-recovery
+              style:
+                display: none
+              className: flex flex-col gap-3
+            children:
+              - type: form
+                action:
+                  type: auth
+                  method: verifyTwoFactor
+                  factor: backupCode
+                  submitLabel: Verify recovery code
+                  onSuccess:
+                    navigate: /
+          - type: flex
+            props:
+              data-slot: field-description
+              className: flex flex-wrap gap-1 text-sm text-muted-foreground
+            children:
+              - type: link
+                props:
+                  href: /sign-in
+                  className: text-foreground underline underline-offset-4 hover:text-primary
+                content: Back to sign in

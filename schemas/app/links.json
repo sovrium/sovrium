@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Link Slug",
+            "description": "The single path segment after /l/ (e.g. 'spring-promo' resolves at /l/spring-promo). Lowercase and dot-free by construction, so each link has exactly one canonical address.",
+            "examples": [
+              "spring-promo",
+              "deck",
+              "q3_report"
+            ],
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Link Destination",
+                "description": "Where the short link sends the visitor: an absolute http(s) URL (the common case) or a root-relative path on this app, either of which may end in a #fragment.",
+                "examples": [
+                  "https://example.com/pricing",
+                  "/pricing",
+                  "/pricing#plans"
+                ],
+                "pattern": "^(?:\\/(?!\\/)[^\\s]*|https?:\\/\\/[^\\s]+)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "_defs.json#/$defs/LinkTarget"
+                },
+                "title": "Link Targets",
+                "description": "Candidate destinations. Several targets rotate by weight; use `to` instead for the single-destination case.",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Title",
+                "description": "Human-facing name for this link, shown in the admin console",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "One filing tag: lowercase alphanumeric with single `-` or `_` separators, 1-40 characters.",
+                  "examples": [
+                    "q3-launch",
+                    "newsletter"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+                },
+                "title": "Tags",
+                "description": "Filing tags used to group and filter links in the admin console",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Notes",
+                "description": "Free-form operator notes. Shown in the admin console only, never publicly.",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Password",
+                "description": "Gate this link behind a password prompt. Must be an $env. reference (e.g. $env.DECK_PASSWORD), because a literal would be committed to git.",
+                "pattern": "^\\$env\\.[A-Z][A-Z0-9_]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "title": "Enabled",
+                        "description": "Whether the link resolves (default true). A config-disabled link cannot be re-enabled from the admin console."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "validFrom": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "title": "Valid From",
+                        "description": "ISO 8601 timestamp before which the link is not yet live"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "validUntil": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "title": "Valid Until",
+                        "description": "ISO 8601 timestamp after which the link stops resolving"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxClicks": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "title": "Maximum Clicks",
+                        "description": "Clicks accepted before the link stops resolving. Counted within the analytics retention window, and enforced best-effort under burst.",
+                        "maximum": 9007199254740991,
+                        "exclusiveMinimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expiredTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "title": "Link Destination",
+                        "description": "Where the short link sends the visitor: an absolute http(s) URL (the common case) or a root-relative path on this app, either of which may end in a #fragment.",
+                        "examples": [
+                          "https://example.com/pricing",
+                          "/pricing",
+                          "/pricing#plans"
+                        ],
+                        "pattern": "^(?:\\/(?!\\/)[^\\s]*|https?:\\/\\/[^\\s]+)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Link Lifecycle",
+                "description": "When a link is live: an optional activation window, an optional click cap, and what a dead link answers.",
+                "examples": [
+                  {
+                    "validUntil": "2026-08-31T23:59:59Z",
+                    "maxClicks": 5000
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "utm": {
+            "$ref": "_defs.json#/$defs/Union_703"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "title": "Tracked Link",
+        "description": "A short link served at /l/{slug}: where it points, when it is live, and which campaign it belongs to. Every resolution is recorded as a click event.",
+        "examples": [
+          {
+            "slug": "spring-promo",
+            "to": "https://example.com/pricing",
+            "title": "Spring promo — pricing page"
+          }
+        ]
+      },
+      "minItems": 1,
+      "title": "Tracked Links",
+      "description": "Short links served at /l/{slug}. Each resolution is recorded as a click event in the built-in analytics store, so campaign performance is readable without a third-party redirector.",
+      "examples": [
+        [
+          {
+            "slug": "spring-promo",
+            "to": "https://example.com/pricing"
+          },
+          {
+            "slug": "deck",
+            "to": "https://example.com/deck.pdf",
+            "title": "Investor deck"
+          }
+        ]
+      ]
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

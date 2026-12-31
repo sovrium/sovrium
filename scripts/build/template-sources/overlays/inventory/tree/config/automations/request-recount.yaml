@@ -1,0 +1,19 @@
+# Started from the Request a recount button in a product's sheet: it flags
+# the product, so whoever counts the shelf next finds it in the grid.
+name: request-recount
+label: Request a recount
+description: From a product's button, flag the product for the next shelf count.
+enabled: true
+trigger:
+  type: manual
+  label: Request a recount
+  requiredRole: member
+actions:
+  - name: flagProduct
+    type: record
+    operator: update
+    props:
+      table: products
+      id: '{{trigger.input.recordId}}'
+      data:
+        recount_requested: true

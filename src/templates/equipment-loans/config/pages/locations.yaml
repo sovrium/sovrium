@@ -1,0 +1,55 @@
+# The places the kit is kept. A location opens in place with what sits there.
+name: locations
+path: /locations
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Locations · Fieldnote Studios
+  description: The shelves, cages and lockers the kit lives in.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Locations
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: locations-toolbar
+              - type: table
+                showRowNumbers: true
+                rowHeight: short
+                dataSource:
+                  table: locations
+                  bindTo: locations-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: name, label: Name, frozen: true }
+                  - { field: building, label: Building }
+                  - { field: note, label: Note }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: locations-record
+                emptyMessage: No locations yet.
+                emptyDescription: Add the shelves and lockers the kit lives in with New location.
+                noMatchMessage: No locations match these filters.
+              - $ref: ./_locations-record.yaml

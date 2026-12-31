@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=workshops-filter&exportLabel=Export%20CSV&facetField=track&facetLabel=Track&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20workshop&newSheet=workshops-record&searchLabel=&searchPlaceholder=Search%20workshops&table=workshops&toolbarLabel=Workshop%20controls
+name: workshops-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Workshop controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search workshops
+    props:
+      aria-label: Search workshops
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: workshops-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Track
+      aria-label: Track
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: workshops
+      field: track
+    publishes:
+      bindTo: workshops-filter
+      field: track
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: workshops-filter
+    fieldsFrom:
+      table: workshops
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: workshops-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/workshops/export?format=csv
+          filename: workshops.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: workshops-filter
+          state: failed
+        action:
+          action: openImport
+          table: workshops
+      - type: button
+        label: New workshop
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: workshops-filter
+          state: failed
+        action:
+          action: openSheet
+          component: workshops-record

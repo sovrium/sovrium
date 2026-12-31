@@ -1,0 +1,91 @@
+{
+  "fields": [
+    {
+      "id": "fOrdNum01a",
+      "name": "Order",
+      "type": "autonumber",
+      "template": {},
+      "order": 0
+    },
+    {
+      "id": "fOrdAmt02b",
+      "name": "Amount",
+      "type": "currency",
+      "template": {
+        "currencySymbol": "\u20ac",
+        "decimalPlaces": 2,
+        "numberFormat": "space_comma"
+      },
+      "order": 1
+    },
+    {
+      "id": "fOrdCust03c",
+      "name": "Customer",
+      "type": "linked_record",
+      "template": {
+        "tableId": "tCusN7wq2Lp",
+        "allowMultiple": false,
+        "inverseFieldId": "fCusOrds05e"
+      },
+      "order": 2
+    },
+    {
+      "id": "fOrdCoNm04d",
+      "name": "Customer company",
+      "type": "lookup",
+      "template": {
+        "linkedRecordFieldId": "fOrdCust03c",
+        "lookupFieldId": "fCusName01a"
+      },
+      "order": 3
+    },
+    {
+      "id": "fOrdTax05e",
+      "name": "Amount with tax",
+      "type": "formula",
+      "template": {
+        "expression": "{Amount} * 1.2",
+        "resultType": "number",
+        "formatting": {
+          "numberDisplayType": "currency",
+          "decimalPlaces": 2
+        }
+      },
+      "order": 4
+    },
+    {
+      "id": "fOrdDue06f",
+      "name": "Due",
+      "type": "date",
+      "template": {
+        "dateFormat": "iso"
+      },
+      "order": 5
+    },
+    {
+      "id": "fOrdTime07g",
+      "name": "Handling time",
+      "type": "duration",
+      "template": {
+        "format": "h:mm"
+      },
+      "order": 6
+    },
+    {
+      "id": "fOrdFile08h",
+      "name": "Invoice",
+      "type": "attachments",
+      "template": {},
+      "order": 7
+    },
+    {
+      "id": "fOrdPaid09i",
+      "name": "Paid",
+      "type": "checkbox",
+      "template": {
+        "color": "#a8a4ac"
+      },
+      "order": 8
+    }
+  ]
+}

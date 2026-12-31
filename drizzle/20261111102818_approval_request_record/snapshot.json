@@ -1,0 +1,176 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a0aa963a-6d0f-406f-8da2-98ddab5781d3",
+  "prevIds": [
+    "1c010973-a2ee-4555-9309-40c7459cebad",
+    "9e856640-3ecf-4cd0-aa3d-69ccbc87ba83",
+    "eb184233-6ca8-4518-a970-af0495f9c834"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "record_table"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.record_table",
+        "n|col|system.automation_approval_requests.record_table",
+        "e|col|system.automation_approval_requests.record_table"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "record_id"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.record_id",
+        "n|col|system.automation_approval_requests.record_id",
+        "e|col|system.automation_approval_requests.record_id"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "record_lock"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.record_lock",
+        "n|col|system.automation_approval_requests.record_lock",
+        "e|col|system.automation_approval_requests.record_lock"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_approval_requests",
+        "automation_approval_requests_record_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_approval_requests_record_idx",
+        "n|idx|system.automation_approval_requests_record_idx",
+        "e|idx|system.automation_approval_requests_record_idx",
+        "n|rel|system.automation_approval_requests_record_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system",
+        "n|col|system.automation_approval_requests.record_table",
+        "n|col|system.automation_approval_requests.record_id",
+        "n|col|system.automation_approval_requests.status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "record_table",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "record_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "record_lock",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "automation_approval_requests_record_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "record_table",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "record_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "name": "Post a task",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000000120",
+      "name": "When clicking \"Execute Workflow\"",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.example.com/tasks",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "title",
+              "value": "Order the hinges"
+            },
+            {
+              "name": "done",
+              "value": "={{ false }}"
+            },
+            {
+              "name": "owner",
+              "value": "7"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000121",
+      "name": "Send as fields",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.example.com/tasks/import",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"title\":\"Order the hinges\",\"done\":false,\"owner\":7}",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000122",
+      "name": "Send as JSON",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        220,
+        420
+      ]
+    }
+  ],
+  "pinData": {
+    "Send as fields": [
+      {
+        "json": {
+          "id": 301,
+          "title": "Order the hinges",
+          "done": false,
+          "owner": "7"
+        }
+      }
+    ],
+    "Send as JSON": [
+      {
+        "json": {
+          "id": 302,
+          "title": "Order the hinges",
+          "done": false,
+          "owner": 7
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When clicking \"Execute Workflow\"": {
+      "main": [
+        [
+          {
+            "node": "Send as fields",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send as JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-4000-8000-000000000193",
+  "id": "SyntheticFlow0003",
+  "meta": {
+    "instanceId": "3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "tags": []
+}

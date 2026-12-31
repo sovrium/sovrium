@@ -1,0 +1,66 @@
+{
+  "fields": [
+    {
+      "id": "fCusName01a",
+      "name": "Company",
+      "type": "single_line_text",
+      "template": {},
+      "order": 0
+    },
+    {
+      "id": "fCusEmail2b",
+      "name": "Email",
+      "type": "email",
+      "template": {},
+      "order": 1
+    },
+    {
+      "id": "fCusTier03c",
+      "name": "Tier",
+      "type": "single_select",
+      "template": {
+        "options": [
+          {
+            "label": "Gold",
+            "color": "yellow",
+            "value": "opt_gold"
+          },
+          {
+            "label": "Silver",
+            "color": "gray",
+            "value": "opt_silver"
+          }
+        ]
+      },
+      "order": 2
+    },
+    {
+      "id": "fCusRate04d",
+      "name": "Satisfaction",
+      "type": "rating",
+      "template": {
+        "maxRating": 5
+      },
+      "order": 3
+    },
+    {
+      "id": "fCusOrds05e",
+      "name": "Orders",
+      "type": "linked_record",
+      "template": {
+        "tableId": "tOrdK4vz8Rm",
+        "allowMultiple": true,
+        "inverseFieldId": "fOrdCust03c",
+        "isInverse": true
+      },
+      "order": 4
+    },
+    {
+      "id": "fCusSrc06f",
+      "name": "Source",
+      "type": "source",
+      "template": {},
+      "order": 5
+    }
+  ]
+}

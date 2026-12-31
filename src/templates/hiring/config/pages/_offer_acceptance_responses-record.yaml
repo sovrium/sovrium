@@ -1,0 +1,8 @@
+# One answer to an offer opened in place: the decision, the start date or the
+# reason, and the name typed to confirm. `?record=<id>` opens it directly.
+type: sheet
+id: offer_acceptance_responses-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: offer_acceptance_responses

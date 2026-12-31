@@ -1,0 +1,65 @@
+# The projects by status, one column per status in the order the field
+# declares them. Drag a card to move the project; open it to read its brief
+# and its tasks.
+name: projects-board
+path: /projects/board
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Project board · Larkspur Labs
+  description: The projects by status, one column each.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Project board
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: projects-toolbar
+              - type: kanban
+                dataSource:
+                  table: projects
+                  bindTo: projects-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: end_date, direction: asc }
+                kanbanGroupBy:
+                  field: status
+                  columnSizing: fill
+                drag:
+                  enabled: true
+                emptyColumnMessage: No projects here.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.name
+                  footer:
+                    - { field: owner, format: avatar }
+                    - { field: end_date, format: short-date }
+                    - { field: priority }
+                  onClick:
+                    action: openSheet
+                    component: projects-record
+              - $ref: ./_projects-record.yaml

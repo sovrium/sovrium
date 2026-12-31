@@ -1,0 +1,54 @@
+# "Print labels" in an order's row menu on Orders: the warehouse's label script prints the
+# shipping labels for that order, on the label server declared in
+# config/connections/warehouse-server.yaml.
+name: print-labels
+label: Print labels
+description: Print an order's shipping labels at the warehouse.
+enabled: true
+trigger:
+  type: manual
+  label: Print labels
+  requiredRole: ops
+actions:
+  # Without its settings the run fails here naming what to set, so the
+  # button reports a failure rather than a success; with them it does the
+  # work and its last step writes the `message` the run keeps.
+  - name: setUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Not set up
+          condition:
+            conditions:
+              - field: $env.WAREHOUSE_SSH_HOST
+                operator: isEmpty
+          actions:
+            - name: notSetUp
+              type: code
+              operator: runTypescript
+              props:
+                code: |
+                  async function execute() {
+                    throw new Error('The label server is not set up yet: set the WAREHOUSE_SSH_* variables, then restart.')
+                  }
+        - name: Set up
+          actions: []
+  - name: print
+    type: ssh
+    operator: command
+    props:
+      connection: warehouse-server
+      command: /opt/alderpine/print-labels
+      args: ['{{trigger.data.reference}}']
+      timeout: 60000
+  - name: done
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { message: 'Labels for {{trigger.data.reference}}: {{print.stdout}}' }
+      code: |
+        async function execute(context) {
+          return { message: context.inputData.message }
+        }

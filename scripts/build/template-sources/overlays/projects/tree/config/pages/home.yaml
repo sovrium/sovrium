@@ -1,0 +1,230 @@
+# The page a signed-in person lands on: a word of welcome, the four places
+# most days start from, and three short lists read from the tables on every
+# visit: your open tasks, the next meetings and the projects in progress. Each
+# row opens its record in the drawer, without leaving home.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Home · Larkspur Labs
+  description: The team's wiki, projects, tasks and meeting notes, in one place.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-[1040px] flex-col gap-8 px-6 pb-16 pt-10 max-md:px-4 max-md:pt-6
+            children:
+              - type: container
+                props:
+                  className: flex flex-col gap-1.5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-[30px] font-semibold leading-tight tracking-tight text-foreground
+                    content: Welcome to Larkspur Labs
+                  - type: text
+                    element: p
+                    props:
+                      className: text-base text-muted-foreground
+                    content: How we work is in the wiki. What we are working on is in projects, tasks and meeting notes.
+              # The four places most days start from.
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4
+                children:
+                  - type: link
+                    props:
+                      href: /wiki/onboarding
+                      className: flex flex-col gap-1 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-muted
+                    children:
+                      - type: icon
+                        props:
+                          name: book-open
+                          size: 16
+                          className: text-primary
+                      - type: text
+                        element: span
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Onboarding
+                      - type: text
+                        element: span
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: Start here in your first week.
+                  - type: link
+                    props:
+                      href: /projects/timeline
+                      className: flex flex-col gap-1 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-muted
+                    children:
+                      - type: icon
+                        props:
+                          name: gantt-chart
+                          size: 16
+                          className: text-primary
+                      - type: text
+                        element: span
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Project timeline
+                      - type: text
+                        element: span
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: Every project from start to end.
+                  - type: link
+                    visibility: { roles: [admin, member] }
+                    props:
+                      href: /tasks/mine
+                      className: flex flex-col gap-1 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-muted
+                    children:
+                      - type: icon
+                        props:
+                          name: circle-check
+                          size: 16
+                          className: text-primary
+                      - type: text
+                        element: span
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: My tasks
+                      - type: text
+                        element: span
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: What is yours, by status.
+                  - type: link
+                    visibility: { roles: [admin, member] }
+                    props:
+                      href: /meetings/calendar
+                      className: flex flex-col gap-1 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-muted
+                    children:
+                      - type: icon
+                        props:
+                          name: calendar
+                          size: 16
+                          className: text-primary
+                      - type: text
+                        element: span
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Meeting calendar
+                      - type: text
+                        element: span
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: Every meeting and its notes.
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    visibility: { roles: [admin, member] }
+                    props:
+                      aria-label: Your open tasks
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Your open tasks
+                      - type: list
+                        dataSource:
+                          table: tasks
+                          filter:
+                            - { field: assignee, operator: eq, value: $currentUser.id }
+                            - { field: status, operator: neq, value: Done }
+                          sort:
+                            - { field: due_date, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: tasks-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: Nothing open for you. Pick a task on the task board.
+                          itemTemplate:
+                            title: $record.title
+                            metadata:
+                              - { field: due_date, format: short-date }
+                              - { field: project }
+                  - type: container
+                    element: section
+                    visibility: { roles: [admin, member] }
+                    props:
+                      aria-label: Next meetings
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Next meetings
+                      - type: list
+                        dataSource:
+                          table: meeting_notes
+                          filter:
+                            - { field: meeting_at, operator: gte, value: $today }
+                          sort:
+                            - { field: meeting_at, direction: asc }
+                          limit: 5
+                        onRowClick:
+                          action: openSheet
+                          component: meeting_notes-record
+                        listDisplay:
+                          maxItems: 5
+                          emptyMessage: No meeting planned. Add one to the meeting notes before it starts.
+                          itemTemplate:
+                            title: $record.title
+                            metadata:
+                              - { field: meeting_at, format: datetime }
+                              - { field: kind }
+              - type: container
+                element: section
+                props:
+                  aria-label: Projects in progress
+                  className: flex min-w-0 flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Projects in progress
+                  - type: list
+                    dataSource:
+                      table: projects
+                      filter:
+                        - { field: status, operator: in, value: [Planning, In progress] }
+                      sort:
+                        - { field: end_date, direction: asc }
+                      limit: 6
+                    onRowClick:
+                      action: openSheet
+                      component: projects-record
+                    listDisplay:
+                      maxItems: 6
+                      emptyMessage: No project in progress. Open the project board and move one along.
+                      itemTemplate:
+                        title: $record.name
+                        metadata:
+                          - { field: owner }
+                          - { field: end_date, format: short-date }
+                          - { field: progress, format: percentage }
+              - $ref: ./_tasks-record.yaml
+              - $ref: ./_meeting_notes-record.yaml
+              - $ref: ./_projects-record.yaml

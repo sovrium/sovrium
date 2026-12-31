@@ -1,0 +1,27 @@
+{
+  "provider": "whatsapp",
+  "fetchedOn": "2026-09-23",
+  "files": [
+    {
+      "file": "business-messaging-api-v23.0.yaml",
+      "url": "https://raw.githubusercontent.com/facebook/openapi/e96a1c9dbf240c2937b6a95920685230458e346b/business-messaging-api_v23.0.yaml",
+      "sha256": "5c1973265369944b7cdfa3fa690985713575249042e2b7edd46be3ef9bd9b09d",
+      "bytes": 1095644
+    }
+  ],
+  "licence": [
+    {
+      "where": "business-messaging-api-v23.0.yaml info.license",
+      "name": "Meta Platform Terms",
+      "url": "https://developers.facebook.com/terms"
+    },
+    {
+      "where": "overrides.yaml",
+      "name": "MIT",
+      "url": "https://github.com/facebook/openapi/blob/main/LICENSE"
+    }
+  ],
+  "retrieval": "fetched-at-build",
+  "licenceNotice": "LICENSE.txt",
+  "licenceNote": "UNRESOLVED CONFLICT (recorded 2026-12-18): the facebook/openapi repository is MIT (its LICENSE, beside this manifest), while the file's own info.license names the Meta Platform Terms. The set ships under the MIT notice; which governs is not settled."
+}

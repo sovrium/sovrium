@@ -1,0 +1,28 @@
+# The first thing still to give before a post can be planned, in one sentence. It
+# comes from `missing` in config/tables/posts.yaml.
+name: what-is-missing
+type: alert
+render: transparent
+alertVariant: info
+visibility: { record: { field: missing, isNotEmpty: true } }
+children:
+  - type: text
+    element: p
+    visibility: { record: { field: missing, eq: day } }
+    props: { className: text-sm }
+    content: '$t:missing.day'
+  - type: text
+    element: p
+    visibility: { record: { field: missing, eq: network } }
+    props: { className: text-sm }
+    content: '$t:missing.network'
+  - type: text
+    element: p
+    visibility: { record: { field: missing, eq: answers } }
+    props: { className: text-sm }
+    content: '$t:missing.answers'
+  - type: text
+    element: p
+    visibility: { record: { field: missing, eq: agreement } }
+    props: { className: text-sm }
+    content: '$t:missing.agreement'

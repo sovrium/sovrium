@@ -1,0 +1,8 @@
+{
+  "docs/architecture/layer-based-architecture.md": ["src/application/ports/UserRepository.ts"],
+  "docs/architecture/patterns/engine-navigation.md": [
+    "src/presentation/islands/navigation/spa-nav-prefetch.ts",
+    "src/presentation/islands/navigation/spa-nav-visited.ts",
+    "src/presentation/render/page/region-render.tsx"
+  ]
+}

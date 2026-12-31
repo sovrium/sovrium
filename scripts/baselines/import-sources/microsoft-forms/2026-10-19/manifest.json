@@ -1,0 +1,97 @@
+{
+  "tool": "microsoft-forms",
+  "kinds": [
+    "forms"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Microsoft Forms as a file-only forms source: the absence of a public API, and the layout of the responses workbook (leading metadata columns, one column per question, quiz columns).",
+  "pageContract": null,
+  "account": "A Microsoft 365 work or school account owning one survey with text, choice, multi-select, rating, date, number and file-upload questions, branching, and three responses (one anonymous), plus one quiz with three graded responses; export both via 'Open results in Excel' and 'Download a copy' to replace the synthetic samples with real workbooks.",
+  "sources": [
+    {
+      "url": "https://learn.microsoft.com/en-us/answers/questions/2109837/how-to-get-data-from-microsoft-forms-by-api",
+      "what": "Microsoft Q&A 2024-10-24: Graph provides no API for Microsoft Forms"
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/connectors/microsoftforms/",
+      "what": "Microsoft Forms connector reference: trigger, Get form details (title and dates only), Get response details, throttling, org accounts only"
+    },
+    {
+      "url": "https://support.microsoft.com/en-us/office/check-and-share-your-form-results-02859424-341d-406f-b32a-9a0fbaf357af",
+      "what": "Open results in Excel vs Download a copy; first five columns; anonymous responses"
+    },
+    {
+      "url": "https://support.microsoft.com/en-us/forms/check-and-share-your-quiz-results",
+      "what": "quiz workbook columns: total points, quiz feedback, grade posted time, questions, points and feedback per question"
+    },
+    {
+      "url": "https://www.wps.com/office-quick-solution/others/why-last-modified-time-appears-in-microsoft-forms-excel-results/",
+      "what": "third-party only: Last modified time column"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins and why the source is file only",
+      "bytes": 1245,
+      "sha256": "d43a417d3aaced4e016078dec7010c7ee8b730a52faa682f3835ad7bb13f4d78"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "API-absence and workbook-layout facts with verdicts, and the plan verdict",
+      "bytes": 7013,
+      "sha256": "7dd5f910619b45a584919c4f182d0c890f6cc8ed07a5ab128dff705f73da53a5"
+    },
+    {
+      "path": "samples/responses.synthetic.csv",
+      "origin": "synthetic",
+      "source": "https://support.microsoft.com/en-us/office/check-and-share-your-form-results-02859424-341d-406f-b32a-9a0fbaf357af",
+      "what": "CSV rendering of a survey responses sheet following the documented layout (five leading columns, one column per question, one row per response): multi-select cell, anonymous row, quoted multi-line cell",
+      "bytes": 536,
+      "sha256": "33c6a919f1c82eab9b011519eda961a3d0fe92299a4a92380b806b61cc57a62f"
+    },
+    {
+      "path": "samples/sheet1.synthetic.xml",
+      "origin": "synthetic",
+      "source": "https://support.microsoft.com/en-us/office/check-and-share-your-form-results-02859424-341d-406f-b32a-9a0fbaf357af",
+      "what": "the same survey sheet as SpreadsheetML xl/worksheets/sheet1.xml: inline strings, numbers, and Start/Completion/date cells as Excel serials with style 1",
+      "bytes": 3169,
+      "sha256": "31c321ba67c433cec124a22990a76a3ae075239a871777a5dca0b8ca8822eff7"
+    },
+    {
+      "path": "samples/quiz-responses.synthetic.csv",
+      "origin": "synthetic",
+      "source": "https://support.microsoft.com/en-us/forms/check-and-share-your-quiz-results",
+      "what": "CSV rendering of a quiz responses sheet following the documented column order (five leading columns, total points, quiz feedback, grade posted time, question, points, feedback)",
+      "bytes": 538,
+      "sha256": "5f21bcf609a7b35fb378338190ba37c80d18924248e6939e4a74fa6fdc844e23"
+    }
+  ],
+  "verified": [
+    "Microsoft Graph exposes no Forms endpoint",
+    "the Power Automate connector only offers a new-response trigger, per-id response details, and form title/dates",
+    "Open results in Excel (live OneDrive workbook) vs Download a copy (disconnected)",
+    "one row per response, one column per question, five leading columns (ID, start and completion times, name, email)",
+    "anonymous responses have no name or email",
+    "quiz workbook column groups",
+    "branching, sections and choice lists are not in the workbook"
+  ],
+  "unverified": [
+    "Forms.Read.All absence in Entra (a2)",
+    "internal formapi endpoint (a7)",
+    "exact header strings and order (b4)",
+    "Last modified time column (b5)",
+    "quiz header strings and interleaving (b8)",
+    "multi-select separator ';' with trailing ';' (b9)",
+    "dates as Excel serials (b10)",
+    "shared strings vs inline strings (b11)",
+    "file-upload answers as links (b12)"
+  ],
+  "disproved": [],
+  "repull": "From the sandbox account, export the survey and the quiz with 'Download a copy'; unzip each xlsx, pin xl/worksheets/sheet1.xml and xl/sharedStrings.xml as text (origin upstream-verbatim, no .synthetic. infix) plus a CSV saved from Excel; re-read the two support articles and the connector reference and update facts.md and this manifest in the same commit."
+}

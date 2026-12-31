@@ -1,0 +1,4 @@
+# Where a buyer's purchase order is kept: PDFs and photos up to 5 MB.
+name: purchase-orders
+maxFileSize: 5242880
+allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']

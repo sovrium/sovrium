@@ -1,0 +1,18 @@
+# Switched off in the config (`enabled: false`), which the Automations tab
+# shows as "disabled" — a different state from "paused", which an operator
+# sets and lifts from the console without touching the config.
+name: nightly-digest
+label: Nightly digest
+description: Collects the day's new specimens into one digest. Switched off.
+enabled: false
+trigger:
+  type: cron
+  expression: '0 2 * * *'
+  timezone: Europe/Paris
+actions:
+  - name: collect
+    type: digest
+    operator: collect
+    props:
+      digestKey: nightly
+      item: '{{now}}'

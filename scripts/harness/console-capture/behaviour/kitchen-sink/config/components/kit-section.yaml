@@ -1,0 +1,17 @@
+# A titled note on a kit page: a heading naming a component type and one
+# sentence about it. (It takes no `$children` slot: the console's Components
+# index fails to draw a component whose `children` is a slot placeholder, so
+# the capture host keeps to text variables.)
+name: kit-section
+type: card
+props:
+  className: flex flex-col gap-2 p-5
+children:
+  - type: text
+    element: h2
+    props:
+      className: font-mono text-sm text-muted-foreground
+    content: $title
+  - type: text
+    element: p
+    content: $text

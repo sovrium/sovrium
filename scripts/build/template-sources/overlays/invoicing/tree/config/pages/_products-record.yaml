@@ -1,0 +1,13 @@
+# One product, to change or to delete.
+type: sheet
+id: products-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: products }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: kind, type: single-select }
+  - { name: unit, type: single-line-text }
+  - { name: price, type: currency }
+  - { name: vat_rate, type: single-select }
+  - { name: description, type: long-text }

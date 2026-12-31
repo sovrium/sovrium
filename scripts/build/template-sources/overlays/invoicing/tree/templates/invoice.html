@@ -1,0 +1,175 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font:
+          12px/1.5 Geist,
+          Helvetica,
+          Arial,
+          sans-serif;
+        color: #171717;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 0;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        gap: 32px;
+        margin-bottom: 32px;
+      }
+      .quiet {
+        color: #525252;
+      }
+      .lines {
+        white-space: pre-line;
+      }
+      .right {
+        text-align: right;
+      }
+      .block {
+        margin-bottom: 24px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 16px;
+      }
+      thead {
+        display: table-header-group;
+      }
+      tr {
+        break-inside: avoid;
+      }
+      th {
+        text-align: left;
+        font-weight: 600;
+        border-bottom: 1px solid #171717;
+        padding: 6px 4px;
+      }
+      td {
+        border-bottom: 1px solid #e5e5e5;
+        padding: 6px 4px;
+        vertical-align: top;
+      }
+      th.right,
+      td.right {
+        text-align: right;
+        white-space: nowrap;
+      }
+      .sum {
+        margin-left: auto;
+        width: 320px;
+        break-inside: avoid;
+      }
+      .sum p {
+        display: flex;
+        justify-content: space-between;
+        padding: 2px 4px;
+      }
+      .total {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .foot {
+        margin-top: 32px;
+        padding-top: 12px;
+        border-top: 1px solid #e5e5e5;
+        font-size: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <div>
+        <h1>
+          {{#if (eq invoice.kind 'credit-note')}}{{t 'kind.credit-note'}}{{else if (eq invoice.kind
+          'deposit')}}{{t 'kind.deposit'}}{{else if (eq invoice.kind 'balance')}}{{t
+          'kind.balance'}}{{else}}{{t 'kind.invoice'}}{{/if}} {{invoice.number}}
+        </h1>
+        <p class="quiet">{{t 'pdf.date'}}: {{formatDate invoice.issued_on 'dd/MM/yyyy'}}</p>
+        {{#if invoice.worked_on}}
+        <p class="quiet">{{t 'pdf.worked'}}: {{formatDate invoice.worked_on 'dd/MM/yyyy'}}</p>
+        {{/if}} {{#if invoice.due_on}}
+        <p class="quiet">{{t 'pdf.due'}}: {{formatDate invoice.due_on 'dd/MM/yyyy'}}</p>
+        {{/if}} {{#if invoice.corrects_number}}
+        <p class="quiet">{{t 'pdf.corrects'}} {{invoice.corrects_number}}</p>
+        {{/if}}
+      </div>
+      <p class="lines right">{{invoice.seller}}</p>
+    </div>
+    <div class="block">
+      <p class="quiet">{{t 'pdf.for'}}</p>
+      <p><strong>{{invoice.client_name}}</strong></p>
+      <p class="lines">{{invoice.client_address}}</p>
+      <p class="quiet">{{invoice.client_numbers}}</p>
+    </div>
+    {{#if invoice.subject}}
+    <p class="block"><strong>{{invoice.subject}}</strong></p>
+    {{/if}}
+    <table>
+      <thead>
+        <tr>
+          <th>{{t 'field.line-label'}}</th>
+          <th class="right">{{t 'field.quantity'}}</th>
+          <th>{{t 'field.unit'}}</th>
+          <th class="right">{{t 'field.price'}}</th>
+          <th class="right">{{t 'field.vat-rate'}}</th>
+          <th class="right">{{t 'field.amount'}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each lines}}
+        <tr>
+          <td>
+            {{label}}{{#if description}}<br /><span class="quiet lines">{{description}}</span
+            >{{/if}}
+          </td>
+          <td class="right">{{formatNumber quantity}}</td>
+          <td>{{unit}}</td>
+          <td class="right">{{formatCurrency price 'EUR'}}</td>
+          <td class="right">{{formatNumber vat_rate}} %</td>
+          <td class="right">{{formatCurrency amount 'EUR'}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    <div class="sum">
+      <p>
+        <span>{{t 'pdf.before-tax'}}</span><span>{{formatCurrency invoice.before_tax 'EUR'}}</span>
+      </p>
+      {{#if (ne (number invoice.tax_20) 0)}}
+      <p class="quiet">
+        <span>{{t 'pdf.tax-at'}} 20 % {{t 'pdf.on'}} {{formatCurrency invoice.base_20 'EUR'}}</span
+        ><span>{{formatCurrency invoice.tax_20 'EUR'}}</span>
+      </p>
+      {{/if}} {{#if (ne (number invoice.tax_10) 0)}}
+      <p class="quiet">
+        <span>{{t 'pdf.tax-at'}} 10 % {{t 'pdf.on'}} {{formatCurrency invoice.base_10 'EUR'}}</span
+        ><span>{{formatCurrency invoice.tax_10 'EUR'}}</span>
+      </p>
+      {{/if}} {{#if (ne (number invoice.tax_5_5) 0)}}
+      <p class="quiet">
+        <span
+          >{{t 'pdf.tax-at'}} {{formatNumber 5.5}} % {{t 'pdf.on'}} {{formatCurrency
+          invoice.base_5_5 'EUR'}}</span
+        ><span>{{formatCurrency invoice.tax_5_5 'EUR'}}</span>
+      </p>
+      {{/if}}
+      <p class="total">
+        <span>{{t 'pdf.total'}}</span><span>{{formatCurrency invoice.total 'EUR'}}</span>
+      </p>
+    </div>
+    {{#if invoice.note}}
+    <p class="lines block">{{invoice.note}}</p>
+    {{/if}} {{#if invoice.footer}}
+    <p class="lines foot quiet">{{invoice.footer}}</p>
+    {{/if}}
+  </body>
+</html>

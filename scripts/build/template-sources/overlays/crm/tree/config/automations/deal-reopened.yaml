@@ -1,0 +1,23 @@
+# A finished deal moved back to an earlier stage is in play again: its closing
+# day and the reason it was lost no longer hold. Its history keeps both.
+name: deal-reopened
+label: Deal reopened, clear the closing
+description: Empty the closing day and the reason when a deal is back in play.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [update]
+  watchFields: [stage]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.previousRecord.stage}}', operator: in, value: [Won, Lost] }
+      - { field: '{{trigger.data.record.stage}}', operator: notIn, value: [Won, Lost] }
+actions:
+  - name: clearTheClosing
+    type: record
+    operator: update
+    props:
+      table: deals
+      id: '{{trigger.data.record.id}}'
+      data: { closed_on: null, why_lost: null, lost_note: '', reached: null }

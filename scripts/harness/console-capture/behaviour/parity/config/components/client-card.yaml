@@ -1,0 +1,16 @@
+# One client reference: the name and the city.
+name: client-card
+type: card
+props:
+  className: flex flex-col gap-1 p-4
+children:
+  - type: text
+    element: span
+    props:
+      className: font-medium
+    content: $name
+  - type: text
+    element: span
+    props:
+      className: text-sm text-muted-foreground
+    content: $city

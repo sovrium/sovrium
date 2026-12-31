@@ -1,0 +1,50 @@
+{
+  "items": [
+    {
+      "id": "LmBenY",
+      "name": "Event registration",
+      "isNameModifiedByUser": true,
+      "workspaceId": "wsHarb",
+      "organizationId": "orHarb",
+      "status": "PUBLISHED",
+      "hasDraftBlocks": false,
+      "numberOfSubmissions": 3,
+      "createdAt": "2026-09-02T08:00:00.000Z",
+      "updatedAt": "2026-10-01T10:15:00.000Z",
+      "index": 0,
+      "isClosed": false
+    },
+    {
+      "id": "qnGe3Z",
+      "name": "Volunteer sign-up",
+      "isNameModifiedByUser": false,
+      "workspaceId": "wsHarb",
+      "organizationId": "orHarb",
+      "status": "PUBLISHED",
+      "hasDraftBlocks": false,
+      "numberOfSubmissions": 7,
+      "createdAt": "2026-08-11T12:30:00.000Z",
+      "updatedAt": "2026-09-20T07:45:00.000Z",
+      "index": 1,
+      "isClosed": false
+    },
+    {
+      "id": "wMd2pX",
+      "name": "Workshop feedback",
+      "isNameModifiedByUser": false,
+      "workspaceId": "wsHarb",
+      "organizationId": "orHarb",
+      "status": "PUBLISHED",
+      "hasDraftBlocks": false,
+      "numberOfSubmissions": 0,
+      "createdAt": "2026-10-03T15:10:00.000Z",
+      "updatedAt": "2026-10-03T15:32:00.000Z",
+      "index": 2,
+      "isClosed": false
+    }
+  ],
+  "page": 1,
+  "limit": 50,
+  "total": 3,
+  "hasMore": false
+}

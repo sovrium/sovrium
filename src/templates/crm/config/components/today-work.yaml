@@ -1,0 +1,73 @@
+# The day's work, for one person or for everyone: what is late first, then what
+# is due today, then what is coming; beside it, the deals nobody has planned
+# anything for and those gone quiet. The Today page places it twice, once per
+# tab, with the tasks and the deals to read.
+name: today-work
+type: grid
+render: transparent
+inputs:
+  key: { kind: text, required: true }
+  late: { kind: json, required: true }
+  due: { kind: json, required: true }
+  coming: { kind: json, required: true }
+  unplanned: { kind: json, required: true }
+  quiet: { kind: json, required: true }
+props: { className: 'grid grid-cols-1 gap-8 pt-5 lg:grid-cols-[minmax(0,1fr)_340px]' }
+children:
+  - type: container
+    props: { className: flex min-w-0 flex-col gap-8 }
+    children:
+      - type: container
+        element: section
+        props: { aria-labelledby: late-$key, className: flex flex-col gap-1 }
+        children:
+          - type: text
+            element: h2
+            props: { id: late-$key, className: text-base font-semibold text-destructive }
+            content: '$t:today.late'
+          - component: task-list
+            vars: { id: 'late-list-$key', rows: $late, empty: '$t:today.late-empty' }
+      - type: container
+        element: section
+        props: { aria-labelledby: due-$key, className: flex flex-col gap-1 }
+        children:
+          - type: text
+            element: h2
+            props: { id: due-$key, className: text-base font-semibold text-foreground }
+            content: '$t:today.due'
+          - component: task-list
+            vars: { id: 'due-list-$key', rows: $due, empty: '$t:today.due-empty' }
+      - type: container
+        element: section
+        props: { aria-labelledby: coming-$key, className: flex flex-col gap-1 }
+        children:
+          - type: text
+            element: h2
+            props: { id: coming-$key, className: text-base font-semibold text-foreground }
+            content: '$t:today.coming'
+          - component: task-list
+            vars: { id: 'coming-list-$key', rows: $coming, empty: '$t:today.coming-empty' }
+  - type: container
+    element: aside
+    props: { className: flex min-w-0 flex-col gap-8 }
+    children:
+      - type: container
+        element: section
+        props: { aria-labelledby: unplanned-$key, className: flex flex-col gap-3 }
+        children:
+          - type: text
+            element: h2
+            props: { id: unplanned-$key, className: text-base font-semibold text-foreground }
+            content: '$t:today.unplanned'
+          - component: deal-list
+            vars: { rows: $unplanned, empty: '$t:today.unplanned-empty' }
+      - type: container
+        element: section
+        props: { aria-labelledby: quiet-$key, className: flex flex-col gap-3 }
+        children:
+          - type: text
+            element: h2
+            props: { id: quiet-$key, className: text-base font-semibold text-foreground }
+            content: '$t:today.quiet'
+          - component: deal-list
+            vars: { rows: $quiet, empty: '$t:today.quiet-empty' }

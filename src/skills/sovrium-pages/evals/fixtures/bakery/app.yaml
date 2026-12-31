@@ -1,0 +1,13 @@
+name: bakery
+tables:
+  - id: 1
+    name: products
+    fields:
+      - { id: 1, name: name, type: single-line-text, required: true }
+      - { id: 2, name: price, type: currency, currency: EUR }
+      - { id: 3, name: photo, type: url }
+pages:
+  - name: home
+    path: /
+    components:
+      - { type: text, element: h1, content: Bakery }

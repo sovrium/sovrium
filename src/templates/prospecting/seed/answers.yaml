@@ -1,0 +1,27 @@
+# What people answered. One waits for a decision on Today.
+records:
+  - key: milosorrel
+    fields:
+      contact: '@contacts.milosorrel'
+      received_on: '{{today-3d}}'
+      what_they_said: 'Thank you, let me ask my colleagues.'
+      what_next: 'They answered'
+  - key: quinnastley
+    fields:
+      contact: '@contacts.quinnastley'
+      received_on: '{{today-2d}}'
+      what_they_said: 'Yes, a day in the spring would suit us.'
+      what_next: 'Interested'
+  - key: thealang
+    fields:
+      contact: '@contacts.thealang'
+      received_on: '{{today-5d}}'
+      what_they_said: 'Not now. Write to me again after the holidays.'
+      what_next: 'Write again later'
+      write_again_on: '{{today}}'
+  - key: willacroft
+    fields:
+      contact: '@contacts.willacroft'
+      received_on: '{{today-3d}}'
+      what_they_said: 'Please do not write to me again.'
+      what_next: 'Do not write to me again'

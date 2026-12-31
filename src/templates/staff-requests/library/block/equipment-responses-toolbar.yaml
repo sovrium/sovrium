@@ -1,0 +1,63 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=equipment-responses-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=Decision&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=&newSheet=&searchLabel=&searchPlaceholder=Search%20equipment&table=equipment_responses&toolbarLabel=Equipment%20controls
+name: equipment-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Equipment controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search equipment
+    props:
+      aria-label: Search equipment
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: equipment-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Decision
+      aria-label: Decision
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: equipment_responses
+      field: status
+    publishes:
+      bindTo: equipment-responses-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: equipment-responses-filter
+    fieldsFrom:
+      table: equipment_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: equipment-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/equipment_responses/export?format=csv
+          filename: equipment_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: equipment-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: equipment_responses

@@ -1,0 +1,20 @@
+{
+  "buildPath": "code",
+  "hook": {
+    "enabled": false
+  },
+  "detector": {
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "Geist",
+        "reason": "ADR-045 D4: Geist is base-nova's preset, adopted with shadcn/ui whole; the typeface question is closed"
+      },
+      {
+        "rule": "overused-font",
+        "value": "Geist Mono",
+        "reason": "ADR-045 D4: Geist is base-nova's preset, adopted with shadcn/ui whole; the typeface question is closed"
+      }
+    ]
+  }
+}

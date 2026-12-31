@@ -1,0 +1,25 @@
+# The monthly room check is assigned to named practitioners (the assignments
+# table). When one answers the form, her own assignment row is stamped
+# answered; the target is the signed-in submitter, so a submission cannot
+# mark anyone else. The admin follows both lists on /follow-ups.
+name: stamp-room-check
+label: 'Room check answered: mark the assignment'
+description: Stamp the submitter's room-check assignment as answered.
+enabled: true
+trigger:
+  type: form
+  form: room-safety-check
+actions:
+  - name: stampAnswer
+    type: record
+    operator: update
+    props:
+      table: assignments
+      filter:
+        logic: and
+        conditions:
+          - { field: person, operator: equals, value: '{{trigger.user.id}}' }
+          - { field: form, operator: equals, value: room-safety-check }
+          - { field: answered_at, operator: isEmpty }
+      data:
+        answered_at: '{{now}}'

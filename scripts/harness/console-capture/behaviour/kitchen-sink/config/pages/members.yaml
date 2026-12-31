@@ -1,0 +1,54 @@
+# The member area: any signed-in person. It opens the signed-in request form
+# in a dialog, and lists the specimens the person may read.
+name: members
+path: /members
+meta:
+  title: $t:members.title
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-5xl flex-col gap-6 px-5 py-10
+    children:
+      - type: text
+        element: h1
+        props:
+          className: text-2xl font-semibold
+        content: $t:members.title
+      - type: text
+        element: p
+        props:
+          className: text-muted-foreground
+        content: $t:members.lead
+      - type: button
+        content: $t:form.request.title
+        interactions:
+          click:
+            modal: request-dialog
+      - type: dialog
+        props:
+          id: request-dialog
+          title: $t:form.request.title
+        formRef: request
+      # The search box above the grid, composed on the page (a grid no longer
+      # draws its own toolbar): it publishes `q` on the channel the grid reads.
+      - type: search-input
+        placeholder: Search specimens
+        props:
+          aria-label: Search specimens
+        publishes:
+          bindTo: members-specimens
+          param: q
+      - type: table
+        dataSource:
+          table: specimens
+          bindTo: members-specimens
+          sharedFilter: {}
+        columns:
+          - field: title
+          - field: stage
+          - field: priority
+          - field: owner
+          - field: recompute

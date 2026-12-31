@@ -1,0 +1,13 @@
+# What a draft invoice says beside its lines.
+type: sheet
+id: invoices-record
+drawerSide: right
+drawerSize: md
+title: $record.heading
+dataSource: { table: invoices }
+recordFields:
+  - { name: client, type: relationship }
+  - { name: subject, type: single-line-text }
+  - { name: worked_on, type: date }
+  - { name: due_on, type: date }
+  - { name: note, type: long-text }

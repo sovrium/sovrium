@@ -1,0 +1,863 @@
+# Frozen 0.37 snapshot of templates/mcp-server/app.yaml at v0.37.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: mcp-server-example
+version: 1.0.0
+description: "A team knowledge base served over MCP: documents and tags an assistant lists, reads and adds to with an API key, within what the key's owner may do."
+auth:
+  allowSignUp: false
+  defaultRole: viewer
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 12
+  apiKeys: true
+  roles:
+    - name: editor
+      description: "Reads documents and tags, and adds or edits documents. Cannot delete."
+      level: 40
+env:
+  - key: GITHUB_TOKEN
+    description: GitHub token with read access to the repositories your runbooks live in.
+    required: false
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.12 199)
+    primary-hover: oklch(0.46 0.112 199)
+    primary-active: oklch(0.42 0.106 199)
+    primary-foreground: oklch(0.985 0.003 199)
+    primary-subtle: oklch(0.95 0.03 199)
+    primary-subtle-foreground: oklch(0.38 0.09 199)
+    ring: oklch(0.6 0.12 199)
+    background: oklch(0.985 0.003 199)
+    background-subtle: oklch(0.967 0.005 199)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 199)
+    foreground: oklch(0.21 0.008 199)
+    foreground-muted: oklch(0.45 0.012 199)
+    foreground-subtle: oklch(0.51 0.012 199)
+    foreground-disabled: oklch(0.71 0.012 199)
+    foreground-inverse: oklch(0.985 0.003 199)
+    border: oklch(0.925 0.008 199)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 199)
+  darkColors:
+    primary: oklch(0.78 0.09 199)
+    primary-hover: oklch(0.83 0.068 199)
+    primary-active: oklch(0.87 0.053 199)
+    primary-foreground: oklch(0.16 0.006 199)
+    primary-subtle: oklch(0.28 0.045 199)
+    primary-subtle-foreground: oklch(0.9 0.045 199)
+    ring: oklch(0.72 0.098 199)
+    background: oklch(0.16 0.006 199)
+    background-subtle: oklch(0.19 0.007 199)
+    background-raised: oklch(0.21 0.008 199)
+    background-overlay: oklch(0.23 0.008 199)
+    background-inset: oklch(0.13 0.005 199)
+    foreground: oklch(0.95 0.005 199)
+    foreground-muted: oklch(0.75 0.01 199)
+    foreground-subtle: oklch(0.68 0.012 199)
+    foreground-disabled: oklch(0.45 0.01 199)
+    foreground-inverse: oklch(0.16 0.006 199)
+    border: oklch(0.3 0.01 199)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 199)
+  typeScale:
+    families:
+      sans:
+        family: IBM Plex Sans Variable
+        fallback: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+      mono:
+        family: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps:
+      display:
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.03em"
+        font: mono
+      h1:
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.02em"
+        font: mono
+      h2:
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+        font: mono
+      h3:
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 0.9375rem
+        lineHeight: 1.5
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+        font: mono
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  codeBlock:
+    theme: github-dark
+  radius:
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: none
+    md: 0 0 0 1px rgb(14 30 40 / 0.08)
+    lg: 0 12px 32px rgb(14 30 40 / 0.14)
+  badgeForm: outline-dot
+  density:
+    default: compact
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  colorRoles:
+    primary:
+      usage: "The one accent. The tool in view, the focus ring, the one action on the page."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: The tool selected in a list of tools.
+      pairsWith: primary-subtle-foreground
+    error:
+      usage: "A refused call — a role that may not write, a request without a key."
+      pairsWith: foreground
+  voice:
+    personality:
+      - exact
+      - plain
+      - careful
+    pronoun: you
+    prefer:
+      - "Name the tool and what it may do — read, list, create — before what it returns."
+      - "Show the client configuration a reader pastes, then the first question it answers."
+      - Every empty state names the one call that fills it.
+    avoid:
+      - "No exclamation marks, no \"magic\", no \"just ask\"."
+      - Never a tool name the server does not expose.
+      - No claim that the model is right; the page shows what it was given.
+    tone:
+      empty: "Say which table the tool reads and that it holds nothing yet, then the call that adds a record."
+      loading: Name the call in flight — the tool and its arguments.
+      error: "Give the code, the reason, and the role or header that would change it."
+      success: "State what the tool returned — \"7 documents\"."
+      destructive: Name the record and the role that allowed the write.
+  principles:
+    - A developer connects a client and asks a first question within two minutes of landing.
+    - "Every tool shown is one the server exposes, named exactly."
+    - "Colour means a refused call, or it is not used."
+    - The server is understood without a tour.
+tables:
+  - name: tags
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: color
+        type: single-select
+        options:
+          - gray
+          - blue
+          - green
+          - red
+      - id: 3
+        name: created_at
+        type: created-at
+    permissions:
+      read: authenticated
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: color
+          read: authenticated
+    aiAccess:
+      description: "The subjects documents are filed under: Runbooks, Decisions, Incidents and Onboarding. Read them to group or narrow an answer."
+      operations:
+        - list
+        - read
+  - name: documents
+    fields:
+      - id: 1
+        name: title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: body
+        type: long-text
+      - id: 3
+        name: tag
+        type: relationship
+        relatedTable: tags
+        relationType: many-to-one
+        displayField: name
+      - id: 4
+        name: status
+        type: single-select
+        options:
+          - draft
+          - published
+          - archived
+        default: draft
+      - id: 5
+        name: created_by
+        type: created-by
+      - id: 6
+        name: created_at
+        type: created-at
+      - id: 7
+        name: updated_at
+        type: updated-at
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - editor
+      update:
+        - admin
+        - editor
+      delete:
+        - admin
+      fields:
+        - field: body
+          read: authenticated
+        - field: tag
+          read: authenticated
+        - field: status
+          read: authenticated
+    rowLevelPermissions:
+      read:
+        when:
+          logic: or
+          conditions:
+            - field: status
+              operator: neq
+              value: draft
+            - field: created_by
+              operator: eq
+              value: $currentUser.id
+    aiAccess:
+      description: "The team's knowledge base: runbooks, decisions, incident write-ups and onboarding notes. Each document has a title, a long-form body, a tag and a status. List the documents first, then read the one that answers the question and name it in your answer. Create a document only when the user asks you to record something, and leave it as a draft."
+      operations:
+        - list
+        - read
+        - create
+      fieldExposure: whitelist
+      whitelistFields:
+        - title
+        - body
+        - tag
+        - status
+pages:
+  - name: home
+    path: /
+    meta:
+      title: Team knowledge base
+      description: "A team's runbooks and decisions, readable by the assistant you already use, over MCP. Every call carries a key and the role of its owner."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              role: banner
+              className: "flex h-14 shrink-0 items-center gap-3.5 border-b border-border px-8 max-md:h-[52px] max-md:gap-2 max-md:px-3"
+            children:
+              - type: container
+                props:
+                  className: "flex h-9 items-center gap-2.5 px-2 text-[14px] font-semibold"
+                children:
+                  - type: container
+                    props:
+                      className: "inline-flex size-[22px] shrink-0 items-center justify-center rounded-sm bg-primary text-primary-foreground"
+                      aria-hidden: "true"
+                    children:
+                      - type: icon
+                        props:
+                          name: plug
+                          size: 14
+                  - type: text
+                    element: span
+                    content: Team knowledge base
+              - type: text
+                element: span
+                props:
+                  className: "rounded-sm border border-border px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-foreground-muted"
+                content: v$app.version
+              - type: container
+                props:
+                  className: grow
+              - type: container
+                element: nav
+                props:
+                  aria-label: On this page
+                  className: flex items-center gap-3.5 max-md:hidden
+                children:
+                  - type: link
+                    props:
+                      href: "#tools"
+                      className: "text-[14px] text-foreground hover:text-primary"
+                    content: Tools
+                  - type: link
+                    props:
+                      href: "#connect"
+                      className: "text-[14px] text-foreground hover:text-primary"
+                    content: Clients
+                  - type: link
+                    props:
+                      href: /_admin
+                      className: "text-[14px] text-foreground hover:text-primary"
+                    content: Admin
+              - type: link
+                props:
+                  href: "#connect"
+                  className: "inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-[11px] text-[13px] font-medium text-primary-foreground hover:bg-primary-hover max-md:size-7 max-md:bg-transparent max-md:px-0 max-md:justify-center max-md:text-foreground-muted"
+                  aria-label: Connect a client
+                children:
+                  - type: icon
+                    props:
+                      name: braces
+                      size: 14
+                  - type: text
+                    element: span
+                    props:
+                      className: max-md:sr-only
+                    content: Connect a client
+          - type: container
+            props:
+              className: "flex flex-1 justify-center gap-10 px-12 py-10 max-md:flex-col max-md:justify-start max-md:gap-[18px] max-md:px-4 max-md:py-5"
+            children:
+              - type: container
+                props:
+                  className: "flex min-w-0 flex-[0_1_760px] flex-col gap-[18px] max-md:flex-none"
+                children:
+                  - type: container
+                    props:
+                      className: flex flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: p
+                        props:
+                          className: "flex h-[22px] items-center font-mono max-md:h-auto text-[11px] font-medium uppercase leading-[1.3] tracking-[0.04em] text-foreground-subtle"
+                        content: MCP server · 2 tables · 5 tools
+                      - type: text
+                        element: h1
+                        props:
+                          className: "font-mono text-[36px] leading-[1.1] font-semibold tracking-[-0.01em] text-foreground max-md:text-[28px]"
+                        content: Team knowledge base
+                      - type: text
+                        element: p
+                        props:
+                          className: "max-w-[620px] text-[17px] leading-[1.6] text-foreground-muted max-md:text-[15px]"
+                        content: "Your runbooks and decisions, readable by the assistant you already use. It reads what the key's owner may read; it writes only if their role allows it."
+                  - type: container
+                    props:
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "font-sans text-[14px] font-semibold leading-[1.35] tracking-normal"
+                        content: 1 · Turn it on
+                      - type: container
+                        children:
+                          - type: code
+                            props:
+                              language: bash
+                              className: "!bg-[#0d1117] !px-3.5 !py-3 !text-[13px] !leading-[1.65]"
+                            classes:
+                              parts:
+                                frame: "border-[#30363d]"
+                                caption: "h-[34px] border-[#30363d] bg-[#0d1117] px-3 py-0 text-[12px] !text-[#9da7b3]"
+                            filename: terminal
+                            content: "MCP_ENABLED=true MCP_TRANSPORT=streamable-http \\\n  sovrium start app.yaml"
+                  - type: container
+                    props:
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "font-sans text-[14px] font-semibold leading-[1.35] tracking-normal"
+                        content: 2 · Create a key
+                      - type: text
+                        element: p
+                        props:
+                          format: markdown
+                          className: "text-[13px] text-foreground-muted"
+                        classes:
+                          parts:
+                            paragraph: "text-[13px]"
+                            link: text-primary-subtle-foreground
+                          states:
+                            hover:
+                              link: underline
+                        content: "Sign in as the person whose role the assistant should have, then [create a key in the admin](/_admin/api-keys). A viewer's key reads; an editor's key can also add documents."
+                  - type: container
+                    props:
+                      id: connect
+                      className: flex scroll-mt-4 flex-col gap-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "font-sans text-[14px] font-semibold leading-[1.35] tracking-normal"
+                        content: 3 · Connect your client
+                      - type: container
+                        children:
+                          - type: code
+                            props:
+                              language: json
+                              className: "!bg-[#0d1117] !px-3.5 !py-3 !text-[13px] !leading-[1.65]"
+                            classes:
+                              parts:
+                                frame: "border-[#30363d]"
+                                caption: "h-[34px] border-[#30363d] bg-[#0d1117] px-3 py-0 text-[12px] !text-[#9da7b3]"
+                            filename: client configuration
+                            content: "{ \"mcpServers\": { \"team-kb\": { \"type\": \"http\",\n  \"url\": \"$app.origin/mcp\",\n  \"headers\": { \"x-api-key\": \"<your key>\" } } } }"
+                      - type: text
+                        element: p
+                        props:
+                          className: "text-[12px] text-foreground-muted"
+                        content: The server speaks protocol revision 2026-07-28.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: A first question
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-background-raised px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "font-mono text-[11px] font-medium uppercase leading-[1.3] tracking-[0.04em] text-foreground-subtle"
+                        content: 4 · Ask
+                      - type: container
+                        props:
+                          className: "flex flex-col gap-2 text-[14px] leading-[1.55]"
+                        children:
+                          - type: container
+                            props:
+                              className: flex items-start gap-2
+                            children:
+                              - type: text
+                                element: span
+                                props:
+                                  className: "mt-px shrink-0 rounded-sm border border-border px-1.5 font-mono text-[11px] leading-[18px] text-foreground-muted"
+                                content: you
+                              - type: text
+                                element: span
+                                content: How do I rotate the database credentials?
+                          - type: container
+                            props:
+                              className: flex items-start gap-2
+                            children:
+                              - type: text
+                                element: span
+                                props:
+                                  className: "mt-px shrink-0 rounded-sm border border-border px-1.5 font-mono text-[11px] leading-[18px] text-foreground-muted"
+                                content: tool
+                              - type: text
+                                element: span
+                                props:
+                                  className: "min-w-0 font-mono text-[13px] break-words text-foreground-muted"
+                                content: "mcp-server-example_documents_list → 7 documents · mcp-server-example_documents_read {\"id\": \"1\"}"
+                          - type: container
+                            props:
+                              className: flex items-start gap-2
+                            children:
+                              - type: text
+                                element: span
+                                props:
+                                  className: "mt-px shrink-0 rounded-sm border border-border px-1.5 font-mono text-[11px] leading-[18px] text-foreground-muted"
+                                content: answer
+                              - type: text
+                                element: span
+                                props:
+                                  format: markdown
+                                classes:
+                                  parts:
+                                    paragraph: "text-[14px] leading-[1.55]"
+                                    inlineCode: "font-mono text-[1em]"
+                                content: "Issue the new credential first and keep the old one valid, update `DATABASE_URL` and restart, confirm the app serves on the new one, then revoke the old. From the runbook \"Rotate the database credentials\"."
+              - type: container
+                element: aside
+                props:
+                  aria-label: About the server
+                  className: "flex flex-[0_0_280px] flex-col gap-3.5 pt-1.5 max-md:hidden"
+                children:
+                  - type: container
+                    props:
+                      id: tools
+                      className: "flex scroll-mt-4 flex-col gap-2 rounded-lg border border-border bg-background-raised px-4 py-3.5 text-[13px]"
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "mb-0.5 font-mono text-[11px] font-medium uppercase leading-[1.3] tracking-[0.04em] text-foreground-subtle"
+                        content: Tools for an editor
+                      - type: container
+                        props:
+                          role: list
+                          aria-label: Tools
+                          className: flex flex-col gap-1
+                        children:
+                          - type: container
+                            props:
+                              role: listitem
+                              className: "flex items-center gap-2 font-mono text-[13px]"
+                            children:
+                              - type: text
+                                element: span
+                                props:
+                                  className: grow
+                                content: documents_list
+                              - type: text
+                                element: span
+                                props:
+                                  className: "rounded-sm border border-border px-1.5 font-mono text-[11px] leading-[18px] text-foreground-muted"
+                                content: read-only
+                          - type: container
+                            props:
+                              role: listitem
+                              className: "flex items-center gap-2 font-mono text-[13px]"
+                            children:
+                              - type: text
+                                element: span
+                                props:
+                                  className: grow
+                                content: documents_read
+                              - type: text
+                                element: span
+                                props:
+                                  className: "rounded-sm border border-border px-1.5 font-mono text-[11px] leading-[18px] text-foreground-muted"
+                                content: read-only
+                          - type: container
+                            props:
+                              role: listitem
+                              className: "flex items-center gap-2 font-mono text-[13px]"
+                            children:
+                              - type: text
+                                element: span
+                                props:
+                                  className: grow
+                                content: documents_create
+                              - type: text
+                                element: span
+                                props:
+                                  className: "rounded-sm border border-border px-1.5 font-mono text-[11px] leading-[18px] text-foreground-muted"
+                                content: writes
+                          - type: container
+                            props:
+                              role: listitem
+                              className: "flex items-center gap-2 font-mono text-[13px]"
+                            children:
+                              - type: text
+                                element: span
+                                props:
+                                  className: grow
+                                content: tags_list
+                              - type: text
+                                element: span
+                                props:
+                                  className: "rounded-sm border border-border px-1.5 font-mono text-[11px] leading-[18px] text-foreground-muted"
+                                content: read-only
+                          - type: container
+                            props:
+                              role: listitem
+                              className: "flex items-center gap-2 font-mono text-[13px]"
+                            children:
+                              - type: text
+                                element: span
+                                props:
+                                  className: grow
+                                content: tags_read
+                              - type: text
+                                element: span
+                                props:
+                                  className: "rounded-sm border border-border px-1.5 font-mono text-[11px] leading-[18px] text-foreground-muted"
+                                content: read-only
+                      - type: text
+                        element: p
+                        props:
+                          format: markdown
+                          className: "text-[12px] text-foreground-muted"
+                        classes:
+                          parts:
+                            paragraph: "text-[12px]"
+                            inlineCode: "font-mono text-[1em]"
+                        content: "Each name carries the app's prefix, `mcp-server-example_`. A viewer's key lists four, and the create tool refuses it."
+                  - type: container
+                    props:
+                      className: "flex flex-col gap-2 rounded-lg border border-border bg-background-raised px-4 py-3.5 text-[13px]"
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "mb-0.5 font-mono text-[11px] font-medium uppercase leading-[1.3] tracking-[0.04em] text-foreground-subtle"
+                        content: Access
+                      - type: container
+                        props:
+                          className: flex items-center gap-2
+                        children:
+                          - type: icon
+                            props:
+                              name: key-round
+                              size: 14
+                          - type: text
+                            element: span
+                            props:
+                              format: markdown
+                            classes:
+                              parts:
+                                paragraph: "text-[13px]"
+                                inlineCode: "font-mono text-[1em]"
+                            content: "API key on `x-api-key`"
+                      - type: container
+                        props:
+                          className: flex items-start gap-2
+                        children:
+                          - type: icon
+                            props:
+                              name: lock
+                              size: 14
+                              className: "mt-[3px] shrink-0"
+                          - type: text
+                            element: span
+                            props:
+                              format: markdown
+                            classes:
+                              parts:
+                                paragraph: "text-[13px]"
+                                inlineCode: "font-mono text-[1em]"
+                            content: "or an OAuth token on `Authorization`"
+                  - type: container
+                    props:
+                      className: "flex flex-col gap-2 rounded-lg border border-border bg-background-raised px-4 py-3.5 text-[13px]"
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "mb-0.5 font-mono text-[11px] font-medium uppercase leading-[1.3] tracking-[0.04em] text-foreground-subtle"
+                        content: Roles
+                      - type: text
+                        element: p
+                        props:
+                          className: "text-[13px]"
+                        content: viewer — reads documents and tags
+                      - type: text
+                        element: p
+                        props:
+                          className: "text-[13px]"
+                        content: editor — also creates documents
+                      - type: text
+                        element: p
+                        props:
+                          className: "text-[13px]"
+                        content: "admin — everything, drafts included"
+          - type: container
+            element: footer
+            props:
+              role: contentinfo
+              className: "flex h-12 shrink-0 items-center gap-2.5 border-t border-border px-8 text-[12.5px] text-foreground-subtle max-md:hidden"
+            children:
+              - type: text
+                element: span
+                content: Team knowledge base · tables served over MCP
+              - type: container
+                props:
+                  className: grow
+              - type: link
+                props:
+                  href: https://sovrium.com
+                  className: font-mono text-foreground-subtle hover:text-foreground
+                content: Built with Sovrium
+badge: false
+automations:
+  - name: import-runbook
+    trigger:
+      type: manual
+      label: Import a runbook from GitHub
+      requiredRole: admin
+      inputSchema:
+        repository:
+          type: string
+          description: "owner/name, for example acme/ops"
+        path:
+          type: string
+          description: "The file, for example runbooks/rollback.md"
+        title:
+          type: string
+          description: The title the document is filed under
+    actions:
+      - name: fetch
+        type: http
+        operator: get
+        props:
+          url: "https://api.github.com/repos/{{urlPath trigger.data.body.repository}}/contents/{{urlPath trigger.data.body.path}}"
+          connection: github
+          headers:
+            Accept: application/vnd.github.raw+json
+      - name: file
+        type: record
+        operator: create
+        props:
+          table: documents
+          data:
+            title: "{{trigger.data.body.title}}"
+            body: "{{steps.fetch.response.body}}"
+            status: draft
+connections:
+  - name: github
+    type: bearer
+    label: GitHub
+    description: "GitHub REST API, authenticated with a personal access token"
+    props:
+      token: $env.GITHUB_TOKEN
+    baseUrl: https://api.github.com
+    operations:
+      - name: create-issue
+        method: POST
+        path: "/repos/{owner}/{repo}/issues"
+        summary: Open an issue in a repository
+        params:
+          owner:
+            in: path
+            type: string
+            required: true
+          repo:
+            in: path
+            type: string
+            required: true
+          title:
+            in: body
+            type: string
+            required: true
+          body:
+            in: body
+            type: string
+          labels:
+            in: body
+            type: array
+            items:
+              type: string
+          assignees:
+            in: body
+            type: array
+            items:
+              type: string
+      - name: list-issues
+        method: GET
+        path: "/repos/{owner}/{repo}/issues"
+        summary: List the issues of a repository
+        params:
+          owner:
+            in: path
+            type: string
+            required: true
+          repo:
+            in: path
+            type: string
+            required: true
+          state:
+            in: query
+            type: string
+            enum:
+              - open
+              - closed
+              - all
+          labels:
+            in: query
+            type: string
+            description: Comma-separated label names
+          per_page:
+            in: query
+            type: integer
+        pagination:
+          style: link
+      - name: create-issue-comment
+        method: POST
+        path: "/repos/{owner}/{repo}/issues/{issue_number}/comments"
+        summary: Comment on an issue or a pull request
+        params:
+          owner:
+            in: path
+            type: string
+            required: true
+          repo:
+            in: path
+            type: string
+            required: true
+          issue_number:
+            in: path
+            type: integer
+            required: true
+          body:
+            in: body
+            type: string
+            required: true
+      - name: list-pull-requests
+        method: GET
+        path: "/repos/{owner}/{repo}/pulls"
+        summary: List the pull requests of a repository
+        params:
+          owner:
+            in: path
+            type: string
+            required: true
+          repo:
+            in: path
+            type: string
+            required: true
+          state:
+            in: query
+            type: string
+            enum:
+              - open
+              - closed
+              - all
+          per_page:
+            in: query
+            type: integer
+        pagination:
+          style: link

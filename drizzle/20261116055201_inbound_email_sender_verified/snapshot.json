@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8bb3c4f1-bef3-4e27-a679-127426599a44",
+  "prevIds": [
+    "3e75702d-c928-4ae1-8764-cd73b712273c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "inbound_emails",
+        "sender_verified"
+      ],
+      "writes": [
+        "s|col|system.inbound_emails.sender_verified",
+        "n|col|system.inbound_emails.sender_verified",
+        "e|col|system.inbound_emails.sender_verified"
+      ],
+      "reads": [
+        "n|tbl|system.inbound_emails",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "inbound_emails",
+        "name": "sender_verified",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

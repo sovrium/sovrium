@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Devis {{quote}}</title>
+    <!-- The quote's own styles: the console previews it in a sandboxed frame
+         that inherits nothing, and the PDF action renders it standalone. -->
+    <style>
+      body {
+        margin: 0;
+        padding: 26px 28px;
+        background: #fff;
+        color: #111;
+        font-family:
+          Geist,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        font-size: 11px;
+        line-height: 16px;
+      }
+      header {
+        display: flex;
+        align-items: flex-start;
+        margin-bottom: 18px;
+      }
+      header .mark {
+        display: block;
+        width: 28px;
+        height: 28px;
+      }
+      header .ref {
+        margin-left: auto;
+        text-align: right;
+      }
+      h1 {
+        margin: 0;
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 700;
+      }
+      p {
+        margin: 0;
+      }
+      .client {
+        margin-bottom: 14px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      th {
+        font-weight: 700;
+        text-align: left;
+        padding: 4px 0;
+      }
+      thead tr {
+        border-bottom: 1px solid #ddd;
+      }
+      td {
+        padding: 5px 0;
+      }
+      tbody tr {
+        border-bottom: 1px solid #eee;
+      }
+      tbody tr.total {
+        border-bottom: 0;
+      }
+      tr.total td {
+        padding: 8px 0;
+        font-weight: 700;
+      }
+      th + th,
+      td + td {
+        text-align: right;
+      }
+      .validity {
+        margin-top: 16px;
+        color: #666;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg
+        class="mark"
+        viewBox="0 0 32 32"
+        role="img"
+        aria-label="Atelier Nord"
+      >
+        <rect
+          width="32"
+          height="32"
+          rx="7"
+          fill="#7c4a1e"
+        />
+        <path
+          d="M10 23V9l12 14V9"
+          stroke="#fff"
+          stroke-width="2.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        />
+      </svg>
+      <div class="ref">
+        <h1>Devis {{quote}}</h1>
+        <p>{{date}}</p>
+      </div>
+    </header>
+    <p class="client"><strong>{{client.name}}</strong><br />{{client.address}}</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Désignation</th>
+          <th>Qté</th>
+          <th>Montant HT</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each lines}}
+        <tr>
+          <td>{{label}}</td>
+          <td>{{quantity}}</td>
+          <td>{{amount}}</td>
+        </tr>
+        {{/each}}
+        <tr class="total">
+          <td>Total HT</td>
+          <td></td>
+          <td>{{total}}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="validity">Devis valable 30 jours.</p>
+  </body>
+</html>

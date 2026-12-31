@@ -1,0 +1,78 @@
+{
+  "name": "Harbour",
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "light",
+        "name": "Light"
+      },
+      {
+        "id": "dark",
+        "name": "Dark"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "surface",
+        "value": {
+          "light": "#f8fafc",
+          "dark": "#0f172a"
+        },
+        "usage": "Behind every page."
+      },
+      {
+        "name": "ink",
+        "value": {
+          "light": "#0f172a",
+          "dark": "#f1f5f9"
+        },
+        "usage": "Text on surface."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [
+      {
+        "family": "Harbour Sans",
+        "file": "fonts/HarbourSans-Regular.woff2",
+        "weight": "400"
+      }
+    ],
+    "families": {
+      "sans": "\"Harbour Sans\", system-ui, sans-serif"
+    },
+    "groups": [
+      {
+        "name": "Text",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "body",
+            "fontSize": "16px",
+            "lineHeight": "24px",
+            "fontWeight": 400
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "tokens": [
+      {
+        "name": "space-4",
+        "value": "16px",
+        "usage": "Inside a card."
+      }
+    ]
+  },
+  "radius": {
+    "tokens": [
+      {
+        "name": "radius-md",
+        "value": "8px",
+        "usage": "Buttons."
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+# One file to bring in: what it holds, and the button that opens it.
+name: bring-step
+type: container
+element: section
+render: transparent
+inputs:
+  table: { kind: text, required: true }
+  heading: { kind: text, required: true }
+  text: { kind: text, required: true }
+props:
+  aria-labelledby: bring-$table
+  className: flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-4
+children:
+  - type: text
+    element: h2
+    props: { id: bring-$table, className: text-base font-semibold text-foreground }
+    content: $heading
+  - type: text
+    element: p
+    props: { className: text-sm text-muted-foreground }
+    content: $text
+  # The button that opens the file, passed by the page.
+  - type: container
+    props: { className: contents }
+    children: $children

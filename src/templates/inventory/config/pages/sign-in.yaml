@@ -1,0 +1,71 @@
+# The way in. Sign-up is closed (config/auth.yaml), so this page only signs
+# people in; an admin adds new accounts with `sovrium admin create`. People
+# whose company runs an identity provider sign in with it instead of a
+# password, once it is configured.
+name: sign-in
+path: /sign-in
+meta:
+  title: Sign in · Copperleaf Tea Co.
+  description: Sign in to Copperleaf Tea Co..
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: leaf
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Copperleaf Tea Co.
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Sign in
+          - type: form
+            props:
+              id: sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              onSuccess:
+                navigate: /
+          # The other way in: one button per identity provider declared under
+          # `sso` in config/auth.yaml, here "Sign in with your company
+          # account", drawn once SSO_SAML_CERT is set.
+          - type: form
+            props:
+              id: sso-sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: sso
+              onSuccess:
+                navigate: /
+          # Sign in with Google, drawn only once GOOGLE_CLIENT_ID and
+          # GOOGLE_CLIENT_SECRET are both set on the server; until then this
+          # form draws nothing (the Google strategy in config/auth.yaml).
+          - type: form
+            props:
+              id: google-sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: oauth
+              provider: google
+              onSuccess:
+                navigate: /

@@ -1,0 +1,6 @@
+# The kinds of notice the bell carries; each person chooses, per kind, the
+# bell, email or both.
+kinds:
+  - name: expense-status
+    label: Status of my expenses
+    channels: { inApp: true, email: true }

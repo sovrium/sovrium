@@ -1,0 +1,113 @@
+{
+  "$comment": "Reviewed allow-list for scripts/drift/check-node-env-census.ts: every module under src/ that reads NODE_ENV, with how many reads it holds, the kind and why. Hand-edited only, never regenerated: a new row or a raised count is a security review saying whether the read only tightens on top of the deployment posture (tightener), or decides nothing about security (not-security). A read that must change instead is `pending` and names its owner.",
+  "rows": [
+    {
+      "file": "src/cli/commands/app-prelude-record-counts.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "names which .env file of the caller's folder the runtime loaded, so the project's own database address is the one used"
+    },
+    {
+      "file": "src/cli/commands/build.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "the build banner's mode label"
+    },
+    {
+      "file": "src/domain/models/process-env/dev-clock.ts",
+      "sites": 2,
+      "kind": "tightener",
+      "reason": "refuses SOVRIUM_DEV_CLOCK under production on top of the public-origin refusal"
+    },
+    {
+      "file": "src/domain/models/process-env/dev-retry-delay.ts",
+      "sites": 1,
+      "kind": "tightener",
+      "reason": "refuses SOVRIUM_DEV_RETRY_DELAY under production on top of the public-origin and TRUSTED_PROXY_HOPS refusals"
+    },
+    {
+      "file": "src/domain/models/process-env/fault-injection.ts",
+      "sites": 1,
+      "kind": "tightener",
+      "reason": "drops SOVRIUM_FAULT_INJECTION under production on top of the public-origin refusal"
+    },
+    {
+      "file": "src/domain/models/process-env/logging.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "debug log level when NODE_ENV=development"
+    },
+    {
+      "file": "src/domain/models/process-env/telemetry/telemetry.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "the environment label reported with error events"
+    },
+    {
+      "file": "src/infrastructure/assets/client-entries.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "minifies the client bundle in production"
+    },
+    {
+      "file": "src/infrastructure/css/compiler.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "CSS minification and compile cache in production"
+    },
+    {
+      "file": "src/infrastructure/database/repositories/connections/connection-token-repository-live.ts",
+      "sites": 1,
+      "kind": "tightener",
+      "reason": "refuses a test placeholder token under production on top of the strictly-local-origin check"
+    },
+    {
+      "file": "src/infrastructure/email/undeliverable-message.ts",
+      "sites": 1,
+      "kind": "tightener",
+      "reason": "redacts the undeliverable message under production on top of the strictly-local-origin check"
+    },
+    {
+      "file": "src/infrastructure/markdown/content-dir-enumerator.ts",
+      "sites": 2,
+      "kind": "not-security",
+      "reason": "caches the content directory listing in production"
+    },
+    {
+      "file": "src/infrastructure/process/env.ts",
+      "sites": 3,
+      "kind": "not-security",
+      "reason": "defines getNodeEnv and isProduction, and offers the live-reload script, a reload signal carrying no data, when NODE_ENV is unset"
+    },
+    {
+      "file": "src/infrastructure/server/route-setup/asset-cache-control.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "long-lived caching for content-hashed assets"
+    },
+    {
+      "file": "src/infrastructure/server/startup-degradation-phases.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "the startup banner's mode label"
+    },
+    {
+      "file": "src/infrastructure/telemetry/stdout-log-sink.ts",
+      "sites": 1,
+      "kind": "not-security",
+      "reason": "timestamped log line format in production"
+    },
+    {
+      "file": "src/infrastructure/process/developer-server.ts",
+      "sites": 1,
+      "kind": "tightener",
+      "reason": "a developer's own server is never one under production: the developer-only /test/* routes and wallet sign-in without BASE_URL answer 404 there as well as on a public origin"
+    },
+    {
+      "file": "src/presentation/render/elements/served-allow-origins.ts",
+      "sites": 2,
+      "kind": "tightener",
+      "reason": "drops plain-http allowOrigins under production as well as on a public origin"
+    }
+  ]
+}

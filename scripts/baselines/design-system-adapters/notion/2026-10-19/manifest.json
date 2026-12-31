@@ -1,0 +1,191 @@
+{
+  "provider": "Notion (page / workspace export: HTML, Markdown & CSV, PDF)",
+  "version": "help-center snapshot 2026-10-19 (the export format carries no version)",
+  "retrieved": "2026-10-19",
+  "pins": "Notion as an import-only migration source: the export formats and what the ZIP contains, sub-page folders, databases as CSV, plan limits, block-type handling, and why no API is needed; each fact with a verdict in facts.md. export-sample/ holds a sample written for this repository in the shape Notion exports (an HTML export and a Markdown & CSV export, unpacked), about an invented organisation; no file or text in it is Notion's or another workspace's.",
+  "sources": [
+    {
+      "url": "https://www.notion.com/help/export-your-content",
+      "what": "Notion help article \"Export your content\", read 2026-10-19; no copy is kept."
+    },
+    {
+      "url": "https://www.notion.com/pricing",
+      "what": "Pricing page rows naming workspace export as HTML/Markdown/CSV and as PDF, read 2026-10-19 (plan columns not legible in text)."
+    }
+  ],
+  "files": [
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Every Notion export fact the import rests on, with a verdict, and the feasibility verdict.",
+      "bytes": 11225,
+      "sha256": "ef00f59ad860066cc22be283d6e52cf749bc65ecd773521035b69faa2bdc3562"
+    },
+    {
+      "path": "export-sample/html/Export-b0a70000-0000-4000-8000-0000000000e1/Library-Handbook b0a70000000040008000000000000001.html",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The workspace page: three paragraphs with links and emphasis, a divider, and three link-to-page figures to its sub-pages (facts a7, b2).",
+      "bytes": 2648,
+      "sha256": "b8f38a32986cfcdd93fa85be4da0b7c26fb700d20865fa6781e7882077d6e866"
+    },
+    {
+      "path": "export-sample/html/Export-b0a70000-0000-4000-8000-0000000000e1/Library-Handbook b0a70000000040008000000000000001/Boat Photos b0a70000000040008000000000000002.html",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Five attached files with the spellings an export gives a file name: kept, percent-encoded twice, letters lost, accents folded, percent signs lost. The files themselves are not here.",
+      "bytes": 2652,
+      "sha256": "dcc9fe5a4f50914c7cf5d80b25f6742c97211b5b92a8b368af0e25b5830cc514"
+    },
+    {
+      "path": "export-sample/html/Export-b0a70000-0000-4000-8000-0000000000e1/Library-Handbook b0a70000000040008000000000000001/Care Guide b0a70000000040008000000000000003.html",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Each common block type once: table of contents, headings, toggles, lists, code, equation, quote, callouts, bookmark, embed, image (fact b2).",
+      "bytes": 9935,
+      "sha256": "a935c18ccd0d5fe4009fbe295fbc5b6185c6d17de0c76454dc9d0faea4891935"
+    },
+    {
+      "path": "export-sample/html/Export-b0a70000-0000-4000-8000-0000000000e1/Library-Handbook b0a70000000040008000000000000001/Lending Rules b0a70000000040008000000000000004.html",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Line breaks, nested quotes and callouts, list items, block and inline equations with their TeX, links to pages (fact b2).",
+      "bytes": 36773,
+      "sha256": "974f5285aaca6055d48b0b50b9b5763f9eafd53f9cd9ab519557dfb12af40a4e"
+    },
+    {
+      "path": "export-sample/html/Export-b0a70000-0000-4000-8000-0000000000e1/index.html",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The workspace listing at the root of an HTML export (fact a7c), for the invented Example Boat Library.",
+      "bytes": 1215,
+      "sha256": "f1b5daadd6ab9799ae8220d8b3b4590bc2e3729943d4820ac0ca9ff522c68f24"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Borrowing a Boat b0a70000000040008000000000000020.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A page whose to-do list holds the link to its sub-page (facts a7, b2b).",
+      "bytes": 551,
+      "sha256": "0110ed8017475c31759cae21b9caa8f4c72d00d9229d043f1571611c993b4533"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Borrowing a Boat b0a70000000040008000000000000020/What to Bring b0a70000000040008000000000000021.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The sub-page linked from inside the to-do list.",
+      "bytes": 153,
+      "sha256": "6f148ed81ea6b4c587818bd974c31fa3768a29ce73834c5e01a2c5692ced8a25"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Dock Checks b0a70000000040008000000000000022.csv",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The database CSV of the exported view (fact d3): names-only header, UTF-8 BOM, four rows.",
+      "bytes": 155,
+      "sha256": "e6237044281c80839349f18087c7588fd1774cf2d5a32de232f69fa0292d4465"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Dock Checks b0a70000000040008000000000000022/@March 16, 2026 b0a70000000040008000000000000042.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A row page of the Dock Checks database: its title and one line per property (fact d3b).",
+      "bytes": 104,
+      "sha256": "5f1a28c8a2b7806822ed6a9419de807f56278fb80d96e93586b96f7d3be76293"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Dock Checks b0a70000000040008000000000000022/@March 2, 2026 b0a70000000040008000000000000040.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A row page of the Dock Checks database: its title and one line per property (fact d3b).",
+      "bytes": 104,
+      "sha256": "866cbddaf56ee1022ea2641271aa8e3ac06e4e33be9408180c688fb1299b1091"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Dock Checks b0a70000000040008000000000000022/@March 9, 2026 b0a70000000040008000000000000041.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A row page of the Dock Checks database: its title and one line per property (fact d3b).",
+      "bytes": 105,
+      "sha256": "bfa3e136c718d8505e8b425d0fae7b2bea60e8b8f6ffa2a13df4df38eadcc883"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Dock Checks b0a70000000040008000000000000022/@Today b0a70000000040008000000000000043.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A row page of the Dock Checks database: its title and one line per property (fact d3b).",
+      "bytes": 95,
+      "sha256": "81e4ac6f2c98657b14a8bf696731ad09b81662ea6bad82631359709db2995356"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Dock Checks b0a70000000040008000000000000022_all.csv",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The database CSV with every property (fact d3b): four rows.",
+      "bytes": 263,
+      "sha256": "a0d9f6d1872fd87b0959e3988f2ef2b36b1838af5c55a96ab344f3c45d26fef7"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Front Desk b0a70000000040008000000000000023.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A page of four linked database views whose CSVs are absent (fact a8).",
+      "bytes": 480,
+      "sha256": "8fde67bb1b7aef4593beaa12520bc81524510d70eada8cddd757523a93886766"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Front Desk b0a70000000040008000000000000023/Front desk views b0a70000000040008000000000000024.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The title-only stub page of a linked database view (fact a8).",
+      "bytes": 18,
+      "sha256": "2f7b2e42ac2ecbda67288d413ee1168a7ae42c3d06ca6adee30e106b06a75d63"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Front Desk b0a70000000040008000000000000023/Open requests b0a70000000040008000000000000025.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "The title-only stub page of a linked database view (fact a8).",
+      "bytes": 15,
+      "sha256": "3900aa7548f0113ffe48e2364b366a75c91ed42396edbd107a6c8cb6f633b34d"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Logbook b0a70000000040008000000000000026.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "A page with a second level-1 heading and one long paragraph.",
+      "bytes": 451,
+      "sha256": "05c824506155c3336cef84e1c9294c53fc3672cd95ccbce7a3e42e0e5a3f4e11"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Season Plan b0a70000000040008000000000000027.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Headings, dividers and checked and unchecked to-dos (fact b2b).",
+      "bytes": 579,
+      "sha256": "f137a68edbf12046559f1be49aa692189ced6a8a96d58a8601242e6d85f5f63b"
+    },
+    {
+      "path": "export-sample/markdown/Export-b0a70000-0000-4000-8000-0000000000e2/Weekly Checklist b0a70000000040008000000000000028.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Seven headings, each with to-dos, most of them empty (fact b2b).",
+      "bytes": 308,
+      "sha256": "2dc7ca9cb3a72c2e644396effa16983cecbafc12f7b3a550e43f07d6d40dfe83"
+    }
+  ],
+  "verified": [
+    "HTML and Markdown & CSV exports are ZIPs; sub-pages in folders; full-page databases as CSV plus one Markdown per row; one database view per export; callouts fall back to HTML in Markdown; workspace export via Settings.",
+    "File naming <Title> <32 hex>, sub-page folders, the Export-<uuid>/ root and the HTML index.html, read off genuine exports, not kept (facts a7, a7b, a7c).",
+    "HTML block markup for headings, lists, to-dos, toggles, callouts, code, quotes, dividers, nesting, table of contents, page links, images and equations (b2); Markdown markup for headings, dividers, to-dos and page links (b2b).",
+    "The CSV header carries names only, no types; a full-page database exports a view CSV and an _all.csv (d3, d3b)."
+  ],
+  "unverified": [
+    "Columns, simple tables, embeds and synced blocks in either format, and callouts/toggles/tables in Markdown: not in the exports read.",
+    "An inline database that owns its rows (the exports read only had linked views, which export as a link and a stub page).",
+    "Which plans allow a workspace export.",
+    "Any Notion export format change after 2025-08 (the newest export read)."
+  ],
+  "repull": "Read https://www.notion.com/help/export-your-content, compare it with each row of facts.md, and add a NEW folder notion/<date>/ when a fact changes. export-sample/ is authored: when a fact of section a, b or d changes, write the new shape into the new folder's sample and regenerate its bytes and sha256."
+}

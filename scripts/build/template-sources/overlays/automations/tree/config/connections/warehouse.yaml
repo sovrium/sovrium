@@ -1,0 +1,18 @@
+# The warehouse's order endpoint, signed with the key the warehouse gave you.
+# notify-warehouse, resend-to-warehouse and ask-warehouse all call it, so the
+# address and the key are written once, here. Its one operation asks where an
+# order is; ask-warehouse calls it by name.
+name: warehouse
+label: Warehouse
+description: The warehouse's order endpoint. notify-warehouse, resend-to-warehouse and ask-warehouse call it.
+type: bearer
+baseUrl: $env.WAREHOUSE_WEBHOOK_URL
+props:
+  token: $env.WAREHOUSE_API_KEY
+operations:
+  - name: get-order
+    method: GET
+    path: /{ref}
+    summary: Where an order is, by its reference
+    params:
+      ref: { in: path, type: string, required: true }

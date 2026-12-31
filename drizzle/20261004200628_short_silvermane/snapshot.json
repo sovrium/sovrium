@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "84b1a32c-8443-4783-a920-4b4d1a9da7f1",
+  "prevIds": [
+    "6e976115-772d-42c1-8b36-7381f2a7131d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_run_steps",
+        "reads"
+      ],
+      "writes": [
+        "s|col|system.automation_run_steps.reads",
+        "n|col|system.automation_run_steps.reads",
+        "e|col|system.automation_run_steps.reads"
+      ],
+      "reads": [
+        "n|tbl|system.automation_run_steps",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "relay"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.relay",
+        "n|col|system.automation_runs.relay",
+        "e|col|system.automation_runs.relay"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_steps",
+        "name": "reads",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "relay",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

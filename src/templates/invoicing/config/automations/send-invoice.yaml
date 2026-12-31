@@ -1,0 +1,69 @@
+# “Send” on a final invoice, offered once a mailbox is connected (SMTP_* in
+# `.env`): emails it to the client with its paper as a PDF, then notes the day.
+# Making the PDF needs Chrome or Edge on the computer the app runs on; without
+# one, download the PDF from the invoice's paper and send it yourself.
+name: send-invoice
+label: Send an invoice by email
+description: Email a final invoice to the client with its PDF, and note the day.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Send an invoice by email
+  requiredRole: member
+actions:
+  - name: invoice
+    type: record
+    operator: read
+    props: { table: invoices, id: '{{trigger.input.recordId}}' }
+  - name: client
+    type: record
+    operator: read
+    props: { table: companies, id: '{{invoice.record.client}}' }
+  - name: lines
+    type: record
+    operator: list
+    props:
+      table: invoice_lines
+      filter:
+        logic: and
+        conditions:
+          - { field: invoice, operator: equals, value: '{{trigger.input.recordId}}' }
+      limit: 500
+  - name: business
+    type: record
+    operator: list
+    props: { table: my_business, limit: 1 }
+  - name: paper
+    type: document
+    operator: generatePdf
+    props:
+      template: { asset: templates/invoice.html }
+      data:
+        invoice: '{{invoice.record}}'
+        lines: '{{lines.records}}'
+      locale: '{{#if (startsWith (default trigger.user.language "en") "fr")}}fr{{else}}en{{/if}}'
+      pageSize: A4
+      margins: { top: 18mm, right: 16mm, bottom: 18mm, left: 16mm }
+      footer:
+        inline: '<div style="width:100%;text-align:center;font-size:8px;color:#737373">{{invoice.number}} · {{pageNumber}} / {{totalPages}}</div>'
+      output: { filename: '{{invoice.record.number}}.pdf' }
+  - name: mail
+    type: email
+    operator: send
+    props:
+      to: '{{client.record.email}}'
+      subject: { inline: '{{t "mail.invoice-subject"}} {{invoice.number}} · {{business.name}}' }
+      template: { asset: templates/invoice-email.html }
+      data:
+        invoice: '{{invoice.record}}'
+        business: '{{business.record}}'
+      locale: '{{#if (startsWith (default trigger.user.language "en") "fr")}}fr{{else}}en{{/if}}'
+      attachments: [{ step: paper }]
+  - name: note
+    type: record
+    operator: update
+    props:
+      table: invoices
+      id: '{{trigger.input.recordId}}'
+      data: { sent_on: '{{today}}' }

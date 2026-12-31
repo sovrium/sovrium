@@ -1,0 +1,66 @@
+# Every onboarding check as a grid: who took it, an answer per column, the
+# score out of four and the result. The To go over view lists the checks with
+# fewer than three right answers, lowest first, so a manager knows whom to sit
+# down with. Only a manager opens it.
+name: onboarding-check-responses
+path: /onboarding_check_responses
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Onboarding checks · Meridian Desk
+  description: Every onboarding check, a column per answer, with its score.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Onboarding checks
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: onboarding-check-responses-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: onboarding_check_responses
+                  bindTo: onboarding-check-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: requester, label: Taken by, frozen: true }
+                  - { field: submitted, label: Submitted }
+                  - { field: team, label: Team }
+                  - { field: who_approves, label: Time off }
+                  - { field: new_laptop, label: New laptop }
+                  - { field: old_laptop, label: Old laptop }
+                  - { field: client_files, label: Client files }
+                  - { field: score, label: Score, align: right }
+                  - { field: result, label: Result }
+                summary:
+                  - { field: requester, function: count, label: Checks }
+                  - { field: score, function: avg, label: Average }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: onboarding_check_responses-record
+                emptyMessage: No onboarding checks yet.
+                emptyDescription: Send a newcomer the check at /forms/onboarding-check; every set of answers lands here with its score.
+                noMatchMessage: No checks match these filters.
+              - $ref: ./_onboarding_check_responses-record.yaml

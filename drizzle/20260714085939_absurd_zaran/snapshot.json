@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "97779591-20c1-47ac-a7ec-0a80bd60c906",
+  "prevIds": [
+    "7d8c0a3f-4d5c-4527-b091-c73e0df359d7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "two_factor",
+        "failed_verification_count"
+      ],
+      "writes": [
+        "s|col|auth.two_factor.failed_verification_count",
+        "n|col|auth.two_factor.failed_verification_count",
+        "e|col|auth.two_factor.failed_verification_count"
+      ],
+      "reads": [
+        "n|tbl|auth.two_factor",
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "two_factor",
+        "locked_until"
+      ],
+      "writes": [
+        "s|col|auth.two_factor.locked_until",
+        "n|col|auth.two_factor.locked_until",
+        "e|col|auth.two_factor.locked_until"
+      ],
+      "reads": [
+        "n|tbl|auth.two_factor",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "two_factor",
+        "name": "failed_verification_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "two_factor",
+        "name": "locked_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

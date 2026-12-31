@@ -1,0 +1,25 @@
+# Switched off in the configuration, which the Automations tab shows as
+# "Disabled in config" — a different state from paused.
+name: weekly-pipeline-digest
+label: Weekly pipeline digest
+description: Sends the team the pipeline every Monday morning.
+enabled: false
+trigger:
+  type: cron
+  expression: '30 7 * * 1'
+  timezone: Europe/Paris
+actions:
+  - name: aggregatePipeline
+    label: Aggregate pipeline
+    type: record
+    operator: list
+    props:
+      table: quotes
+      limit: 200
+  - name: emailTeam
+    label: Email team
+    type: state
+    operator: set
+    props:
+      key: digest-sent
+      value: '{{now}}'

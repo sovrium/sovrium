@@ -1,0 +1,10 @@
+{
+  "object": "error",
+  "status": 429,
+  "code": "rate_limited",
+  "message": "You have been rate limited. Please try again later.",
+  "additional_data": {
+    "rate_limit_reason": "public_api_request_rate_limit",
+    "retry_after": "30"
+  }
+}

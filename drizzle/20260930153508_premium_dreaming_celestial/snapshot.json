@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6e976115-772d-42c1-8b36-7381f2a7131d",
+  "prevIds": [
+    "b677bb2a-192d-48ec-bb2e-3317755371c4"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "schema_checksum",
+        "formula_engine_version"
+      ],
+      "writes": [
+        "s|col|system.schema_checksum.formula_engine_version",
+        "n|col|system.schema_checksum.formula_engine_version",
+        "e|col|system.schema_checksum.formula_engine_version"
+      ],
+      "reads": [
+        "n|tbl|system.schema_checksum",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "schema_checksum",
+        "name": "formula_engine_version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

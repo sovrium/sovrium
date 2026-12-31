@@ -1,0 +1,4 @@
+- group:
+  - heading "file-upload" [level=2]
+  - text: Upload file
+  - button "Upload file"

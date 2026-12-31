@@ -1,0 +1,32 @@
+# Every new specimen tries to tell an outside service about it, at an address
+# the engine refuses to call: 127.0.0.1 is the machine itself, and outgoing
+# requests to private addresses are blocked unless the operator allows them.
+# So this automation fails on every run, the same way every time, which is
+# what the Runs page needs to show a failed run and the Welcome page its
+# "failed runs" cell.
+#
+# No `retry` is declared, so the run fails after one attempt.
+name: specimen-created-fails
+label: New specimen → outside service
+description: Posts each new specimen to an address that is always refused.
+trigger:
+  type: record
+  table: specimens
+  events:
+    - create
+actions:
+  - name: remember
+    type: state
+    operator: set
+    props:
+      key: last-specimen
+      value: '{{trigger.data.record.id}}'
+  - name: notify
+    type: http
+    operator: post
+    props:
+      url: http://127.0.0.1:9/specimens
+      contentType: json
+      body:
+        id: '{{trigger.data.record.id}}'
+        title: '{{trigger.data.record.title}}'

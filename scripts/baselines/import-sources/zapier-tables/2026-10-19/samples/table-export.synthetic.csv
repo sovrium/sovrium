@@ -1,0 +1,5 @@
+Name,Email,Status,Amount,Signed up,Active,Company,Website,Notes
+Ada Example,ada@example.com,Customer,49.00,2024-10-16T09:30:00Z,true,Acme Example,https://acme.example.com,"Met at the fair, follow up"
+Grace Example,grace@example.com,Lead,"1,234.50",2024-11-06T12:00:00Z,false,"Acme Example,Globex Example",,"Asked for ""enterprise"" pricing"
+Linus Example,linus@example.com,,0,,true,,https://linus.example.com,"two
+lines"

@@ -1,0 +1,75 @@
+# What to give the accountant: one line per month. “Prepare” makes the sheet and
+# puts the papers in one download; the names of the missing ones are listed.
+name: month
+path: /month
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+meta:
+  title: '$t:month.tab'
+  description: '$t:month.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:month.title' }
+    children:
+      - type: text
+        element: p
+        props: { className: max-w-prose text-sm text-muted-foreground }
+        content: '$t:month.what'
+      - type: list
+        dataSource: { table: months, sort: [{ field: month, direction: desc }], limit: 24 }
+        listDisplay: { emptyMessage: '$t:month.empty', loadMore: button }
+        children:
+          - type: container
+            props:
+              className: 'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 py-3 text-sm'
+            children:
+              - type: container
+                props: { className: flex min-w-0 flex-col gap-1 }
+                children:
+                  - type: record-field
+                    props: { field: named, className: text-base font-medium tabular-nums }
+                  - type: text
+                    element: p
+                    visibility: { record: { field: prepared_on, isEmpty: true } }
+                    props: { className: text-muted-foreground }
+                    content: '$t:month.not-yet'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: prepared_on, isNotEmpty: true } }
+                    props: { className: text-muted-foreground }
+                    content: '$t:month.prepared'
+                  - type: container
+                    visibility: { record: { field: sheet, isNotEmpty: true } }
+                    props: { className: flex flex-wrap gap-x-4 gap-y-1 }
+                    children:
+                      - { type: record-field, props: { field: sheet } }
+                      - type: record-field
+                        visibility: { record: { field: papers, isNotEmpty: true } }
+                        props: { field: papers }
+                  # The papers to look for before the month is sent.
+                  - type: container
+                    visibility: { record: { field: missing_files, gt: 0 } }
+                    props: { className: flex flex-col gap-0.5 }
+                    children:
+                      - type: text
+                        element: p
+                        props: { className: font-medium text-destructive }
+                        content: '$t:month.missing'
+                      - type: record-field
+                        props:
+                          {
+                            field: missing_names,
+                            className: whitespace-pre-line text-muted-foreground,
+                          }
+              - type: button
+                content: '$t:action.prepare-month'
+                size: sm
+                variant: outline
+                visibility: { roles: [admin, member] }
+                action:
+                  type: automation
+                  name: prepare-month
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }

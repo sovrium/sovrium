@@ -1,0 +1,88 @@
+# Seven posts, dated from the day you load them: an idea, one of yesterday that
+# nobody has finished ticking, two for the end of today, one for tomorrow, and two
+# that are out.
+records:
+  - key: rooms
+    fields:
+      title: 'Which fern for which room'
+      state: 'Idea'
+      text: 'Three rooms, three ferns. Start with the light you have, not with the plant you like.'
+      theme: 'Advice'
+      campaign: '@campaigns.ferns'
+      publisher: '@user:ines.corbray@marrowfern.example'
+      networks: ['@networks.photo', '@networks.work']
+  - key: potting
+    fields:
+      title: 'Potting day'
+      state: 'Planned'
+      text: 'We pot eight hundred ferns today. Come and see how it is done.'
+      theme: 'Behind the scenes'
+      publisher: '@user:ines.corbray@marrowfern.example'
+      networks: ['@networks.photo', '@networks.village']
+      planned_for: '{{today-1d 09:00}}'
+      pictures: ['@asset:fern-3.webp']
+      picture_words: 'Rows of small pots, half of them planted'
+      answered: true
+  - key: ready
+    fields:
+      title: 'The first ferns are ready'
+      state: 'Planned'
+      text: |-
+        The first ferns are on the tables, taller than last year by a hand.
+
+        They are here from Saturday.
+      theme: 'News'
+      campaign: '@campaigns.spring'
+      publisher: '@user:ines.corbray@marrowfern.example'
+      networks: ['@networks.photo', '@networks.work']
+      planned_for: '{{today 17:00}}'
+      pictures: ['@asset:fern-1.webp', '@asset:fern-2.webp']
+      picture_words: 'Young ferns on a bench, in morning light'
+      answered: true
+  - key: gate
+    fields:
+      title: 'Saturday, the gate opens at nine'
+      state: 'Planned'
+      text: 'Tea is on us until eleven.'
+      theme: 'Events'
+      campaign: '@campaigns.spring'
+      publisher: '@user:teo.lindahl@marrowfern.example'
+      networks: ['@networks.village']
+      planned_for: '{{today 18:30}}'
+      answered: true
+  - key: watering
+    fields:
+      title: 'Watering in March'
+      state: 'Planned'
+      text: 'Less than you think, and in the morning.'
+      theme: 'Advice'
+      publisher: '@user:ines.corbray@marrowfern.example'
+      networks: ['@networks.photo']
+      planned_for: '{{today+1d 09:00}}'
+      pictures: ['@asset:fern-2.webp']
+      picture_words: 'A tall fern in a clay pot'
+      answered: true
+  - key: repotting
+    fields:
+      title: 'Repotting in five steps'
+      state: 'Published'
+      text: 'One pot larger, never two.'
+      theme: 'Advice'
+      publisher: '@user:ines.corbray@marrowfern.example'
+      networks: ['@networks.photo', '@networks.work']
+      planned_for: '{{today-9d 09:00}}'
+      shows_people: true
+      agreement: '@agreements.rosalind'
+      answered: true
+      published_on: '{{today-9d 09:00}}'
+  - key: frost
+    fields:
+      title: 'What the frost did'
+      state: 'Published'
+      text: 'We lost a third of the camellias.'
+      theme: 'Behind the scenes'
+      publisher: '@user:ines.corbray@marrowfern.example'
+      networks: ['@networks.work']
+      planned_for: '{{today-26d 09:00}}'
+      answered: true
+      published_on: '{{today-26d 09:00}}'

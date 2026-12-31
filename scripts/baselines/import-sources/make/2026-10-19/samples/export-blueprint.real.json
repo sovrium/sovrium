@@ -1,0 +1,370 @@
+{
+    "name": "sovrium-fixture-lead-routing",
+    "flow": [
+        {
+            "id": 1,
+            "module": "json:ParseJSON",
+            "version": 1,
+            "parameters": {
+                "type": ""
+            },
+            "mapper": {
+                "json": "{\"email\":\"ada@example.com\",\"plan\":\"pro\",\"tags\":[\"a\",\"b\"]}"
+            },
+            "metadata": {
+                "designer": {
+                    "x": 0,
+                    "y": 0
+                }
+            }
+        },
+        {
+            "id": 2,
+            "module": "builtin:BasicRouter",
+            "version": 1,
+            "parameters": {
+                "else": 2
+            },
+            "mapper": null,
+            "metadata": {
+                "designer": {
+                    "x": 300,
+                    "y": 0
+                }
+            },
+            "routes": [
+                {
+                    "flow": [
+                        {
+                            "id": 3,
+                            "module": "http:ActionSendData",
+                            "version": 3,
+                            "parameters": {
+                                "handleErrors": false
+                            },
+                            "filter": {
+                                "name": "Pro plan",
+                                "conditions": [
+                                    [
+                                        {
+                                            "a": "{{1.plan}}",
+                                            "o": "text:equal",
+                                            "b": "pro"
+                                        }
+                                    ]
+                                ]
+                            },
+                            "mapper": {
+                                "url": "https://crm.example.com/api/leads",
+                                "method": "post",
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"email\":\"{{1.email}}\"}",
+                                "parseResponse": true
+                            },
+                            "metadata": {
+                                "designer": {
+                                    "x": 600,
+                                    "y": -150
+                                }
+                            },
+                            "onerror": [
+                                {
+                                    "id": 4,
+                                    "module": "builtin:Break",
+                                    "version": 1,
+                                    "mapper": {
+                                        "count": "3",
+                                        "retry": true,
+                                        "interval": "15"
+                                    },
+                                    "metadata": {
+                                        "designer": {
+                                            "x": 900,
+                                            "y": -150,
+                                            "messages": [
+                                                {
+                                                    "category": "badsettings",
+                                                    "severity": "error",
+                                                    "message": "This directive requires storing of incomplete executions to be enabled."
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "id": 5,
+                            "module": "util:SetVariable2",
+                            "version": 1,
+                            "mapper": {
+                                "name": "tier",
+                                "scope": "roundtrip",
+                                "value": "pro"
+                            },
+                            "metadata": {
+                                "designer": {
+                                    "x": 900,
+                                    "y": -300
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "flow": [
+                        {
+                            "id": 6,
+                            "module": "builtin:BasicFeeder",
+                            "version": 1,
+                            "filter": {
+                                "name": "Has tags",
+                                "conditions": [
+                                    [
+                                        {
+                                            "a": "{{1.tags}}",
+                                            "o": "exist"
+                                        }
+                                    ]
+                                ]
+                            },
+                            "mapper": {
+                                "array": "{{1.tags}}"
+                            },
+                            "metadata": {
+                                "designer": {
+                                    "x": 600,
+                                    "y": 0
+                                }
+                            }
+                        },
+                        {
+                            "id": 7,
+                            "module": "util:TextAggregator",
+                            "version": 1,
+                            "parameters": {
+                                "rowSeparator": "",
+                                "feeder": 6
+                            },
+                            "mapper": {
+                                "value": "{{6.value}}"
+                            },
+                            "metadata": {
+                                "designer": {
+                                    "x": 900,
+                                    "y": 0,
+                                    "messages": [
+                                        {
+                                            "category": "last",
+                                            "severity": "warning",
+                                            "message": "You're not using the data generated by this module. Consider removing it, or add module(s) after it."
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "flow": [
+                        {
+                            "id": 8,
+                            "module": "util:SetVariable2",
+                            "version": 1,
+                            "filter": {
+                                "name": "Everything else",
+                                "conditions": []
+                            },
+                            "mapper": {
+                                "name": "tier",
+                                "scope": "roundtrip",
+                                "value": "other"
+                            },
+                            "metadata": {
+                                "designer": {
+                                    "x": 600,
+                                    "y": 150
+                                }
+                            }
+                        },
+                        {
+                            "id": 9,
+                            "module": "builtin:BasicIfElse",
+                            "version": 1,
+                            "mapper": null,
+                            "metadata": {
+                                "designer": {
+                                    "x": 900,
+                                    "y": 150
+                                }
+                            },
+                            "branches": [
+                                {
+                                    "merge": true,
+                                    "label": "Example address",
+                                    "type": "condition",
+                                    "flow": [
+                                        {
+                                            "id": 11,
+                                            "module": "util:SetVariable2",
+                                            "version": 1,
+                                            "parameters": {},
+                                            "mapper": {
+                                                "name": "segment",
+                                                "value": "example"
+                                            },
+                                            "metadata": {
+                                                "designer": {
+                                                    "x": 1200,
+                                                    "y": 0
+                                                },
+                                                "setupValidation": {
+                                                    "version": 1,
+                                                    "configuration": "aa7624381587efe8",
+                                                    "result": {
+                                                        "valid": true,
+                                                        "fields": []
+                                                    }
+                                                },
+                                                "restore": {},
+                                                "expect": [
+                                                    {
+                                                        "name": "name",
+                                                        "type": "text",
+                                                        "label": "Variable name",
+                                                        "required": true
+                                                    },
+                                                    {
+                                                        "name": "value",
+                                                        "type": "any",
+                                                        "label": "Variable value"
+                                                    }
+                                                ],
+                                                "interface": [
+                                                    {
+                                                        "name": "segment",
+                                                        "label": "segment",
+                                                        "type": "any"
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ],
+                                    "conditions": [
+                                        [
+                                            {
+                                                "a": "{{1.email}}",
+                                                "o": "text:equal",
+                                                "b": "ada@example.com"
+                                            }
+                                        ]
+                                    ]
+                                },
+                                {
+                                    "merge": true,
+                                    "disabled": false,
+                                    "label": "",
+                                    "type": "else",
+                                    "flow": [
+                                        {
+                                            "id": 10,
+                                            "module": "util:SetVariable2",
+                                            "version": 1,
+                                            "parameters": {},
+                                            "mapper": {
+                                                "name": "segment",
+                                                "value": "other"
+                                            },
+                                            "metadata": {
+                                                "designer": {
+                                                    "x": 1200,
+                                                    "y": 300
+                                                },
+                                                "setupValidation": {
+                                                    "version": 1,
+                                                    "configuration": "701ac4ea726a01ac",
+                                                    "result": {
+                                                        "valid": true,
+                                                        "fields": []
+                                                    }
+                                                },
+                                                "restore": {},
+                                                "expect": [
+                                                    {
+                                                        "name": "name",
+                                                        "type": "text",
+                                                        "label": "Variable name",
+                                                        "required": true
+                                                    },
+                                                    {
+                                                        "name": "value",
+                                                        "type": "any",
+                                                        "label": "Variable value"
+                                                    }
+                                                ],
+                                                "interface": [
+                                                    {
+                                                        "name": "segment",
+                                                        "label": "segment",
+                                                        "type": "any"
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": 12,
+                            "module": "builtin:BasicMerge",
+                            "version": 1,
+                            "mapper": null,
+                            "metadata": {
+                                "designer": {
+                                    "x": 1500,
+                                    "y": 0
+                                }
+                            },
+                            "outputs": [
+                                {
+                                    "name": "segment",
+                                    "mappings": [
+                                        "example",
+                                        "other"
+                                    ]
+                                }
+                            ],
+                            "filters": [
+                                null,
+                                null
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "metadata": {
+        "instant": false,
+        "version": 1,
+        "scenario": {
+            "roundtrips": 1,
+            "maxErrors": 3,
+            "autoCommit": true,
+            "autoCommitTriggerLast": true,
+            "sequential": false,
+            "slots": null,
+            "confidential": false,
+            "dataloss": false,
+            "dlq": false,
+            "freshVariables": false
+        },
+        "designer": {
+            "orphans": []
+        },
+        "zone": "eu2.make.com",
+        "notes": []
+    }
+}

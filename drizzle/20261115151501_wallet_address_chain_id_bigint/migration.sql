@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."wallet_address" ALTER COLUMN "chain_id" SET DATA TYPE bigint USING "chain_id"::bigint;

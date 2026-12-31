@@ -1,0 +1,52 @@
+# The lines of an invoice, typed like a spreadsheet.
+# A final invoice only shows its lines.
+name: invoice-lines
+type: container
+render: transparent
+props: { className: flex min-w-0 flex-col gap-3 }
+children:
+  - type: table
+    visibility: { roles: [admin, member], record: { field: status, eq: draft } }
+    dataSource:
+      table: invoice_lines
+      filter: [{ field: invoice, operator: eq, value: $record.id }]
+      sort: [{ field: id, direction: asc }]
+    viewSwitcher: false
+    rowActions: { display: menu }
+    columns:
+      - { field: product, editable: true }
+      - { field: label, editable: true }
+      - { field: quantity, align: right, editable: true }
+      - { field: unit, editable: true }
+      - { field: price, align: right, editable: true }
+      - { field: vat_rate, editable: true }
+      - { field: amount, align: right }
+      - type: actions
+        label: '$t:ui.actions'
+        actions:
+          - label: '$t:ui.delete-line'
+            icon: trash-2
+            action: { type: crud, operation: delete, table: invoice_lines }
+    pagination: { pageSize: 100 }
+    emptyMessage: '$t:lines.empty'
+  - type: container
+    visibility: { roles: [admin, member], record: { field: status, notIn: [draft] } }
+    children:
+      - component: lines-to-read
+        vars:
+          rows:
+            table: invoice_lines
+            filter: [{ field: invoice, operator: eq, value: $record.id }]
+            sort: [{ field: id, direction: asc }]
+            limit: 100
+  # Someone who only reads never sees the typing sheet.
+  - type: container
+    visibility: { roles: [accountant] }
+    children:
+      - component: lines-to-read
+        vars:
+          rows:
+            table: invoice_lines
+            filter: [{ field: invoice, operator: eq, value: $record.id }]
+            sort: [{ field: id, direction: asc }]
+            limit: 100

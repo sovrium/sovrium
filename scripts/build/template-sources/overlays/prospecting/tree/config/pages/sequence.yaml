@@ -1,0 +1,187 @@
+# One sequence: its messages in order, the two lines under each, and the
+# people in it. Turned on, it can be given people; paused, its messages leave
+# Today until it is turned on again.
+name: sequence
+path: /sequences/:id
+access: { require: [member], redirectTo: /sign-in }
+dataSource: { table: sequences, mode: single, param: id }
+meta:
+  title: $record.name · Tables Base App
+  description: '$t:sequences.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.name }
+    slots:
+      before:
+        - type: link
+          content: '$t:sequences.many'
+          props:
+            { href: /sequences, className: text-xs text-muted-foreground hover:text-foreground }
+      actions:
+        - type: link
+          content: '$t:choose.title'
+          visibility: { record: { field: state, eq: 'On' } }
+          props:
+            href: /sequences/$record.id/people
+            className: 'inline-flex h-7 items-center rounded-lg bg-primary px-2.5 text-[0.8rem] font-medium text-primary-foreground no-underline hover:bg-primary/90'
+        - type: button
+          content: '$t:action.turn-on'
+          size: sm
+          visibility: { record: { field: state, neq: 'On' } }
+          disabledWhen: { field: sender_line, isEmpty: true }
+          disabledReason: '$t:rule.who-writes'
+          action:
+            type: automation
+            name: sequence-on
+            await: true
+            inputData: { recordId: $record.id }
+            onSuccess: { toast: { variant: success, message: '$t:sequence.turned-on' } }
+            onError: { toast: { variant: error, message: '$t:action.failed' } }
+        - type: button
+          content: '$t:action.pause'
+          size: sm
+          variant: outline
+          visibility: { record: { field: state, eq: 'On' } }
+          action:
+            type: automation
+            name: sequence-pause
+            await: true
+            inputData: { recordId: $record.id }
+            onSuccess: { toast: { message: '$t:sequence.now-paused' } }
+            onError: { toast: { variant: error, message: '$t:action.failed' } }
+        - type: button
+          content: '$t:action.edit'
+          size: sm
+          variant: outline
+          action:
+            {
+              type: navigate,
+              path: '/sequences/$record.id?record=$record.id&drawer=sequences-record',
+            }
+    children:
+      - type: alert
+        title: '$t:sequence.draft-title'
+        visibility: { record: { field: state, eq: Draft } }
+        children:
+          - { type: text, element: p, content: '$t:sequence.draft-body' }
+      - type: grid
+        props: { className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]' }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-8 }
+            children:
+              - type: container
+                element: section
+                props: { aria-labelledby: steps-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - type: container
+                    props: { className: flex flex-wrap items-start justify-between gap-2 }
+                    children:
+                      - component: section-title
+                        vars: { id: steps-title, title: '$t:steps.many', text: '$t:steps.how' }
+                      - type: button
+                        content: '$t:step.add'
+                        size: sm
+                        variant: outline
+                        action: { action: openDialog, component: step-dialog }
+                  - type: container
+                    visibility: { record: { field: first_messages, neq: true } }
+                    props: { className: contents }
+                    children:
+                      - type: container
+                        visibility: { record: { field: next_position, eq: 1 } }
+                        props: { className: flex flex-wrap gap-x-2 text-sm }
+                        children:
+                          - type: text
+                            element: p
+                            props: { className: text-muted-foreground }
+                            content: '$t:steps.first'
+                          - type: link
+                            content: '$t:steps.show-first'
+                            props:
+                              {
+                                href: '/sequences/$record.id?messages=ready',
+                                className: font-medium underline underline-offset-4,
+                              }
+                  - type: table
+                    dataSource:
+                      table: steps
+                      filter: [{ field: sequence, operator: eq, value: $record.id }]
+                      sort: [{ field: position, direction: asc }]
+                    readOnly: true
+                    phoneLayout: rows
+                    columns:
+                      - { field: about, truncate: true }
+                      - { field: kind }
+                      - { field: text, truncate: true }
+                      - { field: wait_days, align: right }
+                    onRowClick: { action: openSheet, component: steps-record }
+                    emptyMessage: '$t:steps.empty'
+              - type: container
+                element: section
+                visibility: { record: { field: started, gt: 0 } }
+                props: { aria-labelledby: in-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - component: section-title
+                    vars: { id: in-title, title: '$t:sequence.people' }
+                  - type: table
+                    dataSource:
+                      table: follow_ups
+                      filter: [{ field: sequence, operator: eq, value: $record.id }]
+                      sort: [{ field: started_on, direction: desc }]
+                    readOnly: true
+                    phoneLayout: rows
+                    columns:
+                      - { field: contact, frozen: true }
+                      - { field: state }
+                      - { field: outcome }
+                      - { field: step_reached }
+                      - { field: started_on, format: short-date }
+                    pagination: { pageSize: 25 }
+                    onRowClick: { type: navigate, path: /people/$record.contact }
+          - type: container
+            element: aside
+            props: { className: flex min-w-0 flex-col gap-6 }
+            children:
+              - type: description-list
+                props: { className: wrap-anywhere }
+                items:
+                  - { term: '$t:field.state', field: state }
+                  - { term: '$t:field.purpose', field: purpose }
+                  - { term: '$t:field.sender-line', field: sender_line }
+                  - { term: '$t:field.refusal-line', field: refusal_line }
+                  - { term: '$t:field.language', field: language }
+                  - { term: '$t:field.started', field: started }
+                  - { term: '$t:field.answered', field: answered }
+                  - { term: '$t:field.share-answered', field: share_answered }
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        visibility: { record: { field: started, eq: 0 } }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm: { title: '$t:sequence.delete-title', message: '$t:sequence.delete-ask' }
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: sequences,
+                onSuccess: { type: navigate, navigate: /sequences },
+              }
+      - type: dialog
+        props: { id: step-dialog }
+        title: '$t:step.add'
+        children:
+          - type: form
+            formRef: new-step
+            classes: { parts: { title: hidden } }
+            inlinePrefill:
+              {
+                prefill: { sequence: $parent.id, position: $parent.next_position },
+                lockPrefill: true,
+              }
+      - $ref: ./_steps-record.yaml
+      - $ref: ./_sequences-record.yaml

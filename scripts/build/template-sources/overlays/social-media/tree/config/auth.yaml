@@ -1,0 +1,48 @@
+# Email and password sign-in, closed to strangers.
+#
+# Your drafts and the people who agreed to be seen are nobody else's business, so
+# nobody signs themselves up: the first account comes from `AUTH_ADMIN_EMAIL` /
+# `AUTH_ADMIN_PASSWORD` on the first start (see `.env.example`), and she adds
+# everyone else, from the console's Users page or with
+# `sovrium admin create <email>`.
+#
+# These are the accounts of this app. It never asks for the password of a network.
+allowSignUp: false
+defaultRole: member
+loginPage: /sign-in
+landingPath: /
+
+# Both do all of the work. An admin also looks after the accounts.
+roles:
+  - name: admin
+    label: '$t:role.admin'
+    defaultLanding: /
+  - name: member
+    label: '$t:role.member'
+    defaultLanding: /
+
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+
+# Two-factor sign-in, offered to every account and forced on none: a person
+# turns it on from their account settings, with an authenticator app.
+twoFactor:
+  issuer: Tables Base App
+  backupCodes: true
+
+# The invitation an admin sends. `$inviterName` is the name on her account and
+# `$url` the link that sets the password. Sending needs SMTP_* in `.env`.
+emailTemplates:
+  invitation:
+    subject: '$inviterName · Tables Base App'
+    text: |
+      Hello $name,
+
+      $inviterName has added you to Tables Base App, where we prepare our posts.
+      Choose your password to sign in: $url
+
+      Bonjour $name,
+
+      $inviterName t'a ajouté à Tables Base App, où nous préparons nos
+      publications. Choisis ton mot de passe pour te connecter : $url

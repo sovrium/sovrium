@@ -1,0 +1,54 @@
+{
+  "formSubmissions": [
+    {
+      "id": "5f1a2b3c4d5e6f7a8b9c0001",
+      "displayName": "Quote Request",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-11T09:00:00.000Z",
+      "formResponse": {
+        "Company": "Dent & Co",
+        "Email": "lena@example.com",
+        "Phone": "+44 20 7946 0001",
+        "Seats": "5"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "5f1a2b3c4d5e6f7a8b9c0d10"
+    },
+    {
+      "id": "5f1a2b3c4d5e6f7a8b9c0002",
+      "displayName": "Quote Request",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-12T09:00:00.000Z",
+      "formResponse": {
+        "Company": "Megadodo",
+        "Email": "marco@example.com",
+        "Phone": "+44 20 7946 0002",
+        "Seats": "12"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "5f1a2b3c4d5e6f7a8b9c0d10"
+    },
+    {
+      "id": "5f1a2b3c4d5e6f7a8b9c0003",
+      "displayName": "Quote Request",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-13T09:00:00.000Z",
+      "formResponse": {
+        "Company": "Heart of Gold",
+        "Email": "ines@example.com",
+        "Phone": "+44 20 7946 0003",
+        "Seats": "3"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "5f1a2b3c4d5e6f7a8b9c0d10"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "offset": 0,
+    "total": 3
+  }
+}

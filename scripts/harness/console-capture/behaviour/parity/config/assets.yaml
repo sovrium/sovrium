@@ -1,0 +1,24 @@
+# Six templates the automations fill in, five of them with sample data so the
+# Templates page can render a preview; the weekly digest has none.
+- path: templates/quote.html
+  description: The quote, A4.
+  sampleData: templates/samples/quote.json
+- path: templates/invoice.html
+  description: The invoice sent to the accountant.
+  sampleData: templates/samples/invoice.json
+- path: templates/email/quote-reminder.html
+  description: The reminder a client gets before a quote expires.
+  sampleData: templates/samples/quote-reminder.json
+- path: templates/email/visit-tomorrow.html
+  description: The crews' list of tomorrow's visits.
+  sampleData: templates/samples/visit-tomorrow.json
+- path: templates/email/weekly-digest.html
+  description: The Monday pipeline summary.
+- path: templates/delivery-note.docx
+  description: The delivery note of a signed quote.
+  sampleData: templates/samples/delivery-note.json
+- path: templates/samples/quote.json
+- path: templates/samples/invoice.json
+- path: templates/samples/quote-reminder.json
+- path: templates/samples/visit-tomorrow.json
+- path: templates/samples/delivery-note.json

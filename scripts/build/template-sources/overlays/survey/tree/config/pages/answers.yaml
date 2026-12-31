@@ -1,0 +1,90 @@
+# The answers of the two short forms, the maturity quiz and the interview
+# check-in, newest first, each in its own grid. The Forms page links to each
+# one from the form's card.
+name: answers
+path: /all-forms/answers
+# The team's page: a viewer does not read the quiz answers or the check-ins.
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Quiz answers and check-ins · Northlight
+  description: The answers to the research maturity quiz and the interview check-in.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Quiz answers and check-ins
+              - type: link
+                props:
+                  href: /all-forms
+                  className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+                content: Back to the forms
+          - type: container
+            props:
+              className: flex flex-col gap-6 px-5 pb-5 pt-4
+            children:
+              - type: container
+                element: section
+                props:
+                  id: quiz-answers
+                  aria-label: Quiz answers
+                  className: flex min-w-0 flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Research maturity quiz
+                  - type: table
+                    dataSource:
+                      table: research_maturity_responses
+                    columns:
+                      - { field: taken, label: Taken }
+                      - { field: talks_to_users, label: Talks to users }
+                      - { field: shares_findings, label: Shares findings }
+                      - { field: score, label: Score }
+                      - { field: may_contact, label: May contact }
+                    pagination:
+                      pageSize: 25
+                    emptyMessage: No quiz answers yet.
+                    emptyDescription: Share the quiz at /forms/research-maturity.
+              - type: container
+                element: section
+                props:
+                  id: check-ins
+                  aria-label: Check-ins
+                  className: flex min-w-0 flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Interview check-ins
+                  - type: table
+                    dataSource:
+                      table: interview_check_in_responses
+                    columns:
+                      - { field: received, label: Received }
+                      - { field: interview_rating, label: Interview rating }
+                      - { field: next_time, label: What to change }
+                    pagination:
+                      pageSize: 25
+                    emptyMessage: No check-ins yet.
+                    emptyDescription: The check-in is emailed to a panelist once her interview is marked Done.

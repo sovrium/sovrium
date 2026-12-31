@@ -1,0 +1,260 @@
+# The public registration form, the app's front door. It answers at
+# /forms/workshop-registration with no account and runs in steps, one per
+# section of questions, with Back and Next and a progress line.
+#
+# What makes it a sectioned form rather than one long page:
+# - the next step depends on an answer: someone who picks Electronics jumps
+#   past the woodworking questions (`goToWhen` on the first step), and each
+#   track's step is skipped for the other track (`visibleWhen` on the step);
+# - a grid question, "how well do you know each tool?", is asked one row at a
+#   time: one choice per tool, the same three answers each, required only of
+#   the woodworking track (`requiredWhen`);
+# - the dates come from the workshops table, each with the seats it has left,
+#   so a full workshop says so before anyone picks it. Picking it anyway puts
+#   the registration on the waitlist (config/automations/waitlist-when-full.yaml)
+#   rather than turning the person away.
+#
+# What it does beyond the questions:
+# - a link can choose the track for the visitor: /forms/workshop-registration?track=Electronics
+#   opens with Electronics picked (`prefill`), so a poster for the electronics
+#   bench can point straight at it;
+# - registrations close on a date and after 500 answers, with a page that says
+#   so (`availability`);
+# - a long form can be saved and finished later from a mailed link
+#   (`saveAndResume`), and a sent registration can be corrected for a week from
+#   the private link on the confirmation (`editAfterSubmit`);
+# - the link says where the person came from: `?utm_source=` and `?ref=` are
+#   kept with the registration without being asked (hidden fields), so a poster
+#   and a newsletter can be told apart;
+# - it is written in English and German: the words are in config/languages.yaml,
+#   and `?lang=de` opens the form in German;
+# - the form may be opened over the makerspace's own website (`embed`).
+#
+# Every jump goes forward and the form ends on one confirmation, which is what
+# `sovrium import` carries across from another tool, so a form brought in by
+# import behaves like this one.
+id: 1
+name: workshop-registration
+title: $t:registration.title
+description: $t:registration.description
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: workshop_registration_responses
+  # A standalone question reaches the sheet through `mapping`: "How did you
+  # hear about the workshop?" offers a typed Other answer, which a choice
+  # column would refuse, so it is written into a text column.
+  mapping:
+    heard_about: heard_about
+display:
+  submitLabel: $t:registration.submit
+  # The photo of the workbench above the title, on every step. The file
+  # lives in the app's public folder, so no other site learns who opened the
+  # form.
+  coverImage:
+    src: /workbench.avif
+    alt: The workbench at Riverside Makers
+  # The components are listed in a new order at each visit, so the first one
+  # offered is not the one picked most.
+  shuffle:
+    options: [components_owned]
+# A link carrying ?track=Electronics or ?track=Woodworking starts the form on
+# that track. The visitor can still change it.
+prefill:
+  track: $query.track
+  utm_source: $query.utm_source
+  ref: $query.ref
+# The card shown when the link is shared in a message or a post. Its picture
+# is a PNG: not every app that draws such cards reads a newer format.
+meta:
+  description: Weekend workshops in woodworking and electronics, for beginners and up. It takes two minutes and needs no account.
+  image: /workshop-card.png
+  imageAlt: The workbench at Riverside Makers above the words Register for a workshop
+availability:
+  closesAt: '2027-12-31T23:59:59Z'
+  maxSubmissions: 500
+  closedPage:
+    title: Registrations are closed
+    message: This round of workshops is full or over. The next dates are announced on the makerspace's noticeboard.
+    cta:
+      label: 'Organisers: back to the app'
+      href: /workshop_registration_responses
+saveAndResume:
+  enabled: true
+  expiresIn: 14d
+editAfterSubmit:
+  window: 7d
+# The makerspace's website may open this form in a popup. The operator names
+# the sites allowed in SOVRIUM_FORM_EMBED_ORIGINS; until then no site may.
+embed:
+  enabled: true
+fields:
+  - kind: table-field
+    column: email
+    label: $t:registration.email
+    helpText: $t:registration.emailHelp
+    autocomplete: email
+    required: true
+  - kind: table-field
+    column: full_name
+    label: $t:registration.name
+    autocomplete: name
+    required: true
+  - kind: table-field
+    column: phone
+    label: $t:registration.phone
+    helpText: $t:registration.phoneHelp
+    autocomplete: tel
+  - kind: table-field
+    column: track
+    label: $t:registration.track
+    required: true
+  - kind: table-field
+    column: readiness
+    label: $t:registration.readiness
+    scale:
+      min: 1
+      max: 5
+      minLabel: $t:registration.nervous
+      maxLabel: $t:registration.ready
+  - kind: table-field
+    column: last_workshop_rating
+    label: $t:registration.lastWorkshop
+  - kind: standalone
+    name: heard_about
+    label: $t:registration.heardAbout
+    inputType: radio
+    options:
+      - { value: A friend, label: $t:registration.aFriend }
+      - { value: Social media, label: $t:registration.socialMedia }
+      - { value: A poster, label: $t:registration.aPoster }
+    other: { label: $t:registration.somewhereElse }
+  - kind: table-field
+    column: saw_experience
+    label: $t:registration.handSaw
+    requiredWhen: { field: track, operator: eq, value: Woodworking }
+  - kind: table-field
+    column: chisel_experience
+    label: $t:registration.chisel
+    # A short video, drawn as a button: nothing is asked of YouTube until the
+    # person presses it, and the player then uses YouTube's no-cookie address.
+    # The address is a sample, and its title says so: put your own safety
+    # video's page here (a YouTube or Vimeo address) and its title, before the
+    # form goes out.
+    media:
+      type: embed
+      src: https://www.youtube.com/watch?v=M7lc1UVf-VE
+      title: 'A sample video: put your own safety video here'
+    requiredWhen: { field: track, operator: eq, value: Woodworking }
+  - kind: table-field
+    column: router_experience
+    label: $t:registration.router
+    requiredWhen: { field: track, operator: eq, value: Woodworking }
+  - kind: table-field
+    column: components_owned
+    label: $t:registration.components
+    helpText: $t:registration.componentsHelp
+    placeholder: $t:registration.componentsPick
+    media:
+      type: image
+      src: /electronics-kit.avif
+      alt: A breadboard, a multimeter and a soldering iron on the bench
+  - kind: table-field
+    column: electronics_experience
+    label: $t:registration.skills
+    # Values are written in English words whatever the language of the form,
+    # so the answer stored on the registration reads { "Soldering": "Some", ... }.
+    matrix:
+      rows:
+        - { value: Soldering, label: $t:registration.soldering }
+        - { value: Reading a circuit diagram, label: $t:registration.diagram }
+        - { value: Using a multimeter, label: $t:registration.multimeter }
+      columns:
+        - { value: Never, label: $t:registration.never }
+        - { value: Some, label: $t:registration.some }
+        - { value: Confident, label: $t:registration.confident }
+  - kind: table-field
+    column: session
+    label: $t:registration.date
+    helpText: $t:registration.dateHelp
+    required: true
+    optionsSource:
+      table: workshops
+      displayField: choice_label
+      filter: [{ field: status, operator: eq, value: Open }]
+      sort: [{ field: starts_at, direction: asc }]
+  - kind: table-field
+    column: arrival_time
+    label: $t:registration.arrival
+    helpText: $t:registration.arrivalHelp
+  - kind: table-field
+    column: project_photo
+    label: $t:registration.photo
+    helpText: $t:registration.photoHelp
+    accept: 'image/*'
+    maxFileSize: 5242880
+  - kind: table-field
+    column: accessibility_needs
+    label: $t:registration.needs
+    placeholder: $t:registration.needsHint
+  - kind: table-field
+    column: photo_consent
+    label: $t:registration.photoConsent
+  # Optional here: someone who would rather read the rules at the bench signs
+  # them there. The signature is stored with the sentence she agreed to and the
+  # moment she signed. That sentence is written here, in one language, so the
+  # record holds the very words that were signed.
+  - kind: signature
+    name: workshop_rules_signature
+    label: $t:registration.signLabel
+    statement: I will wear the protection I am given, use a machine only once I have been shown how, and stop when the lead maker asks.
+    bind: { column: workshop_rules_signature }
+  # Never shown: filled from the link the person opened.
+  - kind: table-field
+    column: utm_source
+    hidden: true
+  - kind: table-field
+    column: ref
+    hidden: true
+steps:
+  - id: about-you
+    title: About you
+    fields: [email, full_name, phone, track, readiness, last_workshop_rating, heard_about]
+    goToWhen:
+      - when: { field: track, operator: eq, value: Electronics }
+        goTo: electronics
+  - id: woodworking
+    title: Your woodworking
+    description: $t:registration.stepWoodworkingHelp
+    fields: [saw_experience, chisel_experience, router_experience]
+    visibleWhen: { field: track, operator: eq, value: Woodworking }
+  - id: electronics
+    title: Your electronics kit
+    fields: [components_owned, electronics_experience]
+    visibleWhen: { field: track, operator: eq, value: Electronics }
+  - id: date
+    title: Your date
+    fields:
+      - session
+      - arrival_time
+      - project_photo
+      - accessibility_needs
+      - photo_consent
+      - workshop_rules_signature
+      - utm_source
+      - ref
+onSuccess:
+  type: successPage
+  title: $t:registration.doneTitle
+  message: $t:registration.doneMessage
+  # Registering a friend or a child next: the form opens again, empty. A form
+  # page draws no navigation of its own, so an organiser trying the form also
+  # gets a way back into the app.
+  actions:
+    - { label: $t:registration.another, action: reset }
+    - {
+        label: 'Organisers: back to the app',
+        action: navigate,
+        url: /workshop_registration_responses,
+      }

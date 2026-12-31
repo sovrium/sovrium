@@ -1,0 +1,38 @@
+# The companies of the people below. All of them are invented.
+records:
+  - key: haldenprint
+    fields:
+      name: 'Halden Print'
+      sector: 'Printing'
+      place: 'Brindle'
+      website: 'https://haldenprint.example'
+  - key: orrinfoods
+    fields:
+      name: 'Orrin Foods'
+      sector: 'Food shop'
+      place: 'Lode'
+      website: 'https://orrinfoods.example'
+  - key: fenwrightlabs
+    fields:
+      name: 'Fenwright Labs'
+      sector: 'Laboratory'
+      place: 'Brindle'
+      website: 'https://fenwrightlabs.example'
+  - key: dunmeretextiles
+    fields:
+      name: 'Dunmere Textiles'
+      sector: 'Textiles'
+      place: 'Brindle'
+      website: 'https://dunmeretextiles.example'
+  - key: hollinbridgeschool
+    fields:
+      name: 'Hollin Bridge School'
+      sector: 'School'
+      place: 'Lode'
+      website: 'https://hollinbridgeschool.example'
+  - key: stonebeckbrewery
+    fields:
+      name: 'Stonebeck Brewery'
+      sector: 'Brewery'
+      place: 'Lode'
+      website: 'https://stonebeckbrewery.example'

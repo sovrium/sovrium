@@ -1,0 +1,7 @@
+name: voice-notes
+public: false
+maxFileSize: 20971520
+allowedMimeTypes: [audio/*]
+permissions:
+  upload: authenticated
+  download: authenticated

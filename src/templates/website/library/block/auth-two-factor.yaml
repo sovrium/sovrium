@@ -1,0 +1,85 @@
+# sovrium-library: block/auth-two-factor@0.47.1
+# sovrium-library-params: iconName=feather&signInPath=%2Fsign-in&successPath=%2Fadmin%2Fposts
+name: auth-two-factor
+type: container
+element: section
+props:
+  className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+children:
+  - type: container
+    props:
+      data-slot: card
+      className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+    children:
+      - type: flex
+        props:
+          className: flex items-center gap-2 text-sm font-medium text-foreground
+        children:
+          - type: container
+            props:
+              className: flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground
+            children:
+              - type: icon
+                props:
+                  name: feather
+                  size: 16
+          - type: text
+            element: span
+            content: $app.label
+      - type: flex
+        props:
+          className: flex flex-col gap-1.5
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-2xl font-semibold tracking-tight text-foreground
+            content: Enter your code
+          - type: text
+            element: p
+            props:
+              className: text-sm text-balance text-muted-foreground
+            content: Open your authenticator app and type the six-digit code for $app.label.
+      - type: form
+        action:
+          type: auth
+          method: verifyTwoFactor
+          factor: totp
+          trustDevice: true
+          submitLabel: Verify
+          onSuccess:
+            navigate: /admin/posts
+      - type: button
+        variant: ghost
+        label: Use a recovery code instead
+        props:
+          aria-controls: auth-two-factor-recovery
+          className: self-start px-0
+        interactions:
+          click:
+            toggleElement: '#auth-two-factor-recovery'
+      - type: container
+        props:
+          id: auth-two-factor-recovery
+          style:
+            display: none
+          className: flex flex-col gap-3
+        children:
+          - type: form
+            action:
+              type: auth
+              method: verifyTwoFactor
+              factor: backupCode
+              submitLabel: Verify recovery code
+              onSuccess:
+                navigate: /admin/posts
+      - type: flex
+        props:
+          data-slot: field-description
+          className: flex flex-wrap gap-1 text-sm text-muted-foreground
+        children:
+          - type: link
+            props:
+              href: /sign-in
+              className: text-foreground underline underline-offset-4 hover:text-primary
+            content: Back to sign in

@@ -1,0 +1,96 @@
+# Fixture: themed-binary-app.yaml
+#
+# Realistic Sovrium app config used by the binary packaging-tier CSS specs
+# (CLI-PACKAGING-CSS-001..007 in
+# specs/infrastructure/binary-packaging-tier/themed-css-pipeline.spec.ts).
+# It deliberately combines THREE things that stress the compiled-binary
+# native-free CSS pipeline:
+#
+#   1. A custom `design` block (colors, darkColors, fonts, breakpoints) so the
+#      compiled CSS must emit `--color-*` design tokens.
+#   2. Interactive island components (`select`, `tabs`, `accordion`) whose
+#      utility classes live in client-side island source — these are only
+#      reachable via the build-time `BUILTIN_CSS_CANDIDATES` scan.
+#   3. A plain page authoring extra utility classes via `className` props —
+#      these come from the operator's app config, the other candidate source.
+#
+# Validate with:
+#   bun run src/cli/index.ts validate specs/fixtures/themed-binary-app.yaml
+
+name: themed-binary-app
+version: 1.0.0
+
+design:
+  colors:
+    primary: '#6d28d9'
+    primary-foreground: '#ffffff'
+    secondary: '#0d9488'
+    secondary-foreground: '#ffffff'
+    background: '#ffffff'
+    foreground: '#0f172a'
+    muted: '#f1f5f9'
+    muted-foreground: '#64748b'
+    border: '#e2e8f0'
+    accent: '#f59e0b'
+  darkColors:
+    primary: '#a78bfa'
+    primary-foreground: '#1e1b4b'
+    background: '#0f172a'
+    foreground: '#f1f5f9'
+    muted: '#1e293b'
+    muted-foreground: '#94a3b8'
+    border: '#334155'
+  typeScale:
+    families:
+      body:
+        family: Inter
+      heading:
+        family: Poppins
+  breakpoints:
+    sm: '640px'
+    md: '768px'
+    lg: '1024px'
+
+pages:
+  - name: home
+    path: /
+    meta:
+      title: Welcome
+    components:
+      - type: text
+        element: h1
+        content: Themed Binary App
+        props:
+          className: text-3xl font-bold text-primary md:text-4xl
+      - type: text
+        element: p
+        content: A realistic config that exercises themed CSS in the compiled binary.
+        props:
+          className: mt-4 text-muted-foreground
+
+  - name: controls
+    path: /controls
+    meta:
+      title: Interactive Controls
+    components:
+      - type: combobox
+        options:
+          - label: Draft
+            value: draft
+          - label: Published
+            value: published
+          - label: Archived
+            value: archived
+        defaultValue: draft
+        props:
+          className: w-64 rounded-md border border-border bg-background
+      - type: tabs
+        defaultTab: overview
+        props:
+          className: mt-6 rounded-lg shadow-sm
+      - type: accordion
+        accordionType: single
+        defaultOpen:
+          - faq-1
+        props:
+          className: mt-6 divide-y divide-border

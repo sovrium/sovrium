@@ -1,0 +1,42 @@
+# Posts that go together, such as an opening or a week around one subject. A post
+# joins one from its own page.
+name: campaigns
+path: /campaigns
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:campaigns.tab'
+  description: '$t:campaigns.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:campaigns.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-campaign'
+          size: sm
+          action: { action: openDialog, component: campaign-dialog }
+    children:
+      - type: table
+        dataSource: { table: campaigns, sort: [{ field: starts_on, direction: desc }] }
+        viewSwitcher: false
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: name, frozen: true }
+          - { field: aim }
+          - { field: starts_on, format: short-date }
+          - { field: ends_on, format: short-date }
+          - { field: posts }
+        pagination: { pageSize: 50 }
+        onRowClick: { action: openSheet, component: campaigns-record }
+        emptyMessage: '$t:campaigns.empty'
+        noMatchMessage: '$t:campaigns.none'
+      - type: dialog
+        props: { id: campaign-dialog }
+        title: '$t:action.new-campaign'
+        children:
+          - type: form
+            formRef: new-campaign
+            classes: { parts: { title: hidden, submit: self-start } }
+      - $ref: ./_campaigns-record.yaml

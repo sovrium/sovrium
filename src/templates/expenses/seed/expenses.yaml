@@ -1,0 +1,78 @@
+# Six expenses from the last four weeks, on four of the five budget lines and
+# paid by the three people of the studio, in every status. Dates are relative
+# to the day the seed runs, so the sheet always reads as this month.
+#
+# The amounts make Travel go over its budget once the Lisbon flight is counted,
+# and leave two rows waiting for approval.
+records:
+  - key: rail
+    fields:
+      date: '{{today-26d}}'
+      merchant: Ligne Ouest rail
+      reference: EXP0001
+      category: '@budgets.travel'
+      amount: 84.50
+      vat_rate: 10
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Approved
+      billable: false
+      notes: Train to the Nantes client workshop
+  - key: hotel
+    fields:
+      date: '{{today-25d}}'
+      merchant: Hôtel des Quais
+      reference: EXP0002
+      category: '@budgets.travel'
+      amount: 238.00
+      vat_rate: 10
+      paid_by: '@user:nadia.okafor@harbourline.example'
+      status: Reimbursed
+      billable: true
+      notes: Two nights for the Nantes workshop
+  - key: flight
+    fields:
+      date: '{{today-9d}}'
+      merchant: Skylane Air
+      reference: EXP0003
+      category: '@budgets.travel'
+      amount: 312.40
+      vat_rate: 0
+      paid_by: '@user:ines.marchal@harbourline.example'
+      status: Submitted
+      billable: true
+      notes: Return flight to the Lisbon shoot
+  - key: dinner
+    fields:
+      date: '{{today-8d}}'
+      merchant: Casa do Rio
+      reference: EXP0007
+      category: '@budgets.meals'
+      amount: 58.00
+      vat_rate: 10
+      paid_by: '@user:ines.marchal@harbourline.example'
+      status: Rejected
+      billable: false
+      notes: Personal dinner, not a studio expense
+  - key: paper
+    fields:
+      date: '{{today-18d}}'
+      merchant: Bureau Plus
+      reference: EXP0008
+      category: '@budgets.office'
+      amount: 23.90
+      vat_rate: 20
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Submitted
+      billable: false
+  - key: font
+    fields:
+      date: '{{today-12d}}'
+      merchant: Typeforge
+      reference: EXP0010
+      category: '@budgets.software'
+      amount: 149.00
+      vat_rate: 20
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Approved
+      billable: true
+      notes: Font licence for the Corvel identity

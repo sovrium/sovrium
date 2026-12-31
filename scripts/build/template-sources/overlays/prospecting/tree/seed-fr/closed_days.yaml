@@ -1,0 +1,6 @@
+# Un jour où personne ne travaille : aucun message n’y est prévu.
+records:
+  - key: workshop
+    fields:
+      day: '{{today+40d}}'
+      name: 'L’atelier est fermé'

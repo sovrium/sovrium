@@ -1,0 +1,74 @@
+# English and French, so the console can be photographed in both.
+default: en
+supported:
+  - code: en
+    locale: en-GB
+    label: English
+    direction: ltr
+  - code: fr
+    locale: fr-FR
+    label: Français
+    direction: ltr
+fallback: en
+detectBrowser: false
+translations:
+  en:
+    table.clients.one: Client
+    table.clients.many: Clients
+    table.projects.one: Project
+    table.projects.many: Projects
+    table.quotes.one: Quote
+    table.quotes.many: Quotes
+    field.quotes.quote: Quote
+    field.quotes.amount: Amount
+    field.quotes.status: Status
+    field.quotes.sent: Sent
+    field.quotes.owner: Owner
+    field.quotes.files: Files
+    field.quotes.notes: Notes
+    option.quotes.status.draft: Draft
+    option.quotes.status.sent: Sent
+    option.quotes.status.signed: Signed
+    option.quotes.status.declined: Declined
+    option.quotes.status.expired: Expired
+    table.site_visits.one: Site visit
+    table.site_visits.many: Site visits
+    table.suppliers.one: Supplier
+    table.suppliers.many: Suppliers
+    table.stock.one: Stock line
+    table.stock.many: Stock
+    form.quote.title: Quote request
+    form.contact.title: Contact
+    role.viewer.label: Viewer
+    role.quote_collaborators.label: Quote collaborators
+    role.accounting_read.label: Accounting (read only)
+  fr:
+    table.clients.one: Client
+    table.clients.many: Clients
+    table.projects.one: Projet
+    table.projects.many: Projets
+    table.quotes.one: Devis
+    table.quotes.many: Devis
+    field.quotes.quote: Numéro
+    field.quotes.amount: Montant HT
+    field.quotes.status: Statut
+    field.quotes.sent: Date envoi
+    field.quotes.owner: Commercial
+    field.quotes.files: Fichiers
+    field.quotes.notes: Remarques
+    option.quotes.status.draft: Brouillon
+    option.quotes.status.sent: Envoyé
+    option.quotes.status.signed: Signé
+    option.quotes.status.declined: Refusé
+    option.quotes.status.expired: Expiré
+    table.site_visits.one: Visite
+    table.site_visits.many: Visites
+    table.suppliers.one: Fournisseur
+    table.suppliers.many: Fournisseurs
+    table.stock.one: Ligne de stock
+    table.stock.many: Stock
+    form.quote.title: Demande de devis
+    form.contact.title: Contact
+    role.viewer.label: Lecteur
+    role.quote_collaborators.label: Collaborateurs devis
+    role.accounting_read.label: Comptabilité (lecture seule)

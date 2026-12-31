@@ -1,0 +1,94 @@
+# One line for each post on each network. In daily use the app writes them itself;
+# the demo loads without its automations, so they are written here.
+records:
+  - key: rooms-photo
+    fields:
+      post: '@posts.rooms'
+      network: '@networks.photo'
+      state: 'To publish'
+      base_text: 'Trois pièces, trois fougères. Pars de la lumière que tu as, pas de la plante qui te plaît.'
+  - key: rooms-work
+    fields:
+      post: '@posts.rooms'
+      network: '@networks.work'
+      state: 'To publish'
+      base_text: 'Trois pièces, trois fougères. Pars de la lumière que tu as, pas de la plante qui te plaît.'
+  - key: potting-photo
+    fields:
+      post: '@posts.potting'
+      network: '@networks.photo'
+      state: 'To publish'
+      base_text: "On rempote huit cents fougères aujourd'hui. Viens voir comment on fait."
+  - key: potting-village
+    fields:
+      post: '@posts.potting'
+      network: '@networks.village'
+      state: 'Published'
+      base_text: "On rempote huit cents fougères aujourd'hui. Viens voir comment on fait."
+      published_on: '{{today-1d 09:00}}'
+      likes: 23
+      comments: 5
+      figures_read_on: '{{today}}'
+  - key: ready-photo
+    fields:
+      post: '@posts.ready'
+      network: '@networks.photo'
+      state: 'To publish'
+      base_text: |-
+        Les premières fougères sont sur les tables, plus hautes que l'an dernier d'une main.
+
+        Elles sont là dès samedi.
+  - key: ready-work
+    fields:
+      post: '@posts.ready'
+      network: '@networks.work'
+      state: 'To publish'
+      base_text: |-
+        Les premières fougères sont sur les tables, plus hautes que l'an dernier d'une main.
+
+        Elles sont là dès samedi.
+  - key: gate-village
+    fields:
+      post: '@posts.gate'
+      network: '@networks.village'
+      state: 'To publish'
+      base_text: "Le thé est offert jusqu'à onze heures."
+  - key: watering-photo
+    fields:
+      post: '@posts.watering'
+      network: '@networks.photo'
+      state: 'To publish'
+      base_text: "Moins qu'on ne croit, et le matin."
+  - key: repotting-photo
+    fields:
+      post: '@posts.repotting'
+      network: '@networks.photo'
+      state: 'Published'
+      base_text: 'Un pot au-dessus, jamais deux.'
+      published_on: '{{today-9d 09:00}}'
+      views: 812
+      likes: 96
+      comments: 14
+      shares: 9
+      clicks: 31
+      figures_read_on: '{{today-1d}}'
+  - key: repotting-work
+    fields:
+      post: '@posts.repotting'
+      network: '@networks.work'
+      state: 'Published'
+      base_text: 'Un pot au-dessus, jamais deux.'
+      published_on: '{{today-9d 09:00}}'
+      views: 240
+      likes: 12
+      comments: 2
+      shares: 1
+      clicks: 8
+      figures_read_on: '{{today-1d}}'
+  - key: frost-work
+    fields:
+      post: '@posts.frost'
+      network: '@networks.work'
+      state: 'Published'
+      base_text: 'On a perdu un tiers des camélias.'
+      published_on: '{{today-26d 09:00}}'

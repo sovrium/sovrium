@@ -1,0 +1,4 @@
+- group:
+  - heading "dialog" [level=2]
+  - group:
+    - button "Open Dialog"

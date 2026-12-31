@@ -1,0 +1,72 @@
+# The first page of the day: what nobody has ticked yet, what goes out today,
+# then tomorrow. You publish by hand; each line opens the words, the pictures and
+# the way to the network.
+#
+# "Not ticked yet" is all the app can say of a post whose hour has passed: it
+# cannot see a network.
+name: to-publish
+path: /
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:today.tab'
+  description: '$t:today.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:today.title' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-post'
+          size: sm
+          action: { type: navigate, path: /posts/new }
+    children:
+      - component: by-hand
+      - component: first-steps
+      - component: due-list
+        vars:
+          key: late
+          heading: '$t:today.late'
+          hour: datetime
+          empty: '$t:today.late-empty'
+          rows:
+            table: versions
+            filter:
+              - { field: state, operator: eq, value: To publish }
+              - { field: post_state, operator: eq, value: Planned }
+              - { field: planned_for, operator: lte, value: $now }
+            sort: [{ field: planned_for, direction: asc }]
+      - component: due-list
+        vars:
+          key: today
+          heading: '$t:today.today'
+          hour: time
+          empty: '$t:today.today-empty'
+          rows:
+            table: versions
+            filter:
+              - { field: state, operator: eq, value: To publish }
+              - { field: post_state, operator: eq, value: Planned }
+              - { field: planned_for, operator: gt, value: $now }
+              - { field: planned_for, operator: lt, value: $today+1d }
+            sort: [{ field: planned_for, direction: asc }]
+      - component: due-list
+        vars:
+          key: tomorrow
+          heading: '$t:today.tomorrow'
+          hour: time
+          empty: '$t:today.tomorrow-empty'
+          rows:
+            table: versions
+            filter:
+              - { field: state, operator: eq, value: To publish }
+              - { field: post_state, operator: eq, value: Planned }
+              - { field: planned_for, operator: gte, value: $today+1d }
+              - { field: planned_for, operator: lt, value: $today+2d }
+            sort: [{ field: planned_for, direction: asc }]
+      # The reminder of the evening before leaves by email.
+      - type: text
+        element: p
+        visibility: { unlessRuntime: email }
+        props: { className: max-w-prose border-t border-border pt-4 text-sm text-muted-foreground }
+        content: '$t:today.no-mailbox'

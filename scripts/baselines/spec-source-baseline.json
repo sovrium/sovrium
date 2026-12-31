@@ -1,0 +1,256 @@
+{
+  "specs/ai/memory/conversation-history.spec.ts": ["src/domain/models/api/ai/memory.ts"],
+  "specs/authentication/auth-strategies.spec.ts": ["src/domain/models/app/auth/strategies.ts"],
+  "specs/authentication/magic-link-auth.spec.ts": [
+    "src/domain/models/app/auth/methods/magic-link.ts"
+  ],
+  "specs/authentication/two-factor-auth.spec.ts": [
+    "src/domain/models/app/auth/plugins/two-factor.ts"
+  ],
+  "specs/cli/building-static.spec.ts": ["src/infrastructure/static-generation/"],
+  "specs/cli/observability/log-export.spec.ts": [
+    "src/infrastructure/telemetry/telemetry-runtime.ts"
+  ],
+  "specs/design-system/component-types/data/data-table.spec.ts": [
+    "src/presentation/islands/data-table/island/data-table-view.tsx"
+  ],
+  "specs/design-system/component-types/form-controls/form-controls.spec.ts": [
+    "src/presentation/islands/select-island.tsx"
+  ],
+  "specs/design-system/component-types/navigation/navigation.spec.ts": [
+    "src/presentation/islands/search-list-island.tsx"
+  ],
+  "specs/design-system/component-types/navigation/scroll-area.spec.ts": [
+    "src/presentation/islands/scroll-area-default-classes.ts",
+    "src/presentation/islands/scroll-area-island.tsx"
+  ],
+  "specs/design-system/component-types/specialty/comment-count.spec.ts": [
+    "src/presentation/islands/comment-count-island.tsx"
+  ],
+  "specs/internationalization/basic-language-configuration.spec.ts": [
+    "src/domain/models/app/languages.ts"
+  ],
+  "specs/internationalization/language-configuration-properties.spec.ts": [
+    "src/domain/models/app/languages.ts"
+  ],
+  "specs/migrations/migration-system.spec.ts": ["src/domain/models/migrations/"],
+  "specs/migrations/schema-evolution/field-and-table-structure-changes.spec.ts": [
+    "src/domain/models/app/table/index.ts"
+  ],
+  "specs/migrations/schema-evolution/field-property-modifications.spec.ts": [
+    "src/domain/models/app/table/index.ts"
+  ],
+  "specs/migrations/schema-evolution/index-and-view-migrations.spec.ts": [
+    "src/domain/models/app/table/index.ts"
+  ],
+  "specs/migrations/upgrade-path-idempotency.spec.ts": ["src/domain/models/migrations/"],
+  "specs/pages/common-schemas/component-props-and-responsive-overrides.spec.ts": [
+    "src/domain/models/app/pages/common/"
+  ],
+  "specs/pages/common-schemas/static-types-and-variable-references.spec.ts": [
+    "src/domain/models/app/pages/common/"
+  ],
+  "specs/pages/data-components/data-binding/filter-sort.spec.ts": [
+    "docs/user-stories/as-developer/pages/data-binding.md"
+  ],
+  "specs/pages/data-components/data-binding/pagination.spec.ts": [
+    "docs/user-stories/as-developer/pages/data-binding.md"
+  ],
+  "specs/pages/data-components/data-binding/permission-based-display.spec.ts": [
+    "docs/user-stories/as-developer/pages/data-binding.md"
+  ],
+  "specs/pages/data-components/data-binding/search-mode.spec.ts": [
+    "docs/user-stories/as-developer/pages/data-binding.md"
+  ],
+  "specs/pages/data-components/data-binding/single-record-detail-view.spec.ts": [
+    "docs/user-stories/as-developer/pages/data-binding.md"
+  ],
+  "specs/pages/data-components/data-binding/table-data-source-binding.spec.ts": [
+    "docs/user-stories/as-developer/pages/data-binding.md"
+  ],
+  "specs/pages/data-components/data-table/cell-editing-and-row-action-coexistence.spec.ts": [
+    "src/domain/models/app/pages/components/data-table.ts"
+  ],
+  "specs/pages/data-components/data-table/display-and-layout.spec.ts": [
+    "src/domain/models/app/pages/components/data-table.ts"
+  ],
+  "specs/pages/data-components/data-table/interactions-and-configuration.spec.ts": [
+    "src/domain/models/app/pages/components/data-table.ts"
+  ],
+  "specs/pages/interactivity/clipboard-operations/copy-rows-to-clipboard.spec.ts": [
+    "docs/user-stories/as-end-user/clipboard-operations.md"
+  ],
+  "specs/pages/interactivity/clipboard-operations/paste-preview-mapping.spec.ts": [
+    "docs/user-stories/as-end-user/clipboard-operations.md"
+  ],
+  "specs/pages/interactivity/clipboard-operations/paste-rows-from-spreadsheet.spec.ts": [
+    "docs/user-stories/as-end-user/clipboard-operations.md"
+  ],
+  "specs/pages/interactivity/scripts/inline-scripts-and-feature-flags.spec.ts": [
+    "src/domain/models/app/page/scripts.ts"
+  ],
+  "specs/pages/interactivity/scripts/script-loading-and-orchestration.spec.ts": [
+    "src/domain/models/app/page/scripts.ts"
+  ],
+  "specs/pages/layout/icons.spec.ts": ["src/domain/models/app/component/component.ts"],
+  "specs/pages/meta/open-graph.spec.ts": ["src/domain/models/app/page/meta.ts"],
+  "specs/pages/meta/twitter-cards/twitter-card-metadata.spec.ts": [
+    "src/domain/models/app/page/meta.ts"
+  ],
+  "specs/pages/page-components/component-children-language-switcher.spec.ts": [
+    "src/domain/models/app/component/common.ts",
+    "src/domain/models/app/component/language-switcher.ts"
+  ],
+  "specs/pages/page-components/component-properties.spec.ts": [
+    "src/domain/models/app/component/common.ts"
+  ],
+  "specs/pages/page-components/component-references.spec.ts": [
+    "src/domain/models/app/component/common.ts"
+  ],
+  "specs/pages/page-components/reusable-components-variable-substitution.spec.ts": [
+    "src/domain/models/app/component/component.ts",
+    "src/domain/models/app/components.ts"
+  ],
+  "specs/pages/search/index/list-component-search-first-display.spec.ts": [
+    "docs/user-stories/as-developer/pages/search/search.md"
+  ],
+  "specs/pages/search/index/search-term-highlighting.spec.ts": [
+    "docs/user-stories/as-developer/pages/search/search.md"
+  ],
+  "specs/records-api/authorship-metadata.spec.ts": ["src/domain/models/app/tables/field-types/"],
+  "specs/tables/field-types/advanced/array.spec.ts": [
+    "src/domain/models/app/table/field-types/array-field.ts"
+  ],
+  "specs/tables/field-types/advanced/count.spec.ts": [
+    "src/domain/models/app/table/field-types/count-field.ts"
+  ],
+  "specs/tables/field-types/advanced/geolocation.spec.ts": [
+    "src/domain/models/app/table/field-types/geolocation-field.ts"
+  ],
+  "specs/tables/field-types/advanced/json.spec.ts": [
+    "src/domain/models/app/table/field-types/json-field.ts"
+  ],
+  "specs/tables/field-types/advanced/lookup.spec.ts": [
+    "src/domain/models/app/table/field-types/lookup-field.ts"
+  ],
+  "specs/tables/field-types/advanced/relationship.spec.ts": [
+    "src/domain/models/app/table/field-types/relationship-field.ts"
+  ],
+  "specs/tables/field-types/advanced/rollup.spec.ts": [
+    "src/domain/models/app/table/field-types/rollup-field.ts"
+  ],
+  "specs/tables/field-types/advanced/user.spec.ts": [
+    "src/domain/models/app/table/field-types/user-field.ts"
+  ],
+  "specs/tables/field-types/attachment/multiple-attachments.spec.ts": [
+    "src/domain/models/app/table/field-types/multiple-attachments-field.ts"
+  ],
+  "specs/tables/field-types/attachment/single-attachment.spec.ts": [
+    "src/domain/models/app/table/field-types/single-attachment-field.ts"
+  ],
+  "specs/tables/field-types/common/required.spec.ts": [
+    "src/domain/models/app/table/field-types/base-field.ts"
+  ],
+  "specs/tables/field-types/common/unique.spec.ts": [
+    "src/domain/models/app/table/field-types/base-field.ts"
+  ],
+  "specs/tables/field-types/cross-cutting/timezone-handling.spec.ts": [
+    "src/domain/models/app/table/field-types/datetime-field.ts"
+  ],
+  "specs/tables/field-types/datetime/date.spec.ts": [
+    "src/domain/models/app/table/field-types/date-field.ts"
+  ],
+  "specs/tables/field-types/datetime/datetime.spec.ts": [
+    "src/domain/models/app/table/field-types/datetime-field.ts"
+  ],
+  "specs/tables/field-types/datetime/time.spec.ts": [
+    "src/domain/models/app/table/field-types/time-field.ts"
+  ],
+  "specs/tables/field-types/number/currency.spec.ts": [
+    "src/domain/models/app/table/field-types/currency-field.ts"
+  ],
+  "specs/tables/field-types/number/decimal.spec.ts": [
+    "src/domain/models/app/table/field-types/decimal-field.ts"
+  ],
+  "specs/tables/field-types/number/integer.spec.ts": [
+    "src/domain/models/app/table/field-types/integer-field.ts"
+  ],
+  "specs/tables/field-types/number/percentage.spec.ts": [
+    "src/domain/models/app/table/field-types/percentage-field.ts"
+  ],
+  "specs/tables/field-types/selection/checkbox.spec.ts": [
+    "src/domain/models/app/table/field-types/checkbox-field.ts"
+  ],
+  "specs/tables/field-types/selection/multi-select.spec.ts": [
+    "src/domain/models/app/table/field-types/multi-select-field.ts"
+  ],
+  "specs/tables/field-types/selection/single-select.spec.ts": [
+    "src/domain/models/app/table/field-types/single-select-field.ts"
+  ],
+  "specs/tables/field-types/selection/status.spec.ts": [
+    "src/domain/models/app/table/field-types/status-field.ts"
+  ],
+  "specs/tables/field-types/special/barcode.spec.ts": [
+    "src/domain/models/app/table/field-types/barcode-field.ts"
+  ],
+  "specs/tables/field-types/special/color.spec.ts": [
+    "src/domain/models/app/table/field-types/color-field.ts"
+  ],
+  "specs/tables/field-types/special/email.spec.ts": [
+    "src/domain/models/app/table/field-types/email-field.ts"
+  ],
+  "specs/tables/field-types/special/phone-number.spec.ts": [
+    "src/domain/models/app/table/field-types/phone-number-field.ts"
+  ],
+  "specs/tables/field-types/special/progress.spec.ts": [
+    "src/domain/models/app/table/field-types/progress-field.ts"
+  ],
+  "specs/tables/field-types/special/rating.spec.ts": [
+    "src/domain/models/app/table/field-types/rating-field.ts"
+  ],
+  "specs/tables/field-types/special/url.spec.ts": [
+    "src/domain/models/app/table/field-types/url-field.ts"
+  ],
+  "specs/tables/field-types/system/autonumber.spec.ts": [
+    "src/domain/models/app/table/field-types/autonumber-field.ts"
+  ],
+  "specs/tables/field-types/system/created-at.spec.ts": [
+    "src/domain/models/app/table/field-types/created-at-field.ts"
+  ],
+  "specs/tables/field-types/system/created-by.spec.ts": [
+    "src/domain/models/app/table/field-types/created-by-field.ts"
+  ],
+  "specs/tables/field-types/system/deleted-at.spec.ts": [
+    "src/domain/models/app/table/field-types/deleted-at-field.ts"
+  ],
+  "specs/tables/field-types/system/deleted-by.spec.ts": [
+    "src/domain/models/app/table/field-types/deleted-by-field.ts"
+  ],
+  "specs/tables/field-types/system/special-fields-in-formulas.spec.ts": [
+    "src/domain/models/app/table/index.ts"
+  ],
+  "specs/tables/field-types/system/updated-at.spec.ts": [
+    "src/domain/models/app/table/field-types/updated-at-field.ts"
+  ],
+  "specs/tables/field-types/system/updated-by.spec.ts": [
+    "src/domain/models/app/table/field-types/updated-by-field.ts"
+  ],
+  "specs/tables/field-types/text/long-text.spec.ts": [
+    "src/domain/models/app/table/field-types/long-text-field.ts"
+  ],
+  "specs/tables/field-types/text/rich-text.spec.ts": [
+    "src/domain/models/app/table/field-types/rich-text-field.ts"
+  ],
+  "specs/tables/field-types/text/single-line-text.spec.ts": [
+    "src/domain/models/app/table/field-types/single-line-text-field.ts"
+  ],
+  "specs/tables/permissions/row-level-permissions.spec.ts": [
+    "docs/user-stories/as-developer/tables/permissions/row-level.md"
+  ],
+  "specs/tables/relationships/constraint-violation-status-and-disclosure.spec.ts": [
+    "src/domain/models/app/table/index.ts"
+  ],
+  "specs/tables/relationships/foreign-key-constraints-and-schema-init.spec.ts": [
+    "src/domain/models/app/table/index.ts"
+  ]
+}

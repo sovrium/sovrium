@@ -1,0 +1,63 @@
+# Call-back requests from /forms/quick-intake, the short form for someone who
+# would rather talk than fill in the whole intake. The front desk calls each
+# one back and ticks Called.
+id: 7
+name: quick_intake_responses
+label: Call-back request
+labelPlural: Call-back requests
+fields:
+  - id: 1
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: phone
+    label: Phone
+    type: phone-number
+    required: true
+  - id: 3
+    name: reason
+    label: Reason
+    type: single-select
+    options:
+      - Physiotherapy
+      - Sports injury
+      - Back and neck pain
+      - Post-surgery rehab
+      - General check-up
+  - id: 4
+    name: best_time
+    label: Best time to call
+    type: single-select
+    options:
+      - Morning
+      - Afternoon
+      - Early evening
+  - id: 5
+    name: called
+    label: Called
+    type: checkbox
+  - id: 6
+    name: submitted
+    label: Asked
+    type: created-at
+views:
+  - id: to_call
+    name: To call
+    isDefault: true
+    filters:
+      and:
+        - { field: called, operator: equals, value: false }
+    sorts:
+      - { field: submitted, direction: asc }
+  - id: all_call_backs
+    name: All
+    sorts:
+      - { field: submitted, direction: desc }
+# The front desk works this list: it reads every request and ticks Called.
+permissions:
+  read: [admin, member, receptionist]
+  create: [admin, member, receptionist]
+  update: [admin, member, receptionist]
+  delete: [admin]

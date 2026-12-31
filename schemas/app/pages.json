@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/$defs/Page"
+      },
+      "minItems": 1,
+      "title": "Pages",
+      "description": "Marketing and content pages with server-side rendering support. Pages use a component-based layout system with reusable component templates for building landing pages, about pages, pricing pages, and other public-facing content. Supports comprehensive metadata, theming, and structured data for SEO optimization."
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

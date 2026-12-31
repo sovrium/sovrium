@@ -1,0 +1,55 @@
+# The projects on a time axis: each one a bar from its start to its end,
+# coloured by its status, with a rule at today. A project that runs late is the
+# bar still open right of that rule.
+name: projects-timeline
+path: /projects/timeline
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Project timeline · Larkspur Labs
+  description: Every project on a time axis, from its start to its end.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Project timeline
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: projects-toolbar
+              - type: timeline
+                dataSource:
+                  table: projects
+                  bindTo: projects-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: start_date, direction: asc }
+                props:
+                  startField: start_date
+                  endField: end_date
+                  labelField: name
+                  colorField: status
+                  showToday: true
+                  # A connector from each project to the one waiting on it.
+                  showDependencies: true
+                  defaultZoom: month
+                  emptyMessage: Projects with a start and an end date appear here as bars. Give a project its dates to place it.
+              - $ref: ./_projects-record.yaml

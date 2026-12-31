@@ -1,0 +1,39 @@
+# Each dispatch is posted to the carrier, so it can book the collection:
+# the product, the quantity and the warehouse it leaves from. It stays idle
+# until COPPERLEAF_CARRIER_URL is set.
+name: notify-carrier
+label: New dispatch — tell the carrier
+description: POST each new dispatch to COPPERLEAF_CARRIER_URL, once it is set.
+enabled: true
+trigger:
+  type: record
+  table: movements
+  events: [create]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.kind}}', operator: equals, value: Dispatched }
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.COPPERLEAF_CARRIER_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: sendDispatch
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.COPPERLEAF_CARRIER_URL
+      body:
+        ref: '{{trigger.data.record.ref}}'
+        product: '{{trigger.data.record.product.name}}'
+        sku: '{{trigger.data.record.product.sku}}'
+        quantity: '{{trigger.data.record.quantity}}'
+        warehouse: '{{trigger.data.record.warehouse.name}}'
+        note: '{{trigger.data.record.note}}'

@@ -1,0 +1,15 @@
+{
+  "$comment": [
+    "The sha256 of the decompressed text of each set in `src/library/generated/`.",
+    "Written by `bun run build:library-operations`, never by hand.",
+    "Held by scripts/drift/check-library-operations.ts."
+  ],
+  "sets": {
+    "brevo": "3314112388ae85918d453e53890960ed150ef8943645d35b768be58e78064de6",
+    "lemlist": "f10df4ea27cbcb94db32c0e328ed56d76a5b27d3b84f21fcc1884efccd4cba1f",
+    "lucca": "9d21cddd4e0a8176850099a68a8e3d3ea4a04a61fb62328791aec6bc49684d22",
+    "mistral": "e6dcf0579a06304ac68e60fdba807060ee980f77471a7afd1cd587cb18d24183",
+    "stripe": "f1df62fb0587d6908bb9a95252945ec2da133058a6d500241415d81555449cd1",
+    "whatsapp": "092d8c0f871fa71a0153854549dd46829c670c668cf879fefaf8a29760c71022"
+  }
+}

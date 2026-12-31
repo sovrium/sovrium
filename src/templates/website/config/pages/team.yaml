@@ -1,0 +1,132 @@
+# The people of the studio, in the order the team set, each with a portrait,
+# a role and a few lines on what they do. The grid reads the `team` table, so
+# a new hire is a record, not an edit here.
+name: team
+path: /team
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  analytics:
+    $ref: ./_site-analytics.yaml
+  title: '$t:team.meta.title'
+  description: '$t:team.meta.description'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: section
+        props:
+          className: mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-10 py-16 max-md:px-4 max-md:py-10
+        children:
+          - type: container
+            props:
+              className: flex max-w-2xl flex-col gap-3
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-4xl font-semibold tracking-tight text-foreground max-md:text-3xl
+                content: '$t:nav.team'
+              - type: text
+                element: p
+                props:
+                  className: text-lg text-pretty text-muted-foreground
+                content: '$t:team.intro'
+          # The English list. Hidden on the French pages, which list only what is
+          # translated.
+          - type: container
+            i18n:
+              fr: { hidden: true }
+            children:
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-x-6 !gap-y-10 !p-0'
+                    card: '!overflow-visible !rounded-none !border-0 !bg-transparent !ring-0'
+                    cover: rounded-lg border border-border bg-muted
+                    body: '!gap-1 !p-0 mt-3'
+                dataSource:
+                  table: team
+                  sort:
+                    - field: sort_order
+                      direction: asc
+                gridColumns: { mobile: 2, md: 3 }
+                emptyMessage: '$t:team.empty'
+                galleryCard:
+                  coverImage: $record.photo
+                  aspectRatio: '1:1'
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-lg font-semibold text-foreground
+                      content: $record.name
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm font-medium text-primary
+                      content: $record.role · $record.office
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: $record.bio
+          # The French list: only the items whose French version is written (ticked
+          # "Shown in French"), and a plain way to everything, in English.
+          - type: container
+            i18n:
+              en: { hidden: true }
+            props:
+              className: flex flex-col gap-6
+            children:
+              - type: link
+                props:
+                  href: /en/team
+                  className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: '$t:fr.team.all'
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-x-6 !gap-y-10 !p-0'
+                    card: '!overflow-visible !rounded-none !border-0 !bg-transparent !ring-0'
+                    cover: rounded-lg border border-border bg-muted
+                    body: '!gap-1 !p-0 mt-3'
+                dataSource:
+                  filter:
+                    - field: in_french
+                      operator: eq
+                      value: true
+                    - field: role_fr
+                      operator: isNotEmpty
+                    - field: bio_fr
+                      operator: isNotEmpty
+                  table: team
+                  sort:
+                    - field: sort_order
+                      direction: asc
+                gridColumns: { mobile: 2, md: 3 }
+                emptyMessage: '$t:fr.team.empty'
+                galleryCard:
+                  coverImage: $record.photo
+                  aspectRatio: '1:1'
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-lg font-semibold text-foreground
+                      content: $record.name
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm font-medium text-primary
+                      content: $record.role_fr · $record.office
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: $record.bio_fr
+      - $ref: ./_site-footer.yaml

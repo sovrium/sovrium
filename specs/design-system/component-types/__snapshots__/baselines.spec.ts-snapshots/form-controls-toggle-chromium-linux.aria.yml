@@ -1,0 +1,3 @@
+- group:
+  - heading "toggle" [level=2]
+  - button "Press me"

@@ -1,0 +1,56 @@
+# Somebody new, or somebody whose address changed: is she on the “Do not
+# contact” list? It runs for one person added by hand and for each line of a
+# file, so that a refusal holds whatever is brought in.
+#
+# A list may also say that a person is “in progress” in the tool it comes from.
+# Here nothing is under way for her yet, so she starts at “To contact”.
+name: brought-in
+label: Look up someone who comes in
+description: Compare a new person, or a changed address, with the Do not contact list.
+enabled: true
+confidential: true
+trigger:
+  type: record
+  table: contacts
+  events: [create, update]
+  watchFields: [email, phone]
+actions:
+  - name: under_way
+    type: record
+    operator: list
+    props:
+      table: follow_ups
+      filter:
+        logic: and
+        conditions:
+          - { field: contact, operator: equals, value: '{{trigger.data.record.id}}' }
+          - { field: state, operator: in, value: [In progress, Paused] }
+      limit: 1
+  - name: fresh
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Nothing under way
+          condition:
+            logic: and
+            conditions:
+              - { field: '{{trigger.data.record.state}}', operator: equals, value: In progress }
+              - { field: '{{under_way.id}}', operator: isEmpty }
+          actions:
+            - name: to_contact
+              type: record
+              operator: update
+              props:
+                table: contacts
+                id: '{{trigger.data.record.id}}'
+                data: { state: To contact }
+        - name: As it was
+          actions: []
+  - name: refusal
+    type: automation
+    operator: call
+    props:
+      name: check-address
+      inputData: { contact: '{{trigger.data.record.id}}' }

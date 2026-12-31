@@ -1,0 +1,23 @@
+# A task to add or to change. It may be about a person, a company, a deal, or
+# nothing at all.
+type: sheet
+id: tasks-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: tasks }
+recordFields:
+  - { name: title, type: single-line-text }
+  - { name: due_date, type: date }
+  - { name: status, type: single-select }
+  - { name: kind, type: single-select }
+  - { name: contact, type: relationship }
+  - { name: company, type: relationship }
+  - { name: deal, type: relationship }
+  - { name: owner, type: user }
+  - { name: notes, type: long-text }
+# Offered to those the table lets delete. It goes to the bin first.
+actions:
+  - label: '$t:ui.delete'
+    variant: destructive
+    confirm: '$t:tasks.delete-ask'
+    action: { type: crud, operation: delete, table: tasks }

@@ -1,0 +1,77 @@
+{
+  "provider": "Figma Plugin API (@figma/plugin-typings)",
+  "version": "1.143.0 (npm latest, published 2026-11-19)",
+  "retrieved": "2026-11-24",
+  "pins": "What the Sovrium Figma plugin builds against: frames with auto layout, components, variants and instances, Variables and their binding (setBoundVariable, setBoundVariableForPaint, modes), plugin data, and how a plugin gets a file in and out (sandbox vs UI iframe).",
+  "sources": [
+    {
+      "url": "https://registry.npmjs.org/@figma/plugin-typings/-/plugin-typings-1.143.0.tgz",
+      "what": "The npm tarball of @figma/plugin-typings 1.143.0 (MIT), downloaded 2026-11-24."
+    },
+    {
+      "url": "https://developers.figma.com/docs/plugins/how-plugins-run/",
+      "what": "Sandbox vs iframe execution model, read 2026-10-19."
+    },
+    {
+      "url": "https://developers.figma.com/docs/plugins/creating-ui/",
+      "what": "postMessage between code and UI, null-origin iframe, what cannot be sent, read 2026-10-19."
+    }
+  ],
+  "files": [
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Each API fact the plugin needs, with a verdict and a line number into the typings or a docs URL.",
+      "bytes": 6669,
+      "sha256": "5daffc26082c62ee28907029820cdf9881a57f498c6c19f51c51eb04c245f29a"
+    },
+    {
+      "path": "facts-errata.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Corrections to facts.md found by the plugin's typecheck and bundle test; facts.md itself stays byte-pinned.",
+      "bytes": 1969,
+      "sha256": "e2d866cdaf55cb2630a65d34b7a3bd5889358779a36298d527242f1d52825348"
+    },
+    {
+      "path": "reference/LICENSE.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@figma/plugin-typings/-/plugin-typings-1.143.0.tgz package/LICENSE",
+      "what": "The MIT licence of the typings; .txt suffix added.",
+      "bytes": 1068,
+      "sha256": "47d92f1103b396b08991cb1237b99dfd96729d62952a64b5895c7ddf8af5a682",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE.txt"
+    },
+    {
+      "path": "reference/package.json",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@figma/plugin-typings/-/plugin-typings-1.143.0.tgz package/package.json",
+      "what": "The package manifest naming the version.",
+      "bytes": 792,
+      "sha256": "ff55510400004d1af4c3e019809b3e94a060920ecca77c5ee3dec00d86636b12",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE.txt"
+    },
+    {
+      "path": "reference/plugin-api.d.ts.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://registry.npmjs.org/@figma/plugin-typings/-/plugin-typings-1.143.0.tgz package/plugin-api.d.ts",
+      "what": "The full Plugin API typings, byte for byte; .txt suffix added so tsconfig (include: scripts) never loads its global declarations.",
+      "bytes": 515660,
+      "sha256": "9e5af1c46f02f0b49ea46ee20b1dae90a81f136b4295439aa7019a2d0d143728",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE.txt"
+    }
+  ],
+  "verified": [
+    "Auto-layout properties, component/variant/instance calls, Variables API, setBoundVariable and setBoundVariableForPaint, plugin data limits, from the typings.",
+    "The sandbox has no browser APIs; files leave through the UI iframe (Figma docs)."
+  ],
+  "unverified": [
+    "The <a download> pattern from the UI iframe is community practice, not stated by Figma; the iframe sandbox flags are unknown.",
+    "Clipboard and file-input behaviour in the plugin iframe."
+  ],
+  "repull": "Download the tarball of the new version from registry.npmjs.org, copy package/plugin-api.d.ts to reference/plugin-api.d.ts.txt, package.json and LICENSE (as LICENSE.txt), re-check every line number in facts.md, and add a NEW folder figma-plugin/<version>/."
+}

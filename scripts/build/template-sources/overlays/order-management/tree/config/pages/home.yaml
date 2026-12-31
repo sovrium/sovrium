@@ -1,0 +1,214 @@
+# The overview a signed-in person lands on: the shop's figures over a period
+# the reader picks, the last 7, 30 or 90 days, and what is waiting for a
+# decision. The period is the page's `window`: each link sets `?period=` and
+# every figure below reads `$window.start`, so the four numbers and the chart
+# always cover the same days. An unknown period falls back to 30 days.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Overview · Alder & Pine Supply
+  description: Revenue, orders and refunds over the period you pick, and what waits for a decision.
+  favicon: ./favicon.svg
+window:
+  param: period
+  default: 30d
+  presets:
+    - { id: 7d, label: '$t:ui.last-7-days' }
+    - { id: 30d, label: '$t:ui.last-30-days' }
+    - { id: 90d, granularity: week, label: '$t:ui.last-90-days' }
+components:
+  # A customer contact who opens the bare address reads one line and the way
+  # to her own page; the overview below is the team's.
+  - type: container
+    visibility:
+      roles: [customer]
+    props:
+      className: mx-auto flex min-h-screen max-w-md flex-col items-start justify-center gap-3 px-5
+    children:
+      - type: text
+        element: h1
+        props:
+          className: text-[22px] font-semibold tracking-tight text-foreground
+        content: '$t:ui.alder-pine-supply'
+      - type: text
+        element: p
+        props:
+          className: text-sm text-muted-foreground
+        content: '$t:ui.your-company-s-orders-and-returns-are-on-your-ac'
+      - type: link
+        props:
+          href: /portal
+          className: inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground
+        content: '$t:ui.open-your-orders'
+  - type: container
+    visibility:
+      roles: [admin, finance, ops, viewer]
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center justify-between gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.overview'
+              # The period rail: three links, the current one marked.
+              - type: container
+                element: nav
+                props:
+                  aria-label: '$t:ui.period'
+                  className: inline-flex items-center gap-0.5 rounded-md border border-border bg-muted p-0.5
+                children:
+                  - type: link
+                    content: '$t:ui.7-days'
+                    props:
+                      href: '?period=7d'
+                      className: rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground
+                    activeWhen: { value: '$window.id', equals: '7d' }
+                    activeProps:
+                      aria-current: 'true'
+                      className: rounded-sm bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-xs
+                  - type: link
+                    content: '$t:ui.30-days'
+                    props:
+                      href: '?period=30d'
+                      className: rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground
+                    activeWhen: { value: '$window.id', equals: '30d' }
+                    activeProps:
+                      aria-current: 'true'
+                      className: rounded-sm bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-xs
+                  - type: link
+                    content: '$t:ui.90-days'
+                    props:
+                      href: '?period=90d'
+                      className: rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground
+                    activeWhen: { value: '$window.id', equals: '90d' }
+                    activeProps:
+                      aria-current: 'true'
+                      className: rounded-sm bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-xs
+          - type: container
+            props:
+              className: flex flex-col gap-3 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                children:
+                  - type: kpi
+                    label: '$t:ui.revenue'
+                    dataSource:
+                      table: orders
+                      filter:
+                        - { field: placed_at, operator: gte, value: $window.start }
+                        - { field: status, operator: in, value: [Paid, Shipped] }
+                    kpiAggregate: { function: sum, field: total }
+                    kpiFormat: { type: currency, options: { currency: EUR } }
+                  - type: kpi
+                    label: '$t:ui.orders'
+                    dataSource:
+                      table: orders
+                      filter:
+                        - { field: placed_at, operator: gte, value: $window.start }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: '$t:ui.refunds-requested'
+                    dataSource:
+                      table: refunds
+                      filter:
+                        - { field: requested_at, operator: gte, value: $window.start }
+                    kpiAggregate: { function: sum, field: amount }
+                    kpiFormat: { type: currency, options: { currency: EUR } }
+                  # Not tied to the period: a request waits until someone decides.
+                  - type: kpi
+                    label: '$t:ui.waiting-for-a-decision'
+                    dataSource:
+                      table: refunds
+                      filter:
+                        - { field: decision, operator: eq, value: Pending }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: '$t:ui.revenue-by-day'
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: '$t:ui.revenue-by-day'
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: orders
+                          filter:
+                            - { field: placed_at, operator: gte, value: $window.start }
+                            - { field: status, operator: in, value: [Paid, Shipped] }
+                        chartAggregate:
+                          function: sum
+                          field: total
+                          groupBy: placed_at
+                          interval: day
+                        xAxis: { field: placed_at }
+                        yAxis: { field: total, format: currency }
+                        emptyMessage: '$t:ui.no-paid-order-in-this-period-revenue-appears-her'
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: '$t:ui.waiting-for-a-decision'
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-center justify-between gap-2
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: '$t:ui.waiting-for-a-decision'
+                          - type: link
+                            content: '$t:ui.open-approvals'
+                            props:
+                              href: /approvals
+                              className: text-xs text-primary underline-offset-4 hover:underline
+                            visibility:
+                              roles: [admin, ops]
+                      - type: list
+                        dataSource:
+                          table: refunds
+                          filter:
+                            - { field: decision, operator: eq, value: Pending }
+                          sort:
+                            - { field: requested_at, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: refunds-record
+                        listDisplay:
+                          emptyMessage: '$t:ui.no-refund-request-is-waiting-requests-appear-her'
+                          itemTemplate:
+                            title: $record.for_order
+                            subtitle: $record.reason
+                            metadata:
+                              - { field: amount, format: currency }
+                              - { field: requested_at, format: relative-date }
+              - $ref: ./_refunds-record.yaml

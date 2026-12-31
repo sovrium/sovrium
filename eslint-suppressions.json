@@ -1,0 +1,974 @@
+{
+  "specs/admin/_legibility-probes.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 2
+    }
+  },
+  "specs/admin/automations/runs-list.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 1
+    }
+  },
+  "specs/admin/buckets/files.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 1
+    }
+  },
+  "specs/admin/buckets/list.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 1
+    }
+  },
+  "specs/admin/console/dashboard/developer-docs.spec.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    }
+  },
+  "specs/admin/forms/list.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 3
+    }
+  },
+  "specs/ai/rag/document-knowledge.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 2
+    }
+  },
+  "specs/api/app-metadata/app-badge.spec.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    }
+  },
+  "specs/fixtures/server.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    }
+  },
+  "specs/infrastructure/cross-dialect-catalog-helpers.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 1
+    }
+  },
+  "specs/pages/data-components/csv-import-export/import-workflow.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 2
+    }
+  },
+  "specs/pages/data-components/data-calendar.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 2
+    }
+  },
+  "specs/pages/form-controls/switch.spec.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 2
+    }
+  },
+  "specs/tables/field-types/advanced/relationship.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 4
+    }
+  },
+  "specs/tables/field-types/advanced/rollup.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 2
+    }
+  },
+  "specs/tables/field-types/ai/ai-categorize.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 1
+    }
+  },
+  "specs/tables/field-types/ai/ai-generate.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 1
+    }
+  },
+  "specs/tables/field-types/ai/ai-tag.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 1
+    }
+  },
+  "specs/tables/field-types/text/single-line-text.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 1
+    }
+  },
+  "specs/tables/relationships/foreign-key-constraints-and-schema-init.spec.ts": {
+    "sovrium/no-vacuous-assertion": {
+      "count": 2
+    }
+  },
+  "specs/theming/dark-color-overrides.spec.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 2
+    }
+  },
+  "specs/theming/default-theme-alias-utilities.spec.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 2
+    }
+  },
+  "specs/theming/theme-token-contrast.spec.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 2
+    }
+  },
+  "src/application/use-cases/automations/action-handlers/sovrium.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/cli/commands/client/runtime.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/cli/commands/render.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/cli/commands/seed/load.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/domain/kernel/url/asset-url-safety.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/domain/kernel/url/contact-address-safety.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/domain/kernel/url/redirect-resolution.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 5
+    }
+  },
+  "src/domain/kernel/url/redirect-safety.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 3
+    }
+  },
+  "src/domain/models/app/design/adapters/import/canonical-tokens-service.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/domain/models/app/tables/fields/field-types/advanced/sheet-document-service.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/domain/models/app/tables/record-text-service.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/assets/private-assets.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/auth/better-auth/realtime-grant-hooks.ts": {
+    "sovrium/no-double-assertion": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/config/ref-resolver.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/connections/token-refresh.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/drizzle/dialect-schema.ts": {
+    "sovrium/no-double-assertion": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/repositories/ai/ai-embedding-repository-live.ts": {
+    "sovrium/no-double-assertion": {
+      "count": 2
+    }
+  },
+  "src/infrastructure/database/table-queries/batch/batch-update.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 2
+    }
+  },
+  "src/infrastructure/database/table-queries/bucket-file-rule-condition.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/table-queries/crud/crud-group.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 2
+    }
+  },
+  "src/infrastructure/database/table-queries/mutation-helpers/column-value-encoding.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/table-queries/mutation-helpers/create-record-helpers.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 2
+    }
+  },
+  "src/infrastructure/database/table-queries/mutation-helpers/record-fetch-helpers.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/table-queries/mutation-helpers/restore-unique-conflict.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/table-queries/mutation-helpers/rule-judgement.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/table-queries/mutation-helpers/update-helpers.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 4
+    }
+  },
+  "src/infrastructure/database/table-queries/query-helpers/activity-queries.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/table-queries/query-helpers/aggregation-helpers.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 3
+    }
+  },
+  "src/infrastructure/database/table-queries/query-helpers/lookup-read-mask.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 2
+    }
+  },
+  "src/infrastructure/database/table-queries/query-helpers/percentile-selects.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 2
+    }
+  },
+  "src/infrastructure/database/table-queries/query-helpers/word-search-fragments.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 3
+    }
+  },
+  "src/infrastructure/database/table-queries/read-model-bucket-sql.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 1
+    }
+  },
+  "src/infrastructure/database/table-queries/read-model-query-sql.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 7
+    }
+  },
+  "src/infrastructure/database/table-queries/server-operator-fragment.ts": {
+    "sovrium/no-inline-dialect-branch": {
+      "count": 2
+    }
+  },
+  "src/infrastructure/markdown/markdown-it-renderer.ts": {
+    "sovrium/no-double-assertion": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/admin/active-scope-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/admin/connection-action-routes.ts": {
+    "sovrium/no-double-assertion": {
+      "count": 2
+    }
+  },
+  "src/presentation/api/agents/approval-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/agents/facts-memory-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/agents/mcp-status-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/agents/rag-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 2
+    }
+  },
+  "src/presentation/api/ai/transcription-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/auth/admin-invitation-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 2
+    }
+  },
+  "src/presentation/api/auth/better-auth-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/auth/routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/automations/routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 2
+    }
+  },
+  "src/presentation/api/buckets/signed-url-batch.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/buckets/signed-urls.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/forms/step-handlers.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/forms/submission-fields.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 2
+    }
+  },
+  "src/presentation/api/links/link-gate.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/search/favorites-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 2
+    }
+  },
+  "src/presentation/api/search/recent-routes.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/tables/record-write-handlers.ts": {
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/api/tables/user-access-handlers.ts": {
+    "sovrium/no-double-assertion": {
+      "count": 1
+    },
+    "sovrium/no-raw-request-body": {
+      "count": 1
+    }
+  },
+  "src/presentation/design/carried-toast.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/design/filter-expression.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/admin/admin-report-link-island.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/admin/agents/admin-agent-conversations-data.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/admin/agents/admin-agent-conversations-state.ts": {
+    "sovrium/no-hand-cache-write": {
+      "count": 2
+    },
+    "sovrium/planned-query-only": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/admin/agents/admin-agent-conversations-tool-calls.tsx": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/ai-chat-island/chat-branch-controls.tsx": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/ai-chat-island/chat-stream-client.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/ai-chat-island/conversation-list.tsx": {
+    "sovrium/no-island-read-fetch": {
+      "count": 2
+    },
+    "sovrium/planned-query-only": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/ai-chat-island/drafts-panel.tsx": {
+    "sovrium/island-write-through-runtime": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/ai-chat-island/use-chat.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 2
+    },
+    "sovrium/planned-query-only": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/api-keys/api-key-client.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/api-keys/api-key-manager-island.tsx": {
+    "sovrium/no-hand-cache-write": {
+      "count": 1
+    },
+    "sovrium/planned-query-only": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/auth-form/account-method-form.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/auth-form/auth-form-passkey.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/auth-form/auth-form-sso.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/auth-form/auth-form-submit.ts": {
+    "sovrium/no-document-reload": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/command/command-actions-data.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    },
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/command/command-built-in-palette.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/command/command-groups.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/command/command-island.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/command/command-search-data.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/command/use-command-search.ts": {
+    "sovrium/no-island-named-global-read": {
+      "count": 1
+    },
+    "sovrium/planned-query-only": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/comments/use-thread-follow.ts": {
+    "sovrium/no-hand-cache-write": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/crud-form-island/use-auto-save.ts": {
+    "sovrium/island-write-through-runtime": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/data-table/cells/text-and-ai-cells.tsx": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/data-table/island/create-record-data.ts": {
+    "sovrium/island-write-through-runtime": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/disclosure/tabs-lazy-panels.ts": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    },
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/disclosure/tabs-parts.tsx": {
+    "sovrium/require-sanitized-html": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/file-upload/file-upload-submit.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/form-controls/address-search-island.tsx": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/form-controls/booking-picker-hooks.ts": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    },
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/form-controls/booking-picker-island.tsx": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/form-controls/signature-canvas.ts": {
+    "sovrium/island-write-through-runtime": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/hooks/use-sort-refusal.ts": {
+    "sovrium/no-hand-cache-write": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/hooks/use-typing-frames.ts": {
+    "sovrium/no-island-named-global-read": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/island-client.tsx": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    },
+    "sovrium/require-sanitized-html": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/kanban/card-qr.ts": {
+    "sovrium/require-sanitized-html": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/kanban/collision-detection.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/message-scroller-island.tsx": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/notification-bell-island.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/sidebar-fetched-lucide-icon.tsx": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/sidebar-groups-island.tsx": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/spa-nav-account.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/spa-nav-leave.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/spa-nav-partial.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/spa-nav-parts.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/spa-nav-recovery.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/spa-nav-regions.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    },
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/use-notification-feed.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    },
+    "sovrium/planned-query-only": {
+      "count": 1
+    },
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/navigation/use-sidebar-disclosure.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/dialog-actions.tsx": {
+    "sovrium/planned-query-only": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/dialog-confirm-action.ts": {
+    "sovrium/island-write-through-runtime": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/dialog-open-state.tsx": {
+    "sovrium/no-island-named-global-read": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/drawer-record-binding.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/hover-card-island.tsx": {
+    "sovrium/require-sanitized-html": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/overlays/menu-trigger-content.tsx": {
+    "sovrium/require-sanitized-html": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/overlays/popover-island.tsx": {
+    "sovrium/require-sanitized-html": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-address.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-crud.ts": {
+    "sovrium/island-write-through-runtime": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-entry.tsx": {
+    "sovrium/no-hand-cache-write": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-record-menu.tsx": {
+    "sovrium/island-write-through-runtime": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-related.tsx": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-repeat-values.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-save.ts": {
+    "sovrium/island-write-through-runtime": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-structured-value.tsx": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/record-drawer-values.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/tooltip-island.tsx": {
+    "sovrium/require-sanitized-html": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/use-external-open-trigger.ts": {
+    "sovrium/no-island-named-global-read": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/overlays/use-record-drawer-create.ts": {
+    "sovrium/no-island-named-global-read": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/parts/attachment-entries.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/parts/crud-form/file-field-values.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/parts/crud-form/record-picker-value.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/parts/reading-cue.tsx": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/presence-indicator-island.tsx": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/action-executor.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/ai-proposal-review.ts": {
+    "sovrium/island-write-through-runtime": {
+      "count": 1
+    },
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/apply-write-answer-drawn.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/apply-write-follow.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/apply-write-words.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/runtime/arriving-parts.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/card-click.ts": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/cell-value-semantics.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/client-core-runtime.ts": {
+    "sovrium/no-document-reload": {
+      "count": 2
+    }
+  },
+  "src/presentation/islands/runtime/client-event-delegate.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/confirm-gate-texts.ts": {
+    "sovrium/planned-query-only": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/edit-select-menu.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/endpoint-form-runtime.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/island-mount-timing.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/native-select-address.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/print-runtime.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/read-state.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/record-button-core.tsx": {
+    "sovrium/island-write-through-runtime": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/request-address-fill.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/seed-page-data.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/runtime/system-envelope-query.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/search/page-search-index.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/search/page-search-keys.ts": {
+    "sovrium/no-document-reload": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/search/page-search-session-query.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/search/search-server-query.ts": {
+    "sovrium/no-island-read-fetch": {
+      "count": 1
+    }
+  },
+  "src/presentation/islands/select/use-offered-options.ts": {
+    "sovrium/prefer-kernel-parse": {
+      "count": 1
+    }
+  },
+  "src/presentation/render/registry/ai-chat-labels.ts": {
+    "sovrium/no-record-cast-in-render": {
+      "count": 1
+    }
+  },
+  "src/presentation/render/registry/specimen-frame.tsx": {
+    "sovrium/no-record-cast-in-render": {
+      "count": 1
+    }
+  },
+  "src/presentation/render/resolve/component-rewrite.ts": {
+    "sovrium/no-record-cast-in-render": {
+      "count": 2
+    }
+  },
+  "src/presentation/render/resolve/overlay-triggers.ts": {
+    "sovrium/no-double-assertion": {
+      "count": 1
+    }
+  },
+  "src/presentation/render/resolve/read-model-binding.ts": {
+    "sovrium/no-record-cast-in-render": {
+      "count": 1
+    }
+  },
+  "src/presentation/render/resolve/read-plan-gates.ts": {
+    "sovrium/no-record-cast-in-render": {
+      "count": 1
+    }
+  },
+  "src/presentation/render/styling/style-processor.ts": {
+    "sovrium/no-record-cast-in-render": {
+      "count": 1
+    }
+  }
+}

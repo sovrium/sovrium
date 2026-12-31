@@ -1,0 +1,15 @@
+- group:
+  - heading "timeline" [level=2]
+  - list:
+    - listitem:
+      - group:
+        - paragraph: Project kickoff
+        - paragraph: /\d+-\d+-\d+/
+    - listitem:
+      - group:
+        - paragraph: Milestone reached
+        - paragraph: /\d+-\d+-\d+/
+    - listitem:
+      - group:
+        - paragraph: Review pending
+        - paragraph: /\d+-\d+-\d+/

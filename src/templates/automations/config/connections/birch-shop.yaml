@@ -1,0 +1,12 @@
+# The shop itself, as a private integration of this app: its order feed,
+# polled every 15 minutes with the shop's API key. The key is sent only to
+# requests for the shop's own address, SHOP_URL.
+name: birch-shop
+label: Birch & Co shop
+description: The web shop's order feed, read with the shop's API key.
+type: apiKey
+baseUrl: $env.SHOP_URL
+props:
+  key: $env.SHOP_API_KEY
+  header: Authorization
+  prefix: Bearer

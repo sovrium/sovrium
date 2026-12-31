@@ -1,0 +1,73 @@
+# The lines of a quote or an invoice, to read: on its paper, and on its page once
+# they can no longer change. On a narrow screen the figures go under the words.
+name: lines-to-read
+type: container
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+props: { className: '@container min-w-0 text-sm' }
+children:
+  - type: container
+    props:
+      className: 'hidden gap-x-4 border-b border-border pb-2 text-xs text-muted-foreground @xl:grid @xl:grid-cols-[minmax(0,1fr)_3.5rem_4.5rem_6rem_3.5rem_6.5rem]'
+    children:
+      - type: text
+        element: span
+        props: { className: 'min-w-0' }
+        content: '$t:lines.one'
+      - type: text
+        element: span
+        props: { className: 'text-right' }
+        content: '$t:field.quantity'
+      - type: text
+        element: span
+        props: { className: '' }
+        content: '$t:field.unit'
+      - type: text
+        element: span
+        props: { className: 'text-right' }
+        content: '$t:field.price-short'
+      - type: text
+        element: span
+        props: { className: 'text-right' }
+        content: '$t:field.vat-rate'
+      - type: text
+        element: span
+        props: { className: 'text-right' }
+        content: '$t:field.amount'
+  - type: list
+    dataSource: $rows
+    listDisplay: { emptyMessage: '$t:lines.none' }
+    children:
+      - type: container
+        props:
+          className: 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2 break-inside-avoid @xl:grid-cols-[minmax(0,1fr)_3.5rem_4.5rem_6rem_3.5rem_6.5rem]'
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col }
+            children:
+              - type: record-field
+                props: { field: label, className: text-sm font-medium }
+              - type: record-field
+                visibility: { record: { field: description, isNotEmpty: true } }
+                props:
+                  {
+                    field: description,
+                    className: text-sm whitespace-pre-line text-muted-foreground,
+                  }
+          - type: record-field
+            props:
+              { field: quantity, className: 'text-sm hidden text-right tabular-nums @xl:block' }
+          - type: record-field
+            props: { field: unit, className: 'text-sm hidden @xl:block' }
+          - type: record-field
+            props: { field: price, className: 'text-sm hidden text-right tabular-nums @xl:block' }
+          - type: record-field
+            props:
+              { field: vat_rate, className: 'text-sm hidden text-right tabular-nums @xl:block' }
+          - type: record-field
+            props: { field: amount, className: text-sm text-right font-medium tabular-nums }
+          - type: text
+            element: p
+            props: { className: 'col-span-2 text-muted-foreground tabular-nums @xl:hidden' }
+            content: '$t:lines.figures'

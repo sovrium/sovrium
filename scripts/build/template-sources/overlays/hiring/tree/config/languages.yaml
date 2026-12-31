@@ -1,0 +1,90 @@
+# English first, French second. A form opens in French at
+# /forms/application?lang=fr (share that link with French speakers); the team
+# works in English. Add a `language-switcher` to a page to let a reader
+# choose, remembered in a cookie.
+#
+# The words below are the forms': each `$t:` key in config/forms/ reads its
+# text here, in both languages. A key
+# missing in one language falls back to English. The two `sovrium.form.*`
+# keys reword a platform button for this app.
+default: en
+supported:
+  - { code: en, locale: en-GB, label: English }
+  - { code: fr, locale: fr-FR, label: Français }
+translations:
+  en:
+    sovrium.form.saveForLater: Save and finish later
+    sovrium.form.editAnswers: Change my answer
+    forms.application.title: Apply to Harbor & Co
+    forms.application.description: We run three cafés by the harbour and hire for the season. Tell us about yourself; it takes about four minutes.
+    forms.application.start: Start
+    forms.application.submit: Send my application
+    forms.application.full_name: What is your full name?
+    forms.application.email: What is your email address?
+    forms.application.phone: What is your phone number? (optional)
+    forms.application.home_address: Where do you live?
+    forms.application.travel_from: Where will you travel from? (optional)
+    forms.application.travel_from_help: Press Use my location while you are at home; there is nothing to type. We use it to offer you the café closest to you.
+    forms.application.cv: Your CV
+    forms.application.cv_help: A PDF, a Word file or a photo, up to 10 MB.
+    forms.application.video_title: Our three cafés
+    forms.application.role: Which role are you applying for?
+    forms.application.best_drink: Which drink do you make best?
+    forms.application.hourly_rate: What hourly rate do you hope for? (optional)
+    forms.application.availability: When can you work?
+    forms.application.availability_help: Pick every time that suits you.
+    forms.application.availability_points: Time slots you can work
+    forms.application.availability_points_help: One for each time you picked.
+    forms.application.start_time: What time can you start on your first day?
+    forms.application.away: Dates you are away this summer
+    forms.application.cafe_ranking: Rank our cafés, your first choice on top
+    forms.application.worked_in_cafe: I have worked in a café or a restaurant before
+    forms.application.years_experience: For how many years?
+    forms.application.cover_letter: A few words about you (optional)
+    forms.application.voice_note: Or tell us in a voice note (optional)
+    forms.application.voice_note_help: Two minutes at most. We read a written copy of it beside your application.
+    forms.application.why_us: Why would you like to work with us? (optional)
+    forms.application.referee_name: Who can we ask for a reference?
+    forms.application.referee_help: A former manager, a colleague or a teacher. We only contact them if we would like to make you an offer.
+    forms.application.referee_email: What is their email address?
+    forms.application.thanks_title: Thank you
+    forms.application.thanks_message: Your application is with the hiring team. We reply to every candidate within a week.
+    forms.barista_quiz.thanks: Thank you for taking the quiz. The hiring team reads your answers before your interview.
+  fr:
+    sovrium.form.saveForLater: Enregistrer et finir plus tard
+    sovrium.form.editAnswers: Modifier ma réponse
+    forms.application.title: Postuler chez Harbor & Co
+    forms.application.description: Nous tenons trois cafés sur le port et recrutons pour la saison. Parle-nous de toi, cela prend environ quatre minutes.
+    forms.application.start: Commencer
+    forms.application.submit: Envoyer ma candidature
+    forms.application.full_name: Quel est ton nom complet ?
+    forms.application.email: Quelle est ton adresse e-mail ?
+    forms.application.phone: Quel est ton numéro de téléphone ? (facultatif)
+    forms.application.home_address: Où habites-tu ?
+    forms.application.travel_from: D'où partiras-tu pour venir travailler ? (facultatif)
+    forms.application.travel_from_help: Appuie sur Utiliser ma position depuis chez toi, il n'y a rien à taper. Cela nous permet de te proposer le café le plus proche.
+    forms.application.cv: Ton CV
+    forms.application.cv_help: Un PDF, un fichier Word ou une photo, jusqu'à 10 Mo.
+    forms.application.video_title: Nos trois cafés
+    forms.application.role: Pour quel poste postules-tu ?
+    forms.application.best_drink: Quelle boisson réussis-tu le mieux ?
+    forms.application.hourly_rate: Quel taux horaire espères-tu ? (facultatif)
+    forms.application.availability: Quand peux-tu travailler ?
+    forms.application.availability_help: Choisis tous les créneaux qui te conviennent.
+    forms.application.availability_points: Créneaux où tu peux travailler
+    forms.application.availability_points_help: Un par créneau choisi.
+    forms.application.start_time: À quelle heure peux-tu commencer ton premier jour ?
+    forms.application.away: Tes dates d'absence cet été
+    forms.application.cafe_ranking: Classe nos cafés, ton premier choix en haut
+    forms.application.worked_in_cafe: J'ai déjà travaillé dans un café ou un restaurant
+    forms.application.years_experience: Pendant combien d'années ?
+    forms.application.cover_letter: Quelques mots sur toi (facultatif)
+    forms.application.voice_note: Ou dis-le dans un message vocal (facultatif)
+    forms.application.voice_note_help: Deux minutes au plus. Nous en lisons une copie écrite à côté de ta candidature.
+    forms.application.why_us: Pourquoi aimerais-tu travailler avec nous ? (facultatif)
+    forms.application.referee_name: À qui pouvons-nous demander une référence ?
+    forms.application.referee_help: Un ancien responsable, un collègue ou un enseignant. Nous ne le contactons que si nous voulons te faire une offre.
+    forms.application.referee_email: Quelle est son adresse e-mail ?
+    forms.application.thanks_title: Merci
+    forms.application.thanks_message: Ta candidature est entre les mains de l'équipe de recrutement. Nous répondons à chaque candidat sous une semaine.
+    forms.barista_quiz.thanks: Merci d'avoir répondu au quiz. L'équipe de recrutement lit tes réponses avant ton entretien.

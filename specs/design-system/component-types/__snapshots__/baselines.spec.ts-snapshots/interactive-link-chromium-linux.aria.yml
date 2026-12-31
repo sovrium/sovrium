@@ -1,0 +1,6 @@
+- group:
+  - heading "link" [level=2]
+  - group:
+    - link "Visit Sovrium documentation":
+      - /url: /docs
+    - paragraph: Inline links such as the Sovrium homepage flow within text.

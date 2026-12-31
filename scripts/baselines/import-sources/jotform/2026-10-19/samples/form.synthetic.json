@@ -1,0 +1,23 @@
+{
+  "responseCode": 200,
+  "message": "success",
+  "content": [
+    {
+      "id": "241000000000001",
+      "username": "harbourevents",
+      "title": "Event Registration",
+      "height": "920",
+      "status": "ENABLED",
+      "created_at": "2026-09-01 09:00:00",
+      "updated_at": "2026-10-10 14:22:05",
+      "last_submission": "2026-10-18 17:41:12",
+      "new": "2",
+      "count": "3",
+      "type": "LEGACY",
+      "favorite": "0",
+      "archived": "0",
+      "url": "https://form.jotform.com/241000000000001"
+    }
+  ],
+  "limit-left": 9984
+}

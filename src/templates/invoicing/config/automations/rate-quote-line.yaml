@@ -1,0 +1,29 @@
+# A line typed by hand, with no product and no rate, takes the rate you use most
+# (My business), so its tax is never forgotten in silence.
+name: rate-quote-line
+label: Give a typed line of a quote its usual tax
+description: When a line has a price and no rate of tax, give it the usual rate of the business.
+enabled: true
+trigger:
+  type: record
+  table: quote_lines
+  events: [create, update]
+  watchFields: [price]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.product}}', operator: isEmpty }
+      - { field: '{{trigger.data.record.price}}', operator: isNotEmpty }
+      - { field: '{{trigger.data.record.vat_rate}}', operator: isEmpty }
+actions:
+  - name: business
+    type: record
+    operator: list
+    props: { table: my_business, limit: 1 }
+  - name: giveRate
+    type: record
+    operator: update
+    props:
+      table: quote_lines
+      id: '{{trigger.data.record.id}}'
+      data:
+        vat_rate: '{{#if (eq business.record.charges_vat "no")}}0{{else}}{{default business.record.usual_vat_rate "20"}}{{/if}}'

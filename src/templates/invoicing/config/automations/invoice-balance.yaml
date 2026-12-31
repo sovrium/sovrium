@@ -1,0 +1,85 @@
+# “Invoice the balance” on an accepted quote: a draft invoice with every line of
+# the quote, less each deposit already final, named by its number and its date.
+# A deposit still in draft is not taken off: make it final first, or delete it.
+name: invoice-balance
+label: Invoice the balance
+description: From an accepted quote, prepare a draft invoice for what the deposits left.
+enabled: true
+trigger:
+  type: manual
+  label: Invoice the balance
+  requiredRole: member
+actions:
+  - name: quote
+    type: record
+    operator: read
+    props: { table: quotes, id: '{{trigger.input.recordId}}' }
+  - name: quoted
+    type: record
+    operator: list
+    props:
+      table: quote_lines
+      filter:
+        logic: and
+        conditions:
+          - { field: quote, operator: equals, value: '{{trigger.input.recordId}}' }
+      limit: 500
+  - name: deposits
+    type: record
+    operator: list
+    props:
+      table: invoices
+      filter:
+        logic: and
+        conditions:
+          - { field: quote, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: kind, operator: equals, value: deposit }
+          - { field: status, operator: equals, value: final }
+      limit: 100
+  - name: draft
+    type: record
+    operator: create
+    props:
+      table: invoices
+      data:
+        client: '{{quote.record.client}}'
+        quote: '{{trigger.input.recordId}}'
+        subject: '{{quote.record.subject}}'
+        kind: balance
+  - name: lines
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        rows: '{{quoted.records}}'
+        deposits: '{{deposits.records}}'
+        invoice: '{{draft.result.id}}'
+        language: '{{trigger.user.language}}'
+      code: |
+        async function execute(context) {
+          const { rows, deposits, invoice, language } = context.inputData
+          const french = String(language ?? '').startsWith('fr')
+          const dayOf = (date) => String(date).slice(0, 10)
+          const taken = deposits.flatMap((deposit) =>
+            [['20', deposit.base_20], ['10', deposit.base_10], ['5.5', deposit.base_5_5], ['0', deposit.base_0]]
+              .filter(([, base]) => Number(base) !== 0)
+              .map(([rate, base]) => ({
+                invoice,
+                label: french
+                  ? `Acompte déduit, facture ${deposit.number} du ${dayOf(deposit.issued_on)}`
+                  : `Less deposit, invoice ${deposit.number} of ${dayOf(deposit.issued_on)}`,
+                quantity: 1,
+                price: -Number(base),
+                vat_rate: rate,
+              }))
+          )
+          const items = rows.map((row) => ({
+              invoice, product: row.product, label: row.label, description: row.description,
+              quantity: row.quantity, unit: row.unit, price: row.price, vat_rate: row.vat_rate,
+            }))
+          return { items: [...items, ...taken] }
+        }
+  - name: writeLines
+    type: record
+    operator: batchCreate
+    props: { table: invoice_lines, items: '{{lines.result.items}}' }

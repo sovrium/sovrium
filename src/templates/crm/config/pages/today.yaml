@@ -1,0 +1,131 @@
+# The first page of the day: what is late, what is due, what comes next, and
+# the deals about to be forgotten. "Mine" also lists the tasks nobody took.
+name: today
+path: /today
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+query:
+  who: { default: mine, enum: [mine, everyone] }
+meta:
+  title: '$t:today.tab'
+  description: '$t:today.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:today.title' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.add-task'
+          size: sm
+          visibility: { roles: [admin, member, assistant] }
+          action: { action: openSheet, component: tasks-record }
+    children:
+      # Shown until the first contact is there: an empty list teaches nothing.
+      - type: container
+        element: section
+        visibility:
+          roles: [admin, member, assistant]
+          data: { table: contacts, exists: false }
+        props:
+          aria-labelledby: start-title
+          className: flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 px-4 py-3
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-1 basis-72 flex-col gap-0.5 }
+            children:
+              - type: text
+                element: h2
+                props: { id: start-title, className: text-sm font-semibold text-foreground }
+                content: '$t:start.title'
+              - type: text
+                element: p
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:start.text'
+          - type: container
+            props: { className: flex flex-wrap gap-2 }
+            children:
+              - type: button
+                content: '$t:bring.title'
+                size: sm
+                action: { type: navigate, path: /bring-in }
+              - type: button
+                content: '$t:action.add-contact'
+                size: sm
+                variant: outline
+                action: { type: navigate, path: '/contacts?record=new&drawer=contacts-record' }
+      - type: tabs
+        tabsVariant: line
+        defaultTab: $query.who
+        panels:
+          - { id: mine, label: '$t:who.mine' }
+          - { id: everyone, label: '$t:who.everyone' }
+        children:
+          - component: today-work
+            vars:
+              key: mine
+              late:
+                {
+                  table: tasks,
+                  view: my_open_tasks,
+                  filter: [{ field: due_date, operator: lt, value: $today }],
+                  limit: 20,
+                }
+              due:
+                {
+                  table: tasks,
+                  view: my_open_tasks,
+                  filter: [{ field: due_date, operator: eq, value: $today }],
+                  limit: 20,
+                }
+              coming: { table: tasks, view: my_coming_tasks, limit: 8 }
+              unplanned: { table: deals, view: my_nothing_planned, limit: 6 }
+              quiet: { table: deals, view: my_gone_quiet, limit: 6 }
+          - component: today-work
+            vars:
+              key: everyone
+              late:
+                {
+                  table: tasks,
+                  view: open_tasks,
+                  filter: [{ field: due_date, operator: lt, value: $today }],
+                  limit: 20,
+                }
+              due:
+                {
+                  table: tasks,
+                  view: open_tasks,
+                  filter: [{ field: due_date, operator: eq, value: $today }],
+                  limit: 20,
+                }
+              coming: { table: tasks, view: coming_tasks, limit: 8 }
+              unplanned: { table: deals, view: nothing_planned, limit: 6 }
+              quiet: { table: deals, view: gone_quiet, limit: 6 }
+      # Shown only while there is someone to decide about: people nobody has
+      # spoken to for three years. Nothing is erased without you.
+      - type: container
+        element: section
+        visibility:
+          roles: [admin, member, assistant]
+          data:
+            { table: contacts, filter: [{ field: last_news, operator: lt, value: $today-1096d }] }
+        props:
+          aria-labelledby: silent-title
+          className: flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-4 py-3
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-1 basis-72 flex-col gap-0.5 }
+            children:
+              - type: text
+                element: h2
+                props: { id: silent-title, className: text-sm font-semibold text-foreground }
+                content: '$t:today.silent'
+              - type: text
+                element: p
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:today.silent-why'
+          - type: button
+            content: '$t:today.silent-open'
+            size: sm
+            variant: outline
+            action: { type: navigate, path: /contacts?tab=silent }
+      - $ref: ./_tasks-record.yaml

@@ -1,0 +1,197 @@
+# One deal: its stage at the top, to move with one press; what comes next, what
+# was said, and the people around the table. Won and Lost are the last two
+# steps, and either can be undone.
+name: deal
+path: /deals/:id
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+dataSource: { table: deals, mode: single, param: id }
+meta:
+  title: $record.name · Quillmoor Solar
+  description: '$t:deals.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.name }
+    slots:
+      before:
+        - type: link
+          content: '$t:deals.many'
+          props: { href: /deals, className: text-xs text-muted-foreground hover:text-foreground }
+      actions:
+        - type: button
+          content: '$t:action.log-call'
+          size: sm
+          visibility: { roles: [admin, member, assistant] }
+          action: { action: openDialog, component: log-dialog }
+        - type: button
+          content: '$t:action.plan'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member, assistant] }
+          action: { action: openDialog, component: plan-dialog }
+        - type: button
+          content: '$t:action.edit'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member] }
+          action:
+            { type: navigate, path: '/deals/$record.id?record=$record.id&drawer=deals-record' }
+    children:
+      - type: container
+        element: section
+        props:
+          aria-label: '$t:field.stage'
+          className: flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3
+        children:
+          - { type: record-field, props: { field: stage, className: text-sm font-semibold } }
+          - type: link
+            content: $record.contact
+            visibility: { record: { field: contact, isNotEmpty: true } }
+            props:
+              {
+                href: /contacts/$record.contact.raw,
+                className: text-sm text-muted-foreground underline-offset-4 hover:underline,
+              }
+          - type: link
+            content: $record.company
+            visibility: { record: { field: company, isNotEmpty: true } }
+            props:
+              {
+                href: /companies/$record.company.raw,
+                className: text-sm text-muted-foreground underline-offset-4 hover:underline,
+              }
+          - type: record-field
+            props: { field: why_lost, className: text-sm }
+            visibility: { record: { field: why_lost, isNotEmpty: true } }
+          - type: record-field
+            props: { field: closed_on, className: text-sm }
+            format: long-date
+            visibility: { record: { field: closed_on, isNotEmpty: true } }
+          - type: container
+            props: { className: flex flex-wrap items-center gap-2 sm:ml-auto }
+            children:
+              - type: button
+                label: '$t:deal.move'
+                size: sm
+                variant: outline
+                visibility: { roles: [admin, member], record: { field: stage, notIn: [Won, Lost] } }
+                editSelect:
+                  field: stage
+                  label: '$t:field.stage'
+                  options:
+                    - { value: New, label: '$t:stage.new' }
+                    - { value: Survey booked, label: '$t:stage.survey' }
+                    - { value: Design ready, label: '$t:stage.design' }
+                    - { value: Quote sent, label: '$t:stage.quote' }
+                    - { value: Negotiating, label: '$t:stage.negotiating' }
+                action:
+                  type: fetch
+                  method: PATCH
+                  url: /api/tables/deals/records/$record.id
+                  body: { fields: { stage: $record.stage } }
+              - type: button
+                content: '$t:stage.won'
+                size: sm
+                variant: outline
+                visibility: { roles: [admin, member], record: { field: stage, notIn: [Won, Lost] } }
+                action: { type: crud, operation: update, table: deals, data: { stage: Won } }
+              - type: button
+                content: '$t:stage.lost'
+                size: sm
+                variant: outline
+                visibility: { roles: [admin, member], record: { field: stage, notIn: [Won, Lost] } }
+                action:
+                  { type: navigate, path: '/deals/$record.id?record=$record.id&drawer=deal-lost' }
+              - type: button
+                content: '$t:deal.reopen'
+                size: sm
+                variant: outline
+                visibility: { roles: [admin, member], record: { field: stage, in: [Won, Lost] } }
+                action:
+                  { type: crud, operation: update, table: deals, data: { stage: Negotiating } }
+      - type: grid
+        props: { className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]' }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-8 max-lg:order-2 }
+            children:
+              - component: next-steps
+                vars:
+                  rows:
+                    {
+                      table: tasks,
+                      view: open_tasks,
+                      filter: [{ field: deal, operator: eq, value: $record.id }],
+                      limit: 20,
+                    }
+              - component: history
+                vars:
+                  rows:
+                    {
+                      table: activities,
+                      view: all_activities,
+                      filter: [{ field: deal, operator: eq, value: $record.id }],
+                      limit: 20,
+                    }
+          - type: container
+            element: aside
+            props: { className: min-w-0 max-lg:order-1 }
+            children:
+              - type: description-list
+                items:
+                  - { term: '$t:field.other-contacts', field: other_contacts }
+                  - { term: '$t:field.amount', field: amount_shown }
+                  - { term: '$t:field.chance', detail: $record.chance % }
+                  - { term: '$t:field.expected-close', field: close_date }
+                  - { term: '$t:field.owner', field: owner }
+                  - { term: '$t:field.deal-source', field: source }
+                  - {
+                      term: '$t:field.last-contacted',
+                      detail: $record.last_contacted,
+                      format: long-date,
+                    }
+                  - { term: '$t:field.notes', field: notes }
+                  - { term: '$t:field.files', field: files }
+      # Last on the page, away from the buttons of every day.
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        visibility: { roles: [admin] }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm:
+              title: '$t:deals.delete-title'
+              message: '$t:deals.delete-ask'
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: deals,
+                onSuccess: { type: navigate, navigate: /deals },
+              }
+      - type: dialog
+        props: { id: log-dialog }
+        visibility: { roles: [admin, member, assistant] }
+        title: '$t:log.title'
+        children:
+          - type: form
+            formRef: log-call
+            classes: { parts: { title: hidden } }
+            inlinePrefill:
+              { prefill: { contact: $parent.contact, deal: $parent.id, company: $parent.company } }
+      - type: dialog
+        props: { id: plan-dialog }
+        visibility: { roles: [admin, member, assistant] }
+        title: '$t:action.plan'
+        children:
+          - type: form
+            formRef: plan-task
+            classes: { parts: { title: hidden } }
+            inlinePrefill:
+              { prefill: { contact: $parent.contact, deal: $parent.id, company: $parent.company } }
+      - $ref: ./_deals-record.yaml
+      - $ref: ./_deal-lost.yaml
+      - $ref: ./_tasks-record.yaml
+      - $ref: ./_activities-record.yaml

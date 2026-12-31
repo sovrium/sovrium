@@ -1,0 +1,121 @@
+# A line in Past invoices becomes an invoice: final from the start, with its own
+# number, date and amounts, and outside the numbers of this app. Its client is
+# found by name, or made. A date in “paid on” records one payment of the whole.
+# One line at a time, so a client named on ten lines is made once, and a number
+# already brought in is left alone: bring the same file in twice without fear.
+name: bring-past-invoice
+label: Bring in a past invoice
+description: Turn a line brought in from another tool into a final invoice, with its client and its payment.
+enabled: true
+confidential: true
+concurrency: { limit: 1 }
+trigger:
+  type: record
+  table: past_invoices
+  events: [create]
+actions:
+  - name: known
+    type: record
+    operator: list
+    props:
+      table: invoices
+      filter:
+        logic: and
+        conditions:
+          - { field: number, operator: equals, value: '{{trigger.data.record.number}}' }
+          - { field: origin, operator: equals, value: imported }
+      limit: 1
+  - name: onlyOnce
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions: [{ field: '{{known.records}}', operator: isEmpty }]
+      onFalse: stop
+  - name: found
+    type: record
+    operator: list
+    props:
+      table: companies
+      filter:
+        logic: and
+        conditions:
+          - { field: name, operator: equals, value: '{{trim trigger.data.record.client_name}}' }
+      limit: 1
+  - name: whoIsIt
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: A new client
+          condition:
+            conditions: [{ field: '{{found.records}}', operator: isEmpty }]
+          actions:
+            - name: made
+              type: record
+              operator: create
+              props:
+                table: companies
+                data: { name: '{{trim trigger.data.record.client_name}}' }
+        - name: A client already here
+          actions: []
+  # Another currency: the amount is kept as text and counted in no total.
+  - name: amounts
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { line: '{{trigger.data.record}}' }
+      code: |
+        async function execute(context) {
+          const { line } = context.inputData
+          const currency = String(line.currency ?? '').trim().toUpperCase()
+          const euros = ['', 'EUR', 'EURO', 'EUROS', '€'].includes(currency)
+          return {
+            euros: euros ? 'yes' : 'no',
+            beforeTax: euros ? line.before_tax : null,
+            tax: euros ? line.tax : null,
+            total: euros ? line.total : null,
+            other: euros ? null : `${line.total} ${currency}`,
+          }
+        }
+  - name: keep
+    type: record
+    operator: create
+    props:
+      table: invoices
+      data:
+        client: '{{default found.record.id made.result.id}}'
+        number: '{{trigger.data.record.number}}'
+        kind: '{{trigger.data.record.kind}}'
+        status: final
+        origin: imported
+        came_from: '{{trigger.data.record.came_from}}'
+        client_name: '{{trim trigger.data.record.client_name}}'
+        issued_on: '{{trigger.data.record.issued_on}}'
+        due_on: '{{trigger.data.record.due_on}}'
+        final_before_tax: '{{amounts.result.beforeTax}}'
+        final_tax: '{{amounts.result.tax}}'
+        final_total: '{{amounts.result.total}}'
+        other_amount: '{{amounts.result.other}}'
+  - name: alreadyPaid
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '{{trigger.data.record.paid_on}}', operator: isNotEmpty }
+          - { field: '{{amounts.result.euros}}', operator: equals, value: 'yes' }
+          - { field: '{{trigger.data.record.kind}}', operator: notEquals, value: credit-note }
+      onFalse: stop
+  - name: payment
+    type: record
+    operator: create
+    props:
+      table: payments
+      data:
+        invoice: '{{keep.result.id}}'
+        paid_on: '{{trigger.data.record.paid_on}}'
+        amount: '{{amounts.result.total}}'
+        method: other
+        reference: '{{trigger.data.record.came_from}}'

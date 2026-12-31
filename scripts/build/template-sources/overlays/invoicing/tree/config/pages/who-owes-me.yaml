@@ -1,0 +1,98 @@
+# The first page of the week: who owes money, how much is late, and one press to
+# write a reminder. Nothing is sent from here before someone has read it.
+name: who-owes-me
+path: /who-owes-me
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+meta:
+  title: '$t:owed.tab'
+  description: '$t:owed.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:owed.title' }
+    children:
+      # Shown until the owner has said who the business is: no invoice can go out
+      # without a name on it.
+      - component: first-steps
+      - type: grid
+        props: { className: grid grid-cols-1 gap-4 sm:grid-cols-2 }
+        children:
+          - type: kpi
+            label: '$t:owed.all'
+            description: '$t:owed.all-why'
+            dataSource: { table: companies }
+            kpiAggregate: { function: sum, field: owed }
+            kpiFormat: { type: currency, options: { currency: EUR } }
+          - type: kpi
+            label: '$t:owed.late'
+            description: '$t:owed.late-why'
+            dataSource: { table: companies }
+            kpiAggregate: { function: sum, field: late }
+            kpiFormat: { type: currency, options: { currency: EUR } }
+      # One line for each client who owes something, the most late first.
+      - type: table
+        dataSource:
+          table: companies
+          filter: [{ field: owed, operator: gt, value: 0 }]
+          sort:
+            - { field: late, direction: desc }
+            - { field: owed, direction: desc }
+        viewSwitcher: false
+        phoneLayout: rows
+        columns:
+          - { field: name, frozen: true }
+          - {
+              field: owed,
+              align: right,
+              format: currency,
+              cellStyle: [{ when: { gte: 0 }, className: font-sans }],
+            }
+          - {
+              field: late,
+              align: right,
+              format: currency,
+              cellStyle: [{ when: { gte: 0 }, className: font-sans }],
+            }
+          - { field: late_since, format: short-date }
+          - type: actions
+            label: '$t:action.remind'
+            actions:
+              - label: '$t:action.remind'
+                visibleWhen: { field: to_remind, gt: 0 }
+                action:
+                  type: automation
+                  name: prepare-reminder
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.reminder-ready' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+        pagination: { pageSize: 50 }
+        onRowClick: { type: navigate, path: /clients/$record.id }
+        emptyMessage: '$t:owed.empty'
+        noMatchMessage: '$t:owed.empty'
+      - type: container
+        element: section
+        props: { aria-labelledby: reminders-title, className: flex min-w-0 flex-col gap-3 }
+        children:
+          - type: container
+            props: { className: flex flex-col gap-0.5 }
+            children:
+              - type: text
+                element: h2
+                props: { id: reminders-title, className: text-base font-semibold text-foreground }
+                content: '$t:reminders.ready'
+              - type: text
+                element: p
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:reminders.ready-why'
+          # Written here, so that a reminder just made appears at once.
+          - type: list
+            dataSource:
+              table: reminders
+              filter: [{ field: sent_on, operator: isEmpty }]
+              sort: [{ field: id, direction: desc }]
+              limit: 20
+            listDisplay: { emptyMessage: '$t:reminders.none', loadMore: button }
+            children:
+              - component: reminder-to-send

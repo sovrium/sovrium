@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "eeef3ff7-4a2f-416e-8c1f-ef7e7bf92112",
+  "prevIds": [
+    "487e8c57-405d-4e18-9575-2273466164a6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_activity_logs",
+        "surface"
+      ],
+      "writes": [
+        "s|col|system.ai_activity_logs.surface",
+        "n|col|system.ai_activity_logs.surface",
+        "e|col|system.ai_activity_logs.surface"
+      ],
+      "reads": [
+        "n|tbl|system.ai_activity_logs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_activity_logs",
+        "name": "surface",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

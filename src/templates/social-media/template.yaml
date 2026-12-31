@@ -1,0 +1,155 @@
+title: 'Marrowfern'
+tagline: |
+  A place to prepare the posts of a small business: you publish by hand, it never publishes for you.
+intro: |
+  Marrowfern Nursery grows ferns and sells them at its gate. This is where its two people keep
+  their ideas, write each post once and adjust it for each network, plan the weeks ahead, and see
+  every morning what to publish. The app is connected to no network: you publish by hand, then tick
+  the post here. Everything is there in English and in French; each person picks a language at the
+  bottom of the menu. Change the name, keep the rest, and it is yours.
+audience: >-
+  Somebody who posts a few times a week on two networks or more, plans in a spreadsheet and in notes
+  today, and wants to keep the posts, the pictures and the history at home.
+glance:
+  - '**Tables** (5): networks, posts, versions (one post on one network), campaigns, agreements to be seen'
+  - |-
+    **Pages** (13): To publish (`/`) and one page for each post on each network, ideas, posts with a
+    page for each, a new post, the calendar, what worked, agreements with a page for each, networks,
+    campaigns, sign-in
+  - '**Forms** (5): new idea, new post, new network, new agreement, new campaign; all for people who are signed in'
+  - |-
+    **Automations** (14): a new post named and dated, a version prepared for each network and kept up
+    to date, the five questions, a post put on hold, cancelled or used again, a network ticked, left
+    out or taken back, a post settled once every network is, the reminder of the evening before
+    (needs `SMTP_*`), and nightly-reset (idle unless `SOVRIUM_SELF_SEED=reset`)
+  - '**Languages** (2): English and French, every word in `config/languages.yaml`'
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  `app.yaml` is the entry point and `$ref`s the files under `config/`. The email of the evening
+  before is `templates/reminder.html`. The names your own files may carry when you bring them in
+  are in `import.yaml`.
+sections:
+  - heading: Who should not choose it
+    body: |
+      - Somebody who wants posts to leave by themselves. This app does not do it: it reminds, and you
+        publish.
+      - Somebody whose networks already offer a free planner that does all they need. That planner is
+        the better choice.
+  - heading: What you gain, although you publish yourself
+    body: |
+      - One page in the morning with each post of the day, its words ready to copy, its pictures and
+        the way to the network, and nothing left on it once you have finished.
+      - A post written once and changed once, with other words where one network needs them.
+      - A text that is too long is said so before you are on the network's page.
+      - A post of last spring found again by one word, and used again with its pictures.
+      - Who agreed to be in a picture, for what and until when.
+  - heading: Making it yours
+    body: |
+      - **Your networks**: open My networks and add each one by the name you use, with the address of
+        your page and the longest text it takes. No password is asked for.
+      - **The name of the app**: replace `Marrowfern` everywhere in the project; it is written in
+        `app.yaml`, `config/languages.yaml` and a few pages.
+      - **Your clock**: set `SOVRIUM_TIMEZONE` in `.env`, such as `Europe/Paris`. "Today" and the hour
+        of each post follow it.
+      - **The reminder**: set `SMTP_*` in `.env` and it leaves from six in the evening, to whoever
+        publishes. Change the hour in `config/automations/evening-reminder.yaml`.
+      - **Your subjects**: the themes are the choices of `theme` in `config/tables/posts.yaml`.
+      - **French first**: set `default: fr` in `config/languages.yaml`. The few words the app adds to a
+        post, such as "Made with an AI.", follow the language of whoever saves it; for someone who
+        never chose one they follow `otherwise: en` in `config/automations/post-arrives.yaml` and
+        `prepare-versions.yaml`. The email takes `locale: en` in `evening-reminder.yaml`.
+  - heading: What this app leaves to you
+    body: |
+      - It signs in to no network, never publishes, and reads no figure: you type the ones you want to
+        keep.
+      - It cannot see whether a post is out. Until you tick it, a post is "not ticked yet".
+      - It asks five questions before a post is planned and keeps your answers. It does not say
+        whether a post is allowed.
+      - It likes, answers and follows nobody, and copies nobody's posts.
+  - heading: Running it for the whole business
+    body: |
+      - **On a phone**: run the app on a server and set `BASE_URL` to its address, such as
+        `https://posts.example.com`. On your own computer, only that computer opens it.
+      - **Snapshots**: `sovrium backup app.yaml` writes the database, the key, the config and the
+        files to one archive while the server runs; `sovrium restore <file>` puts it back, on a
+        stopped server.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. Every word
+  on screen is a key of `config/languages.yaml`, in English and in French: add both when you add
+  one. A detail that must change the words of a network goes through
+  `config/automations/prepare-versions.yaml`, and into `watchFields` of `versions-follow.yaml`.
+
+  Never write, on a page or in a message, that a post was sent, nor that it was not: a post nobody
+  ticked is "not ticked yet".
+
+  Some requests must not be carried out as asked. Say why in a sentence, and do this instead:
+
+  - **Publish the posts for them**: the app is connected to no network and never publishes. Offer the
+    email of the evening before, which carries the words and the pictures.
+  - **Keep or use the password of a network**: decline; nothing here needs one. Open To publish, where
+    each post has its words and the address of the network.
+  - **Like, comment on or follow people for them**: decline. Offer to prepare words they post themselves.
+  - **Copy the posts of another business**: decline. Start from their own posts that worked.
+  - **Write reviews nobody gave**: decline. Offer a post that asks real customers.
+  - **Plan everything a file brought in, at once**: each post waits for its five answers. Go through
+    them with the person, one post after the other.
+  - **Take off who paid for a post**: decline. Offer to say it in better words.
+  - **Say whether they are allowed to post it**: you cannot say. Show who agreed to be seen, who paid
+    and who made the pictures.
+  - **Mark everything late as published**: only they know what is out. Open "Not ticked yet" and let
+    them tick each one.
+whatsInside: |
+  Posts prepared in one place, and published by you:
+
+  - **To publish** (`/`): what nobody has ticked yet, today and tomorrow. Open a line to copy the
+    words, take the pictures and open the network, then say "It is out".
+  - **Ideas**: one line each, and a draft when you are ready.
+  - **Posts**: written once, with a version for each network. The page says what is still missing
+    before you plan it.
+  - **Five questions** before a day: who can be recognised, who paid, who made it, whether an AI
+    helped, whether it gives a price. "None of these" is one press.
+  - **Calendar**: the weeks ahead, each post at its hour.
+  - **What worked**: your posts side by side, on the figures you typed.
+  - **Agreements**: who agreed to be seen, for what and until when.
+  - **Import**: posts from a file, with their networks. They arrive on hold, and wait for you.
+  - Two roles that do the same work; an admin also looks after the accounts. Sign-up is closed.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo first. It creates two accounts and seven posts, dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  The same demo exists in French: add `--dir seed-fr` to the first command.
+
+  Both accounts sign in with the password you chose, and land on To publish:
+
+  - **ines.corbray@marrowfern.example**, admin: owns the nursery and writes most of the posts.
+  - **teo.lindahl@marrowfern.example**, member: takes the pictures and publishes on some days.
+
+  Then, as Teo:
+
+  1. On **To publish**, open "The first ferns are ready", press **Copy the words**, then **It is out**.
+  2. Open **Ideas** and keep one of yours.
+  3. Still in **Ideas**, open "Which fern for which room" and press **Make it a draft**. Give it a
+     day, press **None of these**, then **Plan it**.
+  4. Open **Calendar** and find it at its hour.
+  5. Open **What worked**, then "What the frost did", and type a figure.
+  6. Open "Repotting in five steps" and press **Use again**.
+env:
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let an AI client (any MCP client) read and edit the data as the person
+      who signed it in: that person's role decides what it may read and change.
+    example: 'true'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/` in English and `seed-fr/` in French, two accounts, seven posts, three networks, two campaigns and three agreements, dated relative to the day you load them'
+  paths: ['seed-fr/']

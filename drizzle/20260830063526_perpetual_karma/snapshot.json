@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0cf99359-c493-4685-a816-9c27b21b9f16",
+  "prevIds": [
+    "66209e45-3408-441a-8238-01f9ee409755"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "file_storage_metadata",
+        "bucket"
+      ],
+      "writes": [
+        "s|col|system.file_storage_metadata.bucket",
+        "n|col|system.file_storage_metadata.bucket",
+        "e|col|system.file_storage_metadata.bucket"
+      ],
+      "reads": [
+        "n|tbl|system.file_storage_metadata",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "file_storage_metadata",
+        "file_storage_metadata_bucket_idx"
+      ],
+      "writes": [
+        "s|idx|system.file_storage_metadata_bucket_idx",
+        "n|idx|system.file_storage_metadata_bucket_idx",
+        "e|idx|system.file_storage_metadata_bucket_idx",
+        "n|rel|system.file_storage_metadata_bucket_idx"
+      ],
+      "reads": [
+        "n|tbl|system.file_storage_metadata",
+        "n|sch|system",
+        "n|col|system.file_storage_metadata.bucket"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "file_storage_metadata",
+        "name": "bucket",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "file_storage_metadata",
+        "name": "file_storage_metadata_bucket_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "bucket",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

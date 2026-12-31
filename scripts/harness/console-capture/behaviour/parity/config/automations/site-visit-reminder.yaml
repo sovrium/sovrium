@@ -1,0 +1,26 @@
+# Every evening, the crews get tomorrow's visits.
+name: site-visit-reminder
+label: Site visit reminder
+description: Sends each crew its visits for tomorrow.
+trigger:
+  type: cron
+  expression: '0 18 * * *'
+  timezone: Europe/Paris
+actions:
+  - name: tomorrow
+    type: record
+    operator: list
+    props:
+      table: site_visits
+      limit: 20
+  - name: render
+    type: data
+    operator: set
+    props:
+      value: '{{json tomorrow.records}}'
+  - name: send
+    type: state
+    operator: set
+    props:
+      key: visits-reminded
+      value: '{{now}}'

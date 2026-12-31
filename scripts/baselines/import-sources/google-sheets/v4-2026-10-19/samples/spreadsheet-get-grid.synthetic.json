@@ -1,0 +1,566 @@
+{
+  "spreadsheetId": "1SyntheticSpreadsheetId0000000000000000000000",
+  "properties": {
+    "title": "Synthetic CRM",
+    "locale": "en_US",
+    "autoRecalc": "ON_CHANGE",
+    "timeZone": "Europe/Paris"
+  },
+  "sheets": [
+    {
+      "properties": {
+        "sheetId": 0,
+        "title": "Contacts",
+        "index": 0,
+        "sheetType": "GRID",
+        "gridProperties": { "rowCount": 1000, "columnCount": 9, "frozenRowCount": 1 }
+      },
+      "data": [
+        {
+          "startRow": 0,
+          "startColumn": 0,
+          "rowData": [
+            {
+              "values": [
+                { "userEnteredValue": { "stringValue": "Name" }, "effectiveValue": { "stringValue": "Name" }, "formattedValue": "Name" },
+                { "userEnteredValue": { "stringValue": "Signed up" }, "effectiveValue": { "stringValue": "Signed up" }, "formattedValue": "Signed up" },
+                { "userEnteredValue": { "stringValue": "Plan" }, "effectiveValue": { "stringValue": "Plan" }, "formattedValue": "Plan" },
+                { "userEnteredValue": { "stringValue": "Active" }, "effectiveValue": { "stringValue": "Active" }, "formattedValue": "Active" },
+                { "userEnteredValue": { "stringValue": "MRR" }, "effectiveValue": { "stringValue": "MRR" }, "formattedValue": "MRR" },
+                { "userEnteredValue": { "stringValue": "Discount" }, "effectiveValue": { "stringValue": "Discount" }, "formattedValue": "Discount" },
+                { "userEnteredValue": { "stringValue": "ARR" }, "effectiveValue": { "stringValue": "ARR" }, "formattedValue": "ARR" },
+                { "userEnteredValue": { "stringValue": "Owner" }, "effectiveValue": { "stringValue": "Owner" }, "formattedValue": "Owner" },
+                { "userEnteredValue": { "stringValue": "Contract" }, "effectiveValue": { "stringValue": "Contract" }, "formattedValue": "Contract" }
+              ]
+            },
+            {
+              "values": [
+                { "userEnteredValue": { "stringValue": "Ada Example" }, "effectiveValue": { "stringValue": "Ada Example" }, "formattedValue": "Ada Example" },
+                {
+                  "userEnteredValue": { "numberValue": 45580 },
+                  "effectiveValue": { "numberValue": 45580 },
+                  "formattedValue": "2024-10-15",
+                  "userEnteredFormat": { "numberFormat": { "type": "DATE", "pattern": "yyyy-mm-dd" } },
+                  "effectiveFormat": { "numberFormat": { "type": "DATE", "pattern": "yyyy-mm-dd" } }
+                },
+                {
+                  "userEnteredValue": { "stringValue": "Pro" },
+                  "effectiveValue": { "stringValue": "Pro" },
+                  "formattedValue": "Pro",
+                  "dataValidation": {
+                    "condition": { "type": "ONE_OF_LIST", "values": [ { "userEnteredValue": "Free" }, { "userEnteredValue": "Pro" }, { "userEnteredValue": "Team" } ] },
+                    "strict": true,
+                    "showCustomUi": true
+                  }
+                },
+                {
+                  "userEnteredValue": { "boolValue": true },
+                  "effectiveValue": { "boolValue": true },
+                  "formattedValue": "TRUE",
+                  "dataValidation": { "condition": { "type": "BOOLEAN" }, "strict": true }
+                },
+                {
+                  "userEnteredValue": { "numberValue": 49 },
+                  "effectiveValue": { "numberValue": 49 },
+                  "formattedValue": "€49.00",
+                  "userEnteredFormat": { "numberFormat": { "type": "CURRENCY", "pattern": "[$€]#,##0.00" } },
+                  "effectiveFormat": { "numberFormat": { "type": "CURRENCY", "pattern": "[$€]#,##0.00" } }
+                },
+                {
+                  "userEnteredValue": { "numberValue": 0.1 },
+                  "effectiveValue": { "numberValue": 0.1 },
+                  "formattedValue": "10%",
+                  "userEnteredFormat": { "numberFormat": { "type": "PERCENT", "pattern": "0%" } },
+                  "effectiveFormat": { "numberFormat": { "type": "PERCENT", "pattern": "0%" } }
+                },
+                {
+                  "userEnteredValue": { "formulaValue": "=E2*12" },
+                  "effectiveValue": { "numberValue": 588 },
+                  "formattedValue": "588"
+                },
+                {
+                  "userEnteredValue": { "stringValue": "@" },
+                  "effectiveValue": { "stringValue": "owner.one@example.com" },
+                  "formattedValue": "owner.one@example.com",
+                  "chipRuns": [ { "startIndex": 0, "chip": { "personProperties": { "email": "owner.one@example.com", "displayFormat": "DEFAULT" } } } ]
+                },
+                {
+                  "userEnteredValue": { "stringValue": "@" },
+                  "effectiveValue": { "stringValue": "Contract Ada" },
+                  "formattedValue": "Contract Ada",
+                  "chipRuns": [ { "startIndex": 0, "chip": { "richLinkProperties": { "uri": "https://docs.google.com/document/d/1SyntheticDocId00000000000000000000000000000/edit", "mimeType": "application/vnd.google-apps.document" } } } ]
+                }
+              ]
+            },
+            {
+              "values": [
+                { "userEnteredValue": { "stringValue": "Grace Example" }, "effectiveValue": { "stringValue": "Grace Example" }, "formattedValue": "Grace Example" },
+                {
+                  "userEnteredValue": { "numberValue": 45601.5 },
+                  "effectiveValue": { "numberValue": 45601.5 },
+                  "formattedValue": "2024-11-05 12:00",
+                  "userEnteredFormat": { "numberFormat": { "type": "DATE_TIME", "pattern": "yyyy-mm-dd hh:mm" } },
+                  "effectiveFormat": { "numberFormat": { "type": "DATE_TIME", "pattern": "yyyy-mm-dd hh:mm" } }
+                },
+                {
+                  "userEnteredValue": { "stringValue": "Team" },
+                  "effectiveValue": { "stringValue": "Team" },
+                  "formattedValue": "Team",
+                  "dataValidation": {
+                    "condition": { "type": "ONE_OF_LIST", "values": [ { "userEnteredValue": "Free" }, { "userEnteredValue": "Pro" }, { "userEnteredValue": "Team" } ] },
+                    "strict": true,
+                    "showCustomUi": true
+                  }
+                },
+                {
+                  "userEnteredValue": { "boolValue": false },
+                  "effectiveValue": { "boolValue": false },
+                  "formattedValue": "FALSE",
+                  "dataValidation": { "condition": { "type": "BOOLEAN" }, "strict": true }
+                },
+                {
+                  "userEnteredValue": { "numberValue": 199 },
+                  "effectiveValue": { "numberValue": 199 },
+                  "formattedValue": "€199.00",
+                  "userEnteredFormat": { "numberFormat": { "type": "CURRENCY", "pattern": "[$€]#,##0.00" } },
+                  "effectiveFormat": { "numberFormat": { "type": "CURRENCY", "pattern": "[$€]#,##0.00" } }
+                },
+                {
+                  "userEnteredValue": { "numberValue": 0 },
+                  "effectiveValue": { "numberValue": 0 },
+                  "formattedValue": "0%",
+                  "userEnteredFormat": { "numberFormat": { "type": "PERCENT", "pattern": "0%" } },
+                  "effectiveFormat": { "numberFormat": { "type": "PERCENT", "pattern": "0%" } }
+                },
+                {
+                  "userEnteredValue": { "formulaValue": "=E3*12" },
+                  "effectiveValue": { "numberValue": 2388 },
+                  "formattedValue": "2388"
+                },
+                {
+                  "userEnteredValue": { "stringValue": "@" },
+                  "effectiveValue": { "stringValue": "owner.two@example.com" },
+                  "formattedValue": "owner.two@example.com",
+                  "chipRuns": [ { "startIndex": 0, "chip": { "personProperties": { "email": "owner.two@example.com", "displayFormat": "EMAIL" } } } ]
+                },
+                {}
+              ]
+            },
+            {
+              "values": [
+                { "userEnteredValue": { "stringValue": "Linus Example" }, "effectiveValue": { "stringValue": "Linus Example" }, "formattedValue": "Linus Example" },
+                {
+                  "userEnteredValue": { "stringValue": "not a date" },
+                  "effectiveValue": { "stringValue": "not a date" },
+                  "formattedValue": "not a date",
+                  "userEnteredFormat": { "numberFormat": { "type": "DATE", "pattern": "yyyy-mm-dd" } },
+                  "effectiveFormat": { "numberFormat": { "type": "DATE", "pattern": "yyyy-mm-dd" } }
+                },
+                {
+                  "userEnteredValue": { "stringValue": "Enterprise" },
+                  "effectiveValue": { "stringValue": "Enterprise" },
+                  "formattedValue": "Enterprise",
+                  "dataValidation": {
+                    "condition": { "type": "ONE_OF_LIST", "values": [ { "userEnteredValue": "Free" }, { "userEnteredValue": "Pro" }, { "userEnteredValue": "Team" } ] },
+                    "strict": false,
+                    "showCustomUi": true
+                  }
+                },
+                {
+                  "userEnteredValue": { "boolValue": true },
+                  "effectiveValue": { "boolValue": true },
+                  "formattedValue": "TRUE",
+                  "dataValidation": { "condition": { "type": "BOOLEAN" }, "strict": true }
+                },
+                {
+                  "userEnteredValue": { "numberValue": 0 },
+                  "effectiveValue": { "numberValue": 0 },
+                  "formattedValue": "€0.00",
+                  "userEnteredFormat": { "numberFormat": { "type": "CURRENCY", "pattern": "[$€]#,##0.00" } },
+                  "effectiveFormat": { "numberFormat": { "type": "CURRENCY", "pattern": "[$€]#,##0.00" } }
+                },
+                {},
+                {
+                  "userEnteredValue": { "formulaValue": "=E4/F4" },
+                  "effectiveValue": { "errorValue": { "type": "DIVIDE_BY_ZERO", "message": "Function DIVIDE parameter 2 cannot be zero." } },
+                  "formattedValue": "#DIV/0!"
+                },
+                {},
+                {}
+              ]
+            }
+          ],
+          "rowMetadata": [ { "pixelSize": 21 }, { "pixelSize": 21 }, { "pixelSize": 21 }, { "pixelSize": 21, "hiddenByUser": true } ],
+          "columnMetadata": [ { "pixelSize": 160 }, { "pixelSize": 120 }, { "pixelSize": 100 }, { "pixelSize": 80 }, { "pixelSize": 100 }, { "pixelSize": 100 }, { "pixelSize": 100 }, { "pixelSize": 200 }, { "pixelSize": 200 } ]
+        }
+      ]
+    },
+    {
+      "properties": {
+        "sheetId": 1849203345,
+        "title": "Chart",
+        "index": 1,
+        "sheetType": "OBJECT"
+      }
+    },
+    {
+      "properties": {
+        "sheetId": 2,
+        "title": "Deals",
+        "index": 2,
+        "sheetType": "GRID",
+        "gridProperties": {
+          "rowCount": 1500,
+          "columnCount": 4,
+          "frozenRowCount": 1
+        }
+      },
+      "data": [
+        {
+          "startRow": 0,
+          "startColumn": 0,
+          "rowData": [
+            {
+              "values": [
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Deal"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Deal"
+                  },
+                  "formattedValue": "Deal"
+                },
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Amount"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Amount"
+                  },
+                  "formattedValue": "Amount"
+                },
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Stage"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Stage"
+                  },
+                  "formattedValue": "Stage"
+                },
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Close date"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Close date"
+                  },
+                  "formattedValue": "Close date"
+                }
+              ]
+            },
+            {
+              "values": [
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Acme renewal"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Acme renewal"
+                  },
+                  "formattedValue": "Acme renewal"
+                },
+                {
+                  "userEnteredValue": {
+                    "numberValue": 12000
+                  },
+                  "effectiveValue": {
+                    "numberValue": 12000
+                  },
+                  "formattedValue": "€12,000.00",
+                  "userEnteredFormat": {
+                    "numberFormat": {
+                      "type": "CURRENCY",
+                      "pattern": "#,##0.00 [$€-1]"
+                    }
+                  },
+                  "effectiveFormat": {
+                    "numberFormat": {
+                      "type": "CURRENCY",
+                      "pattern": "#,##0.00 [$€-1]"
+                    }
+                  }
+                },
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Won"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Won"
+                  },
+                  "formattedValue": "Won",
+                  "dataValidation": {
+                    "condition": {
+                      "type": "ONE_OF_LIST",
+                      "values": [
+                        {
+                          "userEnteredValue": "Lead"
+                        },
+                        {
+                          "userEnteredValue": "Won"
+                        },
+                        {
+                          "userEnteredValue": "Lost"
+                        }
+                      ]
+                    },
+                    "strict": true,
+                    "showCustomUi": true
+                  }
+                },
+                {
+                  "userEnteredValue": {
+                    "numberValue": 45600
+                  },
+                  "effectiveValue": {
+                    "numberValue": 45600
+                  },
+                  "formattedValue": "2024-11-04",
+                  "userEnteredFormat": {
+                    "numberFormat": {
+                      "type": "DATE",
+                      "pattern": "yyyy-mm-dd"
+                    }
+                  },
+                  "effectiveFormat": {
+                    "numberFormat": {
+                      "type": "DATE",
+                      "pattern": "yyyy-mm-dd"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Blue Harbor pilot"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Blue Harbor pilot"
+                  },
+                  "formattedValue": "Blue Harbor pilot"
+                },
+                {
+                  "userEnteredValue": {
+                    "numberValue": 4500.5
+                  },
+                  "effectiveValue": {
+                    "numberValue": 4500.5
+                  },
+                  "formattedValue": "€4,500.50",
+                  "userEnteredFormat": {
+                    "numberFormat": {
+                      "type": "CURRENCY",
+                      "pattern": "#,##0.00 [$€-1]"
+                    }
+                  },
+                  "effectiveFormat": {
+                    "numberFormat": {
+                      "type": "CURRENCY",
+                      "pattern": "#,##0.00 [$€-1]"
+                    }
+                  }
+                },
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Lead"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Lead"
+                  },
+                  "formattedValue": "Lead",
+                  "dataValidation": {
+                    "condition": {
+                      "type": "ONE_OF_LIST",
+                      "values": [
+                        {
+                          "userEnteredValue": "Lead"
+                        },
+                        {
+                          "userEnteredValue": "Won"
+                        },
+                        {
+                          "userEnteredValue": "Lost"
+                        }
+                      ]
+                    },
+                    "strict": true,
+                    "showCustomUi": true
+                  }
+                },
+                {
+                  "userEnteredValue": {
+                    "numberValue": 45650
+                  },
+                  "effectiveValue": {
+                    "numberValue": 45650
+                  },
+                  "formattedValue": "2024-12-24",
+                  "userEnteredFormat": {
+                    "numberFormat": {
+                      "type": "DATE",
+                      "pattern": "yyyy-mm-dd"
+                    }
+                  },
+                  "effectiveFormat": {
+                    "numberFormat": {
+                      "type": "DATE",
+                      "pattern": "yyyy-mm-dd"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Cedar expansion"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Cedar expansion"
+                  },
+                  "formattedValue": "Cedar expansion"
+                },
+                {
+                  "userEnteredValue": {
+                    "numberValue": 800
+                  },
+                  "effectiveValue": {
+                    "numberValue": 800
+                  },
+                  "formattedValue": "€800.00",
+                  "userEnteredFormat": {
+                    "numberFormat": {
+                      "type": "CURRENCY",
+                      "pattern": "#,##0.00 [$€-1]"
+                    }
+                  },
+                  "effectiveFormat": {
+                    "numberFormat": {
+                      "type": "CURRENCY",
+                      "pattern": "#,##0.00 [$€-1]"
+                    }
+                  }
+                },
+                {
+                  "userEnteredValue": {
+                    "stringValue": "Lost"
+                  },
+                  "effectiveValue": {
+                    "stringValue": "Lost"
+                  },
+                  "formattedValue": "Lost",
+                  "dataValidation": {
+                    "condition": {
+                      "type": "ONE_OF_LIST",
+                      "values": [
+                        {
+                          "userEnteredValue": "Lead"
+                        },
+                        {
+                          "userEnteredValue": "Won"
+                        },
+                        {
+                          "userEnteredValue": "Lost"
+                        }
+                      ]
+                    },
+                    "strict": true,
+                    "showCustomUi": true
+                  }
+                },
+                {
+                  "userEnteredValue": {
+                    "numberValue": 45700
+                  },
+                  "effectiveValue": {
+                    "numberValue": 45700
+                  },
+                  "formattedValue": "2025-02-12",
+                  "userEnteredFormat": {
+                    "numberFormat": {
+                      "type": "DATE",
+                      "pattern": "yyyy-mm-dd"
+                    }
+                  },
+                  "effectiveFormat": {
+                    "numberFormat": {
+                      "type": "DATE",
+                      "pattern": "yyyy-mm-dd"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "tableId": "1234567890",
+          "name": "Deals",
+          "range": {
+            "sheetId": 2,
+            "startRowIndex": 0,
+            "endRowIndex": 4,
+            "startColumnIndex": 0,
+            "endColumnIndex": 4
+          },
+          "columnProperties": [
+            {
+              "columnIndex": 0,
+              "columnName": "Deal",
+              "columnType": "TEXT"
+            },
+            {
+              "columnIndex": 1,
+              "columnName": "Amount",
+              "columnType": "CURRENCY"
+            },
+            {
+              "columnIndex": 2,
+              "columnName": "Stage",
+              "columnType": "DROPDOWN",
+              "dataValidationRule": {
+                "condition": {
+                  "type": "ONE_OF_LIST",
+                  "values": [
+                    {
+                      "userEnteredValue": "Lead"
+                    },
+                    {
+                      "userEnteredValue": "Won"
+                    },
+                    {
+                      "userEnteredValue": "Lost"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "columnIndex": 3,
+              "columnName": "Close date",
+              "columnType": "DATE"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "spreadsheetUrl": "https://docs.google.com/spreadsheets/d/1SyntheticSpreadsheetId0000000000000000000000/edit"
+}

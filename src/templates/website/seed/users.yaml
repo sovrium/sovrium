@@ -1,0 +1,13 @@
+# The two people who sign in. Mina runs the studio and is an admin: she
+# writes and publishes the posts and can delete. Jonah is an editor: he keeps
+# the case studies and the team current and answers the contact messages.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: mina.sato@kestrel-finch.example
+    name: Mina Sato
+    role: admin
+  - email: jonah.reyes@kestrel-finch.example
+    name: Jonah Reyes
+    role: editor

@@ -1,0 +1,17 @@
+{
+  "responseCode": 200,
+  "message": "success",
+  "content": [
+    {
+      "name": "badge.jpg",
+      "type": "image/jpeg",
+      "size": "20480",
+      "username": "harbourevents",
+      "form_id": "241000000000001",
+      "submission_id": "6100000000000000001",
+      "date": "2026-10-18 17:41:12",
+      "url": "https://www.jotform.com/uploads/harbourevents/241000000000001/6100000000000000001/badge.jpg"
+    }
+  ],
+  "limit-left": 9980
+}

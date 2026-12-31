@@ -1,0 +1,87 @@
+# Two-step sign-in for the signed-in person, at /security. The accountant
+# role is sent here until it has turned two-step on (see `twoFactor` in
+# config/auth.yaml); anyone else may turn it on here too. The page sits
+# outside the sidebar, so it carries its own way out in its header row.
+name: security
+path: /security
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Your account · Harbor & Co
+  description: Protect your account with a code from an authenticator app.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-md flex-col gap-6 px-5 py-12 text-foreground
+    children:
+      - type: container
+        props:
+          className: flex items-center justify-between gap-3
+        children:
+          - {
+              type: link,
+              props: { href: /, className: text-sm font-semibold },
+              content: Harbor & Co,
+            }
+          - type: button
+            variant: outline
+            size: sm
+            content: Sign out
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+      - type: text
+        element: h1
+        props:
+          className: text-2xl font-semibold tracking-tight
+        content: Two-step sign-in
+      - type: text
+        element: p
+        props:
+          className: text-sm text-muted-foreground
+        content: After your password, you type a code from an authenticator app on your phone. Someone who learns your password still cannot open your account.
+      - type: form
+        visibility:
+          when: authenticated
+          condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+        action:
+          type: auth
+          method: enableTwoFactor
+          submitLabel: Turn on two-step sign-in
+          onSuccess: { navigate: / }
+      - type: text
+        element: p
+        visibility:
+          when: authenticated
+          condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+        props:
+          className: text-sm text-muted-foreground
+        content: Two-step sign-in is on for your account.
+      # The team's own API key, for a script that reads the records API. The
+      # key is shown once, with a way to copy it, and Done waits until she says
+      # she copied it; the page keeps nothing of it afterwards.
+      - type: text
+        element: h2
+        visibility: { roles: [admin, member] }
+        props:
+          className: pt-4 text-lg font-semibold tracking-tight
+        content: API key
+      - type: text
+        element: p
+        visibility: { roles: [admin, member] }
+        props:
+          className: text-sm text-muted-foreground
+        content: A key lets a script read the records you can read, with the x-api-key header. It is shown once, so copy it before you close it.
+      - type: form
+        visibility: { roles: [admin, member] }
+        props:
+          aria-label: Create an API key
+        action:
+          type: auth
+          method: createApiKey
+          submitLabel: Create an API key

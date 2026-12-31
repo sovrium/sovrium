@@ -1,0 +1,10 @@
+# Keep the built-in design system and change one thing: the primary colour, a
+# teal, in both schemes. Everything else (type, radius, density) is the
+# default, so any difference a reviewer sees in the console comes from here.
+baseline: extend
+colors:
+  primary: oklch(0.55 0.11 190)
+  primary-foreground: oklch(0.985 0.003 190)
+darkColors:
+  primary: oklch(0.72 0.11 190)
+  primary-foreground: oklch(0.2 0.02 190)

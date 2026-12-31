@@ -1,0 +1,14 @@
+# Words to find a group of people again.
+records:
+  - key: farm-show
+    fields:
+      name: 'Farm show'
+  - key: big-roof
+    fields:
+      name: 'Big roof'
+  - key: battery
+    fields:
+      name: 'Wants a battery'
+  - key: ambassador
+    fields:
+      name: 'Recommends us'

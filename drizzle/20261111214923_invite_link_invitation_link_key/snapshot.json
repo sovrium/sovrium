@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "07f49107-9bb7-42b7-956c-c144684dc8f1",
+  "prevIds": [
+    "8973d37f-6d66-4b8d-85ab-b1acfec62c10"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "auth",
+        "invite_link_invitation"
+      ],
+      "writes": [
+        "s|fk|auth.invite_link_invitation.invite_link_invitation_link_id_invite_link_id_fkey",
+        "n|fk|auth.invite_link_invitation.invite_link_invitation_link_id_invite_link_id_fkey",
+        "e|fk|auth.invite_link_invitation.invite_link_invitation_link_id_invite_link_id_fkey",
+        "n|con|auth.invite_link_invitation.invite_link_invitation_link_id_invite_link_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|auth.invite_link_invitation",
+        "n|sch|auth",
+        "n|tbl|auth.invite_link",
+        "n|sch|auth",
+        "n|col|auth.invite_link_invitation.link_id",
+        "n|col|auth.invite_link.id",
+        "e|uniqueness|auth.invite_link.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link_invitation",
+        "name": "invite_link_invitation_link_id_invite_link_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "link_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "invite_link",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

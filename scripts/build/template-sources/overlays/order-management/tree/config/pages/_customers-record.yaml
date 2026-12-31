@@ -1,0 +1,9 @@
+# One customer opened in place to add or edit it: every field of the table in
+# its order, and the orders that link to it. `?record=new` (or the toolbar's
+# New button) opens it empty to add one; `?record=<id>` opens that customer.
+type: sheet
+id: customers-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: customers

@@ -1,0 +1,29 @@
+# An invoice with no quote before it. It starts as a draft, without a number.
+id: 2
+name: new-invoice
+title: '$t:action.new-invoice'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: invoices
+display:
+  submitLabel: '$t:action.write-lines'
+fields:
+  - {
+      kind: table-field,
+      column: client,
+      label: '$t:clients.one',
+      required: true,
+      helpText: '$t:form.client-help',
+    }
+  - { kind: table-field, column: subject, label: '$t:field.subject' }
+  - {
+      kind: table-field,
+      column: worked_on,
+      label: '$t:field.worked-on',
+      helpText: '$t:form.worked-on-help',
+    }
+onSuccess:
+  type: redirect
+  url: /invoices/$record.id

@@ -1,0 +1,92 @@
+# Bring your own data in from files, in the order that lets each file find what
+# it names: the companies first, then the people who work there, then the
+# deals. A name found in a file is tied to the company or the person already
+# here, and a row already here is not added twice.
+name: bring-in
+path: /bring-in
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+meta:
+  title: '$t:bring.tab'
+  description: '$t:bring.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:bring.title' }
+    children:
+      - type: container
+        props: { className: flex max-w-2xl flex-col gap-6 }
+        children:
+          - type: text
+            element: p
+            visibility: { roles: [viewer] }
+            props: { className: text-sm text-muted-foreground }
+            content: '$t:bring.viewer'
+          - type: text
+            element: p
+            visibility: { roles: [admin, member, assistant] }
+            props: { className: text-sm text-muted-foreground }
+            content: '$t:bring.how'
+          - type: container
+            visibility: { roles: [admin, member, assistant] }
+            props: { className: contents }
+            children:
+              - component: bring-step
+                vars:
+                  table: companies
+                  heading: '$t:bring.one'
+                  text: '$t:bring.one-text'
+                children:
+                  - type: button
+                    content: '$t:bring.one-button'
+                    variant: outline
+                    size: sm
+                    action: { action: openImport, table: companies }
+          - type: container
+            visibility: { roles: [admin, member, assistant] }
+            props: { className: contents }
+            children:
+              - component: bring-step
+                vars:
+                  table: contacts
+                  heading: '$t:bring.two'
+                  text: '$t:bring.two-text'
+                children:
+                  - type: button
+                    content: '$t:bring.two-button'
+                    variant: outline
+                    size: sm
+                    action: { action: openImport, table: contacts }
+          - type: container
+            visibility: { roles: [admin, member] }
+            props: { className: contents }
+            children:
+              - component: bring-step
+                vars:
+                  table: deals
+                  heading: '$t:bring.three'
+                  text: '$t:bring.three-text'
+                children:
+                  - type: button
+                    content: '$t:bring.three-button'
+                    variant: outline
+                    size: sm
+                    action: { action: openImport, table: deals }
+          - type: container
+            visibility: { roles: [admin, member, assistant] }
+            props: { className: contents }
+            children:
+              - component: bring-step
+                vars:
+                  table: activities
+                  heading: '$t:bring.four'
+                  text: '$t:bring.four-text'
+                children:
+                  - type: button
+                    content: '$t:bring.four-button'
+                    variant: outline
+                    size: sm
+                    action: { action: openImport, table: activities }
+          - type: text
+            element: p
+            props: { className: text-sm text-muted-foreground }
+            content: '$t:bring.out'

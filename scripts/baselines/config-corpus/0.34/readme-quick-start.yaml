@@ -1,0 +1,39 @@
+# my-crm.yaml
+name: my-crm
+description: A tiny CRM, defined entirely in config
+
+# Define a table — Sovrium creates the database table AND a REST API for it.
+tables:
+  - id: 1
+    name: contacts
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        type: email
+      - id: 3
+        name: status
+        type: single-select
+        options:
+          - Lead
+          - Active
+          - Inactive
+
+# Turn on email + password authentication.
+auth:
+  strategies:
+    - type: emailAndPassword
+
+# Build a page from components.
+pages:
+  - name: home
+    path: /
+    meta:
+      title: My CRM
+    components:
+      - type: text
+        element: h1
+        content: Welcome to My CRM

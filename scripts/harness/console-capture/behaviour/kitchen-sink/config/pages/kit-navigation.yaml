@@ -1,0 +1,27 @@
+# Category "navigation": breadcrumb, command, context-menu, dropdown-menu,
+# menubar, navigation-menu, pagination.
+name: kit-navigation
+path: /kit/navigation
+meta:
+  title: Navigation · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Navigation }
+      - { type: breadcrumb }
+      - { type: command, props: { id: page-palette } }
+      - type: context-menu
+        menuItems:
+          - { label: Copy link }
+      - type: dropdown-menu
+        menuItems:
+          - { label: Rename }
+          - { label: Archive }
+      - { type: menubar, menus: [{ label: File, items: [{ label: New specimen }] }] }
+      - { type: navigation-menu }
+      - { type: pagination }

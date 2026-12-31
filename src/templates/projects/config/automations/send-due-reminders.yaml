@@ -1,0 +1,45 @@
+# Every five minutes, deliver the reminders whose time has come: each one is
+# listed in its person's notifications (and emailed, unless she turned that
+# off in her preferences), then marked sent so it is delivered once. It runs
+# as the app, so it reads everyone's due reminders whatever the row rule
+# says; a reminder moved later is simply not due yet. A reminder whose
+# notification failed stays unmarked and is tried again five minutes later.
+name: send-due-reminders
+label: Deliver the reminders that are due
+description: Every five minutes, notifies each person of her reminders whose time has come.
+enabled: true
+trigger:
+  type: cron
+  expression: '*/5 * * * *'
+actions:
+  - name: due
+    type: record
+    operator: list
+    props:
+      table: reminders
+      filter:
+        logic: and
+        conditions:
+          - { field: remind_at, operator: lessThanOrEqual, value: '{{now}}' }
+          - { field: sent_at, operator: isEmpty }
+      sort: [{ field: remind_at }]
+      limit: 500
+  - name: deliverEach
+    type: loop
+    operator: each
+    props:
+      items: '{{due.records}}'
+      continueOnItemError: true
+      actions:
+        - name: notifyPerson
+          type: notification
+          operator: create
+          props:
+            kind: reminder
+            recipients: '{{loop.item.person}}'
+            source: { table: tasks, recordId: '{{loop.item.task}}' }
+            title: 'Reminder: {{loop.item.note}}'
+        - name: markSent
+          type: record
+          operator: update
+          props: { table: reminders, id: '{{loop.item.id}}', data: { sent_at: '{{now}}' } }

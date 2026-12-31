@@ -1,0 +1,164 @@
+# One record per onboarding check: four questions on how the desk works, each
+# with one right answer, and a score worked out from them. A newcomer takes
+# the check in their first week; their manager goes over the questions they
+# missed.
+#
+# Named after its form, `<form>_responses`, as `sovrium import` names the
+# responses of a form it brings across.
+id: 3
+name: onboarding_check_responses
+label: Onboarding check
+labelPlural: Onboarding checks
+fields:
+  - id: 1
+    name: requester
+    label: Taken by
+    type: user
+  - id: 2
+    name: submitted
+    label: Submitted
+    type: created-at
+  - id: 3
+    name: team
+    label: Team
+    type: single-select
+    required: true
+    options:
+      - Engineering
+      - Design
+      - Finance
+      - Operations
+      - Sales
+  - id: 4
+    name: who_approves
+    label: Who approves time off
+    type: single-select
+    required: true
+    options:
+      - Your manager
+      - The finance team
+      - Nobody, it is automatic
+  - id: 5
+    name: new_laptop
+    label: Where to ask for a laptop
+    type: single-select
+    required: true
+    options:
+      - The equipment request form
+      - An email to a colleague
+      - A message in the team chat
+  - id: 6
+    name: old_laptop
+    label: What to do with an old laptop
+    type: single-select
+    required: true
+    options:
+      - Hand it back to operations
+      - Keep it as a spare
+      - Pass it to a colleague
+  - id: 7
+    name: client_files
+    label: Where client files go
+    type: single-select
+    required: true
+    options:
+      - The company drive
+      - Your own laptop only
+      - A personal cloud account
+  - id: 8
+    name: readiness
+    label: Ready for week one
+    type: rating
+    max: 5
+  # One point per right answer, worked out from the answers rather than typed,
+  # so the score of every check is counted the same way.
+  - id: 9
+    name: score
+    label: Score
+    type: formula
+    formula: "CASE WHEN who_approves = 'Your manager' THEN 1 ELSE 0 END + CASE WHEN new_laptop = 'The equipment request form' THEN 1 ELSE 0 END + CASE WHEN old_laptop = 'Hand it back to operations' THEN 1 ELSE 0 END + CASE WHEN client_files = 'The company drive' THEN 1 ELSE 0 END"
+    resultType: number
+    precision: 0
+  # Three right answers out of four pass; below that, the manager goes over
+  # the check with the newcomer.
+  - id: 10
+    name: result
+    label: Result
+    type: formula
+    formula: "CASE WHEN (CASE WHEN who_approves = 'Your manager' THEN 1 ELSE 0 END + CASE WHEN new_laptop = 'The equipment request form' THEN 1 ELSE 0 END + CASE WHEN old_laptop = 'Hand it back to operations' THEN 1 ELSE 0 END + CASE WHEN client_files = 'The company drive' THEN 1 ELSE 0 END) >= 3 THEN 'Passed' ELSE 'To go over' END"
+    resultType: string
+  - id: 11
+    name: submitted_by
+    label: Filed by
+    type: created-by
+  # The four sessions of the first week, in the order the newcomer found them
+  # most useful: the form asks them as a ranking and stores the list in order.
+  - id: 12
+    name: first_week_sessions
+    label: Most useful sessions, in order
+    type: multi-select
+    options:
+      - IT setup
+      - Meet the team
+      - Security training
+      - Office tour
+  # Three statements on the first week, each answered Disagree, Neutral or
+  # Agree, kept as one answer keyed by statement:
+  # { "My laptop was ready on my first day": "Agree", ... }
+  - id: 13
+    name: first_week
+    label: First week
+    type: json
+  - id: 14
+    name: recommend
+    label: Would recommend Meridian
+    type: integer
+  # The manager's note on the check, written after going over it with the
+  # newcomer. The newcomer reads it under My requests.
+  - id: 15
+    name: feedback
+    label: "Manager's note"
+    type: long-text
+
+views:
+  - id: onboarding_all_checks
+    name: All checks
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  # The checks a manager should go over with the newcomer, lowest score first.
+  - id: onboarding_to_go_over
+    name: To go over
+    filters:
+      and:
+        - { field: result, operator: equals, value: To go over }
+    sorts:
+      - { field: score, direction: asc }
+  - id: onboarding_by_team
+    name: By team
+    sorts:
+      - { field: score, direction: desc }
+    groupBy:
+      field: team
+
+# Anyone signed in takes the check. Only an admin changes a check afterwards,
+# writes the manager's note, or deletes one.
+permissions:
+  read: authenticated
+  create: [admin, member, reviewer]
+  update: [admin]
+  delete: [admin]
+  fields:
+    - field: feedback
+      write: [admin]
+
+# Each member reads only their own checks. Admins read them all, and so
+# does a reviewer.
+rowLevelPermissions:
+  read:
+    exemptRoles: [reviewer]
+    when:
+      logic: or
+      conditions:
+        - { field: requester, operator: eq, value: $currentUser.id }
+        - { field: submitted_by, operator: eq, value: $currentUser.id }

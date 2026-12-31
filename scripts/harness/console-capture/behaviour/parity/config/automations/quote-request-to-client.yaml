@@ -1,0 +1,30 @@
+# A quote request keeps its client up to date and notes the request. The
+# client is merged by email, so a request from a known client changes no
+# count.
+name: quote-request-to-client
+label: Quote request → client
+description: Files every quote request against its client.
+trigger:
+  type: form
+  form: quote-request
+actions:
+  - name: createClient
+    label: Create client
+    type: data
+    operator: set
+    props:
+      value: '{{trigger.data.email}}'
+  - name: createDraftQuote
+    label: Create draft quote
+    type: state
+    operator: set
+    props:
+      key: last-request
+      value: '{{trigger.data.email}}'
+  - name: assignOwner
+    label: Assign owner
+    type: state
+    operator: set
+    props:
+      key: last-request-at
+      value: '{{now}}'

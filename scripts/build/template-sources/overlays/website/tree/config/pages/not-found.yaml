@@ -1,0 +1,25 @@
+# What a visitor sees when an address answers nothing: an old link, a post
+# that was unpublished, a slug that lost a letter. The server answers 404 and
+# renders this page, which says what happened and offers the way back.
+name: not-found
+path: /404
+meta:
+  title: '$t:notFound.meta.title'
+  description: '$t:notFound.meta.description'
+  # A utility page, not content: kept out of search results and the sitemap.
+  noindex: true
+  # This page answers any address that matches nothing, often one level deep
+  # (/blog/<slug>): `./../` reaches the icon at the root of `public/`.
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        props:
+          className: flex-1
+        children:
+          - component: not-found-centered
+      - $ref: ./_site-footer.yaml

@@ -1,0 +1,42 @@
+{
+  "note": "The hello-world boards against the live template, one pair per validated populated frame. The app has one public page and no data, so nothing is seeded and no pair signs in. Masked on both sides: the status line's address (the board prints localhost:3000, the live page the address it was opened at — a port the harness picks); it is not a proposed capability but a value no run can pin. No pair for Home B (the page after a first edit with a Reloaded toast: another app's content, and --watch shows no notice). Home C (the missing route) opens `/about`, the address the board names, and expects it to answer 404 (`expectStatus`). Each viewport is the frame's padding box (the drawn size minus the 1px board border). No other mask (2026-09-27): no capability of this template is exempted, so every drawn `· proposed` chip is compared.",
+  "dpr": 2,
+  "pairs": {
+    "home-a": {
+      "board": "HelloWorldHome.dc.html",
+      "frame": 0,
+      "route": "/",
+      "viewport": [1278, 698],
+      "scheme": "light",
+      "signIn": "none",
+      "mask": [".hw-s", "main > div > div:first-child"]
+    },
+    "home-not-found": {
+      "board": "HelloWorldHome.dc.html",
+      "frame": 2,
+      "route": "/about",
+      "viewport": [1278, 458],
+      "scheme": "light",
+      "signIn": "none",
+      "expectStatus": 404
+    },
+    "home-mobile": {
+      "board": "HelloWorldHomeMobile.dc.html",
+      "frame": 0,
+      "route": "/",
+      "viewport": [388, 842],
+      "scheme": "light",
+      "signIn": "none",
+      "mask": [".hw-s", "main > div > div:first-child"]
+    },
+    "home-dark": {
+      "board": "HelloWorldHomeDark.dc.html",
+      "frame": 0,
+      "route": "/",
+      "viewport": [1278, 698],
+      "scheme": "dark",
+      "signIn": "none",
+      "mask": [".hw-s", "main > div > div:first-child"]
+    }
+  }
+}

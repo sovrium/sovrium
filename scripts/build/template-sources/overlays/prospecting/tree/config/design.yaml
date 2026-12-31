@@ -1,0 +1,41 @@
+# The design system of this app.
+#
+# `baseline: extend` keeps Sovrium's built-in design system, shadcn/ui's
+# neutral palette with the Geist faces, and changes only what is declared
+# here. Give the app a colour of your own with
+# `colors: { primary: '#0f766e' }`: every button and link follows.
+baseline: extend
+
+# Follow the operating system's light or dark preference.
+colorScheme: system
+
+# A coloured option is an outlined chip with a dot of its colour, so a column
+# of states stays quiet and only the dot tells them apart.
+badgeForm: outline-dot
+
+# Which pages speak to whom: sign-in is read by anyone, the rest by the team.
+zones:
+  - pattern: /sign-in
+    zone: public
+  - pattern: everything else
+    zone: product
+
+# How the app speaks. Nothing reads these at runtime; they are the brief
+# anyone writing a label, an empty state or an error message follows.
+voice:
+  personality:
+    - plain
+    - warm
+  pronoun: you
+  prefer:
+    - 'Lead a button with its verb: Choose people, Write the messages, Save the answer.'
+    - Every empty state says what the page will hold, then the one action that fills it.
+    - A message to somebody outside the team is polite and short, and says who writes.
+  avoid:
+    - No exclamation marks.
+    - 'No word from inside the software: record, table, field, view, entry.'
+    - Never say or suggest that a message leaves by itself.
+  tone:
+    empty: Say what this page will hold, then the one action that fills it.
+    error: Say what did not save and the one thing that fixes it.
+    destructive: Name what goes and say whether it comes back.

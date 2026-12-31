@@ -1,0 +1,62 @@
+# A member of the team recommends someone she knows for an opening, through
+# the staff referral form (config/forms/staff-referral.yaml). Her own name,
+# email and café are filled from her account, so a referral says who made it.
+id: 6
+name: staff_referrals
+label: Staff referral
+labelPlural: Staff referrals
+fields:
+  - id: 1
+    name: referrer_name
+    label: Referred by
+    type: single-line-text
+    required: true
+  - id: 2
+    name: referrer_email
+    label: Referrer email
+    type: email
+    required: true
+  - id: 3
+    name: referrer_cafe
+    label: Referrer café
+    type: single-line-text
+  - id: 4
+    name: friend_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 5
+    name: friend_email
+    label: Email
+    type: email
+    required: true
+  - id: 6
+    name: role
+    label: Role
+    type: single-select
+    options:
+      - Barista
+      - Kitchen porter
+      - Shift lead
+      - Weekend server
+  # A referral may also speak for someone already in the pipeline.
+  - id: 7
+    name: candidate
+    label: Candidate already in the pipeline
+    type: relationship
+    relatedTable: candidates
+    relationType: many-to-one
+    displayField: full_name
+  - id: 8
+    name: created_by
+    label: Created by
+    type: created-by
+  - id: 9
+    name: submitted
+    label: Submitted
+    type: created-at
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

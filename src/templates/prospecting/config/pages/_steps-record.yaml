@@ -1,0 +1,18 @@
+# One step to rewrite. The messages still waiting are written again from it.
+type: sheet
+id: steps-record
+drawerSide: right
+drawerSize: lg
+dataSource: { table: steps }
+recordFields:
+  - { name: kind, type: single-select }
+  - { name: position, type: integer }
+  - { name: wait_days, type: integer }
+  - { name: subject, type: single-line-text }
+  - { name: text, type: long-text }
+  - { name: what_to_do, type: long-text }
+actions:
+  - label: '$t:step.delete'
+    variant: destructive
+    confirm: '$t:step.delete-ask'
+    action: { type: crud, operation: delete, table: steps }

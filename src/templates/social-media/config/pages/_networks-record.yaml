@@ -1,0 +1,19 @@
+# One network to change. The longest text counts at once, on every post that is
+# still to come.
+type: sheet
+id: networks-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: networks }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: address, type: url }
+  - { name: longest_text, type: integer }
+  - { name: notes, type: long-text }
+# Only a network nobody has written for can be deleted: the button is not drawn on the others.
+actions:
+  - label: '$t:ui.delete'
+    variant: destructive
+    confirm: '$t:networks.delete-ask'
+    visibleWhen: { field: post_count, eq: 0 }
+    action: { type: crud, operation: delete, table: networks }

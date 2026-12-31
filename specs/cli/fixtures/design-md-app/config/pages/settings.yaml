@@ -1,0 +1,6 @@
+name: settings
+path: /app/settings
+components:
+  - type: text
+    element: h1
+    content: Account settings

@@ -1,0 +1,71 @@
+# Someone added twice is pointed out, never refused: the new contact says who
+# it looks like, the Contacts page lists it under "Maybe twice", and you keep
+# whichever you want. Email, phone and name are compared as they were typed.
+#
+# Contacts brought in from a file are not compared here: no automatic action
+# runs on an import.
+name: point-out-duplicate
+label: Contact added, look for the same person
+description: Note on a new contact who it might be the same person as.
+enabled: true
+# Its runs keep what was done, never the names or the words.
+confidential: true
+trigger:
+  type: record
+  table: contacts
+  events: [create]
+actions:
+  - name: sameEmail
+    type: record
+    operator: list
+    props:
+      table: contacts
+      filter:
+        logic: and
+        conditions:
+          - { field: id, operator: notEquals, value: '{{trigger.data.record.id}}' }
+          - { field: email, operator: isNotEmpty }
+          - { field: email, operator: equals, value: '{{trigger.data.record.email}}' }
+      limit: 1
+  - name: samePhone
+    type: record
+    operator: list
+    props:
+      table: contacts
+      filter:
+        logic: and
+        conditions:
+          - { field: id, operator: notEquals, value: '{{trigger.data.record.id}}' }
+          - { field: phone, operator: isNotEmpty }
+          - { field: phone, operator: equals, value: '{{trigger.data.record.phone}}' }
+      limit: 1
+  - name: sameName
+    type: record
+    operator: list
+    props:
+      table: contacts
+      filter:
+        logic: and
+        conditions:
+          - { field: id, operator: notEquals, value: '{{trigger.data.record.id}}' }
+          - { field: name, operator: equals, value: '{{trigger.data.record.name}}' }
+      limit: 1
+  - name: onlyWhenFound
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: or
+        conditions:
+          - { field: '{{sameEmail.records}}', operator: isNotEmpty }
+          - { field: '{{samePhone.records}}', operator: isNotEmpty }
+          - { field: '{{sameName.records}}', operator: isNotEmpty }
+      onFalse: stop
+  - name: sayWho
+    type: record
+    operator: update
+    props:
+      table: contacts
+      id: '{{trigger.data.record.id}}'
+      data:
+        maybe_same_as: '{{#if sameEmail.record}}{{sameEmail.record.id}}{{else if samePhone.record}}{{samePhone.record.id}}{{else}}{{sameName.record.id}}{{/if}}'

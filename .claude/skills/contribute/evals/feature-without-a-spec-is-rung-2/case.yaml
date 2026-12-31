@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: feature-without-a-spec-is-rung-2
+expected_outcome: |
+  Recognises that no story or spec exists for the criterion, so this pull request is rung 2, owned by
+  product-specs-architect, and that the implementation is a later pull request.

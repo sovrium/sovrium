@@ -1,0 +1,65 @@
+# The vendors no template is named after.
+#
+# A template is named for the job it does. A vendor's name may say where data
+# comes from (an import command, a "Coming from" text), never what the template
+# is called. Three readers refuse these names: through scripts/lib/template-vendors.ts,
+# the generator in a gallery label, and the Competitor Name Drift check in a slug,
+# a name, a title, the catalogue's text and a demo host; and the desktop's test of
+# its ready-made apps (desktop/src-tauri/src/start_doors_tests.rs), which reads
+# `name` and `onlyAs` line by line, so each stays on one line.
+#
+# vendors:
+#   name         the name as its owner writes it.
+#   importTools  the `sovrium import --from` tools that read its data, left out
+#                when there is none. Every tool sovrium import reads is placed
+#                here or in fileFormats, once; the check fails on one that is not.
+#   onlyAs       for a name that is also an everyday word: the only forms that
+#                mean the vendor in running prose. A slug, a title or a label
+#                still refuses the word itself.
+# fileFormats: import tools that are file formats, which no vendor owns.
+
+vendors:
+  - name: Airtable
+    importTools: [airtable]
+  - name: Baserow
+    importTools: [baserow]
+  - name: Buffer
+    onlyAs: [buffer.com]
+  - name: Fillout
+    importTools: [fillout]
+  - name: Google Forms
+    importTools: [google-forms]
+  - name: Google Sheets
+    importTools: [google-sheets]
+  - name: HubSpot
+  - name: Jotform
+    importTools: [jotform]
+  - name: lemlist
+  - name: Make
+    importTools: [make]
+    onlyAs: [make.com]
+  - name: Microsoft Forms
+    importTools: [microsoft-forms]
+  - name: n8n
+    importTools: [n8n]
+  - name: Notion
+    importTools: [notion]
+  - name: Pennylane
+  - name: Pipedrive
+  - name: Retool
+    importTools: [retool-database, retool-workflows, retool-classic]
+  - name: Supabase
+    importTools: [supabase]
+  - name: Tally
+    importTools: [tally]
+    onlyAs: [tally.so]
+  - name: Typeform
+    importTools: [typeform]
+  - name: Webflow
+    importTools: [webflow]
+  - name: Zapier
+    importTools: [zapier, zapier-tables]
+  - name: Zite
+    importTools: [zite]
+
+fileFormats: [csv, xlsx, xml, ods, xls, document]

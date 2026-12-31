@@ -1,0 +1,26 @@
+# A project moved to Done closes its tasks: every task of it still open moves
+# to Done with it, so the task lists do not keep work nobody will do.
+name: close-project-tasks
+label: Project done — close its open tasks
+description: When a project reaches Done, move its open tasks to Done.
+enabled: true
+trigger:
+  type: record
+  table: projects
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.status}}', operator: equals, value: Done }
+actions:
+  - name: closeTasks
+    type: record
+    operator: update
+    props:
+      table: tasks
+      data:
+        status: Done
+      filter:
+        conditions:
+          - { field: project, operator: equals, value: '{{trigger.data.record.id}}' }
+          - { field: status, operator: notEquals, value: Done }

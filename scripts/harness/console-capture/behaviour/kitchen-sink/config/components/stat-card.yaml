@@ -1,0 +1,16 @@
+# A labelled figure, reused with different `vars`.
+name: stat-card
+type: card
+props:
+  className: flex flex-col gap-1 p-4
+children:
+  - type: text
+    element: span
+    props:
+      className: text-sm text-muted-foreground
+    content: $label
+  - type: text
+    element: span
+    props:
+      className: text-2xl font-semibold
+    content: $value

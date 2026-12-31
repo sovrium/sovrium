@@ -1,0 +1,12 @@
+# lemlist — the OpenAPI description behind lemlist's developer reference.
+# Most operations carry no operationId, so their names fall back to
+# `<method>-<path>`.
+provider: lemlist
+title: lemlist
+docsUrl: https://developer.lemlist.com/api-reference
+sources:
+  - url: https://developer.lemlist.com/api-reference/openapi/v2.json
+    file: openapi-v2.json
+baseUrl: https://api.lemlist.com/api
+auth:
+  type: basic

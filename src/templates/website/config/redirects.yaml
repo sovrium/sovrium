@@ -1,0 +1,5 @@
+# Old addresses keep working: a site moved from another builder kept its
+# posts under /posts/<slug>, and a link to one lands on the same post here
+# with a permanent (301) redirect.
+- from: /posts/:slug
+  to: /blog/:slug

@@ -1,0 +1,8 @@
+- group:
+  - heading "alert" [level=2]
+  - group:
+    - alert: Default alert.
+    - alert: Info alert — informational notice.
+    - alert: Success alert — operation completed.
+    - alert: Warning alert — review before proceeding.
+    - alert: Destructive alert — action cannot be undone.

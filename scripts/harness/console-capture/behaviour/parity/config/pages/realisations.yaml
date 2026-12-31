@@ -1,0 +1,37 @@
+# The references page: everyone reads the list of clients the workshop has
+# worked for, which is the "read by everyone" finding of the organisation map.
+name: realisations
+path: /realisations
+meta:
+  title: Réalisations — Atelier Nord
+  description: Les clients pour qui l’atelier a travaillé.
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-8 px-5 py-8
+    children:
+      - component: public-nav
+      - component: section-header
+        vars:
+          title: Réalisations
+          text: Quelques clients pour qui l’atelier a travaillé.
+      - type: list
+        props:
+          id: references
+        dataSource:
+          table: clients
+          limit: 12
+        children:
+          - component: client-card
+            vars:
+              name: $record.name
+              city: $record.city
+      # One quote in a card, here and on /: A1 and A2 draw no card at the
+      # foot of /pipeline or /visits, and DS4 counts quote-summary on two pages.
+      - component: quote-summary
+        vars:
+          quote: DV-2026-0142
+          client: Lefèvre, Julien
+          amount: € 12 480
+      - component: contact-fields
+      - component: public-footer

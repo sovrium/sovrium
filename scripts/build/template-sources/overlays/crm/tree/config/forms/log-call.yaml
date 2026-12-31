@@ -1,0 +1,50 @@
+# A call or a meeting, noted in a few seconds: with whom, what was said, and
+# what comes next. Everything but the person may be left empty. The next step,
+# when there is one, becomes a task (config/automations/next-step.yaml).
+#
+# A link can fill it in: /calls/new?contact=12&deal=4.
+id: 2
+name: log-call
+title: '$t:log.title'
+access:
+  require: [admin, member, assistant]
+  redirectTo: /sign-in
+submitTo:
+  table: activities
+prefill:
+  contact: $query.contact
+  deal: $query.deal
+  company: $query.company
+  owner: $user.id
+  date: $now
+  kind: Call
+display:
+  submitLabel: '$t:log.submit'
+fields:
+  - kind: table-field
+    column: contact
+    required: true
+    helpText: '$t:log.who-help'
+  - { kind: table-field, column: notes }
+  - { kind: table-field, column: date, width: half }
+  - kind: table-field
+    column: kind
+    width: half
+    options:
+      - { value: Call }
+      - { value: Meeting }
+      - { value: Email }
+      - { value: Visit }
+      - { value: Note }
+      - { value: Refusal }
+      - { value: Agreement }
+  - { kind: table-field, column: outcome, width: half }
+  - { kind: table-field, column: direction, width: half }
+  - { kind: table-field, column: deal }
+  - { kind: table-field, column: next_step, width: half }
+  - { kind: table-field, column: next_step_on, width: half }
+  - { kind: table-field, column: company, hidden: true }
+  - { kind: table-field, column: owner, hidden: true }
+onSuccess:
+  type: redirect
+  url: /contacts/$record.contact

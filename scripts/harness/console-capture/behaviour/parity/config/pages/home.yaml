@@ -1,0 +1,31 @@
+# The public home page, the one page the analytics count.
+name: home
+path: /
+meta:
+  title: Atelier Nord
+  description: Menuiserie sur mesure, Lille
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-8 px-5 py-8
+    children:
+      - component: public-nav
+      - component: quote-hero
+      - component: section-header
+        vars:
+          title: Demander un devis
+          text: Décrivez votre projet, on vous rappelle sous deux jours ouvrés.
+      - component: stat-card
+        vars:
+          label: Projets livrés en 2026
+          value: '61'
+          caption: Cuisines, escaliers et menuiseries
+      # The second page quote-summary is used on (DS4 counts two): here
+      # rather than on /pipeline or /visits, which A1 and A2 draw without it.
+      - component: quote-summary
+        vars:
+          quote: DV-2026-0142
+          client: Lefèvre, Julien
+          amount: € 12 480
+      - component: quote-request-fields
+      - component: public-footer

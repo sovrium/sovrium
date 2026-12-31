@@ -1,0 +1,5 @@
+# Where uploaded files land: the project photos the registration form takes.
+# Images only, five megabytes at most.
+name: project-photos
+maxFileSize: 5242880
+allowedMimeTypes: ['image/*']

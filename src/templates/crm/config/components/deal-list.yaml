@@ -1,0 +1,20 @@
+# Deals as lines to open: the name, the company, the stage. A page places it
+# with the deals to list and what to say when there is none.
+name: deal-list
+type: list
+render: transparent
+inputs:
+  rows: { kind: json, required: true }
+  empty: { kind: text, required: true }
+dataSource: $rows
+onRowClick: { type: navigate, path: /deals/$record.id }
+listDisplay:
+  itemLayout: stacked
+  loadMore: button
+  emptyMessage: $empty
+  itemTemplate:
+    title: $record.name
+    metadata:
+      - { field: company }
+      - { field: stage }
+      - { field: close_date, format: short-date }

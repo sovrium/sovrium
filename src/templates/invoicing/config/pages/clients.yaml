@@ -1,0 +1,74 @@
+# Everyone you sell to or buy from. A row opens the client's own page.
+name: clients
+path: /clients
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+meta:
+  title: '$t:clients.tab'
+  description: '$t:clients.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:clients.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-client'
+          size: sm
+          visibility: { roles: [admin, member] }
+          action: { action: openDialog, component: client-dialog }
+        - type: button
+          content: '$t:tools.import'
+          size: sm
+          variant: outline
+          visibility: { roles: [admin, member] }
+          action: { action: openImport, table: companies }
+        - type: button
+          content: '$t:tools.export'
+          size: sm
+          variant: outline
+          action:
+            {
+              type: fetch,
+              mode: download,
+              url: '/api/tables/companies/export?format=csv',
+              filename: companies.csv,
+            }
+    children:
+      - type: search-input
+        placeholder: '$t:clients.search'
+        props: { aria-label: '$t:clients.search', className: h-8 w-full sm:w-72 }
+        publishes: { bindTo: clients-filter, param: q }
+      - type: table
+        dataSource:
+          {
+            table: companies,
+            sort: [{ field: name, direction: asc }],
+            bindTo: clients-filter,
+            sharedFilter: {},
+          }
+        viewSwitcher: false
+        phoneLayout: rows
+        columns:
+          - { field: name, frozen: true }
+          - {
+              field: owed,
+              align: right,
+              format: currency,
+              cellStyle: [{ when: { gte: 0 }, className: font-sans }],
+            }
+          - { field: city }
+          - { field: email }
+          - { field: phone }
+          - { field: invoice_count, align: right }
+        pagination: { pageSize: 50 }
+        onRowClick: { type: navigate, path: /clients/$record.id }
+        emptyMessage: '$t:clients.empty'
+        noMatchMessage: '$t:clients.none'
+      - type: dialog
+        props: { id: client-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.new-client'
+        children:
+          - type: form
+            formRef: new-client
+            classes: { parts: { title: hidden } }

@@ -1,0 +1,68 @@
+# What people asked through the website form: two still wait for an answer.
+records:
+  - key: bernard-sole
+    fields:
+      name: 'Bernard Sole'
+      company_name: 'Sole Hatchery'
+      email: 'bernard.sole@post.example'
+      phone: '+353 20 912 8400'
+      city: 'Ballyfane'
+      message: 'We have 800 square metres of roof on two poultry sheds. Can you come and look?'
+      status: 'New'
+      source: 'Web'
+      received: '{{today}}'
+  - key: lucie-barrow
+    fields:
+      name: 'Lucie Barrow'
+      phone: '+353 20 912 8437'
+      city: 'Carrow'
+      message: 'A small house in the village, 40 square metres facing south.'
+      status: 'New'
+      source: 'Web'
+      received: '{{today}}'
+  - key: garry-north
+    fields:
+      name: 'Garry North'
+      company_name: 'Northgate Garage'
+      email: 'garry.north@post.example'
+      phone: '+353 20 912 8659'
+      city: 'Carrow'
+      message: 'A second try, with a smaller roof.'
+      status: 'Followed'
+      source: 'Web'
+      received: '{{today-5d}}'
+      contact: '@contacts.garry'
+      deal: '@deals.northgate-work'
+  - key: paul-dray
+    fields:
+      name: 'Paul Dray'
+      company_name: 'Dray Haulage'
+      email: 'paul.dray@post.example'
+      phone: '+353 20 912 8696'
+      city: 'Dunlace'
+      message: 'Could you quote for a flat roof?'
+      status: 'Answered'
+      source: 'Web'
+      received: '{{today-6d}}'
+  - key: mina-cole
+    fields:
+      name: 'Mina Cole'
+      phone: '+353 20 912 8733'
+      city: 'Kilbray'
+      message: 'How much for a balcony kit?'
+      status: 'Declined'
+      source: 'Phone'
+      received: '{{today-12d}}'
+  - key: fern-upton
+    fields:
+      name: 'Fern Upton'
+      company_name: 'Upland Wool'
+      email: 'fern.upton@post.example'
+      phone: '+353 20 912 8918'
+      city: 'Dunlace'
+      message: 'Could we try the barn instead?'
+      status: 'Followed'
+      source: 'Phone'
+      received: '{{today-22d}}'
+      contact: '@contacts.fern'
+      deal: '@deals.upland-barn'

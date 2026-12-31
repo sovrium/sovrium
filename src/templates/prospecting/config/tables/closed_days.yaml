@@ -1,0 +1,15 @@
+# The days you do not work, besides the weekends: a holiday, a fair. A step is
+# never due on one, and it does not count between two steps.
+id: 9
+name: closed_days
+label: '$t:closed.one'
+labelPlural: '$t:closed.many'
+fields:
+  - { id: 1, name: day, label: '$t:field.day', type: date, required: true }
+  - { id: 2, name: name, label: '$t:field.reason', type: single-line-text }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

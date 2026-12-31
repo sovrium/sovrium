@@ -1,0 +1,47 @@
+# Boards, panels and hardware in the workshop. Only the Atelier team writes
+# stock, the bridge the organisation map points out.
+id: 6
+name: stock
+label: $t:table.stock.one
+labelPlural: $t:table.stock.many
+fields:
+  - id: 1
+    name: item
+    label: Item
+    type: single-line-text
+    required: true
+  - id: 2
+    name: quantity
+    label: Quantity
+    type: integer
+  - id: 3
+    name: threshold
+    label: Threshold
+    type: integer
+  - id: 4
+    name: unit
+    label: Unit
+    type: single-select
+    options:
+      - board
+      - m²
+      - piece
+      - box
+  - id: 5
+    name: supplier
+    label: Supplier
+    type: relationship
+    relatedTable: suppliers
+    relationType: many-to-one
+    displayField: name
+
+views:
+  - id: all_stock
+    name: All stock
+    isDefault: true
+
+permissions:
+  read: [admin, member, viewer]
+  create: [admin, 'group:atelier']
+  update: [admin, 'group:atelier']
+  delete: [admin]

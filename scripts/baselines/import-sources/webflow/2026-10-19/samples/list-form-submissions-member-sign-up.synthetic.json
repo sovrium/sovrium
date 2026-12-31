@@ -1,0 +1,51 @@
+{
+  "formSubmissions": [
+    {
+      "id": "6a1b2c3d4e5f6a7b8c9d0030",
+      "displayName": "Member sign-up",
+      "siteId": "6a1b2c3d4e5f6a7b8c9d0e1f",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-14T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Lena Vogt",
+        "Email": "lena@example.com",
+        "Password": "hunter2-not-a-real-secret"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "6a1b2c3d4e5f6a7b8c9d0e20"
+    },
+    {
+      "id": "6a1b2c3d4e5f6a7b8c9d0031",
+      "displayName": "Member sign-up",
+      "siteId": "6a1b2c3d4e5f6a7b8c9d0e1f",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-15T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Marco Ricci",
+        "Email": "marco@example.com",
+        "Password": "hunter3-not-a-real-secret"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "6a1b2c3d4e5f6a7b8c9d0e20"
+    },
+    {
+      "id": "6a1b2c3d4e5f6a7b8c9d0032",
+      "displayName": "Member sign-up",
+      "siteId": "6a1b2c3d4e5f6a7b8c9d0e1f",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-16T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Ines Duarte",
+        "Email": "ines@example.com",
+        "Password": "hunter4-not-a-real-secret"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "6a1b2c3d4e5f6a7b8c9d0e20"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "offset": 0,
+    "total": 3
+  }
+}

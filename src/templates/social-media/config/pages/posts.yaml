@@ -1,0 +1,59 @@
+# Every post, whatever its state. Search looks in the titles and in the texts, so
+# a post of last spring is found again by one word.
+name: posts
+path: /posts
+access: { require: [admin, member], redirectTo: /sign-in }
+meta:
+  title: '$t:posts.tab'
+  description: '$t:posts.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:posts.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:action.new-post'
+          size: sm
+          action: { type: navigate, path: /posts/new }
+        - type: button
+          content: '$t:action.bring-in'
+          size: sm
+          variant: outline
+          action: { action: openImport, table: posts }
+        - type: button
+          content: '$t:action.export'
+          size: sm
+          variant: outline
+          action:
+            {
+              type: fetch,
+              mode: download,
+              url: '/api/tables/posts/export?format=csv',
+              filename: posts.csv,
+            }
+    children:
+      - type: search-input
+        placeholder: '$t:posts.search'
+        props: { aria-label: '$t:posts.search', className: h-8 w-full sm:w-72 }
+        publishes: { bindTo: posts-filter, param: q }
+      - type: table
+        dataSource:
+          table: posts
+          sort: [{ field: planned_for, direction: desc }, { field: id, direction: desc }]
+          bindTo: posts-filter
+          sharedFilter: {}
+        viewSwitcher: false
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: title, frozen: true }
+          - { field: state }
+          - { field: planned_for, format: datetime }
+          - { field: networks }
+          - { field: theme }
+          - { field: campaign }
+        pagination: { pageSize: 50 }
+        onRowClick: { type: navigate, path: /posts/$record.id }
+        emptyMessage: '$t:posts.empty'
+        noMatchMessage: '$t:posts.none'

@@ -1,0 +1,6 @@
+- group:
+  - heading "separator" [level=2]
+  - group:
+    - paragraph: Section before the divider
+    - separator
+    - paragraph: Section after the divider

@@ -1,0 +1,69 @@
+# The public quote request at /devis, in two sections: who is asking, then the
+# project. The Submissions inbox draws its columns from these fields and its
+# drawer sections from these groups.
+id: 1
+name: quote-request
+title: $t:form.quote.title
+path: /devis
+access:
+  require: all
+submitTo:
+  storeSubmission: true
+display:
+  submitLabel: Send my request
+onSuccess:
+  type: message
+  message: Thank you. We call you back within two working days.
+fieldGroups:
+  - label: Contact
+    fields: [name, phone, email, postcode]
+  - label: Project
+    fields: [project_type, budget, description, photos]
+fields:
+  - kind: standalone
+    name: name
+    inputType: short-text
+    label: Name
+    required: true
+  - kind: standalone
+    name: phone
+    inputType: phone
+    label: Phone
+  - kind: standalone
+    name: email
+    inputType: email
+    label: Email
+    required: true
+  - kind: standalone
+    name: postcode
+    inputType: short-text
+    label: Postcode
+  - kind: standalone
+    name: project_type
+    inputType: select
+    label: Project type
+    options:
+      - { value: Cuisine, label: Cuisine }
+      - { value: Escalier, label: Escalier }
+      - { value: Dressing, label: Dressing }
+      - { value: Menuiseries, label: Menuiseries }
+      - { value: Agencement, label: Agencement }
+      - { value: Sol, label: Sol }
+  - kind: standalone
+    name: budget
+    inputType: select
+    label: Budget
+    options:
+      - { value: '< 5 k€', label: '< 5 k€' }
+      - { value: '5–10 k€', label: '5–10 k€' }
+      - { value: '10–20 k€', label: '10–20 k€' }
+      - { value: '> 20 k€', label: '> 20 k€' }
+  - kind: standalone
+    name: description
+    inputType: long-text
+    label: Describe your project
+    required: true
+  - kind: standalone
+    name: photos
+    inputType: attachment
+    label: Photos

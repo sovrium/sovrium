@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "string",
+      "title": "Application Description",
+      "description": "A single-line description of the application (max 2000 characters, no line breaks)",
+      "examples": [
+        "A simple application",
+        "My app - with special characters!@#$%",
+        "Très bien! 你好 🎉",
+        "Full-featured e-commerce platform with cart, checkout & payment processing"
+      ],
+      "pattern": "^[^\\r\\n]*$",
+      "maxLength": 2000
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

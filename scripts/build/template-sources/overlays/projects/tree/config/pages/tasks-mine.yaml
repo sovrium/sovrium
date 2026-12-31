@@ -1,0 +1,109 @@
+# Your own open tasks, as a board by status: the same table, narrowed to the
+# person signed in, with the reminders you set yourself under it. Every
+# member sees their own here.
+name: tasks-mine
+path: /tasks/mine
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: My tasks · Larkspur Labs
+  description: The tasks assigned to you, by status.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: My tasks
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: kanban
+                dataSource:
+                  table: tasks
+                  filter:
+                    - { field: assignee, operator: eq, value: $currentUser.id }
+                  sort:
+                    - { field: due_date, direction: asc }
+                kanbanGroupBy:
+                  field: status
+                  columnSizing: fill
+                drag:
+                  enabled: true
+                emptyColumnMessage: Nothing here for you.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.title
+                    - type: text
+                      element: p
+                      props:
+                        className: text-xs text-muted-foreground
+                      content: $record.project
+                  footer:
+                    - { field: due_date, format: short-date }
+                    - { field: priority }
+                  onClick:
+                    action: openSheet
+                    component: tasks-record
+              # A reminder for yourself, on one of the tasks: the time comes,
+              # and it is in your Inbox (and your email). Yours alone.
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-6 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Set a reminder
+                      className: flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4
+                    children:
+                      - type: form
+                        formRef: remind-me
+                        props:
+                          aria-label: Remind me
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Your reminders
+                      className: flex min-w-0 flex-col gap-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Your reminders
+                      - type: list
+                        dataSource:
+                          table: reminders
+                          sort:
+                            - { field: remind_at, direction: asc }
+                          limit: 20
+                        listDisplay:
+                          emptyMessage: No reminder set. Pick a task and a time to be reminded of it.
+                          itemTemplate:
+                            title: $record.note
+                            metadata:
+                              - { field: task }
+                              - { field: remind_at, format: datetime }
+                              - { field: sent_at, format: relative-time }
+              - $ref: ./_tasks-record.yaml

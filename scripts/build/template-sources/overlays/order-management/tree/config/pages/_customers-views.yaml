@@ -1,0 +1,23 @@
+# The three ways to look at the customers, the current one marked.
+type: container
+element: nav
+props:
+  aria-label: '$t:ui.customer-views'
+  className: inline-flex w-fit items-center gap-0.5 rounded-md border border-border bg-muted p-0.5
+children:
+  - type: link
+    content: '$t:ui.table'
+    props:
+      href: /customers
+      aria-current: page
+      className: rounded-sm bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-xs
+  - type: link
+    content: '$t:ui.cards'
+    props:
+      href: /customers/cards
+      className: rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground
+  - type: link
+    content: '$t:ui.map'
+    props:
+      href: /customers/map
+      className: rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground

@@ -1,0 +1,76 @@
+# The way in for the team. Sign-up is closed (config/auth.yaml), so this page
+# only signs people in; an admin adds new accounts with `sovrium admin create`.
+# Respondents never need it: a form answers without an account.
+name: sign-in
+path: /sign-in
+meta:
+  title: Sign in · Harbor & Co
+  description: Sign in to read the responses of Harbor & Co.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: clipboard-list
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Harbor & Co
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Sign in
+          - type: form
+            props:
+              id: sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              onSuccess:
+                navigate: /
+              onTwoFactor:
+                navigate: /two-step
+          # Two more ways in. A link mailed to the address needs no password; the
+          # single sign-on button appears once the identity provider is set in
+          # the environment (HARBOR_SSO_CERT).
+          - type: text
+            element: p
+            props:
+              className: border-t border-border pt-4 text-sm text-muted-foreground
+            content: Or get a link by email, no password needed.
+          - type: form
+            props:
+              id: magic-link-form
+              aria-label: Email me a sign-in link
+            action:
+              type: auth
+              method: login
+              strategy: magicLink
+              submitLabel: Email me a sign-in link
+              submitVariant: outline
+              onSuccess:
+                navigate: /
+          - type: form
+            props:
+              id: sso-sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: sso
+              onSuccess:
+                navigate: /

@@ -1,0 +1,16 @@
+# Two answers to offers: one accepted with a start date, one declined. The
+# candidates they name are already at Hired and Declined.
+records:
+  - key: o01
+    fields:
+      candidate: '@candidates.c07'
+      decision: Accept
+      start_date: '{{today+14d}}'
+      uniform_size: M
+      signed_name: 'Mateo Rossi'
+  - key: o02
+    fields:
+      candidate: '@candidates.c08'
+      decision: Decline
+      decline_reason: 'I accepted a full-time role closer to home.'
+      signed_name: 'Yuki Tanaka'

@@ -1,0 +1,9 @@
+# One failure opened in place: the workflow, the error word for word, the
+# attempts and the run's id. Set its status to Resolved once it is dealt with; it leaves
+# the Open view.
+type: sheet
+id: failures-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: failures

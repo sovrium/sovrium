@@ -1,0 +1,30 @@
+# When the admin approves, rejects or repays an expense, the person who paid
+# it is told in the bell (and by email, if she keeps email on for this kind).
+name: expense-status
+label: 'Expense status changed: tell the person who paid'
+description: Notify whoever paid an expense when its status changes.
+enabled: true
+trigger:
+  type: record
+  table: expenses
+  events: [update]
+actions:
+  # Only a change of status is news; an edit of the notes is not.
+  - name: onlyAStatusChange
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.status}}'
+            operator: notEquals
+            value: '{{trigger.data.previousRecord.status}}'
+      onFalse: stop
+  - name: notify
+    type: notification
+    operator: create
+    props:
+      kind: expense-status
+      recipients: ['{{trigger.data.record.paid_by}}']
+      source: { table: expenses, recordId: '{{trigger.data.record.id}}' }
+      title: '{{trigger.data.record.merchant}} is now {{trigger.data.record.status}}'

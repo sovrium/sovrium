@@ -1,0 +1,79 @@
+{
+  "provider": "Design Tokens Community Group — Format Module and Resolver Module 2025.10",
+  "version": "2025.10 (Final Community Group Reports, 28 October 2025)",
+  "retrieved": "2026-10-17",
+  "pins": "The resolver document: a root 'version' of exactly \"2025.10\", sets with sources, modifiers with contexts and a default, resolutionOrder, $ref (same-document '#/sets/x' or a file path), the .resolver.json extension; and the Format Module's value shapes the samples use (colour {colorSpace, components, hex}, dimension {value, unit}, duration {value, unit} in ms or s, {a.b} aliases).",
+  "sources": [
+    {
+      "url": "https://www.designtokens.org/tr/2025.10/resolver/",
+      "what": "Resolver Module 2025.10, the DTCG's own copy, as corrected after publication (upstream PRs #352 and #357, merged 2025-11-22): §3.2 file extension, §4.1 root properties, §4.1.2 version ('MUST be 2025.10', table type YYYY.MM), §4.2 references, and its examples. Authoritative for this pin."
+    },
+    {
+      "url": "https://www.designtokens.org/schemas/2025.10/resolver.json",
+      "what": "The Resolver Module's JSON Schema: 'version' is const \"2025.10\"."
+    },
+    {
+      "url": "https://www.w3.org/community/reports/design-tokens/CG-FINAL-resolver-20251028/",
+      "what": "The W3C-hosted snapshot of the same Final report, NOT corrected: its table types 'version' as YYYY-MM-DD ('Must be 2025-10-01') and its §4.1.2 says 'MUST be 2025-11-01'. Kept as a source only because its light/dark example is byte-identical to the corrected copy's."
+    },
+    {
+      "url": "https://github.com/design-tokens/community-group/pull/357",
+      "what": "'Fix version to be 2025.10': a placeholder YYYY-MM-DD version slipped through final review; YYYY.MM was the intended form."
+    },
+    {
+      "url": "https://www.designtokens.org/tr/2025.10/format/",
+      "what": "Format Module 2025.10, the DTCG's own copy — the token value types. Authoritative for this pin. Compared with the W3C snapshot on 2026-10-17: the normative text is identical; only examples were rewritten (Examples 15–18 in §6.4.3–6.4.4 and Example 25 in §6.9.2 now use full colour/dimension/border objects and $type; Example 26 in §6.9.3 renames its light/dark keys to strong/subdued)."
+    },
+    {
+      "url": "https://www.designtokens.org/schemas/2025.10/format.json",
+      "what": "The Format Module's JSON Schema; both authored token files validate against it."
+    },
+    {
+      "url": "https://www.w3.org/community/reports/design-tokens/CG-FINAL-format-20251028/",
+      "what": "The W3C-hosted snapshot of the Format Module, uncorrected. Its examples use invalid string values ('#blue', '16px', '1px solid'); no fixture here is copied from them."
+    }
+  ],
+  "files": [
+    {
+      "path": "export-sample.resolver.json",
+      "origin": "authored",
+      "source": "Sovrium, written here, in the shape of https://www.designtokens.org/tr/2025.10/resolver/",
+      "what": "A resolver whose sources are not beside it, for the refusal that names the missing file. It carries no 'version', as the specification's own examples do not, although §4.1.2 requires one.",
+      "bytes": 713,
+      "sha256": "26a21dfc52e86558222e0911926302ee3307853a013aae9825dc7319459afcdf"
+    },
+    {
+      "path": "import-contract/base.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, from https://www.designtokens.org/tr/2025.10/format/",
+      "what": "A minimal light base in Format Module value shapes.",
+      "bytes": 900,
+      "sha256": "67e856103d9ae87f221395933649823ec207f64ed0b35ccea827f2a8158ed24a"
+    },
+    {
+      "path": "import-contract/dark.tokens.json",
+      "origin": "authored",
+      "source": "Sovrium, from https://www.designtokens.org/tr/2025.10/format/",
+      "what": "The dark overrides, with one {alias}.",
+      "bytes": 507,
+      "sha256": "31d511e3f2ff732cedacbc1303add71a529f06311ece155898c95d3b44c9b583"
+    },
+    {
+      "path": "import-contract/example.resolver.json",
+      "origin": "authored",
+      "source": "Sovrium, from https://www.designtokens.org/tr/2025.10/resolver/",
+      "what": "What the bundle's tokens/sovrium.resolver.json is to look like: one base set and a 'mode' modifier with light and dark contexts. Illustrative names.",
+      "bytes": 679,
+      "sha256": "7d9375ff626880efc33c91513f5f5419e8f2330149b47db452195e1128731312"
+    }
+  ],
+  "verified": [
+    "The resolver structure, extension and $ref syntax, from the Final report.",
+    "The version string: \"2025.10\", from the corrected Final report's §4.1.2 and table and from its JSON Schema (const), retrieved 2026-10-17. The W3C snapshot still says 2025-10-01 / 2025-11-01; that is the uncorrected placeholder, not a second accepted form.",
+    "Dimension, duration and colour value shapes, from the Format Module Final report; base.tokens.json and dark.tokens.json validate against the 2025.10 format JSON Schema (ajv, 2026-10-17)."
+  ],
+  "unverified": [
+    "No example in the spec has a context with an empty source list, so the authored sample re-lists the base set in each context, as the spec's own example does."
+  ],
+  "repull": "Fetch both modules from designtokens.org/tr/<release>/ (the W3C snapshots lag corrections); a later DTCG release gets a NEW folder dtcg/<release>/."
+}

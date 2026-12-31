@@ -1,0 +1,69 @@
+{
+  "$comment": [
+    "The upstream sources `bun run vendor:fetch` puts in `vendor/`, a gitignored",
+    "reading copy (ADR-031). The one record of what is fetched.",
+    "",
+    "`pin`: where `package.json` pins the version, a dependency name or `packageManager`.",
+    "`tag`: the upstream's tag naming; `{version}` is `version`.",
+    "`version` and `commit`: written by `bun run vendor:fetch --update-pins`, never by hand.",
+    "The fetch refuses a tag that no longer points at `commit`.",
+    "`packages`: what must resolve to `version` in `bun.lock`.",
+    "`notice`: the upstream file one of ours under `licenses/` carries word for word,",
+    "with the commit it was read at and its hash. `--update-pins` writes those too.",
+    "",
+    "Held by scripts/drift/check-vendored-snapshot-drift.ts."
+  ],
+  "snapshots": [
+    {
+      "name": "effect",
+      "repository": "https://github.com/Effect-TS/effect.git",
+      "pin": "effect",
+      "tag": "effect@{version}",
+      "version": "4.2.1",
+      "commit": "97bb35b0d030a3423dd7ddb3517adfe7a1e4592b",
+      "packages": ["effect"]
+    },
+    {
+      "name": "better-auth",
+      "repository": "https://github.com/better-auth/better-auth.git",
+      "pin": "better-auth",
+      "tag": "v{version}",
+      "version": "1.7.31",
+      "commit": "4428f08025f4183537a6c29fc924d994a9f974a1",
+      "packages": ["better-auth", "@better-auth/cimd"]
+    },
+    {
+      "name": "drizzle-orm",
+      "repository": "https://github.com/drizzle-team/drizzle-orm.git",
+      "pin": "drizzle-orm",
+      "tag": "v{version}",
+      "version": "1.0.0-rc.6",
+      "commit": "f163324decffcc67b47c6f3dda43ca7bb5aaec49",
+      "packages": ["drizzle-orm", "drizzle-kit"]
+    },
+    {
+      "name": "hono",
+      "repository": "https://github.com/honojs/hono.git",
+      "pin": "hono",
+      "tag": "v{version}",
+      "version": "5.0.3",
+      "commit": "046600606d8022e313104beba4afcc04a25ec2d3",
+      "packages": ["hono"]
+    },
+    {
+      "name": "bun",
+      "repository": "https://github.com/oven-sh/bun.git",
+      "pin": "packageManager",
+      "tag": "bun-v{version}",
+      "version": "1.5.0",
+      "commit": "9749a871ac9f4fec0bc51eea60116890314e5e37",
+      "packages": ["bun-types"],
+      "notice": {
+        "upstream": "LICENSE.md",
+        "file": "licenses/MIT-bun-runtime.txt",
+        "commit": "9749a871ac9f4fec0bc51eea60116890314e5e37",
+        "sha256": "16f24303cf09bbea532339982d76693e126fc8baa86238279419fa86926eb1ff"
+      }
+    }
+  ]
+}

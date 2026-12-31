@@ -1,0 +1,92 @@
+# parity — a capture host, not a template.
+#
+# A joinery workshop's app, declared so that every operator console page shows
+# the same names, rows, counts and states the console design boards draw. It
+# never ships: it lives beside the capture harness and is booted from a
+# temporary copy. See README.md for which part reproduces which board.
+name: atelier-nord
+displayName: Atelier Nord
+version: 3.0.0
+description: Menuiserie sur mesure, Lille
+
+languages:
+  $ref: ./config/languages.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+auth:
+  $ref: ./config/auth.yaml
+
+admin: true
+
+env:
+  $ref: ./config/env.yaml
+
+buckets:
+  $ref: ./config/buckets.yaml
+
+tables:
+  - $ref: ./config/tables/clients.yaml
+  - $ref: ./config/tables/projects.yaml
+  - $ref: ./config/tables/quotes.yaml
+  - $ref: ./config/tables/site_visits.yaml
+  - $ref: ./config/tables/suppliers.yaml
+  - $ref: ./config/tables/stock.yaml
+
+links:
+  $ref: ./config/links.yaml
+
+decisions:
+  $ref: ./config/decisions.yaml
+
+# Page views counted on this server with no cookie; the console and the API
+# are left out so the figures are the visitors'.
+analytics:
+  excludedPaths:
+    - /_admin/*
+    - /api/*
+
+palette:
+  enabled: true
+
+assets:
+  $ref: ./config/assets.yaml
+
+connections:
+  $ref: ./config/connections.yaml
+
+forms:
+  - $ref: ./config/forms/quote-request.yaml
+  - $ref: ./config/forms/contact.yaml
+
+agents:
+  - $ref: ./config/agents/quote-assistant.yaml
+  - $ref: ./config/agents/workshop-helper.yaml
+
+components:
+  - $ref: ./config/components/quote-hero.yaml
+  - $ref: ./config/components/section-header.yaml
+  - $ref: ./config/components/stat-card.yaml
+  - $ref: ./config/components/client-card.yaml
+  - $ref: ./config/components/quote-summary.yaml
+  - $ref: ./config/components/quote-request-fields.yaml
+  - $ref: ./config/components/contact-fields.yaml
+  - $ref: ./config/components/public-nav.yaml
+  - $ref: ./config/components/public-footer.yaml
+
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/realisations.yaml
+  - $ref: ./config/pages/pipeline.yaml
+  - $ref: ./config/pages/visits.yaml
+
+automations:
+  - $ref: ./config/automations/quote-follow-up.yaml
+  - $ref: ./config/automations/signed-quote-to-project.yaml
+  - $ref: ./config/automations/site-visit-reminder.yaml
+  - $ref: ./config/automations/invoice-to-pennylane.yaml
+  - $ref: ./config/automations/calendar-sync.yaml
+  - $ref: ./config/automations/stock-low-alert.yaml
+  - $ref: ./config/automations/quote-request-to-client.yaml
+  - $ref: ./config/automations/weekly-pipeline-digest.yaml

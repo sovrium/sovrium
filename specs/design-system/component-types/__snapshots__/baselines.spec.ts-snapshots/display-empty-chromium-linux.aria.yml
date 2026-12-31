@@ -1,0 +1,5 @@
+- group:
+  - heading "empty" [level=2]
+  - status:
+    - text: No records yet
+    - paragraph: Create your first record to see it appear here.

@@ -1,0 +1,113 @@
+# The lines of the invoices made here, in the order they are printed.
+records:
+  - key: i124-1
+    fields:
+      invoice: '@invoices.i124'
+      product: '@products.pot'
+      label: 'Pot à réserve d’eau'
+      quantity: 8
+      unit: 'pot'
+      price: 32
+      vat_rate: '20'
+  - key: n1-1
+    fields:
+      invoice: '@invoices.n1'
+      product: '@products.pot'
+      label: 'Pot à réserve d’eau'
+      quantity: 8
+      unit: 'pot'
+      price: 32
+      vat_rate: '20'
+  - key: i125-1
+    fields:
+      invoice: '@invoices.i125'
+      product: '@products.pot'
+      label: 'Pot à réserve d’eau'
+      quantity: 6
+      unit: 'pot'
+      price: 32
+      vat_rate: '20'
+  - key: i126-1
+    fields:
+      invoice: '@invoices.i126'
+      label: 'Deux grandes plantes et leur terreau'
+      quantity: 1
+      price: 200
+      vat_rate: '10'
+  - key: i126-2
+    fields:
+      invoice: '@invoices.i126'
+      label: 'Enlèvement, installation et premier arrosage'
+      quantity: 1
+      price: 150
+      vat_rate: '20'
+  - key: i127-1
+    fields:
+      invoice: '@invoices.i127'
+      product: '@products.visit'
+      label: 'Visite d’entretien'
+      quantity: 5
+      unit: 'visite'
+      price: 120
+      vat_rate: '20'
+  - key: i127-2
+    fields:
+      invoice: '@invoices.i127'
+      product: '@products.placing'
+      label: 'Livraison et installation'
+      quantity: 1.25
+      unit: 'heure'
+      price: 40
+      vat_rate: '20'
+  - key: i129-1
+    fields:
+      invoice: '@invoices.i129'
+      product: '@products.visit'
+      label: 'Visite d’entretien'
+      quantity: 2
+      unit: 'visite'
+      price: 120
+      vat_rate: '20'
+  - key: i129-2
+    fields:
+      invoice: '@invoices.i129'
+      product: '@products.check'
+      label: 'Contrôle après les congés'
+      quantity: 1
+      unit: 'visite'
+      price: 60
+      vat_rate: '20'
+  - key: i130-1
+    fields:
+      invoice: '@invoices.i130'
+      product: '@products.medium'
+      label: 'Plante moyenne, 80 cm'
+      quantity: 20
+      unit: 'plante'
+      price: 45
+      vat_rate: '10'
+  - key: i130-2
+    fields:
+      invoice: '@invoices.i130'
+      label: 'Grand olivier'
+      quantity: 1
+      price: 100
+      vat_rate: '10'
+  - key: i131-1
+    fields:
+      invoice: '@invoices.i131'
+      product: '@products.visit'
+      label: 'Visite d’entretien'
+      quantity: 8
+      unit: 'visite'
+      price: 120
+      vat_rate: '20'
+  - key: i131-2
+    fields:
+      invoice: '@invoices.i131'
+      product: '@products.placing'
+      label: 'Livraison et installation'
+      quantity: 1
+      unit: 'heure'
+      price: 40
+      vat_rate: '20'

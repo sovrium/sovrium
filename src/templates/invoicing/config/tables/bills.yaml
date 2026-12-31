@@ -1,0 +1,91 @@
+# What you owe your suppliers: the paper, how much, and the day to pay it by.
+id: 10
+name: bills
+label: '$t:bills.one'
+labelPlural: '$t:bills.many'
+fields:
+  - id: 1
+    name: supplier
+    label: '$t:field.supplier'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+    required: true
+  - { id: 2, name: number, label: '$t:field.bill-number', type: single-line-text }
+  - { id: 3, name: received_on, label: '$t:field.received-bill-on', type: date, default: today }
+  - { id: 4, name: due_on, label: '$t:field.to-pay-before', type: date }
+  - {
+      id: 5,
+      name: total,
+      label: '$t:field.total',
+      type: currency,
+      currency: EUR,
+      precision: 2,
+      required: true,
+    }
+  # Of which tax, when the paper says it.
+  - {
+      id: 6,
+      name: tax,
+      label: '$t:field.of-which-tax',
+      type: currency,
+      currency: EUR,
+      precision: 2,
+    }
+  - { id: 7, name: paid_on, label: '$t:field.paid-on', type: date }
+  - { id: 8, name: scan, label: '$t:field.scan', type: single-attachment, bucket: papers }
+  - { id: 9, name: note, label: '$t:field.notes', type: long-text }
+  - {
+      id: 10,
+      name: supplier_name,
+      label: '$t:field.supplier',
+      type: lookup,
+      relationshipField: supplier,
+      relatedField: name,
+    }
+  # Late is a matter of today. Reading the supplier through its link is what
+  # makes the formula follow the calendar.
+  - id: 11
+    name: standing
+    label: '$t:field.standing'
+    type: formula
+    formula: "IF(paid_on IS NOT NULL, 'paid', IF(supplier_name IS NOT NULL AND CAST(due_on AS TEXT) < CAST(CURRENT_DATE AS TEXT), 'late', 'to pay'))"
+    resultType: string
+  # What is still to pay comes first in the list.
+  - id: 12
+    name: settled
+    label: '$t:field.settled'
+    type: formula
+    formula: IF(paid_on IS NULL, 0, 1)
+    resultType: number
+  - id: 13
+    name: mark_paid
+    type: button
+    label: '$t:action.bill-paid'
+    action: automation
+    automation: bill-paid
+    visibleWhen: { field: paid_on, isEmpty: true }
+
+views:
+  - id: all_bills
+    name: All bills
+    isDefault: true
+    sorts:
+      - { field: settled, direction: asc }
+      - { field: due_on, direction: asc }
+
+# A bill and its scan stay when the person who filed them leaves and her
+# account is erased.
+legalKeep: { years: 10, field: received_on }
+
+# Whoever files the bills puts a mistake right; only the owner takes one out.
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  # Someone who only reads is offered no Paid button.
+  fields:
+    - { field: mark_paid, read: [admin, member] }

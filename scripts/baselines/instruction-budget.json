@@ -1,0 +1,74 @@
+{
+  "$comment": "Instruction Budget (scripts/drift/check-instruction-budget.ts). Keys are docs/architecture/patterns/harness-context.md §3's. ceiling = shrink-only baseline (lower with --update-baseline; a raise is a hand edit in its own commit, §7); target = the goal, shown as distance; hard = a harness limit, never raised. Characters are code points (wc -m), descriptions are the YAML-decoded value, memory indexes are bytes.",
+  "agent": {
+    "description": {
+      "file": {
+        "agent-maintainer": 1094,
+        "codebase-refactor-auditor": 1342,
+        "issue-triager": 1413,
+        "product-specs-architect": 1484,
+        "product-surface-pilot": 1524,
+        "release-manager": 1344,
+        "repo-toolchain-architect": 1285,
+        "spec-implementer": 1283
+      },
+      "maxChars": { "ceiling": 1524, "target": 1600 },
+      "total": { "ceiling": 10769, "target": 13000 }
+    },
+    "prompt": {
+      "file": {
+        "agent-maintainer": 17664,
+        "codebase-refactor-auditor": 13513,
+        "issue-triager": 24578,
+        "product-specs-architect": 95288,
+        "product-surface-pilot": 89136,
+        "release-manager": 73689,
+        "repo-toolchain-architect": 35996,
+        "spec-implementer": 85428
+      },
+      "total": { "ceiling": 435292, "target": 480000 }
+    }
+  },
+  "agentsMd": {
+    "maxBytes": { "hard": 32768 }
+  },
+  "alwaysLoaded": {
+    "file": {
+      ".claude/rules/e2e-scope.md": { "ceiling": 1680, "target": 3000 },
+      ".claude/rules/parallel-gates.md": { "ceiling": 3370, "target": 3500 },
+      "AGENTS.md": { "ceiling": 15585, "target": 16000 },
+      "CLAUDE.md": { "ceiling": 5964, "target": 6000 }
+    },
+    "total": { "ceiling": 26599, "target": 30000 }
+  },
+  "atImport": {
+    "count": { "hard": 0 }
+  },
+  "exceptions": [],
+  "pathRule": {
+    "file": {
+      ".claude/rules/app-preview.md": 3226,
+      ".claude/rules/data-loading.md": 9228,
+      ".claude/rules/e2e-snapshots.md": 2311,
+      ".claude/rules/issues.md": 9026,
+      ".claude/rules/layout.md": 12782,
+      ".claude/rules/quality-gates.md": 1326,
+      ".claude/rules/server-capacity.md": 2520
+    },
+    "maxChars": { "hard": 40000, "target": 12000 }
+  },
+  "pathTrigger": {
+    "maxChars": { "ceiling": 24530, "target": 25000 }
+  },
+  "skill": {
+    "body": {
+      "maxLines": { "hard": 500 }
+    },
+    "exempt": {
+      "impeccable": "Vendored upstream copy, refreshed only by the recipe in docs/infrastructure/quality/impeccable.md and never edited here; measured, not judged."
+    },
+    "listing": {
+      "maxChars": { "hard": 1024 }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+# Deux séquences en marche et un brouillon, qui ne démarre pas tant qu’il ne dit pas qui écrit.
+records:
+  - key: bike-day
+    fields:
+      name: 'Une journée vélo au bureau'
+      purpose: 'Proposer aux entreprises une journée d’entretien des vélos sur place.'
+      state: 'On'
+      language: 'French'
+      sender_line: 'Nell Ashdown, Tables Base App'
+      refusal_line: 'Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.'
+      first_messages: true
+  - key: fair
+    fields:
+      name: 'Rencontrés au salon de la mobilité'
+      purpose: 'Revenir vers les personnes passées sur le stand.'
+      state: 'On'
+      language: 'French'
+      sender_line: 'Nell Ashdown, Tables Base App'
+      refusal_line: 'Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.'
+      first_messages: true
+  - key: winter
+    fields:
+      name: 'Après l’hiver'
+      purpose: 'Écrire en mars à celles et ceux qui ont dit « au printemps ».'
+      state: 'Draft'
+      language: 'French'
+      refusal_line: 'Si vous préférez ne plus recevoir de message de ma part, dites-le-moi et je ne vous écrirai plus.'
+      first_messages: true

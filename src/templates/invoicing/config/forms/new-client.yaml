@@ -1,0 +1,22 @@
+# A client or a supplier. Only the name is asked for.
+id: 5
+name: new-client
+title: '$t:action.new-client'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: companies
+display:
+  submitLabel: '$t:action.add-client'
+fields:
+  - { kind: table-field, column: name, label: '$t:field.name', required: true }
+  - { kind: table-field, column: kind, label: '$t:field.client-kind' }
+  - { kind: table-field, column: address, label: '$t:field.address' }
+  - { kind: table-field, column: postal_code, label: '$t:field.postal-code', width: half }
+  - { kind: table-field, column: city, label: '$t:field.city', width: half }
+  - { kind: table-field, column: email, label: '$t:field.email', width: half }
+  - { kind: table-field, column: phone, label: '$t:field.phone', width: half }
+onSuccess:
+  type: redirect
+  url: /clients/$record.id

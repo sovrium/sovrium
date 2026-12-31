@@ -1,0 +1,21 @@
+# Something you sell often, ready to be picked on a line.
+id: 6
+name: new-product
+title: '$t:action.new-product'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: products
+display:
+  submitLabel: '$t:action.add-product'
+fields:
+  - { kind: table-field, column: name, label: '$t:field.name', required: true }
+  - { kind: table-field, column: kind, label: '$t:field.product-kind', width: half }
+  - { kind: table-field, column: unit, label: '$t:field.unit', width: half }
+  - { kind: table-field, column: price, label: '$t:field.price', width: half }
+  - { kind: table-field, column: vat_rate, label: '$t:field.vat-rate', width: half }
+  - { kind: table-field, column: description, label: '$t:field.description' }
+onSuccess:
+  type: toast
+  message: '$t:toast.product-saved'

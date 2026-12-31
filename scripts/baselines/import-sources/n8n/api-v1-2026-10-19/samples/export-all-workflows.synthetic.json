@@ -1,0 +1,312 @@
+[
+  {
+    "name": "Sort new contacts",
+    "nodes": [
+      {
+        "parameters": {},
+        "id": "00000000-0000-4000-8000-000000000101",
+        "name": "When clicking \"Execute Workflow\"",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": false,
+              "leftValue": ""
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.firstname }}",
+                "rightValue": "s",
+                "operator": {
+                  "type": "string",
+                  "operation": "startsWith"
+                }
+              },
+              {
+                "leftValue": "={{ $json.lastname }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "any",
+                  "operation": "exists"
+                }
+              },
+              {
+                "leftValue": "={{ $json.email }}",
+                "rightValue": "@studio.example",
+                "operator": {
+                  "type": "string",
+                  "operation": "endsWith"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {
+            "caseSensitive": false
+          }
+        },
+        "id": "00000000-0000-4000-8000-000000000102",
+        "name": "If",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          440,
+          300
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "00000000-0000-4000-8000-000000000103",
+        "name": "false",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          660,
+          420
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "00000000-0000-4000-8000-000000000104",
+        "name": "Colleague",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          660,
+          180
+        ]
+      },
+      {
+        "parameters": {
+          "data": [
+            {
+              "email": "stella@studio.example",
+              "firstname": "Stella",
+              "lastname": "Marsh"
+            },
+            {
+              "email": "sven@studio.example",
+              "firstname": "Sven",
+              "lastname": "Holm"
+            },
+            {
+              "email": "mina@example.org",
+              "firstname": "Mina",
+              "lastname": "Okoro"
+            }
+          ]
+        },
+        "id": "00000000-0000-4000-8000-000000000105",
+        "name": "Contacts",
+        "type": "n8n-nodes-testing.testData",
+        "typeVersion": 1,
+        "position": [
+          220,
+          300
+        ]
+      }
+    ],
+    "pinData": {
+      "Colleague": [
+        {
+          "json": {
+            "email": "stella@studio.example",
+            "firstname": "Stella",
+            "lastname": "Marsh"
+          }
+        },
+        {
+          "json": {
+            "email": "sven@studio.example",
+            "firstname": "Sven",
+            "lastname": "Holm"
+          }
+        }
+      ],
+      "false": [
+        {
+          "json": {
+            "email": "mina@example.org",
+            "firstname": "Mina",
+            "lastname": "Okoro"
+          }
+        }
+      ]
+    },
+    "connections": {
+      "When clicking \"Execute Workflow\"": {
+        "main": [
+          [
+            {
+              "node": "Contacts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Contacts": {
+        "main": [
+          [
+            {
+              "node": "If",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "If": {
+        "main": [
+          [
+            {
+              "node": "Colleague",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "false",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "active": false,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "versionId": "00000000-0000-4000-8000-000000000191",
+    "id": "SyntheticFlow0001",
+    "meta": {
+      "instanceId": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    "tags": []
+  },
+  {
+    "name": "Post a task",
+    "nodes": [
+      {
+        "parameters": {},
+        "id": "00000000-0000-4000-8000-000000000120",
+        "name": "When clicking \"Execute Workflow\"",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.example.com/tasks",
+          "sendBody": true,
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "title",
+                "value": "Order the hinges"
+              },
+              {
+                "name": "done",
+                "value": "={{ false }}"
+              },
+              {
+                "name": "owner",
+                "value": "7"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "00000000-0000-4000-8000-000000000121",
+        "name": "Send as fields",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 3,
+        "position": [
+          220,
+          200
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.example.com/tasks/import",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "{\"title\":\"Order the hinges\",\"done\":false,\"owner\":7}",
+          "options": {}
+        },
+        "id": "00000000-0000-4000-8000-000000000122",
+        "name": "Send as JSON",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 3,
+        "position": [
+          220,
+          420
+        ]
+      }
+    ],
+    "pinData": {
+      "Send as fields": [
+        {
+          "json": {
+            "id": 301,
+            "title": "Order the hinges",
+            "done": false,
+            "owner": "7"
+          }
+        }
+      ],
+      "Send as JSON": [
+        {
+          "json": {
+            "id": 302,
+            "title": "Order the hinges",
+            "done": false,
+            "owner": 7
+          }
+        }
+      ]
+    },
+    "connections": {
+      "When clicking \"Execute Workflow\"": {
+        "main": [
+          [
+            {
+              "node": "Send as fields",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Send as JSON",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "active": false,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "versionId": "00000000-0000-4000-8000-000000000193",
+    "id": "SyntheticFlow0003",
+    "meta": {
+      "instanceId": "3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    "tags": []
+  }
+]

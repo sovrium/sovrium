@@ -1,0 +1,24 @@
+# A new project starts with its first task: "Kick off <project>", assigned
+# to the project's owner, so nobody has to remember to plan the kick-off.
+# It runs for a project added in any way: from the New project drawer, the
+# records API, a CSV import or a form.
+name: kick-off-project
+label: New project — add its kick-off task
+description: When a project is created, add a "Kick off" task to it, for its owner.
+enabled: true
+trigger:
+  type: record
+  table: projects
+  events: [create]
+actions:
+  - name: addKickOff
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Kick off {{trigger.data.record.name}}'
+        project: '{{trigger.data.record.id}}'
+        assignee: '{{trigger.data.record.owner}}'
+        status: To do
+        priority: Medium

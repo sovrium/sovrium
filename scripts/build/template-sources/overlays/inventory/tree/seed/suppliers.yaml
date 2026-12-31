@@ -1,0 +1,53 @@
+# The five suppliers of Copperleaf Tea Co.: two tea estates, two merchants
+# and a maker of tins and infusers. Their lead times differ by weeks, which is
+# why each product's supplier sits beside its reorder level.
+#
+# `key` names a record inside these files so products can link to it before
+# any row has a database id. It is never written to a column.
+records:
+  - key: hillside
+    fields:
+      website: https://www.hillside-estates.example
+      name: Hillside Estates
+      contact_email: orders@hillside-estates.example
+      phone: '+44 20 7946 0101'
+      origin: India
+      lead_time_days: 28
+      rating: 5
+      notes: Ships by sea every four weeks; order by the first Monday of the month.
+  - key: kettlebrook
+    fields:
+      website: https://www.kettlebrook.example
+      name: Kettlebrook Merchants
+      contact_email: trade@kettlebrook.example
+      phone: '+44 113 496 0202'
+      origin: United Kingdom
+      lead_time_days: 7
+      rating: 4
+  - key: misty-ridge
+    fields:
+      website: https://www.misty-ridge.example
+      name: Misty Ridge Gardens
+      contact_email: sales@misty-ridge.example
+      phone: '+44 20 7946 0303'
+      origin: Japan
+      lead_time_days: 35
+      rating: 4
+  - key: meadowsweet
+    fields:
+      website: https://www.meadowsweet-herbs.example
+      name: Meadowsweet Herbs
+      contact_email: hello@meadowsweet.example
+      phone: '+44 117 496 0404'
+      origin: United Kingdom
+      lead_time_days: 10
+      rating: 3
+  - key: tinworks
+    fields:
+      website: https://www.northgate-tinworks.example
+      name: Northgate Tinworks
+      contact_email: orders@northgate-tinworks.example
+      phone: '+44 161 496 0505'
+      origin: United Kingdom
+      lead_time_days: 14
+      rating: 4

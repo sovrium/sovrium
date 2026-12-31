@@ -1,0 +1,7 @@
+name: offer-letters
+public: false
+maxFileSize: 5242880
+allowedMimeTypes: [application/pdf]
+permissions:
+  upload: authenticated
+  download: authenticated

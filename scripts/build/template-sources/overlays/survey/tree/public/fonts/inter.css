@@ -1,0 +1,11 @@
+/* Inter, the face of the survey's headings, served from the app's own
+   public folder so no font service learns who opened the survey. One
+   variable file covers every weight, for the Latin alphabet (English and
+   French). Licence: Inter-OFL.txt beside this file. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fonts/inter-latin.woff2') format('woff2-variations');
+}

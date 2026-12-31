@@ -1,0 +1,93 @@
+{
+  "id": "foAdHjd1Duus",
+  "name": "Job application",
+  "questions": [
+    {
+      "id": "nameQ01",
+      "name": "What is your full name?",
+      "type": "ShortAnswer"
+    },
+    {
+      "id": "emailQ02",
+      "name": "Email address",
+      "type": "EmailInput"
+    },
+    {
+      "id": "roleQ03",
+      "name": "Which role are you applying for?",
+      "type": "Dropdown"
+    },
+    {
+      "id": "skillQ04",
+      "name": "Which skills do you have?",
+      "type": "MultiSelect"
+    },
+    {
+      "id": "yearsQ05",
+      "name": "Years of experience",
+      "type": "NumberInput"
+    },
+    {
+      "id": "startQ06",
+      "name": "Earliest start date",
+      "type": "DatePicker"
+    },
+    {
+      "id": "cvQ07",
+      "name": "Upload your CV",
+      "type": "FileUpload"
+    },
+    {
+      "id": "relocQ08",
+      "name": "Are you willing to relocate?",
+      "type": "Switch"
+    },
+    {
+      "id": "rateQ09",
+      "name": "How did you like this form?",
+      "type": "StarRating"
+    },
+    {
+      "id": "addrQ10",
+      "name": "Home address",
+      "type": "Address"
+    },
+    {
+      "id": "signQ11",
+      "name": "Signature",
+      "type": "Signature"
+    }
+  ],
+  "calculations": [
+    {
+      "id": "calcScore",
+      "name": "Screening score",
+      "type": "number"
+    },
+    {
+      "id": "calcBand",
+      "name": "Seniority band",
+      "type": "text"
+    }
+  ],
+  "urlParameters": [
+    {
+      "id": "utm_source",
+      "name": "utm_source"
+    },
+    {
+      "id": "referrer",
+      "name": "referrer"
+    }
+  ],
+  "scheduling": [
+    {
+      "id": "interviewSlot",
+      "name": "Book your interview"
+    }
+  ],
+  "payments": [],
+  "quiz": {
+    "enabled": false
+  }
+}

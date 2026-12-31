@@ -1,0 +1,282 @@
+{
+    "code": "OK",
+    "response": {
+        "blueprint": {
+            "name": "Lead routing",
+            "flow": [
+                {
+                    "id": 1,
+                    "module": "gateway:CustomWebHook",
+                    "version": 1,
+                    "parameters": {
+                        "hook": 100001,
+                        "maxResults": 1
+                    },
+                    "mapper": {},
+                    "metadata": {
+                        "designer": {
+                            "x": 0,
+                            "y": 0
+                        }
+                    }
+                },
+                {
+                    "id": 2,
+                    "module": "builtin:BasicRouter",
+                    "version": 1,
+                    "mapper": null,
+                    "metadata": {
+                        "designer": {
+                            "x": 300,
+                            "y": 0
+                        }
+                    },
+                    "routes": [
+                        {
+                            "flow": [
+                                {
+                                    "id": 3,
+                                    "module": "http:ActionSendData",
+                                    "version": 3,
+                                    "parameters": {
+                                        "handleErrors": false
+                                    },
+                                    "filter": {
+                                        "name": "Enterprise leads",
+                                        "conditions": [
+                                            [
+                                                {
+                                                    "a": "{{1.plan}}",
+                                                    "o": "text:equal",
+                                                    "b": "enterprise"
+                                                },
+                                                {
+                                                    "a": "{{1.seats}}",
+                                                    "o": "number:greater",
+                                                    "b": "50"
+                                                }
+                                            ]
+                                        ]
+                                    },
+                                    "mapper": {
+                                        "url": "https://crm.example.com/api/contacts",
+                                        "method": "post",
+                                        "headers": [
+                                            {
+                                                "name": "Content-Type",
+                                                "value": "application/json"
+                                            }
+                                        ],
+                                        "qs": [],
+                                        "bodyType": "raw",
+                                        "contentType": "application/json",
+                                        "data": "{\"email\":\"{{1.email}}\",\"company\":\"{{1.company}}\"}",
+                                        "parseResponse": true,
+                                        "gzip": true,
+                                        "shareCookies": false,
+                                        "followRedirect": true,
+                                        "useQuerystring": false,
+                                        "rejectUnauthorized": true,
+                                        "timeout": ""
+                                    },
+                                    "metadata": {
+                                        "designer": {
+                                            "x": 600,
+                                            "y": -150
+                                        },
+                                        "restore": {
+                                            "expect": {
+                                                "method": {
+                                                    "mode": "chose",
+                                                    "label": "POST"
+                                                },
+                                                "bodyType": {
+                                                    "label": "Raw"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "onerror": [
+                                        {
+                                            "id": 4,
+                                            "module": "builtin:Break",
+                                            "version": 1,
+                                            "mapper": {
+                                                "count": "3",
+                                                "retry": true,
+                                                "interval": "15"
+                                            },
+                                            "metadata": {
+                                                "designer": {
+                                                    "x": 900,
+                                                    "y": -300
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": 5,
+                                    "module": "util:SetVariable2",
+                                    "version": 1,
+                                    "mapper": {
+                                        "name": "crmId",
+                                        "scope": "roundtrip",
+                                        "value": "{{3.data.id}}"
+                                    },
+                                    "metadata": {
+                                        "designer": {
+                                            "x": 900,
+                                            "y": -150
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "flow": [
+                                {
+                                    "id": 6,
+                                    "module": "builtin:BasicFeeder",
+                                    "version": 1,
+                                    "filter": {
+                                        "name": "Has line items",
+                                        "conditions": [
+                                            [
+                                                {
+                                                    "a": "{{1.items}}",
+                                                    "o": "exist"
+                                                }
+                                            ]
+                                        ]
+                                    },
+                                    "mapper": {
+                                        "array": "{{1.items}}"
+                                    },
+                                    "metadata": {
+                                        "designer": {
+                                            "x": 600,
+                                            "y": 0
+                                        }
+                                    }
+                                },
+                                {
+                                    "id": 7,
+                                    "module": "builtin:BasicAggregator",
+                                    "version": 1,
+                                    "parameters": {
+                                        "feeder": 6
+                                    },
+                                    "mapper": {
+                                        "sku": "{{6.sku}}",
+                                        "qty": "{{6.qty}}"
+                                    },
+                                    "metadata": {
+                                        "designer": {
+                                            "x": 900,
+                                            "y": 0
+                                        }
+                                    }
+                                },
+                                {
+                                    "id": 8,
+                                    "module": "slack:CreateMessage",
+                                    "version": 4,
+                                    "parameters": {
+                                        "__IMTCONN__": 200002
+                                    },
+                                    "mapper": {
+                                        "channel": "C0000000001",
+                                        "text": "New lead {{1.email}} with {{length(7.array)}} items"
+                                    },
+                                    "metadata": {
+                                        "designer": {
+                                            "x": 1200,
+                                            "y": 0
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "flow": [
+                                {
+                                    "id": 9,
+                                    "module": "google-sheets:addRow",
+                                    "version": 2,
+                                    "parameters": {
+                                        "__IMTCONN__": 200003
+                                    },
+                                    "filter": {
+                                        "name": "Everything else",
+                                        "conditions": [
+                                            [
+                                                {
+                                                    "a": "{{1.plan}}",
+                                                    "o": "text:notequal",
+                                                    "b": "enterprise"
+                                                }
+                                            ],
+                                            [
+                                                {
+                                                    "a": "{{1.seats}}",
+                                                    "o": "notexist"
+                                                }
+                                            ]
+                                        ]
+                                    },
+                                    "mapper": {
+                                        "from": "drive",
+                                        "mode": "select",
+                                        "spreadsheetId": "1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                                        "sheetId": "Leads",
+                                        "includesHeaders": true,
+                                        "insertDataOption": "INSERT_ROWS",
+                                        "valueInputOption": "USER_ENTERED",
+                                        "values": {
+                                            "0": "{{formatDate(now; \"YYYY-MM-DD\")}}",
+                                            "1": "{{1.email}}",
+                                            "2": "{{1.`Company Name`}}"
+                                        }
+                                    },
+                                    "metadata": {
+                                        "designer": {
+                                            "x": 600,
+                                            "y": 150
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "instant": true,
+                "version": 1,
+                "scenario": {
+                    "roundtrips": 1,
+                    "maxErrors": 3,
+                    "autoCommit": true,
+                    "autoCommitTriggerLast": true,
+                    "sequential": false,
+                    "confidential": false,
+                    "dataloss": false,
+                    "dlq": false,
+                    "freshVariables": false
+                },
+                "designer": {
+                    "orphans": []
+                },
+                "zone": "eu1.make.com"
+            }
+        },
+        "scheduling": {
+            "type": "immediately"
+        },
+        "idSequence": 10,
+        "created": "2026-09-15T10:00:00.000Z",
+        "last_edit": "2026-10-01T08:00:00.000Z",
+        "version": 4
+    }
+}

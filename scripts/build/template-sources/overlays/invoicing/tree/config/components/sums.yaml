@@ -1,0 +1,29 @@
+# The sums of a quote or an invoice, one line per tax rate it holds.
+name: sums
+type: container
+render: transparent
+props: { className: flex flex-col items-end gap-1 text-right }
+children:
+  - type: text
+    element: p
+    props: { className: text-sm text-muted-foreground tabular-nums }
+    content: '$t:sum.before-tax'
+  - type: text
+    element: p
+    props: { className: text-sm text-muted-foreground tabular-nums }
+    visibility: { record: { field: tax_20, neq: 0 } }
+    content: '$t:sum.tax-20'
+  - type: text
+    element: p
+    props: { className: text-sm text-muted-foreground tabular-nums }
+    visibility: { record: { field: tax_10, neq: 0 } }
+    content: '$t:sum.tax-10'
+  - type: text
+    element: p
+    props: { className: text-sm text-muted-foreground tabular-nums }
+    visibility: { record: { field: tax_5_5, neq: 0 } }
+    content: '$t:sum.tax-5-5'
+  - type: text
+    element: p
+    props: { className: text-base font-semibold text-foreground tabular-nums }
+    content: '$t:sum.total'

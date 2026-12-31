@@ -1,0 +1,155 @@
+# One post on one network: the words as they will be read there, whether you said
+# that it is out, and the figures you typed. The automation `versions-follow`
+# writes one for each network ticked on the post, so nobody adds one by hand.
+id: 5
+name: versions
+label: '$t:versions.one'
+labelPlural: '$t:versions.many'
+fields:
+  - id: 1
+    name: post
+    label: '$t:field.post'
+    type: relationship
+    relatedTable: posts
+    relationType: many-to-one
+    displayField: title
+    required: true
+    onDelete: cascade
+  - id: 2
+    name: network
+    label: '$t:field.network'
+    type: relationship
+    relatedTable: networks
+    relationType: many-to-one
+    displayField: name
+    required: true
+    onDelete: restrict
+  - id: 3
+    name: state
+    label: '$t:field.state'
+    type: single-select
+    options:
+      - { value: To publish, label: '$t:tick.waiting', color: '#bfdbfe' }
+      - { value: Published, label: '$t:tick.out', color: '#bbf7d0' }
+      - { value: Skipped, label: '$t:tick.skipped', color: '#e2e8f0' }
+      - { value: Not used, label: '$t:tick.not-used', color: '#e5e5e5' }
+    default: To publish
+  # The words of the post, followed as long as this version is not out.
+  - { id: 4, name: base_text, label: '$t:field.base-text', type: long-text }
+  # Yours, for this network alone. They stay when the post changes.
+  - { id: 5, name: own_text, label: '$t:field.own-text', type: long-text }
+  # Who paid comes first; who made the pictures and the help of an AI come last.
+  - { id: 6, name: words_before, label: '$t:field.words-before', type: single-line-text }
+  - { id: 7, name: words_after, label: '$t:field.words-after', type: long-text }
+  # What the Copy button copies.
+  - id: 8
+    name: text
+    label: '$t:field.text'
+    type: formula
+    formula: >-
+      TRIM(CASE WHEN COALESCE(words_before, '') = '' THEN ''
+      ELSE words_before || chr(10) || chr(10) END
+      || COALESCE(NULLIF(own_text, ''), base_text, '')
+      || CASE WHEN COALESCE(words_after, '') = '' THEN ''
+      ELSE chr(10) || chr(10) || words_after END)
+    resultType: string
+  # Read from the network, so a new limit counts at once.
+  - {
+      id: 9,
+      name: longest_text,
+      label: '$t:field.longest-text',
+      type: lookup,
+      relationshipField: network,
+      relatedField: longest_text,
+    }
+  - id: 10
+    name: length
+    label: '$t:field.length'
+    type: formula
+    formula: LENGTH(text)
+    resultType: number
+  # A text that is too long is said so and kept whole: you decide what to cut.
+  - id: 11
+    name: too_long
+    label: '$t:field.too-long'
+    type: formula
+    formula: CASE WHEN longest_text IS NOT NULL AND LENGTH(text) > longest_text THEN 'yes' ELSE 'no' END
+    resultType: string
+  - { id: 12, name: address, label: '$t:field.address-out', type: url }
+  - { id: 13, name: published_on, label: '$t:field.published-on', type: datetime }
+
+  # What the network showed you. A figure left empty is unknown, not zero.
+  - { id: 14, name: views, label: '$t:field.views', type: integer, min: 0 }
+  - { id: 15, name: likes, label: '$t:field.likes', type: integer, min: 0 }
+  - { id: 16, name: comments, label: '$t:field.comments', type: integer, min: 0 }
+  - { id: 17, name: shares, label: '$t:field.shares', type: integer, min: 0 }
+  - { id: 18, name: clicks, label: '$t:field.clicks', type: integer, min: 0 }
+  - { id: 19, name: figures_read_on, label: '$t:field.figures-read-on', type: date }
+  - id: 20
+    name: has_figures
+    label: '$t:field.has-figures'
+    type: formula
+    formula: CASE WHEN COALESCE(views, likes, comments, shares, clicks) IS NULL THEN 'no' ELSE 'yes' END
+    resultType: string
+
+  # Read from the post and the network, never copied.
+  - {
+      id: 21,
+      name: planned_for,
+      label: '$t:field.planned-for',
+      type: lookup,
+      relationshipField: post,
+      relatedField: planned_for,
+    }
+  - {
+      id: 22,
+      name: post_state,
+      label: '$t:field.post-state',
+      type: lookup,
+      relationshipField: post,
+      relatedField: state,
+    }
+  - {
+      id: 23,
+      name: theme,
+      label: '$t:field.theme',
+      type: lookup,
+      relationshipField: post,
+      relatedField: theme,
+    }
+  - {
+      id: 24,
+      name: network_address,
+      label: '$t:field.network-address',
+      type: lookup,
+      relationshipField: network,
+      relatedField: address,
+    }
+
+  - id: 25
+    name: out
+    type: button
+    label: '$t:action.out'
+    action: automation
+    automation: version-out
+    visibleWhen: { field: state, eq: To publish }
+  - id: 26
+    name: not_out
+    type: button
+    label: '$t:action.not-out'
+    action: automation
+    automation: version-not-out
+    visibleWhen: { field: state, eq: Published }
+  - id: 27
+    name: skip
+    type: button
+    label: '$t:action.skip'
+    action: automation
+    automation: version-skip
+    visibleWhen: { field: state, eq: To publish }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

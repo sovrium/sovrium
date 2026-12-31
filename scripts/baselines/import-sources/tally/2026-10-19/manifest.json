@@ -1,0 +1,252 @@
+{
+  "tool": "tally",
+  "kinds": [
+    "forms"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Tally's REST API (forms list, form blocks with conditional logic, questions, paginated submissions), its auth, versioning and rate limit, and the FORM_RESPONSE webhook payload.",
+  "pageContract": null,
+  "account": "A Tally account with an API key (Settings > API keys) and one form using page breaks, a multiple choice, a file upload, a hidden field, a calculated field and conditional logic (show blocks, calculate, jump to page), with at least three submissions. Replaces samples/form.synthetic.json, samples/questions.synthetic.json and samples/submissions.synthetic.json and settles facts a5, a7, c3, d4, e6, f4, f6. The samples/*.real.* come from a free sandbox account with one form, on 2026-10-20; samples/submissions.real.json and samples/questions.real.json hold one fixture submission with a PDF.",
+  "sources": [
+    {
+      "url": "https://developers.tally.so/api-reference/introduction",
+      "what": "Base URL, Bearer auth, response codes incl. 429, 100 requests per minute"
+    },
+    {
+      "url": "https://developers.tally.so/api-reference/api-keys",
+      "what": "API keys inherit the user's permissions; Bearer tly-xxxx"
+    },
+    {
+      "url": "https://developers.tally.so/api-reference/versioning",
+      "what": "tally-version header, 2025-01-15 versus 2025-02-01 /forms envelope, with examples"
+    },
+    {
+      "url": "https://developers.tally.so/api-reference/changelog",
+      "what": "Dated API changes (questions endpoint, submission filters, previewUrl and pdfUrl)"
+    },
+    {
+      "url": "https://developers.tally.so/api-reference/openapi.json",
+      "what": "OpenAPI 3.0.1 document (MIT): paths, block, conditional and submission schemas"
+    },
+    {
+      "url": "https://developers.tally.so/api-reference/endpoint/forms/list",
+      "what": "GET /forms parameters (page, limit default 50 max 500)"
+    },
+    {
+      "url": "https://developers.tally.so/api-reference/endpoint/forms/submissions/list",
+      "what": "GET /forms/{formId}/submissions parameters and response schema"
+    },
+    {
+      "url": "https://developers.tally.so/llms.txt",
+      "what": "Documentation index: every endpoint and block reference page"
+    },
+    {
+      "url": "https://tally.so/help/webhooks",
+      "what": "FORM_RESPONSE webhook example payload, signature, timeout and retry schedule"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "What the folder pins, the fetch surface and auth",
+      "bytes": 2019,
+      "sha256": "81bf64fccea16671d9a5a4ed69198f7ddff4158270fa1ef83a2ee8485aeac8cb"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "API existence, auth, versioning, pagination, rate-limit, block vocabulary, conditional logic, submission and webhook facts with verdicts, and the verdict for the plan",
+      "bytes": 13359,
+      "sha256": "dc571bc8c4a63a5a6fbd8cd7de800583d4ab8a4c176171136a344cf757960525"
+    },
+    {
+      "path": "samples/list-forms.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.tally.so/api-reference/versioning",
+      "what": "GET /forms in the 2025-02-01 envelope { items, page, limit, total, hasMore }, written here: three forms, the first the one samples/form.synthetic.json defines.",
+      "bytes": 1282,
+      "sha256": "cdbd20497c1d3e1e896d6b3753b44c36256d84ec75f888caf0adb1e118da78b1"
+    },
+    {
+      "path": "samples/form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.tally.so/api-reference/openapi.json",
+      "what": "GET /forms/{formId} response following the Form + FormSettings + Block schemas: FORM_TITLE, TITLE, INPUT_TEXT, INPUT_EMAIL, three MULTIPLE_CHOICE_OPTION blocks sharing a groupUuid, PAGE_BREAK, INPUT_NUMBER, FILE_UPLOAD, HIDDEN_FIELDS, CALCULATED_FIELDS and two CONDITIONAL_LOGIC blocks (OR of two SINGLE conditions with SHOW_BLOCKS and CALCULATE; AND of a nested OR GROUP with REQUIRE_ANSWER and JUMP_TO_PAGE)",
+      "bytes": 11197,
+      "sha256": "517220a58e0a7d49ad910983b9e7ad9d358c1e0940a90408ec9e62868cfa4641"
+    },
+    {
+      "path": "samples/questions.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.tally.so/api-reference/openapi.json",
+      "what": "GET /forms/{formId}/questions response { questions[], hasResponses } following the Question schema, for the synthetic form",
+      "bytes": 4192,
+      "sha256": "8106f078ac1ae9c20d559314fb89eff1b112e1a0184c96931f2b4d2663d871a6"
+    },
+    {
+      "path": "samples/submissions.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.tally.so/api-reference/endpoint/forms/submissions/list",
+      "what": "GET /forms/{formId}/submissions response { page, limit, hasMore, totalNumberOfSubmissionsPerFilter, questions, submissions } with three submissions; answer values follow the webhook value shapes (option ids, file objects on storage.googleapis.com), an inference recorded as fact f4",
+      "bytes": 12533,
+      "sha256": "8ef33fcd07bd88bc92431e145d7b0c78e319a290f7cf103022adcc8bb27d4f24"
+    },
+    {
+      "path": "reference/openapi-excerpt.json",
+      "origin": "transcribed",
+      "source": "https://developers.tally.so/api-reference/openapi.json",
+      "what": "The four GET paths and 22 components.schemas entries the import reads (Form, BlockType, Field, Question, conditionals and actions, calculated and hidden fields, file upload, page break, multiple choice option), unchanged plus a _source key",
+      "bytes": 33414,
+      "sha256": "0ac245504f183b5c34beef715062078c153b88d851d0ecb527fc5f76670f66fe",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE-tally-openapi.txt"
+    },
+    {
+      "path": "reference/LICENSE-tally-openapi.txt",
+      "origin": "authored",
+      "source": "https://developers.tally.so/api-reference/openapi.json",
+      "what": "The MIT notice the excerpt requires: the document states MIT in info.license and names no holder, so the notice names the publisher. Written 2026-12-18.",
+      "bytes": 1508,
+      "sha256": "3b41ee5699df0729cb0b4afa5e9171e4674a9e87ff6a769916772a0109a63001",
+      "licence": "MIT"
+    },
+    {
+      "path": "samples/form-draft.real.json",
+      "origin": "captured",
+      "source": "Tally free account (sandbox), API key, captured 2026-10-20: GET /forms/{formId} on a DRAFT form created with POST /forms",
+      "what": "The API's own echo of a form whose blocks were posted from samples/form.synthetic.json's layout (fresh UUIDs, title sovrium-fixture-registration): it proves the block, hidden-field, calculated-field and CONDITIONAL_LOGIC shapes round-trip, plus the full settings object, not that the editor writes them this way. Scrubbed: workspaceId, organizationId, createdByUserId. Also replaced, by an invented value of the same length: the form, submission, respondent and file ids.",
+      "bytes": 8370,
+      "sha256": "647d8b96e50b5385bd8a84dd2a9e072869c85ba830ce0e979cae93bd71488673"
+    },
+    {
+      "path": "samples/list-forms.real.json",
+      "origin": "captured",
+      "source": "Tally free account (sandbox), API key, captured 2026-10-20: GET /forms?limit=10",
+      "what": "The list envelope with the one sandbox form. Scrubbed: workspaceId, organizationId, createdByUserId. Also replaced, by an invented value of the same length: the form, submission, respondent and file ids.",
+      "bytes": 400,
+      "sha256": "72b0122116360a9a652d0917d5e659974fe19456795a2ee9ba1e95acbd776d01"
+    },
+    {
+      "path": "samples/questions-draft.real.json",
+      "origin": "captured",
+      "source": "Tally free account (sandbox), API key, captured 2026-10-20: GET /forms/{formId}/questions on the DRAFT form",
+      "what": "Verbatim: an unpublished form lists no questions ({questions: [], hasResponses: false}).",
+      "bytes": 37,
+      "sha256": "9573410ad5af402f96ce9a11cfc0da4c5ade37f7d456f9bdeb262b7351a7c728"
+    },
+    {
+      "path": "samples/submissions-empty.real.json",
+      "origin": "captured",
+      "source": "Tally free account (sandbox), API key, captured 2026-10-20: GET /forms/{formId}/submissions on the DRAFT form",
+      "what": "Verbatim: the empty submissions envelope with totalNumberOfSubmissionsPerFilter.",
+      "bytes": 141,
+      "sha256": "5ac9f1e5bd3259aef9260beae87ce224c7437f339b918993e341f16f5c785848"
+    },
+    {
+      "path": "samples/error-429.real.txt",
+      "origin": "captured",
+      "source": "Tally free account (sandbox), API key, captured 2026-10-20: one of 110 parallel GET /forms/{formId}/questions (18 answered 429)",
+      "what": "The 429 body, verbatim: plain text (content-type text/html), with retry-after and x-ratelimit-limit: 100.",
+      "bytes": 63,
+      "sha256": "872983718702a270b89d87eb80b482346006e777ed63026efe62c78d212190b0"
+    },
+    {
+      "path": "samples/submissions.real.json",
+      "origin": "captured",
+      "source": "Tally free sandbox account, its form after one fixture submission with a PDF upload (form closed again), API key, captured 2026-10-20: GET /forms/{formId}/submissions",
+      "what": "One completed submission with text, email, choice, number, file and calculated-field answers, plus the questions envelope. Scrubbed: the accessToken JWT and signature query values of previewUrl, pdfUrl and the file URL (SCRUBBED). Also replaced, by an invented value of the same length: the form, submission, respondent and file ids.",
+      "bytes": 5496,
+      "sha256": "ea87cc6e7908279fb382e72a8e217358f6879987bf5806b3565f5390a5690f31"
+    },
+    {
+      "path": "samples/questions.real.json",
+      "origin": "captured",
+      "source": "Tally free sandbox account, its form after one fixture submission with a PDF upload (form closed again), API key, captured 2026-10-20: GET /forms/{formId}/questions on the now-published form",
+      "what": "The questions with their group types, fields and numberOfResponses. Also replaced, by an invented value of the same length: the form, submission, respondent and file ids.",
+      "bytes": 3224,
+      "sha256": "306eab418e6da22530c7b23e2ee448479126efbd05e01b07e60a308f4de949f1"
+    }
+  ],
+  "verified": [
+    "a1-a4, a6 public REST API at api.tally.so with Bearer API keys (user-wide permissions), tally-version date header, items envelope from 2025-02-01, forms/blocks/questions/submissions endpoints",
+    "b1-b3 page + limit (max 500) pagination with hasMore on forms and submissions; submissions repeat questions[]",
+    "c1, c2 100 requests per minute, 429 when exceeded",
+    "d1-d3, d5-d7 flat blocks[] grouped by groupUuid, TITLE label blocks, PAGE_BREAK pages, the 40-value BlockType enum, hidden and calculated field blocks",
+    "e1-e5, e7 conditional logic exposed as CONDITIONAL_LOGIC blocks with nested SINGLE/GROUP conditions, 21 comparisons, 6 action types",
+    "f1-f3, f5, f7, f8 submission and response shape, signed non-expiring previewUrl and pdfUrl, file host storage.googleapis.com, FORM_RESPONSE webhook payload, signature and retries",
+    "API on the free plan",
+    "429: plain text with Retry-After",
+    "questions lists published questions only",
+    "REST question types use the group name",
+    "File URLs are signed with no stated expiry"
+  ],
+  "unverified": [
+    "a5 whether changelog date labels are valid tally-version values",
+    "e6 choice conditions compare to the option block uuid"
+  ],
+  "disproved": [
+    "The plan's doubt that a Tally API exists (matrix row Tally, Fillout APIs)",
+    "REST choice answers are option ids (they are option texts)"
+  ],
+  "repull": "curl https://developers.tally.so/api-reference/openapi.json and re-extract reference/openapi-excerpt.json (paths /forms, /forms/{formId}, /forms/{formId}/questions, /forms/{formId}/submissions and the listed schemas); re-read https://developers.tally.so/api-reference/changelog for new versions; re-read https://tally.so/help/webhooks; with the sandbox key and tally-version 2025-02-01, capture the four GET routes and replace the synthetic samples.",
+  "fake": {
+    "realBaseUrl": "https://api.tally.so",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "attachmentUrlPattern": "^https://storage\\.googleapis\\.com/tally-response-assets",
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": true,
+      "body": "Too many requests, you have been rate limited (max 100rqs/min).",
+      "contentType": "text/html; charset=utf-8"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/forms",
+        "sample": "samples/list-forms.synthetic.json",
+        "paginate": {
+          "style": "page",
+          "in": "query",
+          "itemsKey": "items",
+          "sizeParam": "limit",
+          "cursorParam": "page",
+          "hasMoreKey": "hasMore",
+          "totalKey": "total",
+          "limitKey": "limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/forms/{formId}",
+        "sample": "samples/form.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/forms/{formId}/questions",
+        "sample": "samples/questions.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/forms/{formId}/submissions",
+        "sample": "samples/submissions.synthetic.json",
+        "paginate": {
+          "style": "page",
+          "in": "query",
+          "itemsKey": "submissions",
+          "sizeParam": "limit",
+          "cursorParam": "page",
+          "hasMoreKey": "hasMore",
+          "totalKey": "totalNumberOfSubmissionsPerFilter.all",
+          "limitKey": "limit"
+        }
+      }
+    ]
+  }
+}

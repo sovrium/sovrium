@@ -1,0 +1,254 @@
+# The posts, from a one-line idea to what is out. A post is written once; each
+# network ticked in `networks` gets a version of its own (versions.yaml).
+#
+# A post is Published only when you have said so, network by network. The app
+# cannot see a network, so a day that has passed changes nothing by itself.
+id: 4
+name: posts
+label: '$t:posts.one'
+labelPlural: '$t:posts.many'
+fields:
+  - { id: 1, name: title, label: '$t:field.title', type: single-line-text }
+  - id: 2
+    name: state
+    label: '$t:field.state'
+    type: single-select
+    options:
+      - { value: Idea, label: '$t:state.idea', color: '#e9d5ff' }
+      - { value: Draft, label: '$t:state.draft', color: '#e2e8f0' }
+      - { value: Planned, label: '$t:state.planned', color: '#bfdbfe' }
+      - { value: On hold, label: '$t:state.on-hold', color: '#fde68a' }
+      - { value: Published, label: '$t:state.published', color: '#bbf7d0' }
+      - { value: Cancelled, label: '$t:state.cancelled', color: '#e5e5e5' }
+    # What a file brings in arrives here, and waits for you.
+    default: On hold
+  - { id: 3, name: text, label: '$t:field.text', type: long-text }
+  - id: 4
+    name: pictures
+    label: '$t:field.pictures'
+    type: multiple-attachments
+    maxFiles: 10
+    allowedFileTypes:
+      - image/jpeg
+      - image/png
+      - image/webp
+      - image/avif
+      - image/gif
+      - image/heic
+      - video/mp4
+      - video/quicktime
+      - video/webm
+  # For people who cannot see the picture. Networks ask for it beside each one.
+  - { id: 5, name: picture_words, label: '$t:field.picture-words', type: long-text }
+  - id: 7
+    name: networks
+    label: '$t:field.networks'
+    type: relationship
+    relatedTable: networks
+    relationType: many-to-many
+    displayField: name
+  - { id: 8, name: planned_for, label: '$t:field.planned-for', type: datetime }
+  - id: 9
+    name: theme
+    label: '$t:field.theme'
+    type: single-select
+    options:
+      - { value: News, label: '$t:theme.news', color: '#bfdbfe' }
+      - { value: Advice, label: '$t:theme.advice', color: '#bbf7d0' }
+      - { value: Behind the scenes, label: '$t:theme.behind', color: '#fde68a' }
+      - { value: Events, label: '$t:theme.events', color: '#fecaca' }
+      - { value: Customers, label: '$t:theme.customers', color: '#e9d5ff' }
+  - id: 10
+    name: campaign
+    label: '$t:field.campaign'
+    type: relationship
+    relatedTable: campaigns
+    relationType: many-to-one
+    displayField: name
+    onDelete: set-null
+  # Who posts it, and receives the reminder. Whoever wrote it, unless you say.
+  - { id: 11, name: publisher, label: '$t:field.publisher', type: user, default: $currentUser }
+  - { id: 12, name: written_by, label: '$t:field.written-by', type: created-by }
+  - { id: 13, name: notes, label: '$t:field.notes', type: long-text }
+
+  # The five questions asked before a day. The app keeps the answers; it never
+  # says that a post is allowed.
+  - { id: 14, name: shows_people, label: '$t:ask.people', type: checkbox, default: false }
+  - { id: 15, name: is_paid, label: '$t:ask.paid', type: checkbox, default: false }
+  - { id: 16, name: made_by_others, label: '$t:ask.others', type: checkbox, default: false }
+  - { id: 17, name: made_with_ai, label: '$t:ask.ai', type: checkbox, default: false }
+  - { id: 18, name: gives_price, label: '$t:ask.price', type: checkbox, default: false }
+  - { id: 19, name: answered, label: '$t:field.answered', type: checkbox, default: false }
+  # What goes with a yes.
+  - id: 20
+    name: agreement
+    label: '$t:field.agreement'
+    type: relationship
+    relatedTable: agreements
+    relationType: many-to-one
+    displayField: who
+    onDelete: set-null
+  - { id: 21, name: offered_by, label: '$t:field.offered-by', type: single-line-text }
+  - { id: 22, name: made_by, label: '$t:field.made-by', type: single-line-text }
+  - { id: 23, name: price, label: '$t:field.price', type: currency, currency: EUR }
+  - { id: 24, name: old_price, label: '$t:field.old-price', type: currency, currency: EUR }
+  - { id: 25, name: offer_ends_on, label: '$t:field.offer-ends-on', type: date }
+
+  # Written by your ticks: the first one gives the day it was published.
+  - { id: 26, name: published_on, label: '$t:field.published-on', type: datetime }
+  - { id: 27, name: address, label: '$t:field.address-out', type: url }
+  # The page the post sends to. After the address, because a file that carries both
+  # is matched on its first one, and several posts may send to one page.
+  - { id: 6, name: link, label: '$t:field.link', type: url }
+  # The hour the last reminder spoke of. Move the post and it is reminded again.
+  - { id: 28, name: reminded_for, label: '$t:field.reminded-for', type: datetime }
+  - id: 29
+    name: copied_from
+    label: '$t:field.copied-from'
+    type: relationship
+    relatedTable: posts
+    relationType: many-to-one
+    displayField: title
+    onDelete: set-null
+
+  # What a file says of the day, on the clock of your own town. The automation
+  # `post-arrives` turns it into `planned_for`. They are long texts so that an import
+  # never takes the day of a post for its name: two posts may share a day.
+  - { id: 30, name: day_in_the_file, label: '$t:field.day-in-file', type: long-text }
+  - { id: 31, name: hour_in_the_file, label: '$t:field.hour-in-file', type: long-text }
+
+  # Never typed: how many networks still wait, and how many are in use.
+  - id: 32
+    name: versions
+    label: '$t:versions.many'
+    type: relationship
+    relatedTable: versions
+    relationType: one-to-many
+    foreignKey: post
+  - id: 34
+    name: used_versions
+    label: '$t:field.used-versions'
+    type: count
+    relationshipField: versions
+    filters: { field: state, operator: in, value: [To publish, Published] }
+
+  # The first thing still to give before a post can be planned, as one word the
+  # page turns into a sentence (config/components/what-is-missing.yaml).
+  - id: 35
+    name: missing
+    label: '$t:field.missing'
+    type: formula
+    formula: >-
+      CASE WHEN planned_for IS NULL THEN 'day'
+      WHEN COALESCE(used_versions, 0) = 0 THEN 'network'
+      WHEN answered = FALSE THEN 'answers'
+      WHEN shows_people AND agreement IS NULL THEN 'agreement'
+      ELSE '' END
+    resultType: string
+  # Read by the rules below.
+  - id: 36
+    name: has_a_day
+    label: '$t:field.has-a-day'
+    type: formula
+    formula: CASE WHEN planned_for IS NULL THEN 'no' ELSE 'yes' END
+    resultType: string
+  - id: 37
+    name: people_agreed
+    label: '$t:field.people-agreed'
+    type: formula
+    formula: CASE WHEN shows_people AND agreement IS NULL THEN 'no' ELSE 'yes' END
+    resultType: string
+  - id: 38
+    name: said_out
+    label: '$t:field.said-out'
+    type: formula
+    formula: CASE WHEN published_on IS NULL AND COALESCE(day_in_the_file, '') = '' THEN 'no' ELSE 'yes' END
+    resultType: string
+
+  - id: 39
+    name: none_of_these
+    type: button
+    label: '$t:action.none-of-these'
+    action: automation
+    automation: none-of-these
+    visibleWhen: { field: answered, eq: false }
+  - id: 40
+    name: hold
+    type: button
+    label: '$t:action.hold'
+    action: automation
+    automation: post-hold
+    visibleWhen: { field: state, eq: Planned }
+  - id: 41
+    name: cancel
+    type: button
+    label: '$t:action.cancel'
+    action: automation
+    automation: post-cancel
+    visibleWhen: { field: state, in: [Draft, Planned, On hold] }
+  - id: 42
+    name: use_again
+    type: button
+    label: '$t:action.use-again'
+    action: automation
+    automation: post-again
+
+views:
+  - id: all_posts
+    name: All posts
+    isDefault: true
+    sorts:
+      - { field: planned_for, direction: desc }
+
+rules:
+  # A post is planned once it has a day, a network and its answers. Each message
+  # says the one thing to do.
+  - name: planned-has-a-day
+    kind: validate
+    on: [update]
+    if: { field: state, operator: eq, value: Planned }
+    require: { field: has_a_day, operator: neq, value: 'no' }
+    message: '$t:rule.day'
+  - name: planned-has-a-network
+    kind: validate
+    on: [update]
+    if: { field: state, operator: eq, value: Planned }
+    require: { field: used_versions, operator: neq, value: 0 }
+    message: '$t:rule.network'
+  - name: planned-has-answers
+    kind: validate
+    on: [update]
+    if: { field: state, operator: eq, value: Planned }
+    require: { field: answered, operator: eq, value: true }
+    message: '$t:rule.answers'
+  - name: people-agreed
+    kind: validate
+    on: [update]
+    if: { field: state, operator: eq, value: Planned }
+    require: { field: people_agreed, operator: neq, value: 'no' }
+    message: '$t:rule.agreement'
+  # Published means that you said so.
+  - name: published-by-a-tick
+    kind: validate
+    on: [update]
+    if: { field: state, operator: eq, value: Published }
+    require: { field: said_out, operator: neq, value: 'no' }
+    message: '$t:rule.tick'
+  # A file cannot plan a post: the five questions are asked first.
+  - name: arrives-unplanned
+    kind: validate
+    on: [create]
+    require: { field: state, operator: neq, value: Planned }
+    message: '$t:rule.arrives'
+  # What is out stays as it went out.
+  - name: published-stays
+    kind: lock
+    when: { field: state, operator: eq, value: Published }
+    fields: [text, pictures, planned_for]
+    message: '$t:rule.stays'
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

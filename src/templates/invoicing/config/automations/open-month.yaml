@@ -1,0 +1,28 @@
+# A bill filed for a month not listed yet: the month appears in The month.
+name: open-month
+label: Open the month of a bill
+description: When a supplier bill is filed, make sure its month is in the list of months.
+enabled: true
+concurrency: { limit: 1 }
+trigger:
+  type: record
+  table: bills
+  events: [create]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.received_on}}', operator: isNotEmpty }
+actions:
+  - name: openMonth
+    type: record
+    operator: upsert
+    props:
+      table: months
+      filter:
+        logic: and
+        conditions:
+          - {
+              field: month,
+              operator: startsWith,
+              value: '{{substring trigger.data.record.received_on 0 7}}',
+            }
+      data: { month: '{{substring trigger.data.record.received_on 0 7}}' }

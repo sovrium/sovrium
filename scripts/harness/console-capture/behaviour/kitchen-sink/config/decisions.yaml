@@ -1,0 +1,39 @@
+# One superseded decision, the accepted one that replaced it, and one still
+# proposed, so the Decisions list shows all three badges and a detail page can
+# link from one record to the other.
+- id: KS-001
+  title: SQLite on the capture machine
+  status: superseded
+  date: '2026-01-12'
+  deciders:
+    - Capture team
+  supersededBy: KS-002
+  touches:
+    - engine › DATABASE_URL
+  context: The capture host boots dozens of times a day on one laptop.
+  decision: No DATABASE_URL. Each boot keeps its SQLite file in a temporary folder.
+  consequences: A boot starts from nothing, which is what a capture wants.
+- id: KS-002
+  title: A fresh data folder per capture run
+  status: accepted
+  date: '2026-09-24'
+  deciders:
+    - Capture team
+  supersedes: KS-001
+  touches:
+    - engine › SOVRIUM_DATA_DIR
+    - tables › specimens
+  context: Two runs sharing a folder saw each other's records and the second run's screenshots drifted.
+  decision: Every run copies the app to a temporary folder and points SOVRIUM_DATA_DIR inside it.
+  consequences: Runs are independent. Nothing is left behind once the folder is removed.
+- id: KS-003
+  title: Photograph French at every viewport
+  status: proposed
+  date: '2026-10-13'
+  deciders:
+    - Capture team
+  touches:
+    - languages › fr
+  context: French labels are longer and wrap first on a phone.
+  decision: Add the French pass to the mobile and tablet viewports, not only the desktop one.
+  consequences: The French pass costs three times as many screenshots.

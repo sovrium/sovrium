@@ -1,0 +1,7 @@
+- group:
+  - heading "audio" [level=2]
+  - group "Audio player":
+    - button "Play"
+    - slider "Playback position"
+    - text: /0:\d+ \/ 0:\d+/
+    - button "Mute"

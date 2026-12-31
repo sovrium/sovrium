@@ -1,0 +1,64 @@
+{
+  "formId": "FORM_ID",
+  "info": {
+    "title": "sovrium-fixture-google-form",
+    "documentTitle": "Formulaire sans titre"
+  },
+  "settings": {
+    "quizSettings": {
+      "isQuiz": true
+    },
+    "emailCollectionType": "DO_NOT_COLLECT"
+  },
+  "revisionId": "0000000f",
+  "responderUri": "https://docs.google.com/forms/d/e/RESPONDER_ID/viewform",
+  "items": [
+    {
+      "itemId": "4ed608d7",
+      "title": "Which plan?",
+      "questionItem": {
+        "question": {
+          "questionId": "7f5620d1",
+          "choiceQuestion": {
+            "type": "RADIO",
+            "options": [
+              {
+                "value": "Pro",
+                "goToAction": "NEXT_SECTION"
+              },
+              {
+                "value": "Free",
+                "goToAction": "SUBMIT_FORM"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "itemId": "6b850ef8",
+      "pageBreakItem": {},
+      "title": "Pro details"
+    },
+    {
+      "itemId": "186a4d2e",
+      "title": "Team size",
+      "questionItem": {
+        "question": {
+          "questionId": "3e5de432",
+          "choiceQuestion": {
+            "type": "RADIO",
+            "options": [
+              {
+                "value": "Option 1"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "publishSettings": {
+    "publishState": {}
+  }
+}

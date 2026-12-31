@@ -1,0 +1,35 @@
+# A task someone else gives you shows up in your bell. One you gave yourself
+# does not.
+name: task-given
+label: Task given to someone, tell her
+description: Notify a person when somebody else gives her a task.
+enabled: true
+trigger:
+  type: record
+  table: tasks
+  events: [create, update]
+  watchFields: [owner]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.owner}}', operator: isNotEmpty }
+actions:
+  - name: notYourself
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - {
+              field: '{{trigger.data.record.owner}}',
+              operator: notEquals,
+              value: '{{trigger.user.id}}',
+            }
+      onFalse: stop
+  - name: tell
+    type: notification
+    operator: create
+    props:
+      kind: task
+      recipients: ['{{trigger.data.record.owner}}']
+      source: { table: tasks, recordId: '{{trigger.data.record.id}}' }
+      title: '{{trigger.data.record.title}}'

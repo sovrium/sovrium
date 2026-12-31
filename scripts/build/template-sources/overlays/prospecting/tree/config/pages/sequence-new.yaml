@@ -1,0 +1,26 @@
+# A new sequence: a name, and three messages are ready to rewrite.
+name: sequence-new
+path: /sequences/new
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:sequence.new-tab'
+  description: '$t:sequences.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:sequence.new' }
+    slots:
+      before:
+        - type: link
+          content: '$t:sequences.many'
+          props:
+            { href: /sequences, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      - type: container
+        props: { className: flex w-full max-w-xl flex-col gap-4 }
+        children:
+          - type: text
+            element: p
+            props: { className: text-sm text-muted-foreground }
+            content: '$t:sequence.new-why'
+          - { type: form, formRef: new-sequence, classes: { parts: { title: hidden } } }

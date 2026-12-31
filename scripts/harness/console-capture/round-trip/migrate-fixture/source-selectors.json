@@ -1,0 +1,11 @@
+{
+  "section": "[data-source-type]",
+  "name": "data-source-type",
+  "vocabulary": {
+    "Section": "container",
+    "Heading": "text",
+    "Paragraph": "text",
+    "Button": "button",
+    "Link": "link"
+  }
+}

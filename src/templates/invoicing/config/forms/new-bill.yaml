@@ -1,0 +1,39 @@
+# A supplier bill, filed in a few seconds: the paper, from whom, how much and
+# the day to pay it by.
+id: 4
+name: new-bill
+title: '$t:action.new-bill'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: bills
+display:
+  submitLabel: '$t:action.file-bill'
+fields:
+  - {
+      kind: table-field,
+      column: scan,
+      label: '$t:field.scan',
+      accept: 'application/pdf,image/*',
+      dropZone: true,
+      pickerLabel: '$t:form.pick-file',
+    }
+  - {
+      kind: table-field,
+      column: supplier,
+      label: '$t:form.who-from',
+      helpText: '$t:form.supplier-help',
+      required: true,
+    }
+  - { kind: table-field, column: total, label: '$t:form.how-much', required: true, width: half }
+  - { kind: table-field, column: due_on, label: '$t:field.to-pay-before', width: half }
+  - { kind: table-field, column: number, label: '$t:field.bill-number', width: half }
+  - { kind: table-field, column: received_on, label: '$t:field.received-bill-on', width: half }
+# Back to the bills, with an empty form ready for the next one: clearing the form
+# in place would keep the paper of the bill just filed. The number in the address
+# makes it a new page each time.
+onSuccess:
+  type: redirect
+  url: /bills?filed=$record.id
+  toast: { message: '$t:toast.bill-filed' }

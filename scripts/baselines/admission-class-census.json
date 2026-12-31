@@ -1,0 +1,8 @@
+{
+  "findings": [
+    {
+      "finding": "UNCLASSED GET /api/census-page",
+      "reason": "A page an app declares under /api/ is served by the page catch-all (compose-hono-app.ts, answerUnmatchedApiPaths) and is no route of its own, so no row of the table names it and it takes the class of an unnamed path, `export`."
+    }
+  ]
+}

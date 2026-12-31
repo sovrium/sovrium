@@ -1,0 +1,61 @@
+# Every case study. A record here is a page at /work/<slug> as soon as it is
+# saved; tick Featured to put it on the home page. The By industry view
+# groups them the way the work page is read.
+name: admin-case-studies
+path: /admin/case-studies
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Case studies · Kestrel & Finch
+  description: The case studies on the work page, and which ones the home page features.
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Case studies
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: case-studies-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: case_studies
+                  bindTo: case-studies-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: client, label: Client, frozen: true }
+                  - { field: industry, label: Industry }
+                  - { field: result, label: Result }
+                  - { field: year, label: Year }
+                  - { field: featured, label: Featured }
+                  - { field: slug, label: Slug }
+                summary:
+                  - { field: client, function: count, label: Case studies }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: case-studies-record
+                emptyMessage: No case studies yet.
+                emptyDescription: Add the first one with New case study. It gets its own page at /work/<slug>.
+                noMatchMessage: No case studies match these filters.
+              - $ref: ./_case-studies-record.yaml

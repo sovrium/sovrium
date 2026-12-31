@@ -1,0 +1,58 @@
+# The bills received: paid, late and still to pay. Two have no scan yet, so the month
+# they belong to says that a paper is missing.
+records:
+  - key: b1
+    fields:
+      supplier: '@companies.brossard'
+      number: 'VB-2207'
+      received_on: '{{today-52d}}'
+      due_on: '{{today-22d}}'
+      total: 1188
+      tax: 108
+      paid_on: '{{today-24d}}'
+      scan: '@asset:supplier-bill.pdf'
+  - key: b2
+    fields:
+      supplier: '@companies.brossard'
+      number: 'VB-2231'
+      received_on: '{{today-41d}}'
+      due_on: '{{today-11d}}'
+      total: 384
+      tax: 64
+      paid_on: '{{today-13d}}'
+      scan: '@asset:supplier-bill.pdf'
+  - key: b3
+    fields:
+      supplier: '@companies.trevelin'
+      number: 'T-1371'
+      received_on: '{{today-34d}}'
+      due_on: '{{today-4d}}'
+      total: 214.5
+      tax: 35.75
+  - key: b4
+    fields:
+      supplier: '@companies.trevelin'
+      number: 'T-1388'
+      received_on: '{{today-31d}}'
+      due_on: '{{today-1d}}'
+      total: 47.99
+      tax: 8
+      paid_on: '{{today-2d}}'
+      scan: '@asset:supplier-bill.pdf'
+  - key: b5
+    fields:
+      supplier: '@companies.trevelin'
+      number: 'T-1406'
+      received_on: '{{today-16d}}'
+      due_on: '{{today+14d}}'
+      total: 312
+      tax: 52
+  - key: b6
+    fields:
+      supplier: '@companies.brossard'
+      number: 'VB-2291'
+      received_on: '{{today-5d}}'
+      due_on: '{{today+25d}}'
+      total: 660
+      tax: 60
+      scan: '@asset:supplier-bill.pdf'

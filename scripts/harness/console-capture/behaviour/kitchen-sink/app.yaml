@@ -1,0 +1,189 @@
+# kitchen-sink — a capture host, not a template.
+#
+# It declares one of everything the operator console can show, so a single
+# boot reaches every console page in every state worth photographing. It never
+# ships: it lives beside the capture harness and is booted from a temporary
+# copy. See README.md.
+name: kitchen-sink
+version: 1.0.0
+description: >-
+  A capture host that declares one of every field type, component type,
+  trigger, action family and top-level key, so the operator console has
+  something to show on every page.
+
+# English and French, so the console can be photographed in both.
+languages:
+  $ref: ./config/languages.yaml
+
+# One colour changed from the built-in design system and nothing else, so a
+# reviewer can see the console inherit the app's primary.
+design:
+  $ref: ./config/design.yaml
+
+auth:
+  $ref: ./config/auth.yaml
+
+# Served at /_admin. `true` is the default; it is written out so the key is
+# declared at least once in the capture corpus.
+admin: true
+
+# Three variables, one of each kind the Environment page tells apart:
+# - KS_REQUIRED_TOKEN is required and the capture run leaves it UNSET, which
+#   lights the Welcome page's "variables unset" cell. A required variable with
+#   no default stops the app from booting at all; the blank default lets it
+#   boot while the console still reports the variable as unset;
+# - KS_REGION is optional and has a default;
+# - KS_SIGNING_SECRET is a secret, shown masked.
+# The two OAuth client variables feed the connections below.
+env:
+  - key: KS_REQUIRED_TOKEN
+    description: A token the app cannot work without. Left unset on purpose.
+    required: true
+    default: ''
+  - key: KS_REGION
+    description: Where the app says it runs.
+    required: false
+    default: eu-west-3
+  - key: KS_SIGNING_SECRET
+    description: Signs outgoing webhooks.
+    required: false
+    secret: true
+  - key: KS_OAUTH_CLIENT_ID
+    description: Client id of the mock OAuth provider.
+    required: false
+    default: ks-client
+  - key: KS_OAUTH_CLIENT_SECRET
+    description: Client secret of the mock OAuth provider.
+    required: false
+    secret: true
+    default: ks-secret
+  - key: KS_OAUTH_BASE_URL
+    description: Where the mock OAuth provider answers.
+    required: false
+    default: http://127.0.0.1:4300
+
+# `media` is public (anyone reads a file by its URL); `private` caps each file
+# and only signed-in people read it. The console's usage tile shows a ratio
+# only when the run sets STORAGE_MAX_TOTAL_SIZE: the total-storage cap is an
+# operator variable, not a bucket key.
+buckets:
+  - name: media
+    public: true
+    maxFileSize: 5242880
+    allowedMimeTypes: [image/*]
+    permissions:
+      upload: authenticated
+      download: all
+      delete: [admin]
+  - name: private
+    maxFileSize: 1048576
+    allowedMimeTypes: [application/pdf, text/csv, image/svg+xml]
+    permissions:
+      upload: [admin, editor]
+      download: authenticated
+      delete: [admin]
+
+tables:
+  - $ref: ./config/tables/specimens.yaml
+  - $ref: ./config/tables/parents.yaml
+  - $ref: ./config/tables/children.yaml
+  - $ref: ./config/tables/audit.yaml
+  - $ref: ./config/tables/ai_lab.yaml
+
+# Two short links (the console's Links page counts their clicks) and two
+# redirects, one permanent and one temporary.
+links:
+  - slug: launch
+    to: https://example.com/launch?utm_source=kitchen-sink&utm_medium=link
+    title: Launch post
+  - slug: handbook
+    to: https://example.com/handbook.pdf
+    title: Handbook
+redirects:
+  - from: /old-landing
+    to: /
+    status: 301
+  - from: /members-old
+    to: /members
+    status: 302
+
+# Three decisions in the three states the Decisions page tells apart.
+decisions:
+  $ref: ./config/decisions.yaml
+
+# First-party page views, counted on this server with no cookie. The console's
+# own pages are left out so the figures are the visitors'.
+analytics:
+  excludedPaths:
+    - /_admin/*
+    - /api/*
+
+# /llms.txt and the ⌘K-style palette on the app's own pages.
+llms:
+  title: Kitchen sink
+  description: A capture host that declares one of everything.
+palette:
+  enabled: true
+
+# Files the document, PDF and email actions render.
+assets:
+  - path: templates/invoice.html
+    description: The invoice the PDF action renders.
+  - path: templates/welcome.html
+    description: The body of the welcome email.
+
+connections:
+  $ref: ./config/connections.yaml
+
+# A public form with a file, a signed-in form opened in a dialog, and one
+# whose fields carry validation rules.
+forms:
+  - $ref: ./config/forms/contact.yaml
+  - $ref: ./config/forms/request.yaml
+  - $ref: ./config/forms/signup.yaml
+
+agents:
+  - $ref: ./config/agents/specimen-helper.yaml
+
+# Three reusable components, so the console's Components page lists them.
+components:
+  - $ref: ./config/components/kit-index.yaml
+  - $ref: ./config/components/kit-section.yaml
+  - $ref: ./config/components/stat-card.yaml
+
+# A public landing page, a sign-in page, a member area, an admin-only page,
+# and one page per component category (twelve), which together use every
+# component type the schema knows.
+pages:
+  - $ref: ./config/pages/landing.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/members.yaml
+  - $ref: ./config/pages/admin-only.yaml
+  - $ref: ./config/pages/kit-interactive.yaml
+  - $ref: ./config/pages/kit-form-controls.yaml
+  - $ref: ./config/pages/kit-data.yaml
+  - $ref: ./config/pages/kit-layout.yaml
+  - $ref: ./config/pages/kit-content.yaml
+  - $ref: ./config/pages/kit-display.yaml
+  - $ref: ./config/pages/kit-navigation.yaml
+  - $ref: ./config/pages/kit-overlays.yaml
+  - $ref: ./config/pages/kit-feedback.yaml
+  - $ref: ./config/pages/kit-structural.yaml
+  - $ref: ./config/pages/kit-specialty.yaml
+  - $ref: ./config/pages/kit-ai.yaml
+  - $ref: ./config/pages/notes.yaml
+
+# Every trigger kind, and one action of every family (see
+# config/automations/action-families.yaml). The first one fails on purpose.
+automations:
+  - $ref: ./config/automations/specimen-created-fails.yaml
+  - $ref: ./config/automations/specimen-recompute.yaml
+  - $ref: ./config/automations/minute-tick.yaml
+  - $ref: ./config/automations/nightly-digest-disabled.yaml
+  - $ref: ./config/automations/account-events.yaml
+  - $ref: ./config/automations/contact-received.yaml
+  - $ref: ./config/automations/inbound-hook.yaml
+  - $ref: ./config/automations/sum-children.yaml
+  - $ref: ./config/automations/on-failure.yaml
+  - $ref: ./config/automations/comment-digest.yaml
+  - $ref: ./config/automations/action-families.yaml

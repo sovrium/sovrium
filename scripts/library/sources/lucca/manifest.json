@@ -1,0 +1,21 @@
+{
+  "provider": "lucca",
+  "fetchedOn": "2026-09-23",
+  "files": [
+    {
+      "file": "lucca-api-2024-11-01.json",
+      "url": "https://developers.luccasoftware.com/openapi-specs/lucca-api@2024-11-01.json",
+      "sha256": "f492affded18de763525d3e9d64810416c3dec276c986eec6d7d0fb7c8484de0",
+      "bytes": 563010
+    }
+  ],
+  "licence": [
+    {
+      "where": "lucca-api-2024-11-01.json info.license",
+      "name": "Apache 2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    }
+  ],
+  "retrieval": "no-pinned-address",
+  "licenceNotice": "LICENSE.txt"
+}

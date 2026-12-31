@@ -1,0 +1,39 @@
+# Category "specialty": comments, field-specimen, file-upload,
+# language-switcher, number-input, preview, reorderable-list, specimen,
+# time-picker. Bound to one specimen so the comment thread has a record.
+name: kit-specialty
+path: /kit/specialty/:id
+meta:
+  title: Specialty · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+dataSource:
+  table: specimens
+  mode: single
+  param: id
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Specialty }
+      - { type: comments }
+      - { type: field-specimen, fieldType: email }
+      - {
+          type: file-upload,
+          accept: 'image/*',
+          maxFiles: 5,
+          dropZone: true,
+          props: { name: photos },
+        }
+      - { type: language-switcher }
+      - { type: number-input, min: 1, max: 99, step: 1, props: { name: quantity } }
+      - { type: preview, subject: { type: table, option: striped, value: true } }
+      - type: reorderable-list
+        reorderable: true
+        children:
+          - { type: item, content: Review the export }
+          - { type: item, content: Send the digest }
+      - { type: specimen, subject: { type: badge } }
+      - { type: time-picker, timeFormat: 24h, minuteStep: 15, props: { label: Opens at } }

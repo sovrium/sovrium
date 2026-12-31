@@ -1,0 +1,9 @@
+# The purpose the cookie notice asks about, for the one tracker of the app:
+# Google Analytics on the call-back form (config/forms/quick-intake.yaml).
+# Nothing loads before the visitor accepts, and refusing is as easy as
+# accepting. The patient intake carries no tracker and shows no notice.
+purposes:
+  - id: measurement
+    label: Measuring visits
+    description: Google Analytics counts visits to the call-back form and the requests sent, never the answers.
+policyHref: /privacy

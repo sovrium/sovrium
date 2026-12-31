@@ -1,0 +1,22 @@
+# An inbound webhook that answers straight away. POST to
+# /api/automations/inbound-hook/webhook to see a webhook run in the history.
+name: inbound-hook
+label: Inbound webhook → reply
+description: Accepts a POST and answers with a short JSON body.
+trigger:
+  type: webhook
+  method: POST
+actions:
+  - name: when
+    type: date
+    operator: add
+    props:
+      input: '{{now}}'
+      days: 1
+  - name: reply
+    type: webhook
+    operator: response
+    props:
+      status: 200
+      body:
+        received: true

@@ -1,0 +1,26 @@
+# The second sign-in step: an account with two-step sign-in on types the code
+# from its authenticator app here after its password (the sign-in form sends
+# it on with `onTwoFactor`).
+name: two-step
+path: /two-step
+meta:
+  title: Enter your code · Harbor & Co
+  description: The second sign-in step.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-5 px-5 py-12 text-foreground
+    children:
+      - type: text
+        element: h1
+        props:
+          className: text-2xl font-semibold tracking-tight
+        content: Enter your code
+      - type: form
+        action:
+          type: auth
+          method: verifyTwoFactor
+          factor: totp
+          onSuccess: { navigate: / }

@@ -1,0 +1,46 @@
+# What the business sells often. Picked on a line, a product fills it.
+records:
+  - key: visit
+    fields:
+      name: 'Care visit'
+      kind: 'service'
+      description: 'Watering, pruning, cleaning of the leaves'
+      unit: 'visit'
+      price: 120
+      vat_rate: '20'
+  - key: check
+    fields:
+      name: 'Check after the holidays'
+      kind: 'service'
+      unit: 'visit'
+      price: 60
+      vat_rate: '20'
+  - key: placing
+    fields:
+      name: 'Delivery and placing'
+      kind: 'service'
+      unit: 'hour'
+      price: 40
+      vat_rate: '20'
+  - key: large
+    fields:
+      name: 'Large plant, 150 cm'
+      kind: 'goods'
+      description: 'Kentia, ficus or strelitzia, in its pot'
+      unit: 'plant'
+      price: 85
+      vat_rate: '10'
+  - key: medium
+    fields:
+      name: 'Medium plant, 80 cm'
+      kind: 'goods'
+      unit: 'plant'
+      price: 45
+      vat_rate: '10'
+  - key: pot
+    fields:
+      name: 'Self-watering pot'
+      kind: 'goods'
+      unit: 'pot'
+      price: 32
+      vat_rate: '20'

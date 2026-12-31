@@ -1,0 +1,154 @@
+# The shop's storefront files each web order here, so nobody types it in.
+#
+# POST `{ "reference": "AP-2001", "customer": "Fjord Hotel Group",
+#         "total": 1290, "pieces": 3 }` to
+#   /api/automations/order-intake/webhook
+# with the header `Authorization: Bearer <ORDER_INTAKE_TOKEN>`. A call without
+# the token, or with another one, is refused with a 401 and files nothing.
+#
+# Every refusal says why, with a 422 the storefront can log: no reference, a
+# reference already filed, no customer, a customer this app does not know, or
+# a total that is missing or is not an amount of euros. A filed order is answered
+# with its reference.
+name: order-intake
+label: Order intake from the storefront
+description: File an order the storefront sends, and answer with its reference.
+enabled: true
+runAs: automation@alderpine.example
+trigger:
+  type: webhook
+  method: POST
+  auth:
+    type: bearer
+    token: $env.ORDER_INTAKE_TOKEN
+  rateLimit: { maxRequests: 60, windowSeconds: 60 }
+actions:
+  - name: customer
+    type: record
+    operator: list
+    props:
+      table: customers
+      filter:
+        conditions:
+          - { field: name, operator: equals, value: '{{trigger.data.body.customer}}' }
+      limit: 1
+  - name: existing
+    type: record
+    operator: list
+    props:
+      table: orders
+      filter:
+        conditions:
+          - { field: reference, operator: equals, value: '{{trigger.data.body.reference}}' }
+      limit: 1
+  - name: check
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: No reference
+          condition:
+            conditions:
+              - { field: '{{trigger.data.body.reference}}', operator: isEmpty }
+          actions:
+            - name: refuseNoReference
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: missing_reference
+                  message: 'The body must be JSON with a reference, such as {"reference": "AP-2001"}. Nothing was filed.'
+        - name: Already filed
+          condition:
+            conditions:
+              - { field: '{{existing.records}}', operator: isNotEmpty }
+          actions:
+            - name: refuseDuplicate
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: duplicate_reference
+                  message: 'An order {{trigger.data.body.reference}} is already filed. Nothing was filed.'
+        - name: No customer
+          condition:
+            conditions:
+              - { field: '{{trigger.data.body.customer}}', operator: isEmpty }
+          actions:
+            - name: refuseNoCustomer
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: missing_customer
+                  message: 'The body must name the customer, as it is written in Customers. Nothing was filed.'
+        - name: Unknown customer
+          condition:
+            conditions:
+              - { field: '{{customer.records}}', operator: isEmpty }
+          actions:
+            - name: refuseUnknownCustomer
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: unknown_customer
+                  message: 'No customer is named {{trigger.data.body.customer}}. Add it in Customers first. Nothing was filed.'
+        # A total must be a number of euros with at most two decimals, such as
+        # 1290 or 1290.50. A missing or empty total is refused here...
+        - name: No total
+          condition:
+            conditions:
+              - { field: '{{trigger.data.body.total}}', operator: isEmpty }
+          actions:
+            - name: refuseNoTotal
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: invalid_total
+                  message: 'The total must be an amount of euros, zero or more, with at most two decimals, such as 1290 or 1290.50. Nothing was filed.'
+        # ...an order whose total has that shape is filed...
+        - name: File it
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.total}}'
+                operator: matches
+                value: '^\d+(\.\d|\.\d\d)?$'
+          actions:
+            - name: order
+              type: record
+              operator: create
+              props:
+                table: orders
+                data:
+                  reference: '{{trigger.data.body.reference}}'
+                  customer: '{{customer.records.0.id}}'
+                  total: '{{trigger.data.body.total}}'
+                  pieces: '{{trigger.data.body.pieces}}'
+                  status: Paid
+            - name: answer
+              type: webhook
+              operator: response
+              props:
+                status: 200
+                body:
+                  reference: '{{trigger.data.body.reference}}'
+                  message: 'Order {{trigger.data.body.reference}} is filed.'
+        # ...and any other total (words, a negative, three decimals) is refused.
+        - name: Total not a number
+          actions:
+            - name: refuseTotal
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: invalid_total
+                  message: 'The total must be an amount of euros, zero or more, with at most two decimals, such as 1290 or 1290.50. Nothing was filed.'

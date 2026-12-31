@@ -1,0 +1,37 @@
+# Fixture: auth-binary-app.yaml
+#
+# The smallest app that declares `auth:`, used by the binary packaging-tier
+# spec CLI-PACKAGING-ASSET-014 (specs/infrastructure/binary-packaging-tier/
+# embedded-asset-serving.spec.ts). Declaring `auth:` is what makes the server
+# load the authentication module at boot, so this fixture proves the compiled
+# binary can load it from a real install, not only from the source checkout.
+#
+# Validate with:
+#   bun run src/cli/index.ts validate specs/fixtures/auth-binary-app.yaml
+
+name: auth-binary-app
+version: 1.0.0
+
+auth:
+  strategies:
+    - type: emailAndPassword
+
+pages:
+  - name: login
+    path: /login
+    meta:
+      lang: en-US
+      title: Sign in
+      description: Sign in to the team workspace
+    components:
+      - type: text
+        element: h1
+        content: Sign in
+      - type: form
+        props:
+          id: sign-in
+        action:
+          type: auth
+          method: login
+          onSuccess:
+            navigate: /

@@ -1,0 +1,20 @@
+# Who agreed to be seen. One agreement has ended; one is for a child, with the
+# parent who agreed.
+records:
+  - key: rosalind
+    fields:
+      who: 'Rosalind Quist'
+      for_what: 'Her hands, in the five steps'
+      ends_on: '{{today+280d}}'
+  - key: school
+    fields:
+      who: 'Alba, from the school visit'
+      for_what: 'The seed table'
+      under_18: true
+      parent: 'Joren Vail'
+      ends_on: '{{today+90d}}'
+  - key: old
+    fields:
+      who: 'Milo Sterne'
+      for_what: 'Last summer market'
+      ends_on: '{{today-20d}}'

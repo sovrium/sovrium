@@ -1,0 +1,360 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { sql, type SQL } from 'drizzle-orm'
+import { adminRoleNamesFor } from '@/domain/models/app/auth/roles/role-write-validation'
+import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { logInfo } from '@/infrastructure/logging/logger'
+import { settleAuditTrail } from './account-purge-audit'
+import { removeFromEveryUserList } from './account-purge-authorship'
+import { erasureCompletionLine } from './account-purge-bytes'
+import { deleteAddressKeyedRows } from './account-purge-email-suppressions'
+import { announceErasedTables } from './account-purge-generations'
+import {
+  deleteCensusAndInboundEmailRows,
+  deleteReceivedRuns,
+  leaveReceivedRuns,
+  receivedRunsOf,
+} from './account-purge-inbound-emails'
+import {
+  readStoredAvatarImage,
+  settleCommittedErasure,
+  type ErasureSeams,
+} from './account-purge-objects'
+import { leavingOrganizationRecords } from './account-purge-organization-records'
+import {
+  eraseUnderLastAdminRail,
+  lockAdminCandidates,
+  lockErasedAccount,
+  readErasureSubject,
+  type ErasedApp,
+  type PurgeOutcome,
+} from './account-purge-rail'
+import { settleReachOf } from './account-purge-reach'
+import { eraseRecordsOf } from './account-purge-records'
+import { emptyRunsOfErased, indexRunsBeforeErasure } from './account-purge-run-people'
+import { forgetSearchEntries } from './account-purge-search'
+import { settleErasedSignatures } from './account-purge-signatures'
+import {
+  deleteAiActivityRows,
+  deleteAiToolCallRows,
+  deleteCommentsOf,
+  deleteUserOwnedGatedSystemRows,
+  shedDesignSystemShareMinterIdentifier,
+  shedGrantIssuerIdentifier,
+  shedLinkAuthorIdentifier,
+} from './account-purge-steps'
+import { ErasureNotCommitted, runErasureTransaction } from './account-purge-transaction'
+import { removeDeliveriesStoredMeanwhile } from './account-purge-webhooks'
+import { holdSoleOwnerships } from './organization-sole-owner'
+import type { PurgeTableAuthorship } from './account-purge-authorship'
+import type { ErasedAccount } from './account-purge-form-submissions'
+import type { TransactionOn } from './drizzle/layer'
+import type { PortableTx } from '@/infrastructure/database'
+
+/**
+ * GDPR Art. 17 hard-delete purge path.
+ *
+ * `purgeAccount` PHYSICALLY removes (`DELETE FROM`, never a `deleted_at`
+ * tombstone) every personal-data row belonging to a user, in one
+ * transaction, in FK-safe order (children before parent). The purge
+ * scheduler (`purgeDueAccounts`, `account-purge-sweep.ts`) finds users whose
+ * erasure grace window has elapsed and purges each of them.
+ *
+ * This file holds the ORDER of the erasure — {@link eraseAccountRows} — and the
+ * transaction around it. The statements it runs live beside it: the app-table
+ * authorship sweep in `account-purge-authorship.ts`, the system and auth
+ * statements in `account-purge-steps.ts`, the audit-trail writes in
+ * `account-purge-audit.ts`.
+ *
+ * GDPR erasure is part of the core feature subset — it MUST work on both the
+ * PostgreSQL and SQLite runtimes. This module is therefore dialect-agnostic:
+ *
+ *   - Raw SQL is run through `executeRaw` (`.execute()` on Postgres,
+ *     `.all()` on SQLite), not the Postgres-only `tx.execute()`.
+ *   - Column introspection uses `getExistingColumnNames` (`information_schema`
+ *     on Postgres, `pragma_table_info` on SQLite).
+ *   - Auth tables are referenced via `authTableRef` (`auth.user` on Postgres,
+ *     `auth_user` on SQLite — SQLite has no schemas).
+ *   - The "now" comparison uses `nowEpochMsSqlLiteralOn` (`NOW()` on Postgres vs an
+ *     epoch-ms INTEGER on SQLite) so it matches the `scheduledErasureAt` storage
+ *     shape on each dialect (Postgres `timestamptz` / SQLite `timestamp_ms`).
+ *
+ * App tables are passed in by the caller as {@link PurgeTableAuthorship} — the
+ * table name plus its authorship columns RESOLVED FROM THE DECLARED FIELD TYPES,
+ * not assumed to be the literal `created_by`. Names are sanitized again here as
+ * a defence-in-depth measure before interpolation into raw SQL.
+ *
+ * Which SYSTEM and AUTH tables the sweep covers comes from the census in
+ * `account-purge-coverage.ts`, which this module consumes and which
+ * `account-purge-coverage.test.ts` checks against the live Drizzle schema.
+ */
+
+const runOn = ({ tx, dialect }: TransactionOn, query: SQL) => executeRawOn(dialect.kind, tx, query)
+
+/**
+ * Physically delete every personal-data row owned by `userId`.
+ *
+ * Deletion order (FK-safe — children before the `auth.user` parent), with the
+ * audit-event insert interleaved so the row's `actor_id` FK is valid at
+ * insert time (the parent user row has not yet been deleted) and is
+ * null-ified on transaction commit by the FK's `ON DELETE SET NULL`:
+ *
+ *   1. App-table records a `created-by` field (but a record an organisation holds,
+ *      `leavingOrganizationRecords`, or the law keeps, `holdRecordsKeptByLaw`), or a
+ *      person field she cannot be removed from, names her in; then every other authorship stamp NULL-ified on what survived;
+ *      the comments on the records removed go too, whoever wrote them
+ *   2. `system.form_submissions` rows where `submitter_user_id = userId`, and
+ *      the `draft` rows saved under their address
+ *   3. `system.record_comments` rows where `user_id = userId`, and the guest
+ *      comments left under her address ({@link deleteCommentsOf})
+ *   4. `system.comment_read_state` + `system.user_access` rows where
+ *      `user_id = userId` (both config-gated — see
+ *      `USER_OWNED_GATED_SYSTEM_TABLES` in `account-purge-steps.ts`); then `user_access.created_by`
+ *      NULL-ified on the grants the user ISSUED to other people
+ *      ({@link shedGrantIssuerIdentifier}); then the `system.ai_activity_logs`
+ *      rows naming the user by id or address ({@link deleteAiActivityRows})
+ *   5. `system._admin_search_index` — the console's search entries of the user, and of
+ *      the files and conversations deleted with her
+ *   6. `auth.verification` rows: every pending token naming the user by id or
+ *      by address (`account-purge-verification.ts`)
+ *   7. `auth.two_factor`, `auth.passkey`, `auth.wallet_address` rows (keys, wallet addresses)
+ *   8. `auth.session` rows
+ *   9. `auth.account` rows, then `audit_log.actor_email` cleared on every
+ *      entry the user made (the entries stay; the address goes)
+ *  10. INSERT the `account.deletion.purged` audit entry. Its actor is the
+ *      non-human sweep, so `actor_id` is NULL from the start; the metadata
+ *      captures `erasedUserId` + `erasedEmail` so the audit trail can still
+ *      answer "who was erased?".
+ *  11. the `auth.user` row itself — the FK fires on commit, shedding every
+ *      remaining `actor_id` and `type: 'user'` assignment, while the purge
+ *      entry remains queryable via `metadata->>'erasedEmail'`.
+ *
+ * An optional one-person `user` column is NOT swept: its foreign key is `ON DELETE
+ * SET NULL`, so step 11 sheds the identifier and keeps the record. A required one,
+ * or a primary-key member, cannot be emptied: step 1 deletes the rows it names her in.
+ *
+ * Every table holding the user's personal data is named EXPLICITLY here, even
+ * where a foreign key would already cascade. Naming the table keeps the erasure surface readable in
+ * one place, and covers a user column that carries no foreign key as well as one that does.
+ *
+ * @param userId - The user whose account is being erased.
+ * @param appTables - App tables with their CONFIG-RESOLVED authorship columns
+ *   (see {@link PurgeTableAuthorship}); build them with
+ *   {@link resolvePurgeTableAuthorship}.
+ */
+export async function eraseAccountRows(
+  { tx, dialect }: TransactionOn,
+  userId: string,
+  account: ErasedAccount,
+  appTables: readonly PurgeTableAuthorship[]
+): Promise<readonly string[]> {
+  const { email: erasedEmail, erasedBy } = account
+  // 0. What the law still keeps of hers loses her name; what the rest reaches is scrubbed.
+  const reached = await settleReachOf({ tx, dialect }, { userId, address: erasedEmail }, appTables)
+
+  // 1-2. The records the user authored, the stamps left on records authored by
+  //    SOMEBODY ELSE, the bookings and ledger rows she submitted, and the drafts
+  //    saved under her address: see {@link eraseRecordsOf}.
+  const commentFiles = await eraseRecordsOf({ tx, dialect }, userId, account, {
+    appTables,
+    reached,
+  })
+
+  // 3. Comments the user authored, signed in or as a guest under her address
+  //    (`deleteCommentsOf`). `moderated_by` is NOT matched: moderating another's
+  //    comment is an act ON it, and its FK is `ON DELETE SET NULL`.
+  await deleteCommentsOf({ tx, dialect }, userId, erasedEmail)
+
+  // 4. The config-gated, user-owned system rows — the per-user comment
+  //    read-state watermark and the row-level access grants. Hard DELETE, and
+  //    named here rather than given a cascade, for the reasons set out on
+  //    `USER_OWNED_GATED_SYSTEM_TABLES`.
+  await deleteUserOwnedGatedSystemRows({ tx, dialect }, userId)
+
+  // 4b. The grants the user ISSUED to other people. Those rows are somebody
+  //     else's live authorization, so only the issuer identifier goes.
+  await shedGrantIssuerIdentifier({ tx, dialect }, userId)
+
+  // 4c. The AI-interaction activity feed, which names the user by id AND by
+  //     address across two bare columns. Hard DELETE — nothing survives the
+  //     removal of the actor there.
+  await deleteAiActivityRows({ tx, dialect }, userId, erasedEmail)
+
+  // 4d. Every table the erasure census marks `delete`, driven straight off
+  //     the manifest so the list an operator reads is the list the engine
+  //     runs. The keys of the catalog rows it deleted (and her received
+  //     email's) are what the bytes are removed by.
+  const erasedObjectKeys = await deleteCensusAndInboundEmailRows({ tx, dialect }, userId, appTables)
+
+  // 4d'. The signatures she gave on records that STAY lose her name and image
+  //      and keep the statement she agreed to (`account-purge-signatures.ts`).
+  //      A signature is hers when its image is one of the objects the catalog
+  //      delete just returned, or when a version 2 value names her account, so
+  //      this runs after 4d and in the same transaction.
+  //      Her `signature_subjects` rows go too, each request's chain recording
+  //      an `erased` event, before the account row below clears her signer link.
+  await settleErasedSignatures({ tx, dialect }, appTables, {
+    uploadedKeys: erasedObjectKeys,
+    userId,
+  })
+
+  // 4e. AI tool-call transcripts, whose predicate is compound (`caller_type`
+  //     scopes the bare `caller_id`).
+  await deleteAiToolCallRows({ tx, dialect }, userId)
+
+  // 4f. Short links the user published. SHED, not deleted — the URL is live
+  //     third-party traffic; only the author's identifier goes.
+  await shedLinkAuthorIdentifier({ tx, dialect }, userId)
+
+  // 4g. Design-system share links the user minted. SHED for the same reason:
+  //     somebody outside the organisation is holding the URL, and the
+  //     document it serves carries no personal data to begin with.
+  await shedDesignSystemShareMinterIdentifier({ tx, dialect }, userId)
+
+  // 5. The console's search: her address, the names of the files and the titles of
+  //    the conversations deleted above (`account-purge-search.ts`).
+  await forgetSearchEntries({ tx, dialect }, userId)
+
+  // 6. Her pending tokens — reset, deletion and invitation links, trusted
+  //    devices, emailed codes — by her id or her address; see
+  //    {@link deleteVerificationRows}.
+  //    6a. Her address also leaves `email_suppressions` (keyed by address, not by id).
+  await deleteAddressKeyedRows({ tx, dialect }, userId, erasedEmail)
+
+  // 6b. Shed this user's identifier from OTHER people's sessions.
+  //     `auth.session.impersonated_by` records an ADMIN who impersonated the
+  //     session's owner, so the row belongs to the impersonated party and must
+  //     survive — only the erased admin's raw id goes. The column is a bare
+  //     TEXT with no FK on either dialect, so nothing sheds it on commit.
+  //
+  //     It is the statement behind the `shed` verdict the census in
+  //     `account-purge-coverage.ts` gives this column.
+  await runOn(
+    { tx, dialect },
+    sql`UPDATE ${dialect.sql.authTableRef('session')} SET impersonated_by = NULL WHERE impersonated_by = ${userId}`
+  )
+  // 7-9. Direct child rows of auth.user.
+  for (const table of ['two_factor', 'passkey', 'wallet_address', 'session', 'account'] as const) {
+    await runOn(
+      { tx, dialect },
+      sql`DELETE FROM ${dialect.sql.authTableRef(table)} WHERE user_id = ${userId}`
+    )
+  }
+
+  // 9b-10. The audit trail: the user's address leaves the entries they made,
+  //    and the `account.deletion.purged` entry is written — both while the
+  //    user row still exists. See {@link settleAuditTrail}.
+  await settleAuditTrail({ tx, dialect }, userId, erasedEmail, erasedBy)
+
+  // 11. The parent auth.user row — FK fires on commit, null-ifying actor_id
+  //    and shedding every `type: 'user'` assignment on records this user did
+  //    not author.
+  //    12. Then her id leaves every list of people, once no write can still store it.
+  await deleteAccountRow({ tx, dialect }, userId, appTables)
+  // The files of the comments on her deleted records go with hers, once this commits.
+  return [...erasedObjectKeys, ...commentFiles]
+}
+
+/**
+ * The account row itself, then her id out of every list of people. The list
+ * edit runs after the delete, as `ON DELETE SET NULL` does for a one-person
+ * field: the delete waits for every write still holding the account, so the
+ * edit reads the lists those writes stored (`removeFromEveryUserList`).
+ */
+async function deleteAccountRow(
+  on: TransactionOn,
+  userId: string,
+  appTables: readonly PurgeTableAuthorship[]
+): Promise<void> {
+  await executeRawOn(
+    on.dialect.kind,
+    on.tx,
+    sql`DELETE FROM ${on.dialect.sql.authTableRef('user')} WHERE id = ${userId}`
+  )
+  await removeFromEveryUserList(on, userId, appTables)
+}
+
+/** A read before the erasure that failed: nothing was erased. */
+const notCommitted = (cause: unknown): never => {
+  throw new ErasureNotCommitted(cause)
+}
+
+/**
+ * Physically delete every personal-data row owned by `userId`, unless it is the
+ * last that can administer the app, or an open organisation's last owner ({@link eraseUnderLastAdminRail}).
+ *
+ * The one erasure behind both deletion doors: the scheduled sweep and the link
+ * `/delete-user` mails. What it deletes, and in which order, is set out on
+ * {@link eraseAccountRows}'s steps above.
+ *
+ * @param userId - The user whose account is being erased.
+ * @param appTables - App tables with their CONFIG-RESOLVED authorship columns
+ *   (see {@link PurgeTableAuthorship}); build them with
+ *   {@link resolvePurgeTableAuthorship}.
+ * @param app - The app's roles, for who can administer it.
+ * @param seams - The database the erasure runs on, with its transaction and
+ *   byte-removal edges; `liveErasureSeams` builds them.
+ * @returns `Erased`; `Refused` with the rail's message, or `Gone` when there is no
+ *   such account, nothing being written in either case.
+ * @throws ErasureNotCommitted when it failed and nothing was erased. Any other
+ *   rejection says nothing of what the database holds: the erasure may have committed.
+ */
+export async function purgeAccount(
+  userId: string,
+  appTables: readonly PurgeTableAuthorship[],
+  app: ErasedApp,
+  seams: ErasureSeams
+): Promise<PurgeOutcome> {
+  // Read the avatar BEFORE the rows are deleted — see {@link readStoredAvatarImage}.
+  // Her objects' keys are not: they come back from the rows the transaction deletes.
+  const storedAvatarImage = await readStoredAvatarImage(seams.database, userId).catch(notCommitted)
+  // The runs her received email led to are looked for before anything is held.
+  const received = await receivedRunsOf(seams.database, userId).catch(notCommitted)
+  if (app.runsIndexed !== true) await indexRunsBeforeErasure(seams.database, app.runs)
+  const on = (tx: Readonly<PortableTx>): TransactionOn => ({
+    tx,
+    dialect: seams.database.dialect,
+  })
+
+  let objectKeys: readonly string[] = []
+  let address: string | undefined
+  let leaving: readonly string[] = []
+  const outcome = await runErasureTransaction(userId, seams.inTransaction, (tx) =>
+    eraseUnderLastAdminRail(userId, app, {
+      readSubject: () => readErasureSubject(on(tx), userId),
+      lockAdminCandidates: () => lockAdminCandidates(on(tx), adminRoleNamesFor(app)),
+      holdSoleOwnerships: () => holdSoleOwnerships(on(tx), userId, app),
+      holdSubject: () => lockErasedAccount(on(tx), userId),
+      // The email is captured BEFORE the user row goes: the `account.deletion.purged`
+      // metadata keeps it, so operators can answer "who was erased?" afterwards.
+      erase: async (subject) => {
+        address = subject.email
+        const erased = { ...app, email: subject.email, appId: app.name }
+        const reached = leavingOrganizationRecords(app, appTables)
+        leaving = await leaveReceivedRuns(on(tx), userId, received)
+        objectKeys = await eraseAccountRows(on(tx), userId, erased, reached)
+      },
+    })
+  )
+  if (outcome._tag !== 'Erased') return outcome
+
+  // The rows are gone: every table it reached is read again (one row-free notice each),
+  // its live connections close, its objects' bytes go, the runs her received
+  // email led to are deleted and the other runs naming her are emptied.
+  announceErasedTables(app.name, appTables)
+  await removeDeliveriesStoredMeanwhile(seams.database, userId)
+  // Side by side: a slow file store does not hold back the runs.
+  const [owed] = await Promise.all([
+    settleCommittedErasure(userId, { image: storedAvatarImage, objectKeys }, seams),
+    deleteReceivedRuns(seams.database, leaving).then(() =>
+      emptyRunsOfErased(seams.database, userId, address)
+    ),
+  ])
+  logInfo(erasureCompletionLine(userId, owed))
+  return outcome
+}

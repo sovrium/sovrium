@@ -1,0 +1,35 @@
+# Last winter's sports clinic: the four people who took a place before it
+# closed at the end of March 2026.
+records:
+  - key: s01
+    fields:
+      {
+        full_name: 'Mateo Silva',
+        email: 'mateo.silva@example.com',
+        sport: 'Skiing',
+        season: 'Winter 2026',
+      }
+  - key: s02
+    fields:
+      {
+        full_name: 'Ingrid Dahl',
+        email: 'ingrid.dahl@example.com',
+        sport: 'Running',
+        season: 'Winter 2026',
+      }
+  - key: s03
+    fields:
+      {
+        full_name: 'Kofi Asante',
+        email: 'kofi.asante@example.com',
+        sport: 'Football',
+        season: 'Winter 2026',
+      }
+  - key: s04
+    fields:
+      {
+        full_name: 'Yuki Tanaka',
+        email: 'yuki.tanaka@example.com',
+        sport: 'Tennis',
+        season: 'Winter 2026',
+      }

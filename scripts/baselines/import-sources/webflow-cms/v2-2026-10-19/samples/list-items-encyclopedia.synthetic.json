@@ -1,0 +1,51 @@
+{
+  "items": [
+    {
+      "id": "6710a1b2c3d4e5f6a7b8c911",
+      "lastPublished": "2026-09-30T13:35:20.878Z",
+      "lastUpdated": "2026-09-29T14:51:27.809Z",
+      "createdOn": "2026-09-01T09:00:00.000Z",
+      "fieldData": {
+        "name": "Canoe (encyclopedia)",
+        "slug": "canoe",
+        "summary": "Encyclopedia article 1."
+      },
+      "cmsLocaleId": "66f6e966c9e1dc700a857ca0",
+      "isArchived": false,
+      "isDraft": false
+    },
+    {
+      "id": "6710a1b2c3d4e5f6a7b8c912",
+      "lastPublished": "2026-09-30T13:35:20.878Z",
+      "lastUpdated": "2026-09-29T14:51:27.809Z",
+      "createdOn": "2026-09-01T09:00:00.000Z",
+      "fieldData": {
+        "name": "Locks",
+        "slug": "locks",
+        "summary": "Encyclopedia article 2."
+      },
+      "cmsLocaleId": "66f6e966c9e1dc700a857ca0",
+      "isArchived": false,
+      "isDraft": false
+    },
+    {
+      "id": "6710a1b2c3d4e5f6a7b8c913",
+      "lastPublished": "2026-09-30T13:35:20.878Z",
+      "lastUpdated": "2026-09-29T14:51:27.809Z",
+      "createdOn": "2026-09-01T09:00:00.000Z",
+      "fieldData": {
+        "name": "Knots",
+        "slug": "knots",
+        "summary": "Encyclopedia article 3."
+      },
+      "cmsLocaleId": "66f6e966c9e1dc700a857ca0",
+      "isArchived": false,
+      "isDraft": false
+    }
+  ],
+  "pagination": {
+    "limit": 100,
+    "offset": 0,
+    "total": 3
+  }
+}

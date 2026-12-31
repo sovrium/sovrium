@@ -1,0 +1,20 @@
+{
+  "collections": [
+    {
+      "id": "7f15043107e2fc95644e93807ee25dd6",
+      "displayName": "Guide Entries",
+      "singularName": "Guide Entry",
+      "slug": "guide-entry",
+      "createdOn": "2024-04-12T12:42:00.000Z",
+      "lastUpdated": "2024-04-12T12:42:00.000Z"
+    },
+    {
+      "id": "8a26154218f3fd06755f04918ff36ee7",
+      "displayName": "Encyclopedia Entries",
+      "singularName": "Encyclopedia Entry",
+      "slug": "encyclopedia-entry",
+      "createdOn": "2024-04-12T12:40:00.000Z",
+      "lastUpdated": "2024-04-12T12:40:00.000Z"
+    }
+  ]
+}

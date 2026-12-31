@@ -1,0 +1,87 @@
+# Every deal as rows, the finished ones included, to find one again, compare
+# amounts or save them to a file.
+name: deals-list
+path: /deals/list
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+query:
+  tab: { default: open, enum: [open, won, lost] }
+meta:
+  title: '$t:deals.list-tab'
+  description: '$t:deals.list-desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:deals.all' }
+    slots:
+      before:
+        - type: link
+          content: '$t:deals.many'
+          props: { href: /deals, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      - component: deals-toolbar
+      - type: tabs
+        tabsVariant: line
+        defaultTab: $query.tab
+        panels:
+          - { id: open, label: '$t:deals.open' }
+          - { id: won, label: '$t:stage.won' }
+          - { id: lost, label: '$t:stage.lost' }
+        children:
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - type: table
+                dataSource:
+                  { table: deals, view: open_deals, bindTo: deals-filter, sharedFilter: {} }
+                viewSwitcher: false
+                phoneLayout: rows
+                columns:
+                  - { field: name, frozen: true }
+                  - { field: company }
+                  - { field: stage }
+                  - { field: amount_shown, label: '$t:field.amount', align: right }
+                  - { field: close_date, format: short-date }
+                  - { field: next_step_on, format: relative-date }
+                  - { field: owner }
+                pagination: { pageSize: 50 }
+                onRowClick: { type: navigate, path: /deals/$record.id }
+                emptyMessage: '$t:deals.empty'
+                noMatchMessage: '$t:deals.none'
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - type: table
+                dataSource: { table: deals, view: won, bindTo: deals-filter, sharedFilter: {} }
+                viewSwitcher: false
+                phoneLayout: rows
+                columns:
+                  - { field: name, frozen: true }
+                  - { field: company }
+                  - { field: amount_shown, label: '$t:field.amount', align: right }
+                  - { field: closed_on, format: short-date }
+                  - { field: source }
+                  - { field: owner }
+                pagination: { pageSize: 50 }
+                onRowClick: { type: navigate, path: /deals/$record.id }
+                emptyMessage: '$t:deals.won-empty'
+                noMatchMessage: '$t:deals.none'
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - type: table
+                dataSource: { table: deals, view: lost, bindTo: deals-filter, sharedFilter: {} }
+                viewSwitcher: false
+                phoneLayout: rows
+                columns:
+                  - { field: name, frozen: true }
+                  - { field: company }
+                  - { field: why_lost }
+                  - { field: lost_note }
+                  - { field: reached }
+                  - { field: closed_on, format: short-date }
+                  - { field: owner }
+                pagination: { pageSize: 50 }
+                onRowClick: { type: navigate, path: /deals/$record.id }
+                emptyMessage: '$t:deals.lost-empty'
+                noMatchMessage: '$t:deals.none'
+      - $ref: ./_deals-record.yaml

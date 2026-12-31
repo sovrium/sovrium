@@ -1,0 +1,121 @@
+# Who is this buyer? Look up on the web, on a buyer, searches the web for the
+# company, reads the first page it finds, and keeps what it says on the buyer,
+# with the page's address beside it.
+#
+# The search goes through the operator's own search service
+# (SOVRIUM_SEARCH_URL, a SearXNG address for instance), so no search engine
+# account is needed and nothing is sent to one you did not choose.
+#
+# 1. The buyer is read. The search uses the company, or the name of a buyer
+#    with none.
+# 2. Until SOVRIUM_SEARCH_URL is set, nothing is searched: the answer says
+#    what an admin sets, and nothing goes to Failures.
+# 3. The web is searched, and the first page found is read as text.
+# 4. With an AI provider set (AI_PROVIDER), the model sums that page up in two
+#    sentences; without one, the search result's own snippet stands in.
+# 5. The buyer keeps the text, its source and the date.
+name: look-up-buyer
+label: Look a buyer up on the web
+description: Search the web for a buyer's company and keep a short summary with its source. Needs SOVRIUM_SEARCH_URL; AI_PROVIDER for the summary.
+enabled: true
+trigger:
+  type: manual
+  requiredRole: member
+  inputSchema:
+    recordId: { type: string }
+actions:
+  - name: readBuyer
+    type: record
+    operator: read
+    props:
+      table: buyers
+      id: '{{trigger.input.recordId}}'
+  - name: searchSetUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: not-set-up
+          condition:
+            conditions:
+              - field: $env.SOVRIUM_SEARCH_URL
+                operator: isEmpty
+          actions:
+            - name: sayNotSetUp
+              type: data
+              operator: set
+              props:
+                fields:
+                  message: 'Nothing looked up: the web search is not set up yet. An admin sets SOVRIUM_SEARCH_URL.'
+        - name: set-up
+          actions:
+            - name: searchWeb
+              type: http
+              operator: search
+              props:
+                query: '{{default readBuyer.record.company readBuyer.record.name}} company'
+                limit: 3
+            - name: readFirstPage
+              type: http
+              operator: readPage
+              props:
+                url: '{{searchWeb.results.0.url}}'
+            - name: summarise
+              type: path
+              operator: branch
+              props:
+                mode: first-match
+                paths:
+                  - name: with-ai
+                    condition:
+                      conditions:
+                        - field: $env.AI_PROVIDER
+                          operator: isNotEmpty
+                    actions:
+                      - name: sumUp
+                        type: ai
+                        operator: generate
+                        props:
+                          prompt: |
+                            You help a stationery shop know its buyers. In two short sentences,
+                            say what {{default readBuyer.record.company readBuyer.record.name}} does and
+                            where, from this page only. If the page says nothing about it, say so.
+
+                            {{readFirstPage.title}}
+                            {{readFirstPage.text}}
+                      - name: keepWithAi
+                        type: record
+                        operator: update
+                        props:
+                          table: buyers
+                          id: '{{readBuyer.record.id}}'
+                          data:
+                            about: '{{sumUp.text}}'
+                            about_source: '{{readFirstPage.url}}'
+                            looked_up_at: '{{now}}'
+                  - name: without-ai
+                    actions:
+                      - name: keepSnippet
+                        type: record
+                        operator: update
+                        props:
+                          table: buyers
+                          id: '{{readBuyer.record.id}}'
+                          data:
+                            about: '{{searchWeb.results.0.snippet}}'
+                            about_source: '{{readFirstPage.url}}'
+                            looked_up_at: '{{now}}'
+            - name: sayLookedUp
+              type: data
+              operator: set
+              props:
+                fields:
+                  message: 'Looked up: open the buyer to read what was found, and its source.'
+  # What the run answers, whichever branch ran (an AI client over MCP reads it).
+  - name: answer
+    type: data
+    operator: set
+    props:
+      fields:
+        message: '{{default sayLookedUp.result.message sayNotSetUp.result.message}}'

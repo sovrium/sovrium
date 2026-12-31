@@ -1,0 +1,37 @@
+# Teams share notes. A team lists its members, and a member of a team reads
+# every note filed under it (see `notes`), while writing stays with each
+# note's owner.
+#
+# The admin forms the teams and keeps their member lists, so nobody adds
+# themselves, or an outsider, to a team's notes. A member reads only the
+# teams she belongs to; the reviewer reads every team, so the notes she
+# reads show their team's name.
+id: 2
+name: teams
+permissions:
+  read: authenticated
+  create: [admin]
+  update: [admin]
+  delete: [admin]
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+    # Two teams of the same name would make a shared note ambiguous: a second
+    # "River survey" is refused with 409.
+    unique: true
+  - id: 2
+    name: members
+    label: Members
+    type: user
+    allowMultiple: true
+  - id: 3
+    name: created_at
+    label: Created
+    type: created-at
+rowLevelPermissions:
+  read:
+    when: { field: members, operator: contains, value: $currentUser.id }
+    exemptRoles: [reviewer]

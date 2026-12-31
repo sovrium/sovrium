@@ -1,0 +1,11 @@
+# Answers questions about stock and site visits.
+name: workshop-helper
+role: member
+systemPrompt: >-
+  You help the workshop crews with stock levels and the visit calendar.
+tools:
+  tables:
+    - stock
+    - site_visits
+  actions:
+    - record.list

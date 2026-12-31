@@ -1,0 +1,301 @@
+# The other names your lists, columns and choices may have in the tool you come
+# from, in English and in French. This list is what puts a column called "Raison
+# sociale" in Name, and "Net to pay" in Total. The Import button of a page reads it
+# each time, so a word you add counts from the next import.
+#
+# Add your own words to it. Capitals, accents, spaces and punctuation do not
+# matter, but the whole name has to match: "Customers archive" is not
+# "Customers". The names this app already shows always match, in both languages,
+# so they are not repeated here.
+#
+# Two names with " + " between them are put together, in that order: a list with
+# a "First name" and a "Last name" fills Name with both.
+#
+# The clients come first, then what you sell, then the invoices you made before
+# this app. None of your data is ever written here. From the terminal,
+# `sovrium import` reads this list too, and writes what it decided at the end,
+# below your words, which it never changes.
+words:
+  companies:
+    names:
+      - customer
+      - customers
+      - account
+      - accounts
+      - contact
+      - contacts
+      - company
+      - companies
+      - supplier
+      - suppliers
+      - vendor
+      - vendors
+      - entreprise
+      - entreprises
+      - société
+      - sociétés
+      - compte
+      - comptes
+      - fournisseur
+      - fournisseurs
+      - tiers
+    fields:
+      name:
+        [
+          company name,
+          customer name,
+          client name,
+          account name,
+          business name,
+          supplier name,
+          full name,
+          first name + last name,
+          raison sociale,
+          nom du client,
+          nom du fournisseur,
+          nom de l'entreprise,
+          nom de la société,
+          nom complet,
+          prénom + nom de famille,
+        ]
+      kind: [type, customer type, client type, type de client]
+      address:
+        [
+          street,
+          street address,
+          address line 1,
+          billing address,
+          billing street,
+          rue,
+          adresse 1,
+          adresse ligne 1,
+          adresse de facturation,
+        ]
+      postal_code: [zip, zip code, post code, postal code, billing postal code, cp]
+      city: [town, billing city, commune, localité]
+      country: [country name, billing country]
+      email: [e-mail, mail, email address, billing email, courriel, adresse e-mail, adresse mail]
+      phone:
+        [phone number, telephone, mobile, mobile phone, tél, tel, portable, numéro de téléphone]
+      registration_number:
+        [
+          registration number,
+          company registration number,
+          business number,
+          siren,
+          siret,
+          numéro siren,
+          numéro siret,
+          n° siret,
+        ]
+      vat_number:
+        [
+          vat,
+          vat id,
+          tax id,
+          tax number,
+          vat registration number,
+          tva intracommunautaire,
+          numéro de tva intracommunautaire,
+          n° tva,
+          n° tva intracommunautaire,
+        ]
+      notes: [note, comments, comment, remarks, commentaire, commentaires, remarques]
+    choices:
+      kind:
+        company: [business, organisation, organization, professional, pro, société, professionnel]
+        person: [individual, private, consumer, particuliers, personne physique]
+  products:
+    names:
+      - product
+      - products
+      - service
+      - services
+      - item
+      - items
+      - price list
+      - catalogue
+      - catalog
+      - produit
+      - produits
+      - prestation
+      - prestations
+      - article
+      - articles
+      - tarif
+      - tarifs
+    fields:
+      name:
+        [
+          product name,
+          item name,
+          item,
+          product,
+          service,
+          label,
+          title,
+          libellé,
+          désignation,
+          intitulé,
+          nom du produit,
+          produit,
+          article,
+        ]
+      kind: [type, product type, item type, type de produit, nature]
+      description: [details, long description, détail, détails, descriptif]
+      unit: [unit of measure, uom, unité de mesure, unité de facturation]
+      price:
+        [
+          price,
+          unit price,
+          net price,
+          sales price,
+          selling price,
+          rate,
+          price excl. tax,
+          prix,
+          prix ht,
+          prix unitaire,
+          prix unitaire ht,
+          pu ht,
+          prix de vente,
+          prix de vente ht,
+          tarif ht,
+        ]
+      vat_rate: [vat, vat rate, tax rate, sales tax, taux de tva, taux tva, tva %, code tva]
+    choices:
+      kind:
+        goods: [good, product, physical, stock, marchandise, marchandises, bien, biens]
+        service: [services, labour, work, prestation, prestation de service, main d'œuvre]
+      vat_rate:
+        '20': ['20.0', '20.00', '0.2', '0.20', '20,0', '20,00', normal, taux normal, standard]
+        '10': ['10.0', '10.00', '0.1', '0.10', '10,0', '10,00', intermédiaire, taux intermédiaire]
+        '5.5': ['5.50', '0.055', '5,5', '5,50', réduit, taux réduit, reduced]
+        '0': ['0.0', '0.00', '0,00', none, exempt, zero, exonéré, sans tva]
+  # The invoices you made before this app. Name that list "Past invoices": a list
+  # called "Invoices" would go where this app keeps the ones it numbers itself.
+  past_invoices:
+    names:
+      - sales invoice
+      - sales invoices
+      - customer invoice
+      - customer invoices
+      - invoice history
+      - factures clients
+      - factures de vente
+      - historique des factures
+    fields:
+      client_name:
+        [
+          customer,
+          customer name,
+          client name,
+          company,
+          company name,
+          bill to,
+          account name,
+          nom du client,
+          raison sociale,
+          société,
+          destinataire,
+        ]
+      number:
+        [
+          invoice number,
+          invoice no,
+          invoice,
+          reference,
+          document number,
+          numéro de facture,
+          n° facture,
+          n° de facture,
+          facture,
+          référence,
+          numéro de pièce,
+        ]
+      kind: [type, document type, invoice type, type de document, type de facture]
+      issued_on:
+        [
+          invoice date,
+          issue date,
+          issued,
+          issued on,
+          created,
+          document date,
+          date de facture,
+          date de la facture,
+          date de facturation,
+          date d'émission,
+          émise le,
+        ]
+      due_on:
+        [
+          due,
+          due date,
+          due on,
+          payment due,
+          payment due date,
+          échéance,
+          date d'échéance,
+          à payer le,
+          date limite de paiement,
+        ]
+      before_tax:
+        [
+          net,
+          net amount,
+          subtotal,
+          sub total,
+          amount excl. tax,
+          total before tax,
+          total excl. tax,
+          ht,
+          total ht,
+          montant ht,
+          montant hors taxe,
+          sous-total,
+        ]
+      tax:
+        [
+          vat,
+          vat amount,
+          tax amount,
+          total tax,
+          total vat,
+          montant tva,
+          total tva,
+          montant de la tva,
+        ]
+      total:
+        [
+          amount,
+          total amount,
+          gross,
+          gross amount,
+          total with tax,
+          total incl. tax,
+          amount due,
+          net to pay,
+          ttc,
+          total ttc,
+          montant ttc,
+          montant,
+          net à payer,
+        ]
+      currency: [currency code, code devise, monnaie]
+      paid_on:
+        [
+          paid,
+          paid at,
+          payment date,
+          date paid,
+          date de paiement,
+          date de règlement,
+          réglée le,
+          payé le,
+        ]
+      came_from: [source, origin, tool, origine, outil]
+    choices:
+      kind:
+        invoice: [sales invoice, standard, final invoice, facture de vente, facture client]
+        credit-note: [credit, credit memo, refund, facture d'avoir, note de crédit]

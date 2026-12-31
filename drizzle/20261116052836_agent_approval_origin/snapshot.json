@@ -1,0 +1,201 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3e75702d-c928-4ae1-8764-cd73b712273c",
+  "prevIds": [
+    "2bd03e17-3591-46ae-bd64-bd757a061949"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "agent_run_id"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.agent_run_id",
+        "n|col|system.automation_approval_requests.agent_run_id",
+        "e|col|system.automation_approval_requests.agent_run_id"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "origin"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.origin",
+        "n|col|system.automation_approval_requests.origin",
+        "e|col|system.automation_approval_requests.origin"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "execution"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.execution",
+        "n|col|system.automation_approval_requests.execution",
+        "e|col|system.automation_approval_requests.execution"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_approval_requests",
+        "automation_approval_requests_agentRunId_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_approval_requests_agentRunId_idx",
+        "n|idx|system.automation_approval_requests_agentRunId_idx",
+        "e|idx|system.automation_approval_requests_agentRunId_idx",
+        "n|rel|system.automation_approval_requests_agentRunId_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system",
+        "n|col|system.automation_approval_requests.agent_run_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "automation_approval_requests"
+      ],
+      "writes": [
+        "s|fk|system.automation_approval_requests.automation_approval_requests_A9UiuY1w3Mub_fkey",
+        "n|fk|system.automation_approval_requests.automation_approval_requests_A9UiuY1w3Mub_fkey",
+        "e|fk|system.automation_approval_requests.automation_approval_requests_A9UiuY1w3Mub_fkey",
+        "n|con|system.automation_approval_requests.automation_approval_requests_A9UiuY1w3Mub_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system",
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_approval_requests.agent_run_id",
+        "n|col|system.automation_runs.id",
+        "e|uniqueness|system.automation_runs.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "agent_run_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "origin",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "execution",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "automation_approval_requests_agentRunId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "agent_run_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "automation_approval_requests_A9UiuY1w3Mub_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "agent_run_id"
+        ],
+        "schemaTo": "system",
+        "tableTo": "automation_runs",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

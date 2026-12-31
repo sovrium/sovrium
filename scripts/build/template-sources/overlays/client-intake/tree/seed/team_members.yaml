@@ -1,0 +1,28 @@
+# The staff directory, one row per person of the practice. Tomas is in the
+# Physiotherapy team, which puts his account in the `physiotherapy` group the
+# first time the app starts (config/automations/sync-team-groups.yaml).
+records:
+  - key: t01
+    fields:
+      name: 'Ines Marchetti'
+      email: 'ines.marchetti@brightwell.example'
+      account: '@user:ines.marchetti@brightwell.example'
+      team: 'Practice management'
+  - key: t02
+    fields:
+      name: 'Tomas Berg'
+      email: 'tomas.berg@brightwell.example'
+      account: '@user:tomas.berg@brightwell.example'
+      team: 'Physiotherapy'
+  - key: t03
+    fields:
+      name: 'Amara Osei'
+      email: 'amara.osei@brightwell.example'
+      account: '@user:amara.osei@brightwell.example'
+      team: 'Sports medicine'
+  - key: t04
+    fields:
+      name: 'Noor Haddad'
+      email: 'noor.haddad@brightwell.example'
+      account: '@user:noor.haddad@brightwell.example'
+      team: 'Front desk'

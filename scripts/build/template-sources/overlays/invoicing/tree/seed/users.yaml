@@ -1,0 +1,17 @@
+# The three people of the demo, created as sign-in accounts before the rest.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD` from the
+# environment, so a password never lands in a file you might commit.
+users:
+  # Owns the business; the only one who makes an invoice final.
+  - email: agathe.ferrand@tables-base-app.example
+    name: Agathe Ferrand
+    role: admin
+  # Prepares the quotes, the invoices, the payments and the bills.
+  - email: nils.ormeau@tables-base-app.example
+    name: Nils Ormeau
+    role: member
+  # The accountant: reads everything, changes nothing.
+  - email: colette.bray@tables-base-app.example
+    name: Colette Bray
+    role: accountant

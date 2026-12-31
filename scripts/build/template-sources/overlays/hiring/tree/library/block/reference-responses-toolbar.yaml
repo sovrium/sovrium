@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=reference-responses-filter&exportLabel=Export%20CSV&facetField=would_rehire&facetLabel=Would%20rehire&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20reference&newSheet=reference_responses-record&searchLabel=&searchPlaceholder=Search%20references&table=reference_responses&toolbarLabel=Reference%20controls
+name: reference-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Reference controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search references
+    props:
+      aria-label: Search references
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: reference-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Would rehire
+      aria-label: Would rehire
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: reference_responses
+      field: would_rehire
+    publishes:
+      bindTo: reference-responses-filter
+      field: would_rehire
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: reference-responses-filter
+    fieldsFrom:
+      table: reference_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: reference-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/reference_responses/export?format=csv
+          filename: reference_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: reference-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: reference_responses
+      - type: button
+        label: New reference
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: reference-responses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: reference_responses-record

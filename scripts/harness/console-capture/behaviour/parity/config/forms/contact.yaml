@@ -1,0 +1,32 @@
+# The contact form, for signed-in people only: the public way in is the
+# quote request, the one write the organisation map reports as reachable
+# without signing in.
+id: 2
+name: contact
+title: $t:form.contact.title
+path: /contact
+access:
+  require: authenticated
+submitTo:
+  storeSubmission: true
+display:
+  submitLabel: Send
+onSuccess:
+  type: message
+  message: Thank you. We answer within a day.
+fields:
+  - kind: standalone
+    name: name
+    inputType: short-text
+    label: Name
+    required: true
+  - kind: standalone
+    name: email
+    inputType: email
+    label: Email
+    required: true
+  - kind: standalone
+    name: message
+    inputType: long-text
+    label: Message
+    required: true

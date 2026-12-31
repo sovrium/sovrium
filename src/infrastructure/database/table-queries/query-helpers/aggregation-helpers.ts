@@ -1,0 +1,424 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { sql, type SQL } from 'drizzle-orm'
+import { Effect } from 'effect'
+import { DatabaseError } from '@/infrastructure/database'
+import { cachedColumnExists } from '@/infrastructure/database/sql/catalog-request-cache'
+import { getExistingColumnNames } from '@/infrastructure/database/sql/dialect-introspection'
+import { filterLeafFragment, type FilterLeaf } from '../filter-operators'
+import { ruledLinkFragment } from '../linked-presence-fragment'
+import { validateColumnName, databaseTableName } from '../statement/validation'
+import { isWordSearchLeaf, wordSearchConditionOn } from './word-search-fragments'
+import type { TenantDialect } from '../statement/tenant-relation'
+import type { MaskingRunner } from './lookup-read-mask'
+import type { Dialect } from '@/infrastructure/database/drizzle/layer'
+
+/**
+ * `COUNT(*)` cast to a text type on `dialect` — Postgres uses the `::text`
+ * cast, SQLite uses `CAST(... AS TEXT)`.
+ */
+const countSelectClause = (dialect: Dialect): string =>
+  dialect.kind === 'sqlite' ? 'CAST(COUNT(*) AS TEXT) as count' : 'COUNT(*)::text as count'
+
+/**
+ * `COUNT(*)` returned as an integer on `dialect`, ready for callers that build
+ * the SELECT clause via Drizzle's typed `sql<number>` literal:
+ *
+ *   - Postgres: `count(*)::int`
+ *   - SQLite:   `CAST(COUNT(*) AS INTEGER)`
+ *
+ * Drizzle's `bun-sql` driver decodes Postgres `int` directly to a JS number;
+ * the SQLite driver returns INTEGER values as numbers natively. Either way the
+ * result deserializes as a JS number.
+ */
+export const countAsIntSelectClause = (dialect: Dialect): SQL<number> =>
+  dialect.kind === 'sqlite' ? sql<number>`CAST(COUNT(*) AS INTEGER)` : sql<number>`count(*)::int`
+
+/**
+ * Build SQL aggregation SELECT clauses for requested operations
+ */
+export function buildAggregationSelects(
+  dialect: Dialect,
+  aggregate: {
+    readonly count?: boolean
+    readonly sum?: readonly string[]
+    readonly avg?: readonly string[]
+    readonly min?: readonly string[]
+    readonly max?: readonly string[]
+  }
+): readonly string[] {
+  const countSelect = aggregate.count ? [countSelectClause(dialect)] : []
+
+  const sumSelects =
+    aggregate.sum?.map((field) => {
+      validateColumnName(field)
+      return `SUM("${field}") as sum_${field}`
+    }) ?? []
+
+  const avgSelects =
+    aggregate.avg?.map((field) => {
+      validateColumnName(field)
+      return `AVG("${field}") as avg_${field}`
+    }) ?? []
+
+  const minSelects =
+    aggregate.min?.map((field) => {
+      validateColumnName(field)
+      return `MIN("${field}") as min_${field}`
+    }) ?? []
+
+  const maxSelects =
+    aggregate.max?.map((field) => {
+      validateColumnName(field)
+      return `MAX("${field}") as max_${field}`
+    }) ?? []
+
+  return [...countSelect, ...sumSelects, ...avgSelects, ...minSelects, ...maxSelects]
+}
+
+/**
+ * Parse count aggregation from result row
+ */
+function parseCountAggregation(
+  row: Readonly<Record<string, unknown>>,
+  aggregate: { readonly count?: boolean }
+): { readonly count?: string } {
+  return aggregate.count && row['count'] !== undefined ? { count: String(row['count']) } : {}
+}
+
+/** An aggregate over no values: `null` on the wire, where `undefined` would drop the key. */
+const NO_VALUES = null
+
+/**
+ * Parse numeric aggregation fields (sum, avg). SQL's `NULL` — the sum or the
+ * average of no values — answers `null`, never `0`; a non-numeric result is
+ * left out.
+ */
+function parseNumericAggregation(
+  row: Readonly<Record<string, unknown>>,
+  fields: readonly string[],
+  prefix: string
+): Readonly<Record<string, number | null>> {
+  return fields.reduce<Record<string, number | null>>((acc, field) => {
+    const raw = row[`${prefix}_${field}`]
+    if (raw === undefined) return acc
+    if (raw === null) return { ...acc, [field]: NO_VALUES }
+    const value = Number(raw)
+    return Number.isFinite(value) ? { ...acc, [field]: value } : acc
+  }, {})
+}
+
+/**
+ * A `min`/`max` answer: a number as a number, a date as its ISO string (a
+ * PostgreSQL date or timestamp arrives as a `Date`; SQLite stores the ISO text
+ * already), and SQL's `NULL` — the extreme of no values — as `null`, never
+ * `Number(null)`'s `0`. Anything else — text, which the records API refuses to
+ * order before the query runs — is left out.
+ */
+function orderedValue(value: unknown): number | string | null | undefined {
+  if (value === null) return NO_VALUES
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : value.toISOString()
+  const numeric = Number(value)
+  if (Number.isFinite(numeric) && !(typeof value === 'string' && value.trim() === ''))
+    return numeric
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value : undefined
+}
+
+/** Parse `min`/`max` aggregation fields: numbers, dates as ISO strings, `null` over no values. */
+function parseOrderedAggregation(
+  row: Readonly<Record<string, unknown>>,
+  fields: readonly string[],
+  prefix: string
+): Readonly<Record<string, number | string | null>> {
+  return fields.reduce<Record<string, number | string | null>>((acc, field) => {
+    const value = orderedValue(row[`${prefix}_${field}`])
+    return value === undefined ? acc : { ...acc, [field]: value }
+  }, {})
+}
+
+/**
+ * Parse aggregation result row into structured aggregation object
+ */
+export function parseAggregationResult(
+  row: Readonly<Record<string, unknown>>,
+  aggregate: {
+    readonly count?: boolean
+    readonly sum?: readonly string[]
+    readonly avg?: readonly string[]
+    readonly min?: readonly string[]
+    readonly max?: readonly string[]
+  }
+): {
+  readonly count?: string
+  readonly sum?: Readonly<Record<string, number | null>>
+  readonly avg?: Readonly<Record<string, number | null>>
+  readonly min?: Readonly<Record<string, number | string | null>>
+  readonly max?: Readonly<Record<string, number | string | null>>
+} {
+  const countAgg = parseCountAggregation(row, aggregate)
+
+  const sumAgg =
+    aggregate.sum && aggregate.sum.length > 0
+      ? { sum: parseNumericAggregation(row, aggregate.sum, 'sum') }
+      : {}
+
+  const avgAgg =
+    aggregate.avg && aggregate.avg.length > 0
+      ? { avg: parseNumericAggregation(row, aggregate.avg, 'avg') }
+      : {}
+
+  const minAgg =
+    aggregate.min && aggregate.min.length > 0
+      ? { min: parseOrderedAggregation(row, aggregate.min, 'min') }
+      : {}
+
+  const maxAgg =
+    aggregate.max && aggregate.max.length > 0
+      ? { max: parseOrderedAggregation(row, aggregate.max, 'max') }
+      : {}
+
+  return {
+    ...countAgg,
+    ...sumAgg,
+    ...avgAgg,
+    ...minAgg,
+    ...maxAgg,
+  }
+}
+
+/**
+ * Check if table has deleted_at column.
+ *
+ * Answered from the per-request catalog memo
+ * (`@/infrastructure/database/sql/catalog-request-cache`) rather than probed
+ * directly, because serving ONE listing asks this twice: `listRecords` builds
+ * its `WHERE` clause from it in the page-SELECT transaction, and the
+ * `COUNT(*)` behind `pagination.total` rebuilds the identical clause in the
+ * aggregation transaction. Two `information_schema` / `pragma_table_info`
+ * round-trips for one answer, on every read. Measured on both dialects: a
+ * record listing costs 8 statements with the memo, 9 without.
+ *
+ * Outside a request (boot, cron, listeners) the per-process column cache answers,
+ * as it does for the write path's own copy in `mutation-helpers/delete-helpers.ts`.
+ */
+export function checkDeletedAtColumn(
+  { runner: tx, dialect }: MaskingRunner,
+  tableName: string
+): Effect.Effect<boolean, DatabaseError> {
+  return Effect.tryPromise({
+    try: () => cachedColumnExists(dialect.kind, tx, databaseTableName(tableName), 'deleted_at'),
+    catch: (error) =>
+      new DatabaseError(`Failed to check deleted_at column for ${tableName}`, error),
+  })
+}
+
+/**
+ * Nestable filter node: a leaf, an `and` group, or an `or` group. Row-level
+ * composite predicates project to this tree; the WHERE builder renders `( … AND
+ * … )` / `( … OR … )` groups recursively.
+ */
+export type FilterNode =
+  FilterLeaf | { readonly and: readonly FilterNode[] } | { readonly or: readonly FilterNode[] }
+
+export const isLeaf = (n: FilterNode): n is FilterLeaf => 'field' in n && 'operator' in n
+
+export const isAndGroup = (node: FilterNode): node is { readonly and: readonly FilterNode[] } =>
+  'and' in node && Array.isArray((node as { readonly and?: unknown }).and)
+
+export const isOrGroup = (node: FilterNode): node is { readonly or: readonly FilterNode[] } =>
+  'or' in node && Array.isArray((node as { readonly or?: unknown }).or)
+
+/**
+ * Render a single filter node to a parameterized Drizzle SQL fragment. Leaves go
+ * through `filterLeafFragment` (bound parameters), a `?q=` word search
+ * through `wordSearchCondition`, a condition on linked records under their table's
+ * rule through `ruledLinkFragment` (the rule rendered here); `and` / `or`
+ * groups recurse — an empty `or` matches nothing, an empty `and` everything.
+ */
+function renderFilterNode(dialect: TenantDialect, node: FilterNode): Readonly<SQL> {
+  const render = (child: FilterNode): Readonly<SQL> => renderFilterNode(dialect, child)
+  if (isLeaf(node)) {
+    validateColumnName(node.field)
+    if (isWordSearchLeaf(node)) return wordSearchConditionOn(dialect, node)
+    const ruled = ruledLinkFragment(dialect, node, (rule) => render(rule as FilterNode))
+    if (ruled !== undefined) return ruled
+    return filterLeafFragment(dialect, node)
+  }
+  if (isOrGroup(node)) {
+    if (node.or.length === 0) return sql`(1 = 0)` // empty OR matches nothing
+    const parts = node.or.map(render)
+    return sql`(${sql.join(parts, sql` OR `)})`
+  }
+  if (isAndGroup(node)) {
+    if (node.and.length === 0) return sql`(1 = 1)` // empty AND matches everything
+    const parts = node.and.map(render)
+    return sql`(${sql.join(parts, sql` AND `)})`
+  }
+  // Unknown node shape — conservatively match nothing.
+  return sql`(1 = 0)`
+}
+
+/**
+ * Build parameterized filter condition fragments from user-provided filters:
+ * every value bound, every column validated and rendered via `sql.identifier()`.
+ * Each top-level `and` entry may itself be a nested AND/OR group (composite
+ * row-level predicates); `renderFilterNode` recurses through them.
+ */
+export function buildUserFilterConditions(
+  dialect: TenantDialect,
+  filter?: {
+    readonly and?: readonly FilterNode[]
+  }
+): readonly Readonly<SQL>[] {
+  if (!filter?.and || filter.and.length === 0) return []
+  return filter.and.map((node) => renderFilterNode(dialect, node))
+}
+
+/**
+ * Build a parameterized `LIMIT` / `OFFSET` clause.
+ *
+ * Three properties are load-bearing:
+ *
+ * 1. **Both values are BOUND, never interpolated.** They arrive from author
+ *    config and, on the records API, from a query string. `sql.raw` here would
+ *    be an injection point in the one clause of the statement that is otherwise
+ *    entirely static (standing rule S3). `Number.isSafeInteger` rejects `NaN`,
+ *    `Infinity` and fractional values before either reaches the driver, so a
+ *    non-integer degrades to "no clause" rather than to a syntax error.
+ *
+ * 2. **Absent means EMPTY.** With neither value the function returns `sql`` `,
+ *    so every pre-existing caller — which passes neither — keeps emitting
+ *    byte-identical SQL. That is what makes the parameter additive rather than
+ *    a migration.
+ *
+ * 3. **A bare `OFFSET` is PostgreSQL-only.** SQLite's grammar requires a
+ *    `LIMIT` before `OFFSET`, where `LIMIT -1` means "no upper bound"; without
+ *    the sentinel an offset-only page is a syntax ERROR on the zero-config
+ *    default engine while passing on the Postgres the E2E suite defaults to.
+ *    Same shape as `user-entity-list-repository-live.ts`'s recent-items prune.
+ *
+ * An `offset` of 0 emits nothing on its own: skipping no rows is the absence of
+ * a clause, and emitting one would cost the SQLite sentinel for no effect.
+ */
+const pageBound = (value: number | undefined): number | undefined =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+
+export function buildPageClause(dialect: Dialect, limit?: number, offset?: number): Readonly<SQL> {
+  const pageSize = pageBound(limit)
+  const start = pageBound(offset)
+  const skips = start !== undefined && start > 0
+
+  if (!skips) return pageSize === undefined ? sql`` : sql` LIMIT ${pageSize}`
+  if (pageSize !== undefined) return sql` LIMIT ${pageSize} OFFSET ${start}`
+
+  return dialect.kind === 'sqlite' ? sql` LIMIT -1 OFFSET ${start}` : sql` OFFSET ${start}`
+}
+
+/**
+ * Build the SELECT list for a projected read, or `*` when there is nothing to
+ * project.
+ *
+ * `columns` arrives as a set of CANDIDATES — the caller's requested columns
+ * plus the always/optionally-present system ones — and is intersected here with
+ * the relation's live catalog. That intersection is the whole point of doing
+ * this in the infrastructure layer: `created_by`, `updated_by`, `deleted_by`
+ * and `deleted_at` exist only on some tables, and `id` itself is absent from a
+ * table that declared its own non-`id` primary key. Emitting a name that is not
+ * there is a hard database error, and no amount of reading the app config can
+ * settle it as reliably as asking the database.
+ *
+ * `listTableColumns` (which `getExistingColumnNames` wraps) answers for VIEWS as
+ * well as tables on both dialects — `information_schema.columns` includes views
+ * on Postgres, `pragma_table_info` accepts one on SQLite — so a lookup /
+ * rollup / count column resolves exactly as a stored one does. That is what
+ * lets a computed field be projected by name.
+ *
+ * Names go through `sql.identifier`, which quotes and escapes them; combined
+ * with the catalog intersection, every emitted name is one the database just
+ * told us it has.
+ *
+ * An empty intersection degrades to `*` rather than to `SELECT  FROM` — a
+ * selection naming nothing addressable returns the whole row and lets the
+ * in-memory trim answer, which is the same result by a slower route rather than
+ * a 500.
+ */
+export function buildSelectListClause(
+  { runner: tx, dialect }: MaskingRunner,
+  tableName: string,
+  columns: readonly string[] | undefined
+): Effect.Effect<Readonly<SQL>, DatabaseError> {
+  if (columns === undefined || columns.length === 0) return Effect.succeed(sql.raw('*'))
+  return Effect.tryPromise({
+    try: async () => {
+      const table = databaseTableName(tableName)
+      const existing = await getExistingColumnNames(dialect.kind, tx, table, columns)
+      const projected = columns.filter((name) => existing.has(name))
+      return projected.length === 0
+        ? sql.raw('*')
+        : sql.join(
+            projected.map((name) => sql.identifier(name)),
+            sql`, `
+          )
+    },
+    catch: (error) => new DatabaseError(`Failed to resolve projection for ${tableName}`, error),
+  })
+}
+
+/**
+ * Build a parameterized WHERE clause from filter conditions
+ *
+ * User-supplied filter values are bound as query parameters (not inlined).
+ * The soft-delete `deleted_at IS NULL` clause is a static fragment.
+ */
+export function buildWhereClause(
+  dialect: TenantDialect,
+  hasDeletedAt: boolean,
+  includeDeleted: boolean | undefined,
+  filter?: {
+    readonly and?: readonly FilterNode[]
+  }
+): Readonly<SQL> {
+  const userFilterConditions = buildUserFilterConditions(dialect, filter)
+  const softDeleteCondition: readonly Readonly<SQL>[] =
+    hasDeletedAt && !includeDeleted ? [sql`deleted_at IS NULL`] : []
+  const conditions = [...userFilterConditions, ...softDeleteCondition]
+
+  return conditions.length > 0 ? sql` WHERE ${sql.join(conditions, sql` AND `)}` : sql``
+}
+
+/**
+ * Check which authorship columns exist in a table
+ */
+export function checkAuthorshipColumns(
+  { runner: tx, dialect }: MaskingRunner,
+  tableName: string
+): Effect.Effect<
+  {
+    readonly hasCreatedBy: boolean
+    readonly hasUpdatedBy: boolean
+    readonly hasDeletedBy: boolean
+  },
+  DatabaseError
+> {
+  return Effect.tryPromise({
+    try: async () => {
+      const columns = await getExistingColumnNames(dialect.kind, tx, databaseTableName(tableName), [
+        'created_by',
+        'updated_by',
+        'deleted_by',
+      ])
+      return {
+        hasCreatedBy: columns.has('created_by'),
+        hasUpdatedBy: columns.has('updated_by'),
+        hasDeletedBy: columns.has('deleted_by'),
+      }
+    },
+    catch: (error) =>
+      new DatabaseError(`Failed to check authorship columns for ${tableName}`, error),
+  })
+}

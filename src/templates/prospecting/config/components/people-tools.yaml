@@ -1,0 +1,36 @@
+# Above the list of people: find one, keep those of one state, or save them all
+# as a file. What is typed or chosen narrows the list below it.
+name: people-tools
+type: container
+render: transparent
+props:
+  role: toolbar
+  aria-label: '$t:people.tools'
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: '$t:people.search'
+    props:
+      aria-label: '$t:people.search'
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes: { bindTo: people-filter, param: q }
+  - type: select
+    props:
+      placeholder: '$t:field.state'
+      aria-label: '$t:field.state'
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom: { table: contacts, field: state }
+    publishes: { bindTo: people-filter, field: state, operator: in }
+  - type: container
+    props: { className: 'flex flex-wrap items-center gap-2 sm:ml-auto' }
+    children:
+      - type: button
+        content: '$t:action.save-file'
+        size: sm
+        variant: ghost
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/contacts/export?format=csv
+          filename: people.csv

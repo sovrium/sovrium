@@ -1,0 +1,22 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { componentTreeHasMatch, type ComponentTreeSource } from './component-tree-has-type'
+
+/**
+ * A `search-input` whose scope is the PAGE — the only shape that needs an index.
+ *
+ * Not a type-name test. `search-input` has two roles, and only one of them reads
+ * a prebuilt index: a box that `publishes` its query on a channel touches no
+ * index at all. Matching the type alone would make every bound-filter input in
+ * the corpus build a search index at boot.
+ */
+const isPageScopedSearch = (node: Readonly<Record<string, unknown>>): boolean =>
+  node['type'] === 'search-input' && node['scope'] === 'page'
+
+export const hasPageSearchComponent = (app: ComponentTreeSource): boolean =>
+  componentTreeHasMatch(app, isPageScopedSearch)

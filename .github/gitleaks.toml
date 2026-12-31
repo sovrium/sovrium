@@ -1,0 +1,280 @@
+# Rules of the secret scan: `bun run scan:secrets`, on a laptop and in the `Secret
+# Scan` job of .github/workflows/guards.yml (scripts/quality/check-secret-scan.ts).
+#
+# Every default rule of gitleaks is on. What follows is what the scan accepts, and
+# nothing else is: no directory is exempt, tests included, so a real key pasted
+# into a spec fails.
+#
+# A new finding on a value you made up, in this order:
+#   1. write the value as words (`atelier-demo-key`), or build it when the test
+#      runs (`['sk', 'live', tail].join('_')`): then nothing here changes;
+#   2. when the test needs the literal, add its file and its opening to the group
+#      below that says why, or a group with its own reason: the exact path, the
+#      first characters of the value, its exact length.
+# A real key is never listed, whatever its state: revoke it.
+title = "Sovrium"
+
+[extend]
+useDefault = true
+
+# ── Shapes no issued key has ─────────────────────────────────────────────────
+# For `generic-api-key` alone, the rule that reads any assignment to a name like
+# "key", "token" or "password". The rules that know a vendor's prefix ignore them.
+
+[[allowlists]]
+description = "Words and short numbers joined by a separator: a translation or page key, a made-up password. No part is longer than 14 letters, so a random string does not pass"
+targetRules = ["generic-api-key"]
+regexes = ['''^(?:[A-Z]?[a-z]{1,13}|[A-Z]{1,14}|[a-z]?[0-9]{1,4})(?:[-_./](?:[A-Z]?[a-z]{1,13}|[A-Z]{1,14}|[a-z]?[0-9]{1,4}))+$''']
+
+[[allowlists]]
+description = "Words around one mixed part of at most 9 characters: too short for any issued key"
+targetRules = ["generic-api-key"]
+regexes = ['''^(?:(?:[A-Z]?[a-z]{1,13}|[A-Z]{1,14}|[a-z]?[0-9]{1,4})[-_./]){1,6}[0-9A-Za-z]{1,9}(?:[-_./](?:[A-Z]?[a-z]{1,13}|[A-Z]{1,14}|[a-z]?[0-9]{1,4})){0,4}$''']
+
+[[allowlists]]
+description = "Digit, letter, digit, letter: a key typed by hand for a test. Chance does not alternate like this"
+targetRules = ["generic-api-key"]
+regexes = ['''^(?:[A-Za-z]{1,14}[-_.]){0,3}[a-z]?(?:(?:[0-9][a-z]){5,}[0-9]{0,2}|(?:[0-9][a-z]){2,}[0-9](?:[0-9][a-z]){4,}[0-9]{0,2})(?:-[a-z]{1,13}){0,3}$''']
+
+[[allowlists]]
+description = "Digit, capital, small letter, repeated: the same, with capitals"
+targetRules = ["generic-api-key"]
+regexes = ['''^(?:[A-Za-z]{1,14}[-_.]){0,3}[0-9]?[A-Z]?[a-z]?(?:[0-9][A-Z][a-z]|[0-9][a-z][A-Z]){3,}[0-9]?[A-Za-z]?$''']
+
+[[allowlists]]
+description = "The digits and the letters a to f, in order"
+targetRules = ["generic-api-key"]
+regexes = ['''^(?:[A-Za-z]{1,14}[-_.]){0,3}(?:0123456789|abcdef){2,}$''']
+
+[[allowlists]]
+description = "The storage key of a file: a UUID followed by a name"
+targetRules = ["generic-api-key"]
+regexes = ['''^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:-[a-z0-9]{1,14}){1,6}(?:\.[a-z]{3,4})?$''']
+
+[[allowlists]]
+description = "An Ed25519 PUBLIC key: the fixed header says so (install.sh and install.ps1 check signatures with it)"
+targetRules = ["generic-api-key"]
+regexes = ['''^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$''']
+
+[[allowlists]]
+description = "An example cut short with an ellipsis"
+targetRules = ["generic-api-key"]
+regexes = ['''^[A-Za-z0-9_.-]{1,24}\.\.\.$''']
+
+# ── One file, one kind of value ──────────────────────────────────────────────
+
+[[allowlists]]
+description = "The SHA-256 of each configuration file of the corpus, beside its name"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "match"
+paths = ['''^scripts/baselines/config-corpus\.json$''']
+regexes = ['''\.yaml": "[0-9a-f]{64}"$''']
+
+[[allowlists]]
+description = "Published API descriptions and samples of other vendors, kept as they were published: their own example values"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^scripts/baselines/import-sources/baserow/2\.4\.1/samples/list-rows-user-field-names\.real\.json$''',
+]
+regexes = [
+  '''^6471\S{32}$''',
+  '''^c4a9\S{32}$''',
+]
+
+[[allowlists]]
+description = "Vectors of the signature checks: throwaway keys that sign nothing outside the test"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^scripts/build/sign-tauri-updater\.test\.ts$''',
+  '''^src/domain/models/app/automations/actions/crypto/sign\.test\.ts$''',
+]
+regexes = [
+  '''^dW50\S{344}$''',
+  '''^nWGx\S{40}$''',
+]
+
+[[allowlists]]
+description = "Vectors shared by the engine and the desktop app: message ids and one-time codes made for the test"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^desktop/src-tauri/src/computer_tests\.rs$''',
+  '''^src/domain/models/api/config/builder-channel-vectors\.json$''',
+  '''^src/infrastructure/computer/computer-desktop-frames\.test\.ts$''',
+]
+regexes = [
+  '''^3f1c\S{32}$''',
+  '''^5e88\S{60}$''',
+]
+
+[[allowlists]]
+description = "The secret of RFC 6238, appendix B, in base32"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^specs/fixtures/browser-site\.ts$''',
+  '''^src/infrastructure/templates/helper-totp\.test\.ts$''',
+]
+regexes = [
+  '''^GEZD\S{28}$''',
+]
+
+[[allowlists]]
+description = "An `Idempotency-Key` in a documented `curl` call"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^src/docs/guides/upgrade-0-51-accounts\.md$''',
+  '''^src/domain/models/app/forms/form-idempotency\.docs\.md$''',
+]
+regexes = [
+  '''^6f1c\S{32}$''',
+]
+
+[[allowlists]]
+description = "The manual's example of what `sovrium secret generate` prints: digits and letters in order"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^docs/user-stories/as-developer/cli/commands/secret\.md$''',
+]
+regexes = [
+  '''^fedc\S{60}$''',
+]
+
+[[allowlists]]
+description = "The example secret access key of the AWS documentation, shortened"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^src/domain/models/process-env/storage/storage\.test\.ts$''',
+]
+regexes = [
+  '''^wJal\S{17}$''',
+]
+
+[[allowlists]]
+description = "Tokens shaped like a JWT whose signature says it is a placeholder: the store refuses the first two and keeps the third"
+targetRules = ["generic-api-key", "jwt"]
+condition = "AND"
+paths = [
+  '''^src/infrastructure/connections/sentinel-tokens\.ts$''',
+  '''^src/infrastructure/database/repositories/connections/connection-token-repository-live\.test\.ts$''',
+]
+regexes = [
+  '''\.signature-placeholder$''',
+  '''\.real_signature_value_xyz$''',
+]
+
+[[allowlists]]
+description = "Made-up keys a test sends, then looks for in every answer, log and export to prove it is masked"
+targetRules = ["generic-api-key", "stripe-access-token"]
+condition = "AND"
+paths = [
+  '''^scripts/harness/model-evals/scenarios/rename-field-keeps-data\.ts$''',
+  '''^specs/analytics/activity-logging/changed-field-activity-entries\.spec\.ts$''',
+  '''^specs/automations/actions/code\.spec\.ts$''',
+  '''^specs/automations/environment-variables\.spec\.ts$''',
+  '''^specs/automations/triggers/record-data-permissions\.spec\.ts$''',
+  '''^specs/cli/_design-system-pages-console\.ts$''',
+  '''^specs/cli/commands/update\.spec\.ts$''',
+  '''^specs/cli/observability/error-reporting\.spec\.ts$''',
+  '''^specs/forms/appointment-busy-times\.spec\.ts$''',
+  '''^specs/tables/permissions/write-only-fields\.spec\.ts$''',
+  '''^specs/tables/table-advanced/database-secrets\.spec\.ts$''',
+  '''^src/application/use-cases/automations/redact-secrets\.test\.ts$''',
+  '''^src/domain/kernel/sanitize/set-cookie-tokens\.test\.ts$''',
+  '''^src/infrastructure/database/secret-settings\.test\.ts$''',
+]
+regexes = [
+  '''^6f1c\S{60}$''',
+  '''^Zq8L\S{30}$''',
+  '''^as_7Qk2\S{12}$''',
+  '''^crr_seal_9Lw4\S{12}$''',
+  '''^dlv_live_7Qm2\S{15}$''',
+  '''^dlv_live_R0ta\S{13}$''',
+  '''^dt_9Fh2\S{10}$''',
+  '''^gho_atel\S{14}$''',
+  '''^ghp_atel\S{14}$''',
+  '''^ldg_live_m4rq\S{12}$''',
+  '''^private-51d0\S{12}$''',
+  '''^private-9f2c\S{16}$''',
+  '''^qf-live-55e0\S{8}$''',
+  '''^qf-live-7d1c\S{8}$''',
+  '''^rk-live-9f3c\S{6}$''',
+  '''^sk-live-9fQ2\S{28}$''',
+  '''^sk_live_eval_7Hq2\S{12}$''',
+  '''^sntl-1nv1\S{19}$''',
+]
+
+[[allowlists]]
+description = "Made-up credentials a test signs in, starts or calls with"
+targetRules = ["generic-api-key", "stripe-access-token"]
+condition = "AND"
+paths = [
+  '''^specs/authentication/scim/scim-token-and-endpoint-access\.spec\.ts$''',
+  '''^specs/automations/actions/approval\.spec\.ts$''',
+  '''^specs/automations/actions/auth/oauth-client\.spec\.ts$''',
+  '''^specs/automations/actions/email-deliverability\.spec\.ts$''',
+  '''^specs/automations/actions/file/upload-action\.spec\.ts$''',
+  '''^specs/automations/connections/configuration\.spec\.ts$''',
+  '''^specs/automations/triggers/email\.spec\.ts$''',
+  '''^specs/automations/triggers/webhook-function\.spec\.ts$''',
+  '''^specs/cli/commands/client\.spec\.ts$''',
+  '''^specs/pages/data-components/data-form/reference-top-level-form\.spec\.ts$''',
+  '''^specs/security/api-ip-ceiling\.spec\.ts$''',
+  '''^specs/security/preview-token\.spec\.ts$''',
+  '''^src/domain/models/process-env/telemetry/metrics-endpoint\.test\.ts$''',
+]
+regexes = [
+  '''^acme-scim-2026\S{18}$''',
+  '''^dGhl\S{20}$''',
+  '''^eyJh\S{42}$''',
+  '''^fwd_partner_3c81\S{8}$''',
+  '''^giphy-e2e-\S{8}$''',
+  '''^k3v9\S{30}$''',
+  '''^pdk_8d31\S{12}$''',
+  '''^plt_4b8e\S{16}$''',
+  '''^prt_7f2c\S{12}$''',
+  '''^pv-7c41\S{40}$''',
+  '''^relay-0b5d\S{27}$''',
+  '''^relay-7f3c\S{24}$''',
+  '''^sk-proj-abc1\S{8}$''',
+  '''^sk_atelier_4f9a\S{10}$''',
+  '''^unp_live_atelier\S{12}$''',
+  '''^vst_2b7e\S{12}$''',
+  '''^whsec-deliverability-test-0c9f\S{8}$''',
+]
+
+[[allowlists]]
+description = "Not a credential: the pair key `pg_dump` writes around a dump, an opaque action id, an Airtable table id, an imported function name"
+targetRules = ["airtable-api-key", "generic-api-key"]
+condition = "AND"
+paths = [
+  '''^specs/cli/commands/restore-project\.spec\.ts$''',
+  '''^specs/cli/import/fetch\.spec\.ts$''',
+  '''^src/cli/commands/import/fetchers\.ts$''',
+  '''^src/domain/models/import/vendors/zapier-node-service\.test\.ts$''',
+  '''^src/infrastructure/database/postgres-dump-replay\.test\.ts$''',
+]
+regexes = [
+  '''^0192\S{32}$''',
+  '''^fetc\S{13}$''',
+  '''^fjUE\S{18}$''',
+  '''^tbl6\S{13}$''',
+]
+
+[[allowlists]]
+description = "A documented `curl` call with a made-up bearer token"
+targetRules = ["curl-auth-header"]
+condition = "AND"
+paths = [
+  '''^scripts/build/template-sources/overlays/automations/template\.yaml$''',
+  '''^src/templates/automations/template\.yaml$''',
+]
+regexes = [
+  '''^choose-a-token$''',
+]

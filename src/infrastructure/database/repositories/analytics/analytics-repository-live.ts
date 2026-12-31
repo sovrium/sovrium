@@ -1,0 +1,400 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { and, between, count, countDistinct, eq, inArray, or, sql } from 'drizzle-orm'
+import {
+  AnalyticsRepository,
+  AnalyticsDatabaseError,
+} from '@/application/ports/repositories/analytics/analytics-repository'
+import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
+import { serverClockStamp } from '@/infrastructure/database/analytics-event-clock'
+import { countEventsByName } from '@/infrastructure/database/analytics-event-counts'
+import { minimisationMembers } from '@/infrastructure/database/analytics-event-minimisation'
+import { pageViewRowFields } from '@/infrastructure/database/analytics-event-page-view'
+import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
+import {
+  layerOverDatabase,
+  type MembersOverDatabase,
+} from '@/infrastructure/database/drizzle/layer'
+import { analyticsEvents as analyticsEventsPg } from '@/infrastructure/database/drizzle/schema/analytics-events'
+import { analyticsEvents as analyticsEventsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/analytics-events'
+import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import type { AnalyticsQueryParams } from '@/application/ports/repositories/analytics/analytics-repository'
+
+const analyticsEvents = resolveDialectSchema(analyticsEventsPg, analyticsEventsSqlite)
+
+/** Wrap a DB promise, adapting failures to AnalyticsDatabaseError. */
+const wrap = makeDbWrap((error) => new AnalyticsDatabaseError({ cause: error }))
+
+/**
+ * Build the common WHERE clause shared by all six aggregation readers.
+ *
+ * Matches both the specified appName AND 'default' to support direct SQL inserts
+ * (which use the schema default 'default').
+ *
+ * PARAMETERISED BY EVENT POPULATION, defaulting to `page_view`. This one function
+ * is what lets `getSummary`, `getTimeSeries`, `getTopPages`, `getTopReferrers`,
+ * `getDevices` and `getCampaigns` serve link clicks, QR scans and outbound clicks
+ * without a second aggregation path existing anywhere.
+ *
+ * TWO PROPERTIES ARE LOAD-BEARING, and both fail silently if broken:
+ *
+ *  1. **The default keeps page views isolated.** Omitting `eventType` must mean
+ *     `page_view` only. An unpinned clause would blend every population at once
+ *     and move all six readers' historical figures in a change nothing flags.
+ *  2. **An unrecognised event type must return EMPTY, not unfiltered.** Falling
+ *     back to "no filter" would answer a click-shaped question with page-view
+ *     totals — a plausible number that means something else. That follows from
+ *     pinning the column rather than conditionally omitting the predicate, which
+ *     is why the `eq` is unconditional.
+ */
+const analyticsWhereClause = (params: AnalyticsQueryParams) =>
+  and(
+    inArray(analyticsEvents.appName, [params.appName, 'default']),
+    eq(analyticsEvents.eventType, params.eventType ?? 'page_view'),
+    ...(params.eventName === undefined ? [] : [eq(analyticsEvents.eventName, params.eventName)]),
+    between(analyticsEvents.timestamp, params.from, params.to)
+  )
+
+/**
+ * Narrow the API-supplied granularity string to the closed enum the dialect
+ * helpers accept. Defaults to `'day'` for any unrecognised input.
+ */
+const narrowGranularity = (granularity: string): 'hour' | 'day' | 'week' | 'month' => {
+  if (
+    granularity === 'hour' ||
+    granularity === 'day' ||
+    granularity === 'week' ||
+    granularity === 'month'
+  ) {
+    return granularity
+  }
+  return 'day'
+}
+
+/**
+ * Compute percentage breakdown from count results
+ */
+const computePercentages = (
+  rows: readonly { readonly name: string | null; readonly count: number }[]
+): readonly { readonly name: string; readonly count: number; readonly percentage: number }[] => {
+  const total = rows.reduce((sum, row) => sum + row.count, 0)
+  if (total === 0) return []
+  return rows.map((row) => ({
+    name: row.name ?? 'Unknown',
+    count: row.count,
+    percentage: Math.round((row.count / total) * 10_000) / 100,
+  }))
+}
+
+const members: MembersOverDatabase<typeof AnalyticsRepository> = {
+  recordEvent: (db, dialect) => (input) =>
+    wrap(async () => {
+      // Query-builder INSERT (SQLite drizzle clients have no `.execute()`);
+      // `bindJsonb` makes Postgres store `properties` as a jsonb OBJECT so
+      // `->>` extraction works — see `pageViewRowFields` for the full rationale.
+      // @effect-diagnostics effect/preferSchemaOverJson:off
+      await db.insert(analyticsEvents).values({
+        appName: input.appName,
+        eventType: input.eventType,
+        eventName: input.eventName ?? undefined,
+        orgId: input.orgId ?? undefined,
+        visitorHash: input.visitorHash,
+        sessionHash: input.sessionHash,
+        properties: dialect.sql.bindJsonb(input.properties ?? {}) as never,
+        ...serverClockStamp(),
+      })
+    }),
+
+  recordPageView: (db, dialect) => (input) =>
+    wrap(async () => {
+      const { eventName, properties } = pageViewRowFields(input)
+      // @effect-diagnostics effect/preferSchemaOverJson:off
+      await db.insert(analyticsEvents).values({
+        appName: input.appName,
+        eventType: 'page_view',
+        eventName,
+        visitorHash: input.visitorHash,
+        sessionHash: input.sessionHash,
+        // drizzle accepts an SQL fragment as a column value; this carries
+        // the cast that keeps jsonb storage structured.
+        properties: dialect.sql.bindJsonb(properties) as never,
+        ...serverClockStamp(),
+      })
+    }),
+
+  getSummary: (db) => (params) =>
+    wrap(async () => {
+      const result = await db
+        .select({
+          pageViews: count(),
+          uniqueVisitors: countDistinct(analyticsEvents.visitorHash),
+          sessions: countDistinct(analyticsEvents.sessionHash),
+        })
+        .from(analyticsEvents)
+        .where(analyticsWhereClause(params))
+
+      const row = result[0]
+      return {
+        pageViews: row?.pageViews ?? 0,
+        uniqueVisitors: row?.uniqueVisitors ?? 0,
+        sessions: row?.sessions ?? 0,
+      }
+    }),
+
+  getTimeSeries: (db, dialect) => (params) =>
+    wrap(async () => {
+      const bucket = narrowGranularity(params.granularity)
+      const periodExpr = dialect.sql.dateTruncTimeBucket(analyticsEvents.timestamp, bucket)
+      const rows = await db
+        .select({
+          period: sql<string>`${periodExpr}`.as('period'),
+          pageViews: count(),
+          uniqueVisitors: countDistinct(analyticsEvents.visitorHash),
+          sessions: countDistinct(analyticsEvents.sessionHash),
+        })
+        .from(analyticsEvents)
+        .where(analyticsWhereClause(params))
+        .groupBy(periodExpr)
+        .orderBy(periodExpr)
+
+      return rows.map((row) => ({
+        period: row.period,
+        pageViews: row.pageViews,
+        uniqueVisitors: row.uniqueVisitors,
+        sessions: row.sessions,
+      }))
+    }),
+
+  getTopPages: (db, dialect) => (params) =>
+    wrap(async () => {
+      const pathExpr = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'path')
+      const rows = await db
+        .select({
+          path: sql<string>`${pathExpr}`.as('path'),
+          pageViews: count(),
+          uniqueVisitors: countDistinct(analyticsEvents.visitorHash),
+        })
+        .from(analyticsEvents)
+        .where(analyticsWhereClause(params))
+        .groupBy(pathExpr)
+        .orderBy(sql`count(*) DESC`)
+
+      return rows.map((row) => ({
+        path: row.path,
+        pageViews: row.pageViews,
+        uniqueVisitors: row.uniqueVisitors,
+      }))
+    }),
+
+  getTopReferrers: (db, dialect) => (params) =>
+    wrap(async () => {
+      const refDomain = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'referrerDomain')
+      const utmCampaign = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'utmCampaign')
+      const rows = await db
+        .select({
+          domain: sql<string | null>`${refDomain}`.as('domain'),
+          pageViews: count(),
+          uniqueVisitors: countDistinct(analyticsEvents.visitorHash),
+        })
+        .from(analyticsEvents)
+        .where(
+          and(
+            analyticsWhereClause(params),
+            // Exclude UTM campaign traffic (belongs in /api/analytics/campaigns)
+            or(
+              // Include rows with referrer_domain set
+              sql`${refDomain} IS NOT NULL`,
+              // Include direct traffic (NULL referrer AND NULL campaign)
+              and(sql`${refDomain} IS NULL`, sql`${utmCampaign} IS NULL`)
+            )
+          )
+        )
+        .groupBy(refDomain)
+        .orderBy(sql`count(*) DESC`)
+
+      return rows.map((row) => ({
+        domain: row.domain ?? null,
+        pageViews: row.pageViews,
+        uniqueVisitors: row.uniqueVisitors,
+      }))
+    }),
+
+  getDevices: (db, dialect) => (params) =>
+    wrap(async () => {
+      const condition = analyticsWhereClause(params)
+      const deviceExpr = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'deviceType')
+      const browserExpr = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'browserName')
+      const osExpr = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'osName')
+
+      // Device type breakdown
+      const deviceRows = await db
+        .select({
+          name: sql<string | null>`${deviceExpr}`.as('name'),
+          count: count(),
+        })
+        .from(analyticsEvents)
+        .where(condition)
+        .groupBy(deviceExpr)
+        .orderBy(sql`count(*) DESC`)
+
+      // Browser breakdown
+      const browserRows = await db
+        .select({
+          name: sql<string | null>`${browserExpr}`.as('name'),
+          count: count(),
+        })
+        .from(analyticsEvents)
+        .where(condition)
+        .groupBy(browserExpr)
+        .orderBy(sql`count(*) DESC`)
+
+      // OS breakdown
+      const osRows = await db
+        .select({
+          name: sql<string | null>`${osExpr}`.as('name'),
+          count: count(),
+        })
+        .from(analyticsEvents)
+        .where(condition)
+        .groupBy(osExpr)
+        .orderBy(sql`count(*) DESC`)
+
+      return {
+        deviceTypes: computePercentages(deviceRows),
+        browsers: computePercentages(browserRows),
+        operatingSystems: computePercentages(osRows),
+      }
+    }),
+
+  /**
+   * The per-target click split for one link.
+   *
+   * Groups on `properties.targetIndex`, which every click event has carried
+   * since the first one — including for a single-destination link, which is
+   * exactly why turning a plain link into an experiment later does not restart
+   * its history from zero.
+   *
+   * Rows whose index no longer maps to a declared target are NOT dropped here.
+   * Discarding them would make the percentages stop summing and would silently
+   * throw away the traffic an operator most likely re-pointed the link because
+   * of; the route layer marks them with a null destination instead.
+   */
+  getTargets: (db, dialect) => (params) =>
+    wrap(async () => {
+      const condition = analyticsWhereClause(params)
+      const targetExpr = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'targetIndex')
+
+      const rows = await db
+        .select({
+          name: sql<string | null>`${targetExpr}`.as('name'),
+          count: count(),
+        })
+        .from(analyticsEvents)
+        .where(condition)
+        .groupBy(targetExpr)
+        .orderBy(sql`count(*) DESC`)
+
+      return computePercentages(rows)
+    }),
+
+  getCampaigns: (db, dialect) => (params) =>
+    wrap(async () => {
+      const sourceExpr = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'utmSource')
+      const mediumExpr = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'utmMedium')
+      const campaignExpr = dialect.sql.jsonExtractPath(analyticsEvents.properties, 'utmCampaign')
+      const rows = await db
+        .select({
+          source: sql<string | null>`${sourceExpr}`.as('source'),
+          medium: sql<string | null>`${mediumExpr}`.as('medium'),
+          campaign: sql<string | null>`${campaignExpr}`.as('campaign'),
+          pageViews: count(),
+          uniqueVisitors: countDistinct(analyticsEvents.visitorHash),
+        })
+        .from(analyticsEvents)
+        .where(
+          and(
+            analyticsWhereClause(params),
+            // Only include rows that have at least one UTM parameter
+            sql`(${sourceExpr} IS NOT NULL OR ${mediumExpr} IS NOT NULL OR ${campaignExpr} IS NOT NULL)`
+          )
+        )
+        .groupBy(sourceExpr, mediumExpr, campaignExpr)
+        .orderBy(sql`count(*) DESC`)
+
+      return rows.map((row) => ({
+        source: row.source ?? null,
+        medium: row.medium ?? null,
+        campaign: row.campaign ?? null,
+        pageViews: row.pageViews,
+        uniqueVisitors: row.uniqueVisitors,
+      }))
+    }),
+
+  countEventsByName: (db) => (params) => countEventsByName(db, params),
+  ...minimisationMembers,
+
+  listEvents: (db) => (params) =>
+    wrap(async () => {
+      const limit = params.limit ?? 50
+      const offset = params.offset ?? 0
+      const conditions = [
+        inArray(analyticsEvents.appName, [params.appName, 'default']),
+        ...(params.eventType ? [eq(analyticsEvents.eventType, params.eventType)] : []),
+        ...(params.eventName ? [eq(analyticsEvents.eventName, params.eventName)] : []),
+        ...(params.from && params.to
+          ? [between(analyticsEvents.timestamp, params.from, params.to)]
+          : []),
+      ]
+
+      const [totalResult] = await db
+        .select({ count: count() })
+        .from(analyticsEvents)
+        .where(and(...conditions))
+
+      const total = toFiniteCount(totalResult?.count)
+
+      const rows = await db
+        .select()
+        .from(analyticsEvents)
+        .where(and(...conditions))
+        .orderBy(sql`${analyticsEvents.timestamp} DESC`)
+        .limit(limit)
+        .offset(offset)
+
+      const events = rows.map((row) => ({
+        id: row.id,
+        appName: row.appName,
+        eventType: row.eventType,
+        eventName: row.eventName,
+        orgId: row.orgId,
+        visitorHash: row.visitorHash,
+        sessionHash: row.sessionHash,
+        timestamp: row.timestamp,
+        properties: (row.properties ?? {}) as Record<string, unknown>,
+      }))
+
+      return {
+        events,
+        pagination: {
+          total,
+          limit,
+          offset,
+          hasMore: offset + events.length < total,
+        },
+      }
+    }),
+}
+
+/**
+ * Analytics Repository Implementation
+ *
+ * Uses the unified analytics_events table with JSONB properties.
+ * Page-view-specific fields are stored in properties JSONB column.
+ * All queries are parameterized (SQL injection safe).
+ */
+export const AnalyticsRepositoryLive = layerOverDatabase(AnalyticsRepository, members)

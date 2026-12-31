@@ -1,0 +1,122 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { symmetricDecrypt } from 'better-auth/crypto'
+import { inArray } from 'drizzle-orm'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { resolveAuthSecret } from '@/infrastructure/auth/auth-secret'
+import { jwks as jwksPg } from '@/infrastructure/auth/better-auth/schema'
+import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
+import { jwks as jwksSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/auth-tables'
+import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+
+/**
+ * Boot-time repair for JWT signing keys the current auth secret cannot read.
+ *
+ * Better Auth's JWT plugin stores an EdDSA signing key in `auth.jwks`, with the private
+ * half symmetrically encrypted under the auth secret. Nothing in the plugin revisits that
+ * row when the secret changes: a key the current secret cannot decrypt fails every
+ * signing request with a 500.
+ *
+ * The auth secret is derived from the root secret by default, so it changes whenever the
+ * root secret does, an install with an ephemeral data directory included. The
+ * connection-token survey covers the same case one table over.
+ *
+ * WHY REGENERATE HERE AND REFUSE THERE. A connection token is user data — a
+ * delegated credential to somebody's third-party account that only that user can
+ * re-issue — so silently replacing it would destroy something irreplaceable, and
+ * refusing loudly is the only honest answer. A JWKS row is derived key material
+ * with no user data in it: dropping it costs exactly the validity of tokens
+ * already signed with it, and Better Auth mints a fresh key on the next signing
+ * request. Regenerating is therefore cheap and safe, and leaving the deployment
+ * unable to serve any session is not.
+ *
+ * The cost is not zero, which is why it still warns: previously-issued JWTs stop
+ * verifying against the published JWKS.
+ */
+
+const jwks = resolveDialectSchema(jwksPg, jwksSqlite)
+
+/**
+ * Run `work` with the event loop pinned open.
+ *
+ * This is not defensive noise — without it this module exits the process.
+ *
+ * The probe below awaits WebCrypto (`symmetricDecrypt` hashes the secret through
+ * `crypto.subtle`), and it runs during BOOT, before the HTTP listener binds. At
+ * that moment nothing else is holding the loop open, and Bun does not count a
+ * pending WebCrypto operation as a handle that keeps the program alive: the
+ * runtime concludes there is no work left and exits **0** while the digest is
+ * still outstanding. It surfaces as `Server exited before starting (code 0)`,
+ * with the boot log stopping mid-probe and no error anywhere — about the most
+ * misleading shape a failure can take.
+ *
+ * A pending timer IS such a handle, so one is held for the duration and cleared
+ * in `finally`. The same code runs fine once the listener is bound, which is why
+ * every other WebCrypto call in the auth stack is unaffected.
+ */
+const withEventLoopKeptAlive = async <A>(work: () => Promise<A>): Promise<A> => {
+  const keepAlive = setInterval(() => {}, 1000)
+  try {
+    return await work()
+  } finally {
+    // Release the handle; leaving it set would keep a finished process alive.
+    clearInterval(keepAlive)
+  }
+}
+
+/**
+ * Can the current auth secret decrypt this row's private key?
+ *
+ * A row is only judged unreadable when the decryption itself fails. A row whose
+ * `private_key` is not an encrypted payload at all — the shape Better Auth
+ * writes under `jwks.disablePrivateKeyEncryption` — is left alone: it is
+ * readable by construction, and deleting it would destroy a working key on a
+ * deployment that deliberately opted out of encryption.
+ */
+const isReadable = async (privateKey: string, secret: string): Promise<boolean> => {
+  const payload = parseJsonText(privateKey)
+  if (payload === undefined) return false
+  if (typeof payload !== 'string') return true
+  try {
+    await symmetricDecrypt({ key: secret, data: payload })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Drop every JWKS row the current auth secret cannot decrypt, returning how many
+ * were dropped so the caller can tell the operator.
+ *
+ * Best-effort by construction: this runs on the boot path and a failure here must never
+ * keep a server down, so it resolves to `0`.
+ *
+ * It deliberately does NOT delete unconditionally. Rows that still decrypt are
+ * the signing keys currently in use, and removing those would rotate the keys of
+ * a perfectly healthy deployment on every single boot.
+ */
+export const rekeyUnreadableJwks = async (db: PortableDb): Promise<number> =>
+  withEventLoopKeptAlive(async () => {
+    try {
+      const secret = resolveAuthSecret()
+      const rows = await db.select({ id: jwks.id, privateKey: jwks.privateKey }).from(jwks)
+      const verdicts = await Promise.all(
+        rows.map(async (row) => ({
+          id: String(row.id),
+          readable: await isReadable(String(row.privateKey), secret),
+        }))
+      )
+      const staleIds = verdicts.filter((verdict) => !verdict.readable).map((verdict) => verdict.id)
+      if (staleIds.length === 0) return 0
+      await db.delete(jwks).where(inArray(jwks.id, staleIds))
+      return staleIds.length
+    } catch {
+      return 0
+    }
+  })

@@ -1,0 +1,64 @@
+# Email and password sign-in, closed to strangers.
+#
+# Your clients and your accounts are nobody else's business, so nobody signs
+# themselves up: the owner's account comes from `AUTH_ADMIN_EMAIL` /
+# `AUTH_ADMIN_PASSWORD` on the first start (see `.env.example`), and she adds
+# everyone else, from the console's Users page or with
+# `sovrium admin create <email>`.
+allowSignUp: false
+defaultRole: member
+loginPage: /sign-in
+# The site's own address sends each person on to the page of their role.
+landingPath: /
+
+# Who may do what is written in each table's `permissions` block.
+roles:
+  # The owner: the only one who makes an invoice final, and who says who the
+  # business is.
+  - name: admin
+    label: '$t:role.owner'
+    defaultLanding: /who-owes-me
+  # Prepares everything: quotes, draft invoices, payments, bills, reminders.
+  - name: member
+    label: '$t:role.member'
+    defaultLanding: /quotes
+  # Reads everything and changes nothing.
+  - name: accountant
+    label: '$t:role.accountant'
+    description: Reads every page and takes the papers of a month. Changes nothing.
+    level: 15
+    defaultLanding: /month
+  # Give this role to nobody. It is the only one allowed to write a number, a
+  # date of issue or the final amounts, so no account can: only the automation
+  # that numbers the invoices does (config/automations/number-invoice.yaml).
+  - name: numbering
+    label: '$t:role.numbering'
+    description: Held by nobody, so that no person can write the number of an invoice.
+    level: 16
+
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+
+# Two-factor sign-in, offered to every account and forced on none: a person
+# turns it on from their account settings, with an authenticator app.
+twoFactor:
+  issuer: Fernoise
+  backupCodes: true
+
+# The invitation the owner sends. `$inviterName` is the name on her account and
+# `$url` the link that sets the password. Sending needs SMTP_* in `.env`.
+emailTemplates:
+  invitation:
+    subject: '$inviterName · Fernoise'
+    text: |
+      Hello $name,
+
+      $inviterName has added you to Fernoise, where we keep our quotes,
+      invoices and bills. Choose your password to sign in: $url
+
+      Bonjour $name,
+
+      $inviterName t'a ajouté à Fernoise, où nous gardons nos devis, nos
+      factures et celles de nos fournisseurs. Choisis ton mot de passe pour te
+      connecter : $url

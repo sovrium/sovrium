@@ -1,0 +1,131 @@
+# A sequence: two to five short messages, a few days apart. It starts as a
+# draft with three messages to rewrite (config/automations/first-steps.yaml).
+id: 3
+name: sequences
+label: '$t:sequences.one'
+labelPlural: '$t:sequences.many'
+fields:
+  - { id: 1, name: name, label: '$t:field.name', type: single-line-text, required: true }
+  - { id: 2, name: purpose, label: '$t:field.purpose', type: long-text }
+  - id: 3
+    name: state
+    label: '$t:field.state'
+    type: single-select
+    default: Draft
+    options:
+      - { value: Draft, label: '$t:sequence.draft', color: '#e2e8f0' }
+      - { value: 'On', label: '$t:sequence.on', color: '#dcfce7' }
+      - { value: Paused, label: '$t:sequence.paused', color: '#fef3c7' }
+  # The language of the messages, which may differ from the one you read the app
+  # in. The app's own sentences (where an address comes from) follow it. Left
+  # empty, it takes the language of the person who writes the sequence.
+  - id: 4
+    name: language
+    label: '$t:field.language'
+    type: single-select
+    options:
+      - { value: English, label: 'English' }
+      - { value: French, label: 'Français' }
+  # Two lines the app puts under every message, those you rewrite included: who
+  # writes, and how to ask to stop. Say them your way; a sequence is not turned
+  # on without them.
+  - { id: 5, name: sender_line, label: '$t:field.sender-line', type: single-line-text }
+  - id: 6
+    name: refusal_line
+    label: '$t:field.refusal-line'
+    type: single-line-text
+    default: 'If you would rather not hear from me again, just tell me and I will not write to you any more.'
+  - id: 7
+    name: steps
+    label: '$t:steps.many'
+    type: relationship
+    relatedTable: steps
+    relationType: one-to-many
+    foreignKey: sequence
+  - id: 8
+    name: follow_ups
+    label: '$t:people.many'
+    type: relationship
+    relatedTable: follow_ups
+    relationType: one-to-many
+    foreignKey: sequence
+  - { id: 9, name: step_count, label: '$t:steps.many', type: count, relationshipField: steps }
+  - id: 10
+    name: next_position
+    label: '$t:field.position'
+    type: formula
+    formula: 'COALESCE(step_count, 0) + 1'
+    resultType: number
+  # People and answers, and nothing else: the app never says who opened a
+  # message or followed a link, because it does not look.
+  - { id: 11, name: started, label: '$t:field.started', type: count, relationshipField: follow_ups }
+  - id: 12
+    name: answered
+    label: '$t:field.answered'
+    type: count
+    relationshipField: follow_ups
+    filters:
+      { field: outcome, operator: in, value: [Answered, Interested, Not interested, Refused] }
+  - id: 13
+    name: interested
+    label: '$t:state.interested'
+    type: count
+    relationshipField: follow_ups
+    filters: { field: outcome, operator: in, value: [Interested] }
+  - id: 14
+    name: refused
+    label: '$t:field.asked-to-stop'
+    type: count
+    relationshipField: follow_ups
+    filters: { field: outcome, operator: in, value: [Refused] }
+  # Under twenty people a share says nothing: one answer would move it by five
+  # points or more. The words follow the language of the messages.
+  - id: 15
+    name: share_answered
+    label: '$t:field.share-answered'
+    type: formula
+    formula: "CASE WHEN started >= 20 THEN CAST(ROUND(100.0 * answered / started) AS INTEGER) || '%' WHEN language = 'French' THEN 'Trop peu pour le dire' ELSE 'Too few to say' END"
+    resultType: string
+  - id: 16
+    name: turn_on
+    type: button
+    label: '$t:action.turn-on'
+    action: automation
+    automation: sequence-on
+    visibleWhen: { field: state, neq: 'On' }
+    disabledWhen: { field: sender_line, isEmpty: true }
+    disabledReason: '$t:rule.who-writes'
+  - id: 17
+    name: pause
+    type: button
+    label: '$t:action.pause'
+    action: automation
+    automation: sequence-pause
+    visibleWhen: { field: state, eq: 'On' }
+  # The app has written the three messages a new sequence starts with. Until
+  # then its page says that they are coming.
+  - {
+      id: 18,
+      name: first_messages,
+      label: '$t:field.first-messages',
+      type: checkbox,
+      default: false,
+    }
+
+rules:
+  - name: on-names-its-sender
+    kind: validate
+    if: { field: state, operator: eq, value: 'On' }
+    require: { field: sender_line, operator: neq, value: '' }
+    message: '$t:rule.who-writes'
+  - name: on-lets-people-refuse
+    kind: validate
+    if: { field: state, operator: eq, value: 'On' }
+    require: { field: refusal_line, operator: neq, value: '' }
+    message: '$t:rule.how-to-stop'
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

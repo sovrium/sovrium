@@ -1,0 +1,57 @@
+# The team's to-do list: the open tasks first, soonest due on top. Preparing
+# an interview is added here by itself when a candidate reaches Interview;
+# anyone may add a task of their own from the grid's new row.
+name: tasks
+path: /tasks
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Tasks · Harbor & Co
+  description: What the hiring team has to do next, task by task.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Tasks
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: tasks
+                  view: open_tasks
+                columns:
+                  - { field: title, label: Task, frozen: true }
+                  - { field: assignee, label: Assigned to }
+                  - { field: candidate, label: Candidate }
+                  - { field: due, label: Due }
+                  - { field: done, label: Done, editable: true }
+                onRowClick:
+                  action: openSheet
+                  component: tasks-record
+                emptyMessage: Nothing to do.
+                emptyDescription: A task appears here when a candidate reaches Interview, or add one in the new row below.
+              - type: sheet
+                id: tasks-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: tasks

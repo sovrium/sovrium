@@ -1,0 +1,239 @@
+{
+  "tool": "make",
+  "kinds": [
+    "automations"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "The Make Web API v2 scenario list and blueprint endpoints (zone base URLs, Authorization: Token, pg[offset]/pg[limit], per-plan rate limits and the 429), and the blueprint format: flow[] of app:action modules, builtin:BasicRouter routes[].flow, module filters, onerror handlers and {{id.field}} mappings.",
+  "pageContract": null,
+  "account": "A Make Core (or higher) organisation on any zone with an API token holding scenarios:read, and one scenario using a router with a fallback route, an if-else with merge, an iterator and aggregator and an error handler, to replace samples/get-blueprint-router.synthetic.json with a real GET /scenarios/{id}/blueprint capture and an 'Export blueprint' file. Captured 2026-10-20 from a Free organisation: samples/*.real.* (sandbox scenario sovrium-fixture-lead-routing).",
+  "sources": [
+    {
+      "url": "https://developers.make.com/api-documentation/getting-started/api-structure.md",
+      "what": "zone base URLs and /api/v2"
+    },
+    {
+      "url": "https://developers.make.com/api-documentation/authentication.md",
+      "what": "Authorization: Token header"
+    },
+    {
+      "url": "https://developers.make.com/api-documentation/authentication/api-scopes-overview.md",
+      "what": "scenarios:read scope"
+    },
+    {
+      "url": "https://developers.make.com/api-documentation/pagination-sorting-filtering/pagination-and-sorting.md",
+      "what": "pg[offset], pg[limit], pg[sortBy], pg[sortDir]"
+    },
+    {
+      "url": "https://developers.make.com/api-documentation/getting-started/rate-limiting.md",
+      "what": "per-plan rate limits and the 429 message"
+    },
+    {
+      "url": "https://developers.make.com/api-documentation/troubleshooting/http-status-codes.md",
+      "what": "error body schema and 429 guidance"
+    },
+    {
+      "url": "https://developers.make.com/api-documentation/api-reference/scenarios.md",
+      "what": "GET /scenarios OpenAPI: params and { scenarios, pg } response"
+    },
+    {
+      "url": "https://developers.make.com/api-documentation/api-reference/scenarios/blueprints.md",
+      "what": "GET /scenarios/{scenarioId}/blueprint OpenAPI: envelope, module, onerror, scheduling schemas"
+    },
+    {
+      "url": "https://help.make.com/blueprints.md",
+      "what": "Export blueprint UI action; connections not included"
+    },
+    {
+      "url": "https://help.make.com/router.md",
+      "what": "router routes, ordering and fallback route"
+    },
+    {
+      "url": "https://github.com/integromat/make-typescript-sdk/tree/b09a3791aa4f045a1bdc140c089ae458b4d01813",
+      "what": "official SDK (MIT): Blueprint, BlueprintNode, BlueprintRoute types and test mocks"
+    },
+    {
+      "url": "https://github.com/integromat/make-skills/tree/c4f35df44df20ab538dbdf9df524671c336522ab/skills/make-scenario-building",
+      "what": "official make-skills (MIT): module ids, filter operators, router semantics, mapping syntax"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins and the fetch surface",
+      "bytes": 2073,
+      "sha256": "dc97a276559bd24c36eae601649b660fc7efba3ac507891e29039c2d4de06840"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "endpoint, pagination, rate-limit, blueprint, router, filter and mapping facts with verdicts",
+      "bytes": 14522,
+      "sha256": "a7c05dd1a2a7b24368dea396ddb61f8036a7767ceb6d5c11a9d4b4464b6b1f53"
+    },
+    {
+      "path": "samples/list-scenarios.json",
+      "origin": "derived",
+      "source": "https://raw.githubusercontent.com/integromat/make-typescript-sdk/b09a3791aa4f045a1bdc140c089ae458b4d01813/test/mocks/scenarios/list.json",
+      "what": "GET /scenarios response { scenarios, pg } from the official SDK mock; change: a third scenario (copy of the second, id 723616, renamed 'Lead routing') appended and pg.limit set to 3 so paging can be exercised",
+      "bytes": 4135,
+      "sha256": "dd40f693ff66da7cea368f89f8738ca988ef3c36e031ee6b341b66650487964b",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE-make-typescript-sdk.txt"
+    },
+    {
+      "path": "samples/get-blueprint.json",
+      "origin": "upstream-verbatim",
+      "source": "https://raw.githubusercontent.com/integromat/make-typescript-sdk/b09a3791aa4f045a1bdc140c089ae458b4d01813/test/mocks/blueprints/get.json",
+      "what": "GET /scenarios/{id}/blueprint response from the official SDK mock: envelope, one module, metadata.scenario, scheduling",
+      "bytes": 1740,
+      "sha256": "ab8e6fdf74293ed3550d720255bdb122053ed501f3993a2ff1d4d34aba8879a5",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE-make-typescript-sdk.txt"
+    },
+    {
+      "path": "samples/get-blueprint-router.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.make.com/api-documentation/api-reference/scenarios/blueprints.md",
+      "what": "GET /scenarios/{id}/blueprint response following the blueprints OpenAPI envelope and the SDK BlueprintNode/BlueprintRoute types: gateway:CustomWebHook, builtin:BasicRouter with three routes[].flow, filters with AND and OR conditions, http:ActionSendData with an onerror builtin:Break, builtin:BasicFeeder and builtin:BasicAggregator, util:SetVariable2, slack and google-sheets modules, {{1.field}} and IML mappings",
+      "bytes": 13290,
+      "sha256": "1577fc6a09c9a52e226e0c7d6658d8f392c8f490db6418752639e11c7a6e3630"
+    },
+    {
+      "path": "reference/make-sdk-blueprint-types.md",
+      "origin": "transcribed",
+      "source": "https://github.com/integromat/make-typescript-sdk/blob/b09a3791aa4f045a1bdc140c089ae458b4d01813/src/endpoints/blueprints.ts",
+      "what": "Blueprint, BlueprintNode (routes, filter, onerror) and response types, verbatim",
+      "bytes": 2731,
+      "sha256": "bf6caad9d4d0993e9c1859bc02a76597f8bd44a643be033d1f2d03a034851fb6",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE-make-typescript-sdk.txt"
+    },
+    {
+      "path": "reference/LICENSE-make-typescript-sdk.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/integromat/make-typescript-sdk/blob/b09a3791aa4f045a1bdc140c089ae458b4d01813/LICENSE",
+      "what": "The MIT licence of the source repository at the pinned commit (Copyright (c) Make), carried with the transcription; .txt suffix added. Verified 2026-12-18.",
+      "bytes": 1061,
+      "sha256": "870ab738fbf910ae59e43ec00a8bead14fdd92192553784ae4e2ac5b86e2d36c",
+      "licence": "MIT"
+    },
+    {
+      "path": "reference/make-skills-filters-and-routers.md",
+      "origin": "transcribed",
+      "source": "https://github.com/integromat/make-skills/blob/c4f35df44df20ab538dbdf9df524671c336522ab/skills/make-scenario-building/references/flow-control.md",
+      "what": "Filter and Router sections verbatim: conditions semantics, operator names, route order",
+      "bytes": 2510,
+      "sha256": "300130efb3c7dd5f7247cf6a244de73732f14e6bfdb25eefd83959a70bd6f18e",
+      "licence": "MIT",
+      "licenceNotice": "reference/LICENSE-make-skills.txt"
+    },
+    {
+      "path": "reference/LICENSE-make-skills.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/integromat/make-skills/blob/c4f35df44df20ab538dbdf9df524671c336522ab/LICENSE",
+      "what": "The MIT licence of the source repository at the pinned commit (Copyright (c) Make), carried with the transcription; .txt suffix added. Verified 2026-12-18.",
+      "bytes": 1061,
+      "sha256": "36548f0adba59395010e8688f5b5751c8d4cbd94c604ac063aba59f4bd4db6c8",
+      "licence": "MIT"
+    },
+    {
+      "path": "samples/export-blueprint.real.json",
+      "origin": "captured",
+      "source": "Make eu2 Free-plan sandbox, scenario editor three-dots menu > Export blueprint, captured 2026-10-20",
+      "what": "The file the editor's Export blueprint writes: the bare blueprint object, four-space indented, no trailing newline. Router with a filtered route, an iterator + text aggregator route and a fallback route (parameters.else), an HTTP module with a Break (Retry) error handler, an If-else whose two branches rejoin in a Merge. Nothing scrubbed: it holds no account data.",
+      "bytes": 16652,
+      "sha256": "a6d498226a7106e14125ae678c37471085dc590477817593b02614c3e3bc3d8c"
+    },
+    {
+      "path": "samples/get-blueprint.real.json",
+      "origin": "captured",
+      "source": "Make eu2 Free-plan sandbox, GET /api/v2/scenarios/{scenarioId}/blueprint with a scenarios:read token, captured 2026-10-20",
+      "what": "The API response for the same scenario: { code, response: { blueprint, scheduling, concept, created, last_edit, metadata, idSequence, version } }, compact, keys in the API's own order. Nothing scrubbed.",
+      "bytes": 3995,
+      "sha256": "b0ad8b87f038403f5e16ed258020aaa7c8d6d3d6f64515938114105f32f56bf3"
+    },
+    {
+      "path": "samples/list-scenarios.real.json",
+      "origin": "captured",
+      "source": "Make eu2 Free-plan sandbox, GET /api/v2/scenarios?teamId=...&pg[limit]=2 with a scenarios:read token, captured 2026-10-20",
+      "what": "One-scenario page { scenarios, pg }, compact. Scrubbed: createdByUser and updatedByUser replaced by { id: 1000001, name: Fixture Operator, email: operator@example.com }.",
+      "bytes": 1616,
+      "sha256": "61054ff81a784c9aa34876b112217f61b9387072f468afc5557110be57c8bc21"
+    },
+    {
+      "path": "samples/error-429.real.txt",
+      "origin": "captured",
+      "source": "Make eu2 Free-plan sandbox, the 28th GET /api/v2/scenarios/{scenarioId}/blueprint inside one minute, captured 2026-10-20",
+      "what": "The 429 body, verbatim: plain text, no JSON envelope and no code (content-type text/html; charset=utf-8, retry-after: 35, x-ratelimit-limit: 30).",
+      "bytes": 65,
+      "sha256": "bd39ea8b18a8b8e783b70b9129c43e4053bafc42b811b2227070edb51afedb9f"
+    },
+    {
+      "path": "samples/error-400-page-limit.real.json",
+      "origin": "captured",
+      "source": "Make eu2 Free-plan sandbox, GET /api/v2/scenarios?teamId=...&pg[limit]=100000, captured 2026-10-20",
+      "what": "The 400 answered to a pg[limit] above the maximum, verbatim. Nothing scrubbed.",
+      "bytes": 97,
+      "sha256": "84396c6f67a10e15f31b71f2f01560c39e648450dc1ee7e234f2d669022fea85"
+    }
+  ],
+  "verified": [
+    "Zone base URLs https://{eu1,eu2,us1,us2}.make.com/api/v2 and the Celonis zones; Authorization: Token <token>; scope scenarios:read",
+    "GET /scenarios needs teamId or organizationId and returns { scenarios, pg } without blueprints and without a total",
+    "GET /scenarios/{scenarioId}/blueprint returns { code, response: { blueprint, scheduling, idSequence, created, last_edit, version } }",
+    "Rate limits Core 60, Pro 120, Teams 240, Enterprise 1000 per minute; 429 'Requests limit for organization exceeded, please try again later.'",
+    "Router builtin:BasicRouter nests routes[].flow; filter { name, conditions: [[{a, o, b}]] } on the gated module, outer OR inner AND",
+    "Mapping {{<moduleId>.<field>}}, 1-based array indexes, IML functions with ; separators",
+    "onerror handler arrays; scheduling types; metadata.scenario keys",
+    "Free-plan API access at 30 requests per minute",
+    "pg[limit] maximum 10000",
+    "429 carries Retry-After and a plain-text body",
+    "Export blueprint file is the bare blueprint object",
+    "Router fallback route is parameters.else on the router",
+    "If-else branches and BasicMerge encoding"
+  ],
+  "unverified": [
+    "Error-handler directive module names other than builtin:Break"
+  ],
+  "disproved": [],
+  "repull": "Re-fetch the .md versions of the developers.make.com pages listed in sources and re-extract the embedded OpenAPI for GET /scenarios and GET /scenarios/{scenarioId}/blueprint; re-download the SDK mocks and blueprints.ts and the make-skills flow-control.md at their newest commits; replace the synthetic blueprint with a sandbox capture (ids, emails and connection ids scrubbed); restamp this manifest.",
+  "fake": {
+    "realBaseUrl": "https://eu1.make.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Token "
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": true,
+      "body": "Requests limit for organization exceeded, please try again later.",
+      "contentType": "text/html; charset=utf-8"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/v2/scenarios",
+        "sample": "samples/list-scenarios.json",
+        "paginate": {
+          "style": "offset",
+          "in": "query",
+          "itemsKey": "scenarios",
+          "sizeParam": "pg[limit]",
+          "cursorParam": "pg[offset]",
+          "offsetKey": "pg.offset",
+          "limitKey": "pg.limit"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/api/v2/scenarios/{scenarioId}/blueprint",
+        "sample": "samples/get-blueprint.real.json"
+      }
+    ]
+  }
+}

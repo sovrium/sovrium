@@ -1,0 +1,45 @@
+{
+  "formSubmissions": [
+    {
+      "id": "580ff8d7ba3e45ba9fe50001",
+      "displayName": "Name Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-11T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Lena Vogt"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "580ff8d7ba3e45ba9fe588e9"
+    },
+    {
+      "id": "580ff8d7ba3e45ba9fe50002",
+      "displayName": "Name Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-12T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Marco Ricci"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "580ff8d7ba3e45ba9fe588e9"
+    },
+    {
+      "id": "580ff8d7ba3e45ba9fe50003",
+      "displayName": "Name Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-13T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Ines Duarte"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "580ff8d7ba3e45ba9fe588e9"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "offset": 0,
+    "total": 3
+  }
+}

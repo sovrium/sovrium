@@ -1,0 +1,25 @@
+# One person, by hand. Nothing is required: whatever a message still needs is
+# said on that message.
+id: 4
+name: new-person
+title: '$t:action.add-person'
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: contacts
+display:
+  submitLabel: '$t:person.save'
+fields:
+  - { kind: table-field, column: first_name, width: half }
+  - { kind: table-field, column: last_name, width: half }
+  - { kind: table-field, column: email, width: half }
+  - { kind: table-field, column: phone, width: half }
+  - { kind: table-field, column: company, width: half }
+  - { kind: table-field, column: role, width: half }
+  - { kind: table-field, column: found_in, helpText: '$t:person.found-help' }
+  - { kind: table-field, column: found_in_words, helpText: '$t:person.found-words-help' }
+  - { kind: table-field, column: personal_line, helpText: '$t:person.line-help' }
+onSuccess:
+  type: redirect
+  url: /people/$record.id

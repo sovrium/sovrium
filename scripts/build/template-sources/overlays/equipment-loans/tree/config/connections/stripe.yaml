@@ -1,0 +1,24 @@
+# The payment provider's API, for the checkout page a hire is paid on. The
+# secret key stays in the environment (STRIPE_SECRET_KEY); STRIPE_API_URL
+# defaults to the provider's own address and is only changed to point at a
+# test double.
+name: stripe
+type: bearer
+label: Stripe
+description: Checkout pages for hire fees.
+props:
+  token: $env.STRIPE_SECRET_KEY
+baseUrl: $env.STRIPE_API_URL
+operations:
+  - name: create-checkout
+    method: POST
+    path: /v1/checkout/sessions
+    summary: Open a checkout page for one hire fee
+    body: form
+    params:
+      mode: { in: body, type: string, required: true }
+      success_url: { in: body, type: string, required: true }
+      'line_items[0][quantity]': { in: body, type: string, required: true }
+      'line_items[0][price_data][currency]': { in: body, type: string, required: true }
+      'line_items[0][price_data][unit_amount]': { in: body, type: string, required: true }
+      'line_items[0][price_data][product_data][name]': { in: body, type: string, required: true }

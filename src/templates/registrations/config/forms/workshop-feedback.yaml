@@ -1,0 +1,46 @@
+# Feedback after a workshop, one question at a time. Only a signed-in account
+# may answer (`access.require`): an attendee signs in with a link mailed to her
+# address, so the answer carries an account whose address is proved, never one
+# typed into the form. A visitor who is not signed in is sent to /sign-in/link
+# to ask for that link, and comes back here. An admin adds each attendee from
+# Users in the console (`/_admin`) with the `attendee` role.
+#
+# The one-question layout moves on as soon as a choice is picked; the other
+# questions move on with OK or Enter. Only the first is required.
+id: 5
+name: workshop-feedback
+title: How was your workshop?
+description: Four quick questions about the day. It takes a minute.
+access:
+  require: [attendee, member, admin]
+  redirectTo: /sign-in/link
+# One answer per account: someone who has answered is told so, not asked
+# again. Answers loaded by `sovrium seed` are not counted as anyone's.
+availability:
+  oneResponsePer: account
+layout: one-question
+submitTo:
+  table: workshop_feedback_responses
+fields:
+  - kind: table-field
+    column: track
+    label: Which workshop did you join?
+    required: true
+  - kind: table-field
+    column: pace
+    label: How was the pace?
+  - kind: table-field
+    column: workshop_rating
+    label: How was the day overall?
+  - kind: table-field
+    column: anything_else
+    label: What should we change next time?
+steps:
+  - { id: track, fields: [track] }
+  - { id: pace, fields: [pace] }
+  - { id: workshop-rating, fields: [workshop_rating] }
+  - { id: anything-else, fields: [anything_else] }
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: The lead makers read every answer before they plan the next workshop.

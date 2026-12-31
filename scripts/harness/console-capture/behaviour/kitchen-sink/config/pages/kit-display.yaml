@@ -1,0 +1,62 @@
+# Category "display": 16 types. Bound to one specimen, because `record-field`
+# shows a field of the record in context.
+name: kit-display
+path: /kit/display/:id
+meta:
+  title: Display · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+dataSource:
+  table: specimens
+  mode: single
+  param: id
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Display }
+      - type: accordion
+        children:
+          - { type: text, content: First section }
+      - { type: avatar, props: { name: Ada Admin } }
+      - { type: bubble, align: start, content: Where is my order? }
+      - {
+          type: collapsible,
+          triggerLabel: Show advanced settings,
+          children: [{ type: text, content: Hidden until opened. }],
+        }
+      - type: description-list
+        items:
+          - { term: Stage, detail: Review }
+          - { term: Owner, detail: Ada }
+      - { type: empty, content: Nothing here yet. }
+      - { type: item, content: Quarterly report }
+      - { type: marker, content: Yesterday, variant: separator }
+      - type: marquee
+        children:
+          - { type: text, content: One of everything }
+      - { type: message, author: Léa Moreau, children: [{ type: bubble, content: Hi }] }
+      - { type: record-field, props: { field: title } }
+      - {
+          type: scroll-area,
+          scrollAreaHeight: 120px,
+          children: [{ type: text, content: A long note that scrolls. }],
+        }
+      - type: stepper
+        steps: [{ id: details, label: Details }, { id: review, label: Review }]
+        finishLabel: Create
+        children:
+          - { type: text, content: Step one }
+          - { type: text, content: Step two }
+      - { type: swatch, token: primary }
+      - type: tabs
+        panels: [{ label: One }, { label: Two }]
+        children:
+          - { type: text, content: First tab }
+          - { type: text, content: Second tab }
+      - type: timeline
+        children:
+          - { type: text, content: Created }
+          - { type: text, content: Reviewed }

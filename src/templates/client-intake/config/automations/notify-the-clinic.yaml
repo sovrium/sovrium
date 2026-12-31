@@ -1,0 +1,49 @@
+# The clinic's shared inbox hears of every new intake, by name and reason, so
+# nobody has to watch the queue. A sports injury is also sent to the sports
+# desk, which sees those patients first. The mail names no clinical answer:
+# the team reads them in the app.
+name: notify-the-clinic
+label: 'New intake: tell the clinic'
+description: Email intake@ on each new intake, and the sports desk on a sports injury.
+enabled: true
+trigger:
+  type: record
+  table: patient_intake_responses
+  events:
+    - create
+actions:
+  - name: tellTheClinic
+    type: email
+    operator: send
+    props:
+      from: 'Brightwell Clinic <intake@brightwell.example>'
+      to: intake@brightwell.example
+      subject: 'New intake: {{trigger.data.record.full_name}}'
+      body: |
+        <p>{{trigger.data.record.full_name}} sent an intake for {{trigger.data.record.reason}}.</p>
+        <p><a href="$env.BASE_URL/review">Open the review queue</a></p>
+  - name: byReason
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: sportsInjury
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.reason}}'
+                operator: equals
+                value: Sports injury
+          actions:
+            - name: tellTheSportsDesk
+              type: email
+              operator: send
+              props:
+                from: 'Brightwell Clinic <intake@brightwell.example>'
+                to: sports@brightwell.example
+                subject: 'Sports injury intake: {{trigger.data.record.full_name}}'
+                body: |
+                  <p>{{trigger.data.record.full_name}} sent an intake for a sports injury.</p>
+                  <p><a href="$env.BASE_URL/review">Open the review queue</a></p>
+        - name: anyOtherReason
+          actions: []

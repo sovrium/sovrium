@@ -1,0 +1,22 @@
+- group:
+  - heading "scroll-area" [level=2]
+  - paragraph: Scrollable line 1
+  - paragraph: Scrollable line 2
+  - paragraph: Scrollable line 3
+  - paragraph: Scrollable line 4
+  - paragraph: Scrollable line 5
+  - paragraph: Scrollable line 6
+  - paragraph: Scrollable line 7
+  - paragraph: Scrollable line 8
+  - paragraph: Scrollable line 9
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/
+  - paragraph: /Scrollable line \d+/

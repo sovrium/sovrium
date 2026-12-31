@@ -1,0 +1,15 @@
+# "Restore" on Settings > Team. A restored teammate signs in again with her
+# own password, as before she was archived.
+name: restore-person
+label: Restore a teammate
+description: Let an archived account sign in again.
+enabled: true
+trigger:
+  type: manual
+  label: Restore
+  requiredRole: admin
+actions:
+  - name: restore
+    type: auth
+    operator: unbanUser
+    props: { userId: '{{trigger.input.userId}}' }

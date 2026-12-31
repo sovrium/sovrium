@@ -1,0 +1,44 @@
+{
+  "sets": {
+    "foundation": {
+      "sources": [
+        {
+          "$ref": "foundation/colors.json"
+        },
+        {
+          "$ref": "foundation/space.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "theme": {
+      "contexts": {
+        "light": [
+          {
+            "$ref": "foundation/colors.json"
+          },
+          {
+            "$ref": "theme/day.json"
+          }
+        ],
+        "dark": [
+          {
+            "$ref": "foundation/colors.json"
+          },
+          {
+            "$ref": "theme/night.json"
+          }
+        ]
+      }
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/foundation"
+    },
+    {
+      "$ref": "#/modifiers/theme"
+    }
+  ]
+}

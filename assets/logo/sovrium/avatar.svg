@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sovrium avatar: Sv on a square of the ink, for circular crops only (profile pictures that a platform cuts to a circle).
+  Everywhere else the square mark, mark.svg, stays the mark: never show this file as a square logo.
+  An opaque square of the ink (#1b1614), 640 by 640. The letters and the dot are filled paths, not cut-outs, because an avatar must be opaque.
+  The two letters and the dot are white (#ffffff): Sv has no colour of its own.
+  The letter paths are those of mark.svg, unchanged, under translate(65.99 65.85) scale(0.806): they are not redrawn.
+  Everything sits inside 80% of the diameter of the inscribed circle, so a circular crop never touches a letter.
+  Do not redraw, restyle, outline or recolour it.
+-->
+<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sovrium">
+  <path fill="#1b1614" d="M0 0H640V640H0Z"/>
+  <g transform="translate(65.99 65.85) scale(0.806)">
+    <path fill="#ffffff" fill-rule="evenodd" d="M152.14 418.69 112.5 446.66Q121.44 465.7 137.37 482.02Q153.3 498.34 174.87 507.86Q196.43 517.38 221.3 517.38Q239.95 517.38 256.86 511.75Q273.76 506.11 287.36 495.43Q300.96 484.74 308.73 469.2Q316.5 453.66 316.5 433.84Q316.5 416.35 310.87 402.95Q305.23 389.54 295.33 379.63Q285.42 369.73 273.18 362.73Q260.94 355.74 247.73 351.07Q227.13 344.08 213.53 337.28Q199.93 330.48 193.33 322.9Q186.72 315.33 186.72 305.22Q186.72 295.12 194.88 287.54Q203.04 279.97 219.36 279.97Q231.79 279.97 241.51 284.82Q251.22 289.68 258.8 297.65Q266.38 305.61 271.82 315.33L315.34 291.23Q308.34 276.86 295.71 263.45Q283.09 250.05 264.24 241.3Q245.39 232.56 219.36 232.56Q194.1 232.56 173.7 241.69Q153.3 250.82 141.45 267.73Q129.6 284.63 129.6 307.94Q129.6 327.37 136.98 341.17Q144.37 354.96 155.63 364.48Q166.9 374 179.53 380.02Q192.16 386.05 201.87 389.54Q220.14 396.54 232.77 402.56Q245.39 408.58 251.81 416.35Q258.22 424.13 258.22 436.95Q258.22 451.71 247.73 460.26Q237.23 468.81 220.53 468.81Q206.15 468.81 193.71 462.59Q181.28 456.38 170.98 445.11Q160.69 433.84 152.14 418.69ZM102.79 142.8a40.8 40.8 0 1 0 81.6 0a40.8 40.8 0 1 0 -81.6 0ZM331.66 331.26 429.58 528.65 527.5 331.26H473.49L429.58 438.89L385.67 331.26Z"/>
+
+  </g>
+</svg>

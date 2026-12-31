@@ -1,0 +1,52 @@
+# A stockist sends a whole spreadsheet of orders at once, as CSV. This
+# webhook turns each line into an order.
+#
+# POST the file itself to /api/automations/import-orders/webhook, with
+# `Content-Type: text/csv` and the same bearer token as the order webhook
+# (ORDERS_WEBHOOK_TOKEN). A body that is not JSON arrives as text, so the
+# whole file is the trigger's body. The first line names the columns:
+# ref,email,total,items,channel. `parseCsv` reads every value as text, and each column lands in the
+# order field of the same meaning.
+name: import-orders
+label: CSV of orders → orders
+description: Turn each line of a CSV a stockist sends into an order.
+enabled: true
+trigger:
+  type: webhook
+  method: POST
+  auth:
+    type: bearer
+    token: $env.ORDERS_WEBHOOK_TOKEN
+actions:
+  - name: readCsv
+    type: data
+    operator: parseCsv
+    props:
+      csv: '{{trigger.data.body}}'
+      maxRows: 1000
+  - name: eachLine
+    type: loop
+    operator: each
+    props:
+      items: '{{readCsv.result}}'
+      actions:
+        # One order a second: a long list is written as a steady trickle,
+        # so the workflows each new order starts (and the warehouse, once
+        # notify-warehouse is switched on) are not hit all at once.
+        - name: oneASecond
+          type: delay
+          operator: queue
+          props:
+            interval: 1s
+        - name: addOrder
+          type: record
+          operator: create
+          props:
+            table: orders
+            data:
+              order_ref: '{{loop.item.ref}}'
+              customer_email: '{{loop.item.email}}'
+              total: '{{loop.item.total}}'
+              items: '{{loop.item.items}}'
+              channel: '{{loop.item.channel}}'
+              received_at: '{{now}}'

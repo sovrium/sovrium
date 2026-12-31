@@ -1,0 +1,191 @@
+# One step for one person: the email to read and send, the call to make, the
+# thing to do by hand. The app writes it and works out the day. It counts as
+# sent when a person says so, or when she has pressed “Send from here”.
+id: 6
+name: messages
+label: '$t:messages.one'
+labelPlural: '$t:messages.many'
+fields:
+  - id: 1
+    name: contact
+    label: '$t:people.one'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+    required: true
+    onDelete: cascade
+  - id: 2
+    name: follow_up
+    label: '$t:follow-ups.one'
+    type: relationship
+    relatedTable: follow_ups
+    relationType: many-to-one
+    onDelete: cascade
+  - id: 3
+    name: sequence
+    label: '$t:sequences.one'
+    type: relationship
+    relatedTable: sequences
+    relationType: many-to-one
+    displayField: name
+  - id: 4
+    name: step
+    label: '$t:steps.one'
+    type: relationship
+    relatedTable: steps
+    relationType: many-to-one
+    onDelete: set-null
+  - { id: 5, name: position, label: '$t:steps.one', type: integer }
+  - id: 6
+    name: kind
+    label: '$t:field.kind'
+    type: single-select
+    default: Email
+    options:
+      - { value: Email, label: '$t:kind.email', color: '#dbeafe' }
+      - { value: Call, label: '$t:kind.call', color: '#dcfce7' }
+      - { value: By hand, label: '$t:kind.by-hand', color: '#fef3c7' }
+  - { id: 7, name: due_on, label: '$t:field.due-on', type: date }
+  - id: 8
+    name: state
+    label: '$t:field.state'
+    type: single-select
+    default: To do
+    options:
+      - { value: To do, label: '$t:message.to-do', color: '#dbeafe' }
+      - { value: On hold, label: '$t:message.on-hold', color: '#fef3c7' }
+      - { value: Done, label: '$t:message.done', color: '#dcfce7' }
+      - { value: Skipped, label: '$t:message.skipped', color: '#e2e8f0' }
+      - { value: Cancelled, label: '$t:message.cancelled', color: '#fee2e2' }
+  - { id: 9, name: subject, label: '$t:field.subject', type: single-line-text }
+  # The words of the step, filled in for this person. They follow the sequence
+  # for as long as the message waits.
+  - { id: 10, name: words, label: '$t:field.words', type: long-text }
+  # What you wrote for this person instead. The app never touches it.
+  - { id: 11, name: my_text, label: '$t:field.my-text', type: long-text }
+  # Who writes, where the address comes from (first message only), and how to
+  # ask to stop.
+  - { id: 12, name: foot, label: '$t:field.foot', type: long-text }
+  # What leaves: your words or the app's, then the lines above.
+  - id: 13
+    name: text
+    label: '$t:field.text'
+    type: formula
+    formula: "COALESCE(NULLIF(my_text, ''), words, '') || CASE WHEN COALESCE(foot, '') = '' THEN '' ELSE chr(10) || chr(10) || foot END"
+    resultType: string
+  - { id: 14, name: missing, label: '$t:field.missing', type: single-line-text }
+  - {
+      id: 15,
+      name: answer_checked,
+      label: '$t:field.answer-checked',
+      type: checkbox,
+      default: false,
+    }
+  - { id: 16, name: done_on, label: '$t:field.done-on', type: date }
+  - id: 17
+    name: result
+    label: '$t:field.result'
+    type: single-select
+    options:
+      - { value: Reached, label: '$t:result.reached', color: '#dcfce7' }
+      - { value: No answer, label: '$t:result.no-answer', color: '#e2e8f0' }
+      - { value: Left a message, label: '$t:result.left', color: '#fef3c7' }
+  - {
+      id: 18,
+      name: email,
+      label: '$t:field.email',
+      type: lookup,
+      relationshipField: contact,
+      relatedField: email,
+    }
+  - {
+      id: 19,
+      name: phone,
+      label: '$t:field.phone',
+      type: lookup,
+      relationshipField: contact,
+      relatedField: phone,
+    }
+  # Paused with its sequence: Today shows only what belongs to one turned on.
+  - {
+      id: 20,
+      name: sequence_state,
+      label: '$t:field.sequence-state',
+      type: lookup,
+      relationshipField: sequence,
+      relatedField: state,
+    }
+  # The app does not read your mailbox, so from the second email on it asks
+  # whether they answered before the message can leave.
+  # It names the kinds it leaves out: a word that is also a field's name, even in
+  # quotes, would have it worked out again at every read.
+  - id: 21
+    name: to_ask
+    label: '$t:message.any-answer'
+    type: formula
+    formula: "CASE WHEN state = 'To do' AND kind NOT IN ('Call', 'By hand') AND position > 1 AND NOT COALESCE(answer_checked, FALSE) THEN 'yes' ELSE 'no' END"
+    resultType: string
+  - id: 22
+    name: ready
+    label: '$t:field.ready'
+    type: formula
+    formula: "CASE WHEN state = 'To do' AND COALESCE(missing, '') = '' AND to_ask = 'no' THEN 'yes' ELSE 'no' END"
+    resultType: string
+  # Opens your own mail program with everything filled in. Nothing has left
+  # until you send it there.
+  - id: 23
+    name: open_draft
+    type: button
+    label: '$t:action.open-draft'
+    action: url
+    url: 'mailto:$record.email?subject=$record.subject&body=$record.text'
+    visibleWhen: { field: ready, eq: 'yes' }
+  - id: 24
+    name: no_answer
+    type: button
+    label: '$t:action.no-answer'
+    action: automation
+    automation: nothing-yet
+    visibleWhen: { field: to_ask, eq: 'yes' }
+  - id: 25
+    name: sent
+    type: button
+    label: '$t:action.sent'
+    action: automation
+    automation: message-sent
+    visibleWhen: { field: ready, eq: 'yes' }
+  - id: 26
+    name: send
+    type: button
+    label: '$t:action.send'
+    action: automation
+    automation: message-send
+    visibleWhen: { field: ready, eq: 'yes' }
+  - id: 27
+    name: skip
+    type: button
+    label: '$t:action.skip'
+    action: automation
+    automation: message-skip
+    visibleWhen: { field: state, eq: To do }
+
+rules:
+  - name: never-to-someone-who-refused
+    kind: validate
+    on: [update]
+    if: { field: state, operator: eq, value: Done }
+    require: { field: contact.refused, operator: neq, value: true }
+    message: '$t:rule.refused'
+  - name: sent-stays-as-sent
+    kind: lock
+    when: { field: state, operator: eq, value: Done }
+    fields: [subject, words, my_text, foot, contact, done_on]
+    blocks: [update]
+    message: '$t:rule.sent-stays'
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

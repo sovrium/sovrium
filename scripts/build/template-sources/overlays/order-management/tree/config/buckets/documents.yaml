@@ -1,0 +1,9 @@
+# The photos, signatures and invoices filed on the orders. Only the team
+# uploads; a customer contact reads the files of her own orders.
+name: documents
+allowedMimeTypes: [image/avif, image/webp, image/png, image/jpeg, application/pdf]
+permissions:
+  upload: [admin, finance, ops]
+  download: authenticated
+  delete: [admin]
+  sign: [admin]

@@ -1,0 +1,287 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7d8c0a3f-4d5c-4527-b091-c73e0df359d7",
+  "prevIds": [
+    "e2f6a7c3-5931-44d3-8aad-ce52cfbe7ded"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "_admin_search_index"
+      ],
+      "writes": [
+        "s|tbl|system._admin_search_index",
+        "n|tbl|system._admin_search_index",
+        "e|tbl|system._admin_search_index",
+        "n|rel|system._admin_search_index",
+        "n|type|system._admin_search_index",
+        "n|rel|system._admin_search_index_pkey",
+        "n|rel|system.admin_search_type_entity_unique"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "_admin_search_index",
+        "idx_admin_search_tsv"
+      ],
+      "writes": [
+        "s|idx|system.idx_admin_search_tsv",
+        "n|idx|system.idx_admin_search_tsv",
+        "e|idx|system.idx_admin_search_tsv",
+        "n|rel|system.idx_admin_search_tsv"
+      ],
+      "reads": [
+        "n|tbl|system._admin_search_index",
+        "n|sch|system",
+        "n|col|system._admin_search_index.content_tsv"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "_admin_search_index",
+        "idx_admin_search_type"
+      ],
+      "writes": [
+        "s|idx|system.idx_admin_search_type",
+        "n|idx|system.idx_admin_search_type",
+        "e|idx|system.idx_admin_search_type",
+        "n|rel|system.idx_admin_search_type"
+      ],
+      "reads": [
+        "n|tbl|system._admin_search_index",
+        "n|sch|system",
+        "n|col|system._admin_search_index.type"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "_admin_search_index",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "id",
+        "type": "serial",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "entity_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "href",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "content_tsv",
+        "type": "tsvector",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(body, ''))",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "idx_admin_search_tsv",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "content_tsv",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "idx_admin_search_type",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "type",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "_admin_search_index_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "_admin_search_index",
+        "name": "admin_search_type_entity_unique",
+        "nameExplicit": true,
+        "columns": [
+          "type",
+          "entity_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

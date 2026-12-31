@@ -1,0 +1,96 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A public survey that asks one question per screen and needs no account,
+# the table its answers land in, a summary built from those answers, and a
+# panel of the people who agreed to a follow-up interview. Around it, the
+# forms a research team runs: a short maturity quiz, last year's closed
+# survey, an interview booking in the team's free hours, and a check-in sent
+# after each interview.
+name: northlight
+displayName: Northlight
+version: 1.0.0
+description: >-
+  A research survey for product teams, one question per screen, with the
+  summary of its answers and the panel of people to interview next.
+
+env:
+  $ref: ./config/env.yaml
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# The survey in English and French (open it with `?lang=fr`).
+languages:
+  $ref: ./config/languages.yaml
+
+consent:
+  $ref: ./config/consent.yaml
+
+# Where uploaded files land: one bucket per kind of file, so each keeps its
+# own list of accepted types and its own size limit.
+buckets:
+  - $ref: ./config/buckets/research-plans.yaml
+  - $ref: ./config/buckets/video-answers.yaml
+  - $ref: ./config/buckets/signatures.yaml
+
+tables:
+  - $ref: ./config/tables/research_survey_responses.yaml
+  - $ref: ./config/tables/panel.yaml
+  - $ref: ./config/tables/researchers.yaml
+  - $ref: ./config/tables/interviews.yaml
+  - $ref: ./config/tables/research_maturity_responses.yaml
+  - $ref: ./config/tables/interview_check_in_responses.yaml
+
+# A form answers at /forms/<name>, with no account.
+forms:
+  - $ref: ./config/forms/research-survey.yaml
+  - $ref: ./config/forms/research-survey-2025.yaml
+  - $ref: ./config/forms/research-maturity.yaml
+  - $ref: ./config/forms/book-an-interview.yaml
+  - $ref: ./config/forms/interview-check-in.yaml
+
+# The agent behind "Summarise the responses" (shown once an AI provider is set).
+agents:
+  - $ref: ./config/agents/insights.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/add-to-panel.yaml
+  - $ref: ./config/automations/book-from-the-form.yaml
+  - $ref: ./config/automations/notify-the-team.yaml
+  - $ref: ./config/automations/tag-the-segment.yaml
+  - $ref: ./config/automations/post-the-response.yaml
+  - $ref: ./config/automations/interview-booked.yaml
+  - $ref: ./config/automations/interview-reminders.yaml
+  - $ref: ./config/automations/send-the-check-in.yaml
+
+# Listed in the order of the sidebar: the summary is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/research-survey-responses.yaml
+  - $ref: ./config/pages/all-forms.yaml
+  - $ref: ./config/pages/answers.yaml
+  - $ref: ./config/pages/panel.yaml
+  - $ref: ./config/pages/panel-calendar.yaml
+  - $ref: ./config/pages/interviews.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/study.yaml
+  - $ref: ./config/pages/privacy.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/two-step.yaml
+
+# No "Built with Sovrium" badge: the survey is Northlight's own front door.
+# Set `badge: true` (or `placement: floating`) to show it again.
+badge: false
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/research-survey-responses-toolbar.yaml
+  - $ref: ./library/block/panel-toolbar.yaml

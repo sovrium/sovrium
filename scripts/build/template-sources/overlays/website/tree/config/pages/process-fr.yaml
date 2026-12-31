@@ -1,0 +1,24 @@
+# The French twin of process-en.yaml: the same guide, written in French in
+# `content/process/fr/`, at /fr/process.
+name: process-fr
+path: /fr/process/:slug
+contentDir:
+  directory: content/process/fr
+  slugFrom: filename
+  include: '*.md'
+  index: how-we-work
+  sort: { field: order, order: asc }
+  nav: { enabled: true, labelFrom: title }
+markdown:
+  layout: docs
+  toc: { maxDepth: 2, position: sidebar }
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  title: Notre méthode · Kestrel & Finch
+  description: Comment se déroule un projet avec Kestrel & Finch, du premier appel à la passation.
+  favicon: ./../favicon.svg
+  analytics:
+    $ref: ./_site-analytics.yaml
+components:
+  - $ref: ./_site-header.yaml

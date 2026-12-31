@@ -1,0 +1,45 @@
+# The languages the request forms are offered in. English is the default;
+# the time-off form reads in French from a link carrying the language,
+# /forms/time-off?lang=fr, the link a French-speaking office shares. The
+# desk's own pages stay in English.
+#
+# Each `$t:` key in a form is looked up here. A key missing in French falls
+# back to English, and a form's own words (Next, Previous, "This field is
+# required") come in French from Sovrium itself.
+default: en
+supported:
+  - { code: en, locale: en-GB, label: English }
+  - { code: fr, locale: fr-FR, label: Français }
+translations:
+  en:
+    form.yourTeam: Your team
+    form.sent: Your request is sent
+    form.sentMessage: Your manager decides from the Approvals list. Follow it under My requests.
+    form.toMyRequests: Go to My requests
+    timeOff.title: Ask for time off
+    timeOff.description: Pick the dates and the type of leave. Your manager reads the request and approves or declines it.
+    timeOff.submit: Send the request
+    timeOff.leaveType: What kind of leave?
+    timeOff.firstDay: First day off
+    timeOff.lastDay: Last day off
+    timeOff.cover: Who covers for you while you are away?
+    timeOff.coverPlaceholder: "A colleague's name"
+    timeOff.doctorNote: "Doctor's note"
+    timeOff.doctorNoteHelp: Needed from the fourth day of sick leave.
+    timeOff.note: Anything your manager should know?
+  fr:
+    form.yourTeam: Votre équipe
+    form.sent: Votre demande est envoyée
+    form.sentMessage: Votre responsable décide depuis la liste des validations. Suivez-la dans Mes demandes.
+    form.toMyRequests: Aller à Mes demandes
+    timeOff.title: Demander un congé
+    timeOff.description: Choisissez les dates et le type de congé. Votre responsable lit la demande, puis l’accepte ou la refuse.
+    timeOff.submit: Envoyer la demande
+    timeOff.leaveType: Quel type de congé ?
+    timeOff.firstDay: Premier jour d’absence
+    timeOff.lastDay: Dernier jour d’absence
+    timeOff.cover: Qui vous remplace pendant votre absence ?
+    timeOff.coverPlaceholder: Le nom d’un collègue
+    timeOff.doctorNote: Arrêt de travail
+    timeOff.doctorNoteHelp: Nécessaire à partir du quatrième jour d’arrêt maladie.
+    timeOff.note: Quelque chose que votre responsable doit savoir ?

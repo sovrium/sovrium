@@ -1,0 +1,21 @@
+# Called by other automations, never by a person: it adds up the `amount` of
+# a list of items and hands a fingerprint of the total back to the caller.
+name: sum-children
+label: Sum a list of amounts
+description: Called with a list of amounts; returns their total.
+trigger:
+  type: automation-call
+actions:
+  - name: total
+    type: data
+    operator: aggregate
+    props:
+      input: '{{trigger.data.amounts}}'
+      function: sum
+      field: amount
+  - name: fingerprint
+    type: crypto
+    operator: hash
+    props:
+      input: '{{steps.total.result}}'
+      algorithm: sha256

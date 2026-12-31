@@ -1,0 +1,122 @@
+# Neuf affaires : six en cours, au moins une à chaque étape, une gagnée, et deux perdues
+# pour deux raisons différentes. Chaque jour se compte à partir de celui où tu les charges.
+records:
+  - key: halden-barn
+    fields:
+      name: 'Ferme de Kerhalden, toit de la grange 36 kWc'
+      stage: 'Quote sent'
+      amount: 41400
+      currency: 'EUR'
+      close_date: '{{today+9d}}'
+      company: '@companies.halden'
+      contact: '@contacts.ingrid'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Web'
+      created_at: '{{today-52d}}'
+      notes: 'Veut que tout marche avant la moisson.'
+  - key: northgate-work
+    fields:
+      name: 'Garage de la Porte Nord, toit de l’atelier 24 kWc'
+      stage: 'New'
+      amount: 27600
+      currency: 'EUR'
+      close_date: '{{today+72d}}'
+      company: '@companies.northgate'
+      contact: '@contacts.garry'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Architecte'
+      created_at: '{{today-4d}}'
+  - key: quarry-work
+    fields:
+      name: 'Ateliers de la Carrière, toit de l’atelier 120 kWc'
+      stage: 'Negotiating'
+      amount: 114000
+      currency: 'EUR'
+      close_date: '{{today+3d}}'
+      company: '@companies.quarry'
+      contact: '@contacts.hannah'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Web'
+      created_at: '{{today-110d}}'
+  - key: tarn-shed
+    fields:
+      name: 'Volailles de la vallée du Tern, stabulation 90 kWc'
+      stage: 'Quote sent'
+      amount: 85500
+      currency: 'EUR'
+      close_date: '{{today-4d}}'
+      company: '@companies.tarn'
+      contact: '@contacts.arlo'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Architecte'
+      created_at: '{{today-70d}}'
+  - key: upland-barn
+    fields:
+      name: 'Laines des Hauts, toit de la grange 22 kWc'
+      stage: 'Survey booked'
+      amount: 25300
+      currency: 'EUR'
+      close_date: '{{today+44d}}'
+      company: '@companies.upland'
+      contact: '@contacts.fern'
+      owner: '@user:lena.duval@tables-base-app.example'
+      source: 'Web'
+      created_at: '{{today-21d}}'
+  - key: dunmore-store
+    fields:
+      name: 'Menuiserie Dumaure, entrepôt 16 kWc'
+      stage: 'Design ready'
+      amount: 18400
+      currency: 'EUR'
+      close_date: '{{today+33d}}'
+      company: '@companies.dunmore'
+      contact: '@contacts.sam-dunmore'
+      owner: '@user:lena.duval@tables-base-app.example'
+      source: 'Architecte'
+      created_at: '{{today-26d}}'
+  - key: dunmore-work-won
+    fields:
+      name: 'Menuiserie Dumaure, toit de l’atelier 48 kWc'
+      stage: 'Won'
+      amount: 55200
+      currency: 'EUR'
+      close_date: '{{today-37d}}'
+      company: '@companies.dunmore'
+      contact: '@contacts.sam-dunmore'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Architecte'
+      created_at: '{{today-160d}}'
+      closed_on: '{{today-37d}}'
+      reached: 'Negotiating'
+  - key: northgate-work-lost
+    fields:
+      name: 'Garage de la Porte Nord, toit de l’atelier 40 kWc'
+      stage: 'Lost'
+      amount: 46000
+      currency: 'EUR'
+      close_date: '{{today-47d}}'
+      company: '@companies.northgate'
+      contact: '@contacts.garry'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Architecte'
+      created_at: '{{today-132d}}'
+      closed_on: '{{today-47d}}'
+      why_lost: 'Price'
+      lost_note: 'Deux mille euros au-dessus de l’autre devis.'
+      reached: 'Negotiating'
+  - key: upland-shed-lost
+    fields:
+      name: 'Laines des Hauts, stabulation 50 kWc'
+      stage: 'Lost'
+      amount: 47500
+      currency: 'EUR'
+      close_date: '{{today-58d}}'
+      company: '@companies.upland'
+      contact: '@contacts.fern'
+      owner: '@user:lena.duval@tables-base-app.example'
+      source: 'Web'
+      created_at: '{{today-120d}}'
+      closed_on: '{{today-58d}}'
+      why_lost: 'Not feasible'
+      lost_note: 'La charpente ne tient pas le poids sans pannes neuves.'
+      reached: 'Survey booked'

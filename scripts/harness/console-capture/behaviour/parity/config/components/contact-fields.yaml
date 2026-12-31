@@ -1,0 +1,4 @@
+# The contact form, placed on a page.
+name: contact-fields
+type: form
+formRef: contact

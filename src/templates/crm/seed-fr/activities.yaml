@@ -1,0 +1,124 @@
+# Les appels, rendez-vous et visites : deux par personne.
+records:
+  - key: a02-halden-barn
+    fields:
+      kind: 'Visit'
+      date: '{{today-34d}}'
+      notes: 'Visite faite. Bonne charpente, deux fenêtres de toit à contourner.'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.ingrid'
+      company: '@companies.halden'
+      deal: '@deals.halden-barn'
+  - key: a03-halden-barn
+    fields:
+      kind: 'Call'
+      date: '{{today-1d}}'
+      notes: 'Devis reçu. Le compare avec un autre, réponse la semaine prochaine.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.ingrid'
+      company: '@companies.halden'
+      deal: '@deals.halden-barn'
+  - key: a18-northgate-work
+    fields:
+      kind: 'Call'
+      date: '{{today-9d}}'
+      notes: 'Intéressé, mais veut d’abord l’avis d’un voisin. Donné le nom de la Menuiserie Dumaure.'
+      outcome: 'Spoke'
+      direction: 'In'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.garry'
+      company: '@companies.northgate'
+      deal: '@deals.northgate-work'
+  - key: a20-quarry-work
+    fields:
+      kind: 'Visit'
+      date: '{{today-77d}}'
+      notes: 'Visite faite. Bonne charpente, deux fenêtres de toit à contourner.'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.hannah'
+      company: '@companies.quarry'
+      deal: '@deals.quarry-work'
+  - key: a21-quarry-work
+    fields:
+      kind: 'Call'
+      date: '{{today-12d}}'
+      notes: 'Devis reçu. Le compare avec un autre, réponse la semaine prochaine.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.hannah'
+      company: '@companies.quarry'
+      deal: '@deals.quarry-work'
+  - key: a26-tarn-shed
+    fields:
+      kind: 'Call'
+      date: '{{today-69d}}'
+      notes: 'Intéressé, mais veut d’abord l’avis d’un voisin. Donné le nom de la Menuiserie Dumaure.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.arlo'
+      company: '@companies.tarn'
+      deal: '@deals.tarn-shed'
+  - key: a27-tarn-shed
+    fields:
+      kind: 'Visit'
+      date: '{{today-49d}}'
+      notes: 'Fait le tour de la cour ensemble. Il faut d’abord retirer les vieilles plaques d’amiante.'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.arlo'
+      company: '@companies.tarn'
+      deal: '@deals.tarn-shed'
+  - key: a30-upland-barn
+    fields:
+      kind: 'Visit'
+      date: '{{today-11d}}'
+      notes: 'Visite faite. Bonne charpente, deux fenêtres de toit à contourner.'
+      owner: '@user:lena.duval@quillmoor.example'
+      contact: '@contacts.fern'
+      company: '@companies.upland'
+      deal: '@deals.upland-barn'
+  - key: a55-dunmore-store
+    fields:
+      kind: 'Meeting'
+      date: '{{today-5d}}'
+      notes: 'Parcouru l’étude ensemble. Ils veulent les panneaux loin du côté route.'
+      owner: '@user:lena.duval@quillmoor.example'
+      contact: '@contacts.sam-dunmore'
+      company: '@companies.dunmore'
+      deal: '@deals.dunmore-store'
+  - key: a64-dunmore-work-won
+    fields:
+      kind: 'Call'
+      date: '{{today-37d}}'
+      notes: 'Signé. Les travaux commencent dans trois semaines.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.sam-dunmore'
+      company: '@companies.dunmore'
+      deal: '@deals.dunmore-work-won'
+  - key: a89-northgate-work-lost
+    fields:
+      kind: 'Call'
+      date: '{{today-47d}}'
+      notes: 'Pas cette année. A remercié pour l’étude.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:tom.marsh@quillmoor.example'
+      contact: '@contacts.garry'
+      company: '@companies.northgate'
+      deal: '@deals.northgate-work-lost'
+  - key: a91-upland-shed-lost
+    fields:
+      kind: 'Call'
+      date: '{{today-58d}}'
+      notes: 'Pas cette année. A remercié pour l’étude.'
+      outcome: 'Spoke'
+      direction: 'Out'
+      owner: '@user:lena.duval@quillmoor.example'
+      contact: '@contacts.fern'
+      company: '@companies.upland'
+      deal: '@deals.upland-shed-lost'

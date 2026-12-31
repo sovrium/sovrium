@@ -1,0 +1,110 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "93023793-0b87-46fc-a13a-4d03e1aa1316",
+  "prevIds": [
+    "852b8da6-eab0-4793-b804-1f34d0e3200d"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_pk",
+      "statementTarget": [
+        "table",
+        "system",
+        "browser_sessions"
+      ],
+      "writes": [
+        "s|pk|system.browser_sessions",
+        "n|pk|system.browser_sessions",
+        "e|pk|system.browser_sessions",
+        "n|con|system.browser_sessions.browser_sessions_pkey",
+        "n|rel|system.browser_sessions_pkey"
+      ],
+      "reads": [
+        "n|tbl|system.browser_sessions",
+        "n|sch|system",
+        "e|col|system.browser_sessions.name"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|system.browser_sessions.name"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "browser_sessions",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|system.browser_sessions.organization_id",
+        "n|col|system.browser_sessions.organization_id",
+        "e|col|system.browser_sessions.organization_id"
+      ],
+      "reads": [
+        "n|tbl|system.browser_sessions",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "system",
+        "browser_sessions"
+      ],
+      "writes": [
+        "s|uq|system.browser_sessions.browser_sessions_name_organization_unique",
+        "n|uq|system.browser_sessions.browser_sessions_name_organization_unique",
+        "e|uq|system.browser_sessions.browser_sessions_name_organization_unique",
+        "n|con|system.browser_sessions.browser_sessions_name_organization_unique",
+        "n|rel|system.browser_sessions_name_organization_unique"
+      ],
+      "reads": [
+        "n|tbl|system.browser_sessions",
+        "n|sch|system",
+        "n|col|system.browser_sessions.name",
+        "n|col|system.browser_sessions.organization_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "browser_sessions",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "browser_sessions",
+        "name": "browser_sessions_name_organization_unique",
+        "nameExplicit": true,
+        "columns": [
+          "name",
+          "organization_id"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"system\",\"browser_sessions\",\"browser_sessions_pkey\"]"
+    }
+  ]
+}

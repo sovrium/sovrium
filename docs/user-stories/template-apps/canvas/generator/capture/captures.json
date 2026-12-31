@@ -1,0 +1,8 @@
+{
+ "_note": "Every component the generator reads off the live template (frozen.json), with the page, the viewport, the element and, for a dark frame, the colour scheme. Re-run with run.mjs.",
+ "captures": [
+  {"slug":"hello-world","route":"/","key":"hello-world:code","viewport":[1278,700],"selector":"figure[data-code-frame]","index":0},
+  {"slug":"hello-world","route":"/","key":"hello-world:code-dark","viewport":[1278,700],"selector":"figure[data-code-frame]","index":0,"scheme":"dark"},
+  {"slug":"hello-world","route":"/","key":"hello-world:code-390","viewport":[388,844],"selector":"figure[data-code-frame]","index":0}
+ ]
+}

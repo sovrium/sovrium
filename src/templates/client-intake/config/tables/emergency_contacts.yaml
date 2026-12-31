@@ -1,0 +1,34 @@
+# The people a patient asks the clinic to call if she feels unwell during a
+# visit: one row per contact, written by the last step of the intake and
+# linked to it. Read by the admin and the practitioners only.
+id: 3
+name: emergency_contacts
+label: Emergency contact
+labelPlural: Emergency contacts
+fields:
+  - id: 1
+    name: intake
+    label: Intake
+    type: relationship
+    relatedTable: patient_intake_responses
+    relationType: many-to-one
+    displayField: full_name
+    onDelete: cascade
+  - id: 2
+    name: name
+    label: Name
+    type: single-line-text
+  - id: 3
+    name: phone
+    label: Phone
+    type: phone-number
+  # The respondent who wrote the row, so her data export and erasure reach it.
+  - id: 4
+    name: created_by
+    label: Added by
+    type: created-by
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

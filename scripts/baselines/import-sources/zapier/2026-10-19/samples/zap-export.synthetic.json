@@ -1,0 +1,196 @@
+{
+  "metadata": {
+    "version": 2
+  },
+  "zaps": [
+    {
+      "id": 101,
+      "title": "Route new leads",
+      "nodes": {
+        "1": {
+          "id": 1,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "meta": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_raw",
+          "selected_api": "WebHookCLIAPI@1.0.0",
+          "title": "Catch lead webhook",
+          "authentication_id": null
+        },
+        "2": {
+          "id": 2,
+          "paused": false,
+          "type_of": "write",
+          "params": {},
+          "meta": {},
+          "parent_id": 1,
+          "root_id": 1,
+          "action": "branch",
+          "selected_api": "BranchingAPI",
+          "title": null,
+          "authentication_id": null
+        },
+        "3": {
+          "id": 3,
+          "paused": false,
+          "type_of": "filter",
+          "params": {
+            "filter_criteria": [
+              {
+                "key": "1__plan",
+                "match": "exact",
+                "value": "enterprise",
+                "action": "continue",
+                "group": 1
+              }
+            ]
+          },
+          "meta": {
+            "stepTitle": "Path A: enterprise"
+          },
+          "parent_id": 2,
+          "root_id": 1,
+          "action": "filter",
+          "selected_api": "BranchingAPI",
+          "title": null,
+          "authentication_id": null
+        },
+        "4": {
+          "id": 4,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "email": "{{1__email}}",
+            "company": "{{1__company}}"
+          },
+          "meta": {
+            "stepTitle": "Create HubSpot contact"
+          },
+          "parent_id": 3,
+          "root_id": 1,
+          "action": "create_contact",
+          "selected_api": "HubSpotCLIAPI@1.4.18",
+          "title": null,
+          "authentication_id": "auth-0001"
+        },
+        "5": {
+          "id": 5,
+          "paused": false,
+          "type_of": "filter",
+          "params": {
+            "filter_criteria": [
+              {
+                "key": "1__plan",
+                "match": "exact",
+                "value": "enterprise",
+                "action": "stop",
+                "group": 1
+              }
+            ]
+          },
+          "meta": {
+            "stepTitle": "Path B: everyone else"
+          },
+          "parent_id": 2,
+          "root_id": 1,
+          "action": "filter",
+          "selected_api": "BranchingAPI",
+          "title": null,
+          "authentication_id": null
+        },
+        "6": {
+          "id": 6,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "spreadsheet": "1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "worksheet": "Leads",
+            "COL$A": "{{1__email}}",
+            "COL$B": "{{1__plan}}"
+          },
+          "meta": {},
+          "parent_id": 5,
+          "root_id": 1,
+          "action": "add_row",
+          "selected_api": "GoogleSheetsV2API",
+          "title": null,
+          "authentication_id": "auth-0002"
+        }
+      }
+    },
+    {
+      "id": 102,
+      "title": "Daily digest",
+      "nodes": {
+        "1": {
+          "id": 1,
+          "paused": false,
+          "type_of": "read",
+          "params": {
+            "time_of_day": "09:00"
+          },
+          "meta": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "schedule_daily",
+          "selected_api": "ScheduleAPI",
+          "title": null,
+          "authentication_id": null
+        },
+        "2": {
+          "id": 2,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "code": "return { today: new Date().toISOString() };"
+          },
+          "meta": {},
+          "parent_id": 1,
+          "root_id": 1,
+          "action": "run_javascript",
+          "selected_api": "CodeAPI",
+          "title": null,
+          "authentication_id": null
+        },
+        "3": {
+          "id": 3,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "channel": "C0000000001",
+            "text": "Digest for {{2__today}}"
+          },
+          "meta": {},
+          "parent_id": 2,
+          "root_id": 1,
+          "action": "send_channel_message",
+          "selected_api": "SlackAPI",
+          "title": null,
+          "authentication_id": "auth-0003"
+        }
+      }
+    },
+    {
+      "id": 103,
+      "title": "Untitled Zap",
+      "nodes": {
+        "1": {
+          "id": 1,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "meta": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "new_email",
+          "selected_api": "GoogleMailV2CLIAPI",
+          "title": null,
+          "authentication_id": "auth-0004"
+        }
+      }
+    }
+  ]
+}

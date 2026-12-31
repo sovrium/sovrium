@@ -1,0 +1,134 @@
+# The languages the research survey is offered in. English is the default;
+# open the survey with `?lang=fr` (the link in the French newsletter does)
+# and it reads in French; the study page reads in French at /fr/study, the
+# survey on it too.
+# The language a browser asks for is not followed (`detectBrowser: false`):
+# the team's own pages and the privacy page are written in English only, and a
+# French browser would otherwise get them half in French, Sovrium's own words
+# translated around the team's English ones.
+#
+# The French is written in `tu`, as Northlight speaks to the product teams it
+# surveys. Each `$t:` key in a form is looked up here. A key missing in French falls
+# back to English, and a form's own words (Next, Previous, the progress line)
+# come in French from Sovrium itself. The answers' options (the roles, the
+# team sizes) are the table's own values, so they read the same in both
+# languages and the summary counts them together.
+default: en
+detectBrowser: false
+supported:
+  - { code: en, locale: en-GB, label: English }
+  - { code: fr, locale: fr-FR, label: Français }
+translations:
+  en:
+    # Sovrium's own words, reworded for this app.
+    sovrium.form.required: Answer this question to go on
+    sovrium.form.saveForLater: Save and continue later
+    survey.title: How does your team run research?
+    survey.description: A few short questions about how your product team learns from its users.
+    survey.submit: Send my answers
+    survey.role: What is your role?
+    survey.teamSize: How many people work on your product?
+    survey.frequency: How often does your team talk to users?
+    survey.frequencyMin: Almost never
+    survey.frequencyMax: Every week
+    survey.lastStudy: When did you last run a study?
+    survey.methods: Which methods do you use?
+    survey.pickAny: Pick as many as apply.
+    survey.setting: Where do most of your interviews happen?
+    survey.ranking: Rank these tasks, the hardest on top
+    survey.tools: How well do your tools work?
+    survey.pain: What makes research hardest for you today?
+    survey.painPlaceholder: Type your answer here
+    survey.researchPlan: Share a research plan (optional)
+    survey.researchPlanHelp: A PDF of up to 10 MB. We read it only to prepare the interview.
+    survey.video: Or show us in a short video (optional)
+    survey.videoHelp: Up to 50 MB, a minute or two is plenty.
+    survey.satisfaction: In your role as {{role}}, how happy are you with the tools you use for research?
+    survey.recommend: How likely are you to recommend those tools to a colleague?
+    survey.mayContact: May we contact you about your answers?
+    survey.joinPanel: Would you join a 30-minute follow-up interview?
+    survey.name: Your name
+    survey.email: Where can we reach you?
+    survey.emailHelp: We only use it to book the interview.
+    survey.street: Company street address
+    survey.city: City
+    survey.country: Country
+    survey.consentLabel: Sign the interview consent
+    survey.consentHelp: Only if you agreed to the follow-up interview.
+    survey.declinedTitle: Thanks for your time
+    survey.declinedMessage: Your answers help us understand how product teams do research.
+    survey.doneTitle: Thank you
+    survey.doneMessage: Your answers help us understand how product teams do research. Pick a time for your 30-minute interview now.
+    survey.bookNow: Book my interview
+    survey.backToStudy: Back to the study
+    maturity.leaderMessage: 'Teams like yours talk to users every week and share what they learn. Tell us how you do it: the survey takes two minutes.'
+    study.metaTitle: Help us understand product research · Northlight
+    study.metaDescription: A two-minute survey for product teams about how they learn from their users, and what Northlight does with the answers.
+    study.signIn: Team sign-in
+    study.title: Help us understand product research
+    study.lead: We are asking product teams how they learn from their users, and where it gets hard. The survey takes about two minutes and needs no account.
+    study.whoReads: "Your answers are read by Northlight's research team; people outside it who follow the study see the answers, never who gave them. If you agree to a follow-up interview, we use your name and email to book it and nothing else."
+    study.surveyRegion: The survey
+    study.quizHint: "Short on time? Two questions tell you how mature your team's research is."
+    study.quizLink: Take the maturity quiz
+    study.privacyLink: How we use your answers
+    survey.rolePlaceholder: Choose your role
+    survey.teamSizePlaceholder: Choose a team size
+    survey.methodsPlaceholder: Choose all that apply
+    maturity.startMessage: Teams that talk to users every week and share what they learn find their way faster. The survey takes two minutes.
+  fr:
+    sovrium.form.required: Réponds à cette question pour continuer
+    sovrium.form.saveForLater: Enregistrer et continuer plus tard
+    survey.title: Comment ton équipe mène-t-elle sa recherche ?
+    survey.description: Quelques questions courtes sur la façon dont ton équipe produit apprend de ses utilisateurs.
+    survey.submit: Envoyer mes réponses
+    survey.role: Quel est ton rôle ?
+    survey.teamSize: Combien de personnes travaillent sur ton produit ?
+    survey.frequency: À quelle fréquence ton équipe parle-t-elle aux utilisateurs ?
+    survey.frequencyMin: Presque jamais
+    survey.frequencyMax: Chaque semaine
+    survey.lastStudy: Quand as-tu mené ta dernière étude ?
+    survey.methods: Quelles méthodes utilises-tu ?
+    survey.pickAny: Choisis toutes celles qui s'appliquent.
+    survey.setting: Où se déroulent la plupart de tes entretiens ?
+    survey.ranking: Classe ces tâches, la plus difficile en haut
+    survey.tools: Tes outils fonctionnent-ils bien ?
+    survey.pain: Qu'est-ce qui rend la recherche la plus difficile pour toi aujourd'hui ?
+    survey.painPlaceholder: Écris ta réponse ici
+    survey.researchPlan: Partage un plan de recherche (facultatif)
+    survey.researchPlanHelp: Un PDF de 10 Mo au plus. On le lit seulement pour préparer l'entretien.
+    survey.video: Ou montre-le dans une courte vidéo (facultatif)
+    survey.videoHelp: 50 Mo au plus ; une minute ou deux suffisent.
+    survey.satisfaction: Dans ton rôle de {{role}}, es-tu satisfait des outils que tu utilises pour la recherche ?
+    survey.recommend: Recommanderais-tu ces outils à un collègue ?
+    survey.mayContact: On peut te contacter au sujet de tes réponses ?
+    survey.joinPanel: Accepterais-tu un entretien de suivi de 30 minutes ?
+    survey.name: Ton nom
+    survey.email: Où peut-on te joindre ?
+    survey.emailHelp: On l'utilise seulement pour fixer l'entretien.
+    survey.street: Adresse de l'entreprise
+    survey.city: Ville
+    survey.country: Pays
+    survey.consentLabel: Signe le consentement à l'entretien
+    survey.consentHelp: Seulement si tu as accepté l'entretien de suivi.
+    survey.declinedTitle: Merci pour ton temps
+    survey.declinedMessage: Tes réponses aident Northlight à comprendre comment les équipes produit font leur recherche.
+    survey.doneTitle: Merci
+    survey.doneMessage: Tes réponses aident Northlight à comprendre comment les équipes produit font leur recherche. Choisis dès maintenant un créneau pour ton entretien de 30 minutes.
+    survey.bookNow: Réserver mon entretien
+    survey.backToStudy: Retour à l'étude
+    study.metaTitle: Aide-nous à comprendre la recherche produit · Northlight
+    study.metaDescription: Un questionnaire de deux minutes pour les équipes produit sur la façon dont elles apprennent de leurs utilisateurs, et ce que Northlight fait des réponses.
+    study.signIn: Connexion de l'équipe
+    study.title: Aide-nous à comprendre la recherche produit
+    study.lead: On demande aux équipes produit comment elles apprennent de leurs utilisateurs, et où ça devient difficile. Le questionnaire prend environ deux minutes et ne demande aucun compte.
+    study.whoReads: "Tes réponses sont lues par l'équipe recherche de Northlight ; les personnes extérieures qui suivent l'étude voient les réponses, jamais qui les a données. Si tu acceptes un entretien de suivi, on utilise ton nom et ton e-mail pour le fixer, et rien d'autre."
+    study.surveyRegion: Le questionnaire
+    study.quizHint: 'Peu de temps ? Deux questions te disent où en est la recherche de ton équipe.'
+    study.quizLink: Faire le quiz de maturité
+    study.privacyLink: Ce qu'on fait de tes réponses
+    survey.rolePlaceholder: Choisis ton rôle
+    survey.teamSizePlaceholder: Choisis une taille d'équipe
+    survey.methodsPlaceholder: Choisis toutes celles qui s'appliquent
+    maturity.leaderMessage: "Les équipes comme la tienne parlent aux utilisateurs chaque semaine et partagent ce qu'elles apprennent. Raconte comment tu fais : le questionnaire prend deux minutes."
+    maturity.startMessage: "Les équipes qui parlent aux utilisateurs chaque semaine et partagent ce qu'elles apprennent avancent plus vite. Le questionnaire prend deux minutes."

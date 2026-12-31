@@ -1,0 +1,77 @@
+# The words of a step, the lines of a sequence, a person's details or her
+# company's name change: the messages still waiting are written again. A message
+# that has left stays as it was sent, and what you wrote yourself for one
+# person is never touched.
+name: words-changed
+label: Write the waiting messages again
+description: Bring the messages still waiting up to date with what they were written from.
+enabled: true
+confidential: true
+triggers:
+  - name: step
+    type: record
+    table: steps
+    events: [update]
+    watchFields: [subject, text, what_to_do, kind]
+  - name: sequence
+    type: record
+    table: sequences
+    events: [update]
+    watchFields: [sender_line, refusal_line, language]
+  - name: contact
+    type: record
+    table: contacts
+    events: [update]
+    watchFields:
+      [first_name, last_name, company, role, personal_line, found_in, found_in_words, email, phone]
+  - name: company
+    type: record
+    table: companies
+    events: [update]
+    watchFields: [name]
+  # Words written for one person: what was missing may not be any more.
+  - name: message
+    type: record
+    table: messages
+    events: [update]
+    watchFields: [my_text]
+actions:
+  - name: again
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        changed: '{{trigger.name}}'
+        id: '{{trigger.data.record.id}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const { changed, id } = context.inputData as any
+          const { record, automation } = context.actions as any
+          const find = async (table: string, conditions: any[]) =>
+            (await record.list({ table, filter: { logic: 'and', conditions }, limit: 1000 })).records
+
+          const which = async (): Promise<any> => {
+            if (changed === 'message') return { field: 'id', operator: 'equals', value: id }
+            if (changed !== 'company') return { field: changed, operator: 'equals', value: id }
+            const people = await find('contacts', [{ field: 'company', operator: 'equals', value: id }])
+            return people.length === 0 ? undefined : { field: 'contact', operator: 'in', value: people.map((one: any) => String(one.id)) }
+          }
+          const condition = await which()
+          if (condition === undefined) return { written: 0 }
+          const waiting = (await find('messages', [condition, { field: 'state', operator: 'in', value: ['To do', 'On hold'] }]))
+            .filter((message: any) => message.step)
+
+          for (const step of new Set(waiting.map((message: any) => String(message.step)))) {
+            const messages = waiting.filter((message: any) => String(message.step) === step)
+            const people = messages.map((message: any) => ({
+              message: String(message.id),
+              contact: String(message.contact),
+              own: message.my_text ?? '',
+            }))
+            const called = await automation.call({ name: 'write-words', inputData: { step, people } })
+            for (const { message, ...words } of JSON.parse(called.result.written)) {
+              await record.update({ table: 'messages', id: message, data: words })
+            }
+          }
+          return { written: waiting.length }
+        }

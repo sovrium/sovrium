@@ -1,0 +1,48 @@
+{
+  "formSubmissions": [
+    {
+      "id": "589a331aa51e760df7cc0001",
+      "displayName": "Email Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-11T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Lena Vogt",
+        "Email": "lena@example.com"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "589a331aa51e760df7ccb89e"
+    },
+    {
+      "id": "589a331aa51e760df7cc0002",
+      "displayName": "Email Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-12T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Marco Ricci",
+        "Email": "marco@example.com"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "589a331aa51e760df7ccb89e"
+    },
+    {
+      "id": "589a331aa51e760df7cc0003",
+      "displayName": "Email Form",
+      "siteId": "580e63e98c9a982ac9b8b741",
+      "workspaceId": "62749158efef318abc8d5a0f",
+      "dateSubmitted": "2026-10-13T09:00:00.000Z",
+      "formResponse": {
+        "Name": "Ines Duarte",
+        "Email": "ines@example.com"
+      },
+      "localeId": "6a0cb90f3ecc9d3d47ca8b5b",
+      "formId": "589a331aa51e760df7ccb89e"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "offset": 0,
+    "total": 3
+  }
+}

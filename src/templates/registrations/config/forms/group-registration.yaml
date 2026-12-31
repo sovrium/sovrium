@@ -1,0 +1,52 @@
+# The registration of a whole group, for the schools and associations the
+# makerspace works with. It is not linked from anywhere public: the team gives
+# its address and a shared password to the people it talks to
+# (`access.password`, read from the GROUP_REGISTRATION_PASSWORD variable, so the
+# password is never written in a file you commit). Unset, the form stays
+# locked for everyone.
+id: 4
+name: group-registration
+title: Register a group
+description: For the schools and associations we work with. Tell us who is coming and we will write back with dates.
+access:
+  require: all
+  password: $env.GROUP_REGISTRATION_PASSWORD
+submitTo:
+  table: group_registration_responses
+display:
+  submitLabel: Send the request
+fields:
+  - kind: table-field
+    column: organisation
+    label: School or association
+    autocomplete: organization
+    required: true
+  - kind: table-field
+    column: contact_name
+    label: Your name
+    autocomplete: name
+    width: half
+    required: true
+  - kind: table-field
+    column: email
+    label: Email
+    autocomplete: email
+    width: half
+    required: true
+  - kind: table-field
+    column: track
+    label: Which workshop would the group join?
+    required: true
+  - kind: table-field
+    column: people
+    label: How many people?
+    helpText: Up to 60, in several sessions if the bench is too small.
+    required: true
+  - kind: table-field
+    column: notes
+    label: Anything we should know?
+    placeholder: Ages, dates that suit you, access needs
+onSuccess:
+  type: successPage
+  title: Thanks, we will write to you
+  message: The team reads each request and answers with dates within a week.

@@ -1,0 +1,15 @@
+{
+  "provider": "lemlist",
+  "fetchedOn": "2026-09-23",
+  "files": [
+    {
+      "file": "openapi-v2.json",
+      "url": "https://developer.lemlist.com/api-reference/openapi/v2.json",
+      "sha256": "b43d786ba033b515b1f88abf6ffa37da4f0c7cc68ff337a9c0055452cf02dfa2",
+      "bytes": 987411
+    }
+  ],
+  "licence": [],
+  "retrieval": "fetched-at-build",
+  "licenceNote": "No licence found for this description (2026-12-18): it is fetched at build from its URL and never committed; only the generated set is."
+}

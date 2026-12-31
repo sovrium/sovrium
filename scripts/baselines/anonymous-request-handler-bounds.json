@@ -1,0 +1,60 @@
+[
+  {
+    "field": "embedChatRequestSchema#/message",
+    "bound": "AI_CHAT_MAX_MESSAGE_LENGTH characters, or 10,000 when the instance sets no cap (400 above it); the whole body is refused above 512 KiB (413) before it is parsed",
+    "reviewed": "the bound is an instance setting, so the wire contract describes it instead of declaring a fixed maximum; the handler reads it from the request's environment (`requestEnv(c)`)",
+    "places": [
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:78",
+        "contains": "const EMBED_BODY_MAX_BYTES = 512 * 1024"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:85",
+        "contains": "const EMBED_DEFAULT_MESSAGE_LENGTH = 10_000"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:227",
+        "contains": "byteLength > EMBED_BODY_MAX_BYTES) return tooLarge()"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:232",
+        "contains": "resolveChatErrorConfig(requestEnv(c)).maxMessageLength ?? EMBED_DEFAULT_MESSAGE_LENGTH"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:233",
+        "contains": "const texts = [decoded.data.message,"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:234",
+        "contains": "texts.some((written) => written.length > limit)"
+      }
+    ]
+  },
+  {
+    "field": "embedChatRequestSchema#/history/[]/text",
+    "bound": "each earlier turn is held to the message's bound (AI_CHAT_MAX_MESSAGE_LENGTH, else 10,000 characters); at most 20 turns (schema maxItems); the whole body is refused above 512 KiB (413) before it is parsed",
+    "reviewed": "the bound is an instance setting, so the wire contract describes it instead of declaring a fixed maximum; the handler reads it from the request's environment (`requestEnv(c)`)",
+    "places": [
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:78",
+        "contains": "const EMBED_BODY_MAX_BYTES = 512 * 1024"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:227",
+        "contains": "byteLength > EMBED_BODY_MAX_BYTES) return tooLarge()"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:232",
+        "contains": "resolveChatErrorConfig(requestEnv(c)).maxMessageLength ?? EMBED_DEFAULT_MESSAGE_LENGTH"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:233",
+        "contains": "map((turn) => turn.text)]"
+      },
+      {
+        "at": "src/presentation/api/agents/embed-routes.ts:234",
+        "contains": "texts.some((written) => written.length > limit)"
+      }
+    ]
+  }
+]

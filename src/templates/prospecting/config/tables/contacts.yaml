@@ -1,0 +1,188 @@
+# The people you write to, until they answer.
+#
+# Nothing is asked for: a list often has an address and no first name, or a
+# name and no address. What a message still needs is said on that message.
+id: 2
+name: contacts
+label: '$t:people.one'
+labelPlural: '$t:people.many'
+fields:
+  - { id: 1, name: first_name, label: '$t:field.first-name', type: single-line-text }
+  - { id: 2, name: last_name, label: '$t:field.last-name', type: single-line-text }
+  # How she is shown everywhere: her name, or her address when nobody knows it.
+  - id: 3
+    name: name
+    label: '$t:field.name'
+    type: formula
+    formula: "COALESCE(NULLIF(TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')), ''), email, phone, '?')"
+    resultType: string
+  # Held by one person only: it is by her address that somebody is recognised
+  # when a list is brought in again, never by her name.
+  - { id: 4, name: email, label: '$t:field.email', type: email, unique: true }
+  - { id: 5, name: phone, label: '$t:field.phone', type: phone-number }
+  # Type a name the list does not have, and it is added.
+  - id: 6
+    name: company
+    label: '$t:companies.one'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  - { id: 7, name: role, label: '$t:field.job-title', type: single-line-text }
+  - { id: 8, name: profile_address, label: '$t:field.profile', type: url }
+  # Where her address comes from. Her first message says so, in the sentence
+  # written for each choice in config/automations/write-words.yaml. “Previous
+  # tool” and “Other” have none: say it in your own words below.
+  - id: 9
+    name: found_in
+    label: '$t:field.found-in'
+    type: single-select
+    options:
+      - { value: Met in person, label: '$t:found.met', color: '#dcfce7' }
+      - { value: Referral, label: '$t:found.referral', color: '#dbeafe' }
+      - { value: Their website, label: '$t:found.website', color: '#e0e7ff' }
+      - { value: Event, label: '$t:found.event', color: '#fef3c7' }
+      - { value: Directory, label: '$t:found.directory', color: '#f3e8ff' }
+      - { value: They wrote first, label: '$t:found.first', color: '#ccfbf1' }
+      - { value: Previous tool, label: '$t:found.tool', color: '#e2e8f0' }
+      - { value: Other, label: '$t:found.other', color: '#e2e8f0' }
+  - { id: 10, name: found_in_words, label: '$t:field.found-in-words', type: single-line-text }
+  # A sentence for her alone: a message calls it with {my line}.
+  - { id: 11, name: personal_line, label: '$t:field.my-line', type: long-text }
+  # Where she stands. The app moves it when a sequence starts and when an
+  # answer is noted; you can also change it by hand.
+  - id: 12
+    name: state
+    label: '$t:field.state'
+    type: single-select
+    default: To contact
+    options:
+      - { value: To contact, label: '$t:state.to-contact', color: '#e2e8f0' }
+      - { value: In progress, label: '$t:state.in-progress', color: '#dbeafe' }
+      - { value: Answered, label: '$t:state.answered', color: '#fef3c7' }
+      - { value: Interested, label: '$t:state.interested', color: '#dcfce7' }
+      - { value: Later, label: '$t:state.later', color: '#f3e8ff' }
+      - { value: Not interested, label: '$t:state.not-interested', color: '#fee2e2' }
+  - { id: 13, name: write_again_on, label: '$t:field.write-again-on', type: date }
+  - { id: 14, name: last_written_on, label: '$t:field.last-written-on', type: date }
+  - { id: 15, name: last_heard_on, label: '$t:field.last-heard-on', type: date }
+  # The date a list you bring in gives her.
+  - { id: 16, name: known_since, label: '$t:field.known-since', type: date }
+  - { id: 17, name: added_on, label: '$t:field.added-on', type: created-at }
+  # The last sign of life, or the day she came on file when there was none:
+  # what “not heard from for three years” reads.
+  - id: 18
+    name: last_touch
+    label: '$t:field.last-touch'
+    type: formula
+    formula: 'SUBSTR(CAST(COALESCE(last_heard_on, known_since, added_on) AS TEXT), 1, 10)'
+    resultType: string
+  # She asked not to be written to again. The app sets it from the “Do not
+  # contact” list, and never takes it off by itself.
+  - { id: 19, name: refused, label: '$t:refusals.many', type: checkbox, default: false }
+  # The sequence she is being put in. It is emptied as soon as the first
+  # message is prepared, or `not_started` says why it was not.
+  - id: 20
+    name: put_in
+    label: '$t:field.put-in'
+    type: relationship
+    relatedTable: sequences
+    relationType: many-to-one
+    displayField: name
+  - { id: 21, name: not_started, label: '$t:field.not-started', type: single-line-text }
+  - { id: 22, name: notes, label: '$t:field.notes', type: long-text }
+  # Three columns for a file handed to another app, under the names an address
+  # book expects: where she comes from (your words when you wrote some, else the
+  # choice you made), the last contact either way, and whether she refused.
+  - id: 23
+    name: source
+    label: '$t:field.origin'
+    type: formula
+    formula: "COALESCE(NULLIF(found_in_words, ''), found_in, '')"
+    resultType: string
+  - id: 24
+    name: earlier_contact
+    label: '$t:field.earlier-contact'
+    type: formula
+    formula: COALESCE(last_heard_on, last_written_on)
+    resultType: date
+  - id: 25
+    name: opted_out
+    label: '$t:refusals.many'
+    type: formula
+    formula: refused
+    resultType: boolean
+  - id: 26
+    name: follow_ups
+    label: '$t:follow-ups.many'
+    type: relationship
+    relatedTable: follow_ups
+    relationType: one-to-many
+    foreignKey: contact
+  - id: 27
+    name: messages
+    label: '$t:messages.many'
+    type: relationship
+    relatedTable: messages
+    relationType: one-to-many
+    foreignKey: contact
+  - id: 28
+    name: answers
+    label: '$t:answers.many'
+    type: relationship
+    relatedTable: answers
+    relationType: one-to-many
+    foreignKey: contact
+  - id: 29
+    name: do_not_write
+    type: button
+    label: '$t:action.do-not-write'
+    action: automation
+    automation: note-refusal
+    visibleWhen: { field: refused, eq: false }
+
+views:
+  - id: everyone
+    name: Everyone
+    isDefault: true
+    sorts:
+      - { field: added_on, direction: desc }
+      - { field: name, direction: asc }
+  # Ready for the app that follows your clients.
+  - id: interested
+    name: Interested
+    filters:
+      and:
+        - { field: state, operator: equals, value: Interested }
+    sorts:
+      - { field: last_heard_on, direction: desc }
+  # Who may be put in a sequence: nobody who refused, nobody already in one,
+  # and whoever asked to hear from you later once the day has come.
+  - id: can_be_chosen
+    name: Can be chosen
+    filters:
+      and:
+        - { field: refused, operator: isFalse }
+        - or:
+            - { field: state, operator: equals, value: To contact }
+            - and:
+                - { field: state, operator: equals, value: Later }
+                - { field: write_again_on, operator: lessThanOrEqual, value: $today }
+    sorts:
+      - { field: added_on, direction: desc }
+  # 1096 days are three years, a leap day included. Nothing is deleted by the
+  # app: the page lists, and a person decides.
+  - id: three_years_silent
+    name: Not heard from for three years
+    filters:
+      and:
+        - { field: last_touch, operator: lessThan, value: $today-1096d }
+    sorts:
+      - { field: last_touch, direction: asc }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

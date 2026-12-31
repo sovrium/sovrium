@@ -1,0 +1,200 @@
+{
+  "tool": "google-sheets",
+  "kinds": [
+    "tables"
+  ],
+  "version": "v4-2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Sheets API v4 spreadsheets.get with grid data (CellData values, number formats, data validation, smart chips), spreadsheets.values.get and values:batchGet, the readonly OAuth scope, and the per-project and per-user read quotas with their 429 and backoff contract.",
+  "pageContract": null,
+  "account": "A Google account with a Google Cloud project that has the Sheets API enabled and an OAuth client granted spreadsheets.readonly, plus one test spreadsheet holding DATE, CURRENCY, PERCENT, dropdown, checkbox, formula, person-chip and file-chip columns, to replace samples/spreadsheet-get-grid.synthetic.json and samples/error-429.synthetic.json with real captures. Captured 2026-10-20 from sovrium-fixture-sheet (samples/*.real.json).",
+  "sources": [
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get",
+      "what": "spreadsheets.get request, query params, OAuth scopes"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets",
+      "what": "Spreadsheet and SpreadsheetProperties fields"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/sheets",
+      "what": "Sheet, SheetType, GridData, RowData, DimensionProperties, tables and ColumnType"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/cells",
+      "what": "CellData, NumberFormatType, DataValidationRule, chipRuns and chips"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/other",
+      "what": "ExtendedValue, ConditionType, BooleanCondition, ConditionValue, ErrorType"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get",
+      "what": "values.get request and render options"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/batchGet",
+      "what": "values:batchGet request and response"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values",
+      "what": "ValueRange shape"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/ValueRenderOption",
+      "what": "FORMATTED_VALUE, UNFORMATTED_VALUE, FORMULA"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/DateTimeRenderOption",
+      "what": "serial number epoch 1899-12-30"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/limits",
+      "what": "300/60 read quotas, 429, truncated exponential backoff, 2 MB and 180 s guidance"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/samples/reading",
+      "what": "official values.get and batchGet response examples"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/guides/field-masks",
+      "what": "fields mask syntax"
+    },
+    {
+      "url": "https://developers.google.com/workspace/sheets/api/guides/concepts",
+      "what": "spreadsheet ID, sheet ID, A1 notation"
+    },
+    {
+      "url": "https://google.aip.dev/193",
+      "what": "Google error envelope and RESOURCE_EXHAUSTED 429 example"
+    },
+    {
+      "url": "https://workspaceupdates.googleblog.com/2022/03/ten-million-cells-google-sheets.html",
+      "what": "10 million cell limit"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "what the folder pins, the fetch surface and the samples",
+      "bytes": 1602,
+      "sha256": "3a940adf9c2546acd1911685cc153dfa91e6cdc6791a3a659282f864b9e18f16"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "endpoint, quota, 429, cell-data and data-validation facts with verdicts",
+      "bytes": 15107,
+      "sha256": "30934ce197373dd9c1716ccb4d75bbb5dbf5b2b0b8d375e13d959e1e4bebba3f"
+    },
+    {
+      "path": "samples/values-get.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values",
+      "what": "GET .../values/{range} with the default FORMATTED_VALUE rendering, written here to the documented ValueRange: every cell is a string.",
+      "bytes": 361,
+      "sha256": "4a7a3a4cd63490168539a34c84c20d29d3c3c947a35212043f0425d5634a4690"
+    },
+    {
+      "path": "samples/values-batchget.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/batchGet",
+      "what": "GET .../values:batchGet with majorDimension COLUMNS and unformatted values, written here to the documented shape: numbers stay numbers and dates are serial numbers.",
+      "bytes": 476,
+      "sha256": "1208278fdf28f8d5a7da05bcf537e6883fea53526a0ec4398d370b4d72a2e8b5"
+    },
+    {
+      "path": "samples/spreadsheet-get-grid.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/cells",
+      "what": "spreadsheets.get with includeGridData: follows the documented Spreadsheet, Sheet, GridData, CellData, ExtendedValue, NumberFormat, DataValidationRule and ChipRun shapes; covers DATE, DATE_TIME, CURRENCY, PERCENT, ONE_OF_LIST (strict and not), BOOLEAN, a formula, a DIVIDE_BY_ZERO error, person and Drive-file chips, blank cells, a hidden row and an OBJECT sheet. Re-pulled 2026-10-20: the two formatted dates now follow the 1899-12-30 epoch (45580 is 2024-10-15), and a third sheet, Deals, declares a tables[] schema (field names UNVERIFIED, facts d12) over 1,500 rows so the fetcher reads it in two blocks.",
+      "bytes": 22191,
+      "sha256": "4001305a36aeacb0f34a927f1d8cf201f12ea3032479f0f3e02b88b00c91dab3"
+    },
+    {
+      "path": "samples/error-429.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://google.aip.dev/193",
+      "what": "429 RESOURCE_EXHAUSTED body: follows the AIP-193 error envelope; the ErrorInfo reason and quota metadata follow third-party reports, not a Google example",
+      "bytes": 973,
+      "sha256": "37c72eab1dca9179c22af9e6e95d2a4dd91a51afde35b835f18b3ef168750fad"
+    },
+    {
+      "path": "samples/spreadsheet-get-grid.real.json",
+      "origin": "captured",
+      "source": "Google Sheets, sandbox spreadsheet sovrium-fixture-sheet in a Workspace Drive (fr_FR locale), GET /v4/spreadsheets/{id}?includeGridData=true with a spreadsheets.readonly OAuth Playground token, captured 2026-10-20",
+      "what": "A converted table (tables[] with columnProperties, a DROPDOWN column with its ONE_OF_LIST rule, a PERCENT column), dates as serials, a formula column, and a decimal the fr_FR locale parsed as a date. Scrubbed: the spreadsheet id (SPREADSHEET_ID) in spreadsheetId and spreadsheetUrl. Also replaced, by an invented value of the same length: the reader's account id in spreadsheetUrl.",
+      "bytes": 160977,
+      "sha256": "2b7258bd5ff7786d412801c8ca4cd58b337341782147740bcc5780c2c6d1342c"
+    },
+    {
+      "path": "samples/values-get-unformatted.real.json",
+      "origin": "captured",
+      "source": "Same spreadsheet, GET /v4/spreadsheets/{id}/values/A1:G3?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER, captured 2026-10-20",
+      "what": "Verbatim: header row and two rows with serial dates (45580 = 2024-10-15, 45601.5 = 2024-11-05 12:00) and formula results. Nothing scrubbed.",
+      "bytes": 429,
+      "sha256": "974b99e96dedb109f881c4ebc98545160bf5b16b13188ed897efef938852b207"
+    }
+  ],
+  "verified": [
+    "spreadsheets.get, values.get and values:batchGet endpoints, params and scopes",
+    "no pagination on any read endpoint; 2 MB payload guidance; 180 s timeout",
+    "300 read requests per minute per project and 60 per minute per user per project",
+    "429 Too many requests with truncated exponential backoff; Retry-After not documented",
+    "CellData, ExtendedValue, NumberFormatType, ConditionType, ErrorType vocabularies",
+    "serial dates counted from 1899-12-30",
+    "smart chips: personProperties and richLinkProperties in chipRuns",
+    "Sheets tables ColumnType vocabulary",
+    "10 million cells per spreadsheet",
+    "tables[] and columnProperties field names (real capture)",
+    "1899-12-30 serial epoch confirmed live"
+  ],
+  "unverified": [
+    "Sheets-specific ErrorInfo reason and quota metadata in the 429 body",
+    "the validation-to-field-type mapping (a Sovrium design choice)"
+  ],
+  "disproved": [],
+  "repull": "Re-read the reference pages listed in sources; with the sandbox account, capture GET https://sheets.googleapis.com/v4/spreadsheets/{id}?includeGridData=true on the test spreadsheet and a forced 429 (more than 60 reads in a minute), replace the two synthetic samples with the captures (renamed without .synthetic., origin upstream-verbatim), and update this manifest in the same commit.",
+  "fake": {
+    "realBaseUrl": "https://sheets.googleapis.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": false,
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "Quota exceeded for quota metric 'Read requests' and limit 'Read requests per minute per user' of service 'sheets.googleapis.com' for consumer 'project_number:000000000000'.",
+          "status": "RESOURCE_EXHAUSTED"
+        }
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v4/spreadsheets/{spreadsheetId}",
+        "sample": "samples/spreadsheet-get-grid.synthetic.json",
+        "behaviour": {
+          "kind": "google-sheets-grid"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v4/spreadsheets/{spreadsheetId}/values:batchGet",
+        "sample": "samples/values-batchget.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/v4/spreadsheets/{spreadsheetId}/values/{range}",
+        "sample": "samples/values-get.synthetic.json"
+      }
+    ]
+  }
+}

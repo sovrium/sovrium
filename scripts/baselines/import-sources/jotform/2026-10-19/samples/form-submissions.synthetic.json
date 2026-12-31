@@ -1,0 +1,194 @@
+{
+  "responseCode": 200,
+  "message": "success",
+  "content": [
+    {
+      "id": "6100000000000000001",
+      "form_id": "241000000000001",
+      "ip": "203.0.113.10",
+      "created_at": "2026-10-18 17:41:12",
+      "updated_at": null,
+      "status": "ACTIVE",
+      "new": "1",
+      "answers": {
+        "2": {
+          "name": "fullName",
+          "order": "2",
+          "text": "Full Name",
+          "type": "control_fullname",
+          "answer": { "first": "Ada", "last": "Example" },
+          "prettyFormat": "Ada Example"
+        },
+        "3": {
+          "name": "email",
+          "order": "3",
+          "text": "E-mail",
+          "type": "control_email",
+          "answer": "ada@example.com"
+        },
+        "4": {
+          "name": "ticketType",
+          "order": "4",
+          "text": "Ticket type",
+          "type": "control_dropdown",
+          "answer": "Student"
+        },
+        "5": {
+          "name": "studentId",
+          "order": "5",
+          "text": "Student ID",
+          "type": "control_textbox",
+          "answer": "S-0042"
+        },
+        "6": {
+          "name": "workshops",
+          "order": "6",
+          "text": "Workshops",
+          "type": "control_checkbox",
+          "answer": ["Design", "Growth"],
+          "prettyFormat": "Design; Growth"
+        },
+        "8": {
+          "name": "number",
+          "order": "8",
+          "text": "Guests",
+          "type": "control_number",
+          "answer": "2"
+        },
+        "9": {
+          "name": "total",
+          "order": "9",
+          "text": "Total (EUR)",
+          "type": "control_textbox",
+          "answer": "50"
+        },
+        "10": {
+          "name": "satisfaction",
+          "order": "10",
+          "text": "Last year's event",
+          "type": "control_matrix",
+          "answer": { "Venue": "Satisfied", "Speakers": "Very Satisfied" },
+          "prettyFormat": "Venue: Satisfied; Speakers: Very Satisfied"
+        },
+        "11": {
+          "name": "badgePhoto",
+          "order": "11",
+          "text": "Badge photo",
+          "type": "control_fileupload",
+          "answer": [
+            "https://www.jotform.com/uploads/examplecorp/241000000000001/6100000000000000001/badge.jpg"
+          ]
+        },
+        "12": {
+          "name": "signature",
+          "order": "12",
+          "text": "Signature",
+          "type": "control_signature",
+          "answer": "https://www.jotform.com/uploads/examplecorp/241000000000001/6100000000000000001/6100000000000000001_signature_12.png"
+        }
+      }
+    },
+    {
+      "id": "6100000000000000002",
+      "form_id": "241000000000001",
+      "ip": "203.0.113.11",
+      "created_at": "2026-10-17 10:05:44",
+      "updated_at": "2026-10-17 11:00:00",
+      "status": "ACTIVE",
+      "new": "1",
+      "answers": {
+        "2": {
+          "name": "fullName",
+          "order": "2",
+          "text": "Full Name",
+          "type": "control_fullname",
+          "answer": { "first": "Bob", "last": "Sample" },
+          "prettyFormat": "Bob Sample"
+        },
+        "3": {
+          "name": "email",
+          "order": "3",
+          "text": "E-mail",
+          "type": "control_email",
+          "answer": "bob@example.com"
+        },
+        "4": {
+          "name": "ticketType",
+          "order": "4",
+          "text": "Ticket type",
+          "type": "control_dropdown",
+          "answer": "VIP"
+        },
+        "8": {
+          "name": "number",
+          "order": "8",
+          "text": "Guests",
+          "type": "control_number",
+          "answer": "0"
+        },
+        "12": {
+          "name": "signature",
+          "order": "12",
+          "text": "Signature",
+          "type": "control_signature",
+          "answer": "https://www.jotform.com/uploads/examplecorp/241000000000001/6100000000000000002/6100000000000000002_signature_12.png"
+        }
+      }
+    },
+    {
+      "id": "6100000000000000003",
+      "form_id": "241000000000001",
+      "ip": "203.0.113.12",
+      "created_at": "2026-10-15 08:30:00",
+      "updated_at": null,
+      "status": "ACTIVE",
+      "new": "0",
+      "answers": {
+        "2": {
+          "name": "fullName",
+          "order": "2",
+          "text": "Full Name",
+          "type": "control_fullname",
+          "answer": { "first": "Chloe", "last": "Demo" },
+          "prettyFormat": "Chloe Demo"
+        },
+        "3": {
+          "name": "email",
+          "order": "3",
+          "text": "E-mail",
+          "type": "control_email",
+          "answer": "chloe@example.com"
+        },
+        "4": {
+          "name": "ticketType",
+          "order": "4",
+          "text": "Ticket type",
+          "type": "control_dropdown",
+          "answer": "Standard"
+        },
+        "6": {
+          "name": "workshops",
+          "order": "6",
+          "text": "Workshops",
+          "type": "control_checkbox",
+          "answer": ["Engineering", "Other: Ops"],
+          "prettyFormat": "Engineering; Other: Ops"
+        },
+        "12": {
+          "name": "signature",
+          "order": "12",
+          "text": "Signature",
+          "type": "control_signature",
+          "answer": "https://www.jotform.com/uploads/examplecorp/241000000000001/6100000000000000003/6100000000000000003_signature_12.png"
+        }
+      }
+    }
+  ],
+  "resultSet": {
+    "offset": 0,
+    "limit": 3,
+    "orderby": "created_at",
+    "count": 3
+  },
+  "limit-left": 9981
+}

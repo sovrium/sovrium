@@ -1,0 +1,26 @@
+# The courier that collects the big parcels, through its OAuth 2.0 API. The
+# client is your own: register one with the courier, set COURIER_CLIENT_ID and
+# COURIER_CLIENT_SECRET, and give the courier
+# <your address>/api/connections/courier/callback as its redirect address.
+# `scope: app` keeps one token for the whole team, which an admin connects
+# once. The two addresses below are placeholders for the courier's own.
+name: courier
+label: Courier
+description: The courier's API, on an OAuth client of your own. book-courier asks it to collect an order.
+type: oauth2
+baseUrl: $env.COURIER_API_URL
+props:
+  clientId: $env.COURIER_CLIENT_ID
+  clientSecret: $env.COURIER_CLIENT_SECRET
+  authorizationUrl: 'https://auth.courier.example/oauth/authorize'
+  tokenUrl: 'https://auth.courier.example/oauth/token'
+  scopes: [collections.write]
+  scope: app
+operations:
+  - name: book-collection
+    method: POST
+    path: /collections
+    summary: Book the collection of a parcel at the shop
+    params:
+      reference: { in: body, type: string, required: true }
+      items: { in: body, type: integer }

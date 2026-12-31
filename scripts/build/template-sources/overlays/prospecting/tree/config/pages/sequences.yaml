@@ -1,0 +1,40 @@
+# Every sequence, and what it brought: how many people it reached, how many
+# answered. It counts people and answers, and nothing you could not know: the
+# app never says who opened a message or followed a link.
+name: sequences
+path: /sequences
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:sequences.tab'
+  description: '$t:sequences.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:sequences.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:sequence.new'
+          size: sm
+          action: { type: navigate, path: '$t:sequence.new-path' }
+    children:
+      - type: table
+        dataSource:
+          table: sequences
+          sort: [{ field: name, direction: asc }]
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: name, frozen: true }
+          - { field: state }
+          - { field: share_answered, align: right }
+          - { field: started, align: right }
+          - { field: answered, align: right }
+          - { field: interested, align: right }
+          - { field: refused, align: right }
+        onRowClick: { type: navigate, path: /sequences/$record.id }
+        emptyMessage: '$t:sequences.empty'
+      - type: text
+        element: p
+        props: { className: max-w-prose text-sm text-muted-foreground }
+        content: '$t:sequences.what-counts'

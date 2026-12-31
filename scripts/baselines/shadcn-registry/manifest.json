@@ -1,0 +1,54 @@
+{
+  "shadcn": "4.24.1",
+  "pulledOn": "2026-12-20",
+  "files": [
+    {
+      "file": "index.json",
+      "source": "https://ui.shadcn.com/r/styles/base-nova/index.json",
+      "sha256": "152d703b8094fb5036c34a417be84c8b012c5bff922eb2a3a948070859f89cfa",
+      "bytes": 633
+    },
+    {
+      "file": "colors/neutral.json",
+      "source": "https://raw.githubusercontent.com/shadcn-ui/ui/shadcn@4.24.1/apps/v4/public/r/colors/neutral.json",
+      "sha256": "58f847c9413f0c0e326f4796702a40c31a6d115e2b73b07edc288e7ef949af7f",
+      "bytes": 10094
+    },
+    {
+      "file": "font-geist.json",
+      "source": "https://ui.shadcn.com/r/styles/base-nova/font-geist.json",
+      "sha256": "4bc6731fc3c1becb1c14a2ec19aac64cbaf95a60937a00ff6257500fed225f8a",
+      "bytes": 365
+    },
+    {
+      "file": "registry.json",
+      "source": "https://ui.shadcn.com/r/styles/base-nova/registry.json",
+      "sha256": "795beb172183ae853619b3583b09a14ad04e2e2f53840955785a5c7124db8283",
+      "bytes": 108673
+    },
+    {
+      "file": "tailwind.css",
+      "source": "shadcn@4.24.1 node_modules/shadcn/dist/tailwind.css",
+      "sha256": "4c371f7a1ff5d219ae2f7ff28bd256b4346fd546fe46fbae22092e57db2f0fae",
+      "bytes": 16340
+    },
+    {
+      "file": "new-york-v4/registry.json",
+      "source": "https://ui.shadcn.com/r/styles/new-york-v4/registry.json",
+      "sha256": "27939f9c273c8fc5565dfce7cca0e1559886c1ae32c1c836c9e17333597bb66f",
+      "bytes": 178554
+    },
+    {
+      "file": "new-york/registry.json",
+      "source": "https://raw.githubusercontent.com/shadcn-ui/ui/shadcn@4.24.1/apps/v4/public/r/styles/new-york/registry.json",
+      "sha256": "0f4a9e8ca9860de566fd7dd809561356c90481b2a5aa9e8ce40c988160f0722e",
+      "bytes": 155579
+    },
+    {
+      "file": "typeset.css",
+      "source": "https://raw.githubusercontent.com/shadcn-ui/ui/4233ed1caded8c38f4bc14b14afe1f93ebcaf966/apps/v4/app/(app)/(typeset)/typeset.css",
+      "sha256": "47e2af83b960d10cfa3196c9527bb0c143a71883f78e7da709cfca8de9576288",
+      "bytes": 12600
+    }
+  ]
+}

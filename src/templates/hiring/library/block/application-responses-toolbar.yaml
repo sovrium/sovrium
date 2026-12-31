@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=application-responses-filter&exportLabel=Export%20CSV&facetField=role&facetLabel=Role&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20application&newSheet=application_responses-record&searchLabel=&searchPlaceholder=Search%20applications&table=application_responses&toolbarLabel=Application%20controls
+name: application-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Application controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search applications
+    props:
+      aria-label: Search applications
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: application-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Role
+      aria-label: Role
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: application_responses
+      field: role
+    publishes:
+      bindTo: application-responses-filter
+      field: role
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: application-responses-filter
+    fieldsFrom:
+      table: application_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: application-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/application_responses/export?format=csv
+          filename: application_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: application-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: application_responses
+      - type: button
+        label: New application
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: application-responses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: application_responses-record

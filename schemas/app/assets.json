@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path of the file relative to the directory that holds the config, written with '/' (e.g. 'templates/invoice.html'). It must stay inside the project: no leading '/', no '..' segment."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "html",
+                  "svg",
+                  "css",
+                  "partial",
+                  "text",
+                  "docx",
+                  "xlsx",
+                  "pptx",
+                  "pdf",
+                  "image",
+                  "font",
+                  "data"
+                ],
+                "description": "What the file is. Omit it to take the kind from the extension; a path whose extension implies no kind must declare one. Checked against the file content when the app starts."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "What the file is for, for the people reading the config"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sampleData": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Path of the file relative to the directory that holds the config, written with '/' (e.g. 'templates/invoice.html'). It must stay inside the project: no leading '/', no '..' segment."
+                  },
+                  {
+                    "type": "object",
+                    "description": "The sample values, written in the config"
+                  }
+                ],
+                "description": "Values to preview a template with, shaped like an action's data: the path of a declared data asset, or an object. Read by sovrium render and the console's template preview, never by an automation run. Template kinds only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false,
+        "title": "Asset",
+        "description": "A private file beside the config (a template, a font, an image, sample data), read by actions and never served over HTTP."
+      },
+      "title": "Assets",
+      "description": "Private files shipped beside the config (templates, fonts, images, sample data), read by actions through { asset: <path> } and never served over HTTP."
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

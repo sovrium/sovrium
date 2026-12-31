@@ -1,0 +1,15 @@
+# Mistral AI — the OpenAPI description served by Mistral's documentation.
+provider: mistral
+title: Mistral AI
+docsUrl: https://docs.mistral.ai/api/
+sources:
+  - url: https://docs.mistral.ai/openapi.yaml
+    file: openapi.yaml
+baseUrl: https://api.mistral.ai
+auth:
+  type: bearer
+# Many operationIds are generated as `<name>_v1_<path>_<method>`; keep the
+# name. The `agents_api_v1_<resource>_<verb>` ids are already short and are
+# left alone (the lookbehind), or `agents_api_v1_agents_get` and its siblings
+# would all collapse to `agents-api`.
+operationIdStrip: (?<!_api)_v1_[a-z0-9_]+_(get|post|put|patch|delete)$

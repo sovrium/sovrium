@@ -1,0 +1,37 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { describe, expect, test } from 'bun:test'
+import { Schema } from 'effect'
+import { coreFields } from '../modules/core'
+import { visibilityFields } from '../modules/visibility'
+import { OrganizationPeopleTypeLiteral, organizationPeopleFields } from './organization-people'
+
+const decode = Schema.decodeUnknownSync(Schema.Struct(organizationPeopleFields))
+
+describe('OrganizationPeopleTypeLiteral', () => {
+  test('decodes its own name and refuses another', () => {
+    expect(Schema.decodeSync(OrganizationPeopleTypeLiteral)('organization-people')).toBe(
+      'organization-people'
+    )
+    expect(() => Schema.decodeUnknownSync(OrganizationPeopleTypeLiteral)('organization')).toThrow()
+  })
+})
+
+describe('organizationPeopleFields', () => {
+  test('needs nothing written, and takes the visibility every component takes', () => {
+    expect(decode({})).toEqual({})
+    expect(decode({ visibility: { roles: ['organization:owner'] } }).visibility).toEqual({
+      roles: ['organization:owner'],
+    })
+  })
+
+  test('declares no key of its own', () => {
+    const shared = Object.keys({ ...coreFields, ...visibilityFields })
+    expect(Object.keys(organizationPeopleFields).toSorted()).toEqual(shared.toSorted())
+  })
+})

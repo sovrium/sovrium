@@ -1,0 +1,320 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { Effect } from 'effect'
+import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
+import { triggerCommentEventAutomations } from '@/application/use-cases/automations/trigger-comment-event'
+import { removeStoredCommentFiles } from '@/application/use-cases/tables/comment-attachment-programs'
+import { resolvePriorGuestApproval } from '@/application/use-cases/tables/comment-create-programs'
+import {
+  NestedCommentReplyError,
+  postCommentProgram,
+} from '@/application/use-cases/tables/comment-post-programs'
+import { refuseCommentLoop } from '@/application/use-cases/tables/record-event-loop-gate'
+import { ApiErrorCode } from '@/domain/models/api/error'
+import {
+  createCommentResponseSchema,
+  discardedCommentResponseSchema,
+} from '@/domain/models/api/tables/comments'
+import { isAuthenticatedSession } from '@/domain/models/app/auth/guest-session'
+import { commentTableKeysOf } from '@/domain/models/app/tables/comment-address-service'
+import {
+  resolveCommentModerationStatus,
+  requiresAuthenticationForComment,
+  type CommentModerationConfig,
+} from '@/domain/models/app/tables/comment-moderation-policy'
+import { notFound } from '@/presentation/api/runtime/auth-helpers'
+import { getTableContext } from '@/presentation/api/runtime/context-helpers'
+import {
+  answerFailures,
+  runHandlerEffect,
+  shapedJson,
+  toErrorResponse,
+} from '@/presentation/api/runtime/run-effect'
+import {
+  attachmentsField,
+  refuseCommentFiles,
+  storeCommentPostFiles,
+  storedAttachmentsOf,
+} from './comment-attachment-responses'
+import { createdCommentBody } from './comment-content-html'
+import {
+  combineModerationVerdicts,
+  isHoneypotEnabled,
+  judgeCreateCommentBody,
+  readHoneypotValue,
+  type CreateCommentBody,
+  type CombinedModerationStatus,
+} from './comment-create-body'
+import { checkCommentReadGate } from './comment-handler-shared'
+import { readCommentPost, resolveCommentableTable } from './comment-post-body'
+import { applyRateLimit, classifySpam } from './comment-spam-guards'
+import { handleRouteError } from './error-handlers'
+import { isAuthorizationError } from './error-helpers'
+import type { App } from '@/domain/models/app'
+import type { CommentSpamStatus } from '@/domain/models/app/tables/comment-spam-classification'
+import type { Context } from 'hono'
+
+/**
+ * Handle comment creation errors.
+ *
+ * The single failure exit for the create path. An authorization denial and a
+ * genuinely absent record both answer 404 — the two classes S1 deliberately
+ * collapses so the endpoint cannot be used to enumerate records
+ * ([[isAuthorizationError]] draws that line, and excludes driver-raised
+ * failures first so an infrastructure fault is never disguised as either).
+ * Everything else is sanitized by the shared route error handler, which keeps
+ * a malformed id a 400 and an operator fault a 500.
+ *
+ * There is no success-shaped branch here, and none is to be added: a comment that was not
+ * persisted is never answered with an id. A spec that needs a verdict observed creates a
+ * row and reads the verdict back off it, which is what [[persistResolvedComment]] does.
+ */
+function handleCommentError(c: Context, error: unknown) {
+  // A parent in this thread that is itself a reply: the answer reveals nothing
+  // the thread does not already show. Checked before anything is stored.
+  if (error instanceof NestedCommentReplyError) {
+    return c.json({ success: false, message: error.message, code: 'NESTED_REPLY_REJECTED' }, 422)
+  }
+  if (isAuthorizationError(error)) {
+    return notFound(c)
+  }
+  return handleRouteError(c, error)
+}
+
+type CreateCommentGate =
+  | {
+      readonly ok: true
+      readonly table: NonNullable<App['tables']>[number]
+      readonly validated: CreateCommentBody
+      /**
+       * Spam classification verdict, before it is combined with the
+       * moderation policy. Every verdict — including `'pending'` and
+       * `'rejected'` — is persisted: a moderated comment must be a durable
+       * row so the admin moderation queue can list and act on it. No verdict
+       * short-circuits persistence, and none synthesizes a response.
+       */
+      readonly spamStatus: CommentSpamStatus
+      /**
+       * Combined verdict (spam + moderation). Drives the response status
+       * and whether persistence runs. See [[CombinedModerationStatus]]
+       * for the precedence rules.
+       */
+      readonly combinedStatus: CombinedModerationStatus
+      /** The files the post carries, judged and stored only once the gate admits it. */
+      readonly files: readonly File[]
+    }
+  | { readonly ok: false; readonly response: Response }
+
+/**
+ * Read the moderation slice of a table's comments config. Cast through the
+ * locally-scoped [[CommentModerationConfig]] interface so the gate doesn't
+ * pull Effect-Schema decode machinery into the request hot path (mirrors
+ * the [[CommentsGateConfig]] cast pattern in `comment-spam-guards.ts`).
+ */
+function readModerationConfig(table: NonNullable<App['tables']>[number]): CommentModerationConfig {
+  return (table.comments ?? {}) as CommentModerationConfig
+}
+
+/**
+ * Moderation: `'auth-required'` mode rejects guest submissions outright.
+ * Returns 401 (not 404) so legitimate clients know to authenticate and retry;
+ * `undefined` when the caller may proceed.
+ *
+ * Mirrors [[applyRateLimit]]'s `Response | undefined` guard shape so the gate
+ * reads as a flat sequence of guards.
+ *
+ * `code` is the canonical `UNAUTHORIZED` that every other 401 on the API sends. The
+ * `message` stays specific: the code says what happened, the sentence says where.
+ */
+function requireCommentAuthentication(input: {
+  readonly c: Context
+  readonly moderationConfig: CommentModerationConfig
+  readonly isAuthenticated: boolean
+}): Response | undefined {
+  const { c, moderationConfig, isAuthenticated } = input
+  if (!requiresAuthenticationForComment(moderationConfig) || isAuthenticated) return undefined
+  return c.json(
+    {
+      success: false,
+      message: 'Authentication required to post comments',
+      code: ApiErrorCode.UNAUTHORIZED,
+    },
+    401
+  )
+}
+
+const refusedGate = (response: Response): CreateCommentGate => ({ ok: false, response })
+
+const checkCreateCommentGate = (c: Context, app: App) =>
+  Effect.gen(function* () {
+    const { tableName, tableId, session } = getTableContext(c)
+    const table = yield* resolveCommentableTable(c, app, tableName)
+    if (table instanceof Response) return refusedGate(table)
+
+    // Runs BEFORE body parse so unauthenticated bots can't probe the moderation
+    // pipeline by sending malformed bodies.
+    const moderationConfig = readModerationConfig(table)
+    const isAuthenticated = isAuthenticatedSession(session.userId)
+    // Then the post joins the record's thread: it answers to the record's
+    // row-level read rule, and a record the caller may not open refuses it
+    // exactly as a missing one — before anything is parsed, classified or stored.
+    const refusal =
+      requireCommentAuthentication({ c, moderationConfig, isAuthenticated }) ??
+      (yield* checkCommentReadGate(c, app, table, c.req.param('recordId')!))
+    if (refusal !== undefined) return refusedGate(refusal)
+
+    // A signed-in writer's files are streamed and spooled; anyone else's post
+    // was held to the API's body limit (`commentPostBodyLimit`), read whole.
+    const post = yield* readCommentPost(c, isAuthenticated)
+    if (post instanceof Response) return refusedGate(post)
+    const { body, files } = post
+
+    // Honeypot: bots that auto-fill every input give themselves away via
+    // the hidden field. Silently 200 the submission BEFORE attempting validation
+    // — the create-comment program is never invoked so no record/comment row is
+    // touched. Runs before body validation so a deliberately-malformed bot
+    // request still gets the silent-discard treatment.
+    if (isHoneypotEnabled(table) && readHoneypotValue(body) !== undefined) {
+      return refusedGate(
+        shapedJson(c, { success: true, discarded: true }, discardedCommentResponseSchema)
+      )
+    }
+
+    // Rate limit: reuse the public forms' in-process sliding-window limiter so
+    // comment + form rate-limits share the same machinery and per-IP-hash
+    // privacy contract. Runs AFTER honeypot (a tripped honeypot must not
+    // consume a rate-limit slot) and BEFORE body validation so spammers
+    // sending deliberately-malformed bodies still get gated.
+    // A guest attaches nothing, and a comment carries at most ten files.
+    const rateLimitResponse =
+      applyRateLimit({ c, table }) ?? refuseCommentFiles(c, files, isAuthenticated)
+    if (rateLimitResponse !== undefined) return refusedGate(rateLimitResponse)
+
+    const validated = judgeCreateCommentBody(c, body)
+    if (validated instanceof Response) return refusedGate(validated)
+
+    const priorApprovedCommentExists = yield* resolvePriorGuestApproval({
+      session,
+      tableKeys: commentTableKeysOf(table, tableId),
+      moderationConfig,
+      isAuthenticated,
+      guestEmail: validated.guestEmail,
+    })
+
+    const { spamStatus, combinedStatus } = classifyComment({
+      table,
+      content: validated.content,
+      moderationConfig,
+      isAuthenticated,
+      priorApprovedCommentExists,
+    })
+
+    const admitted: CreateCommentGate = {
+      ...{ ok: true, table, validated },
+      ...{ spamStatus, combinedStatus, files },
+    }
+    return admitted
+  })
+
+/**
+ * Resolve a freshly-submitted comment's spam + moderation verdict.
+ * Server-side, so the table-level configuration applies to a direct API call too.
+ */
+function classifyComment(input: {
+  readonly table: NonNullable<App['tables']>[number]
+  readonly content: string
+  readonly moderationConfig: CommentModerationConfig
+  readonly isAuthenticated: boolean
+  /**
+   * Pre-resolved by [[resolvePriorGuestApproval]] at the (async) gate so this
+   * function — and the pure policy helper it delegates to — stay synchronous.
+   */
+  readonly priorApprovedCommentExists: boolean
+}): { readonly spamStatus: CommentSpamStatus; readonly combinedStatus: CombinedModerationStatus } {
+  // Content classification: blocked-words → 'rejected',
+  // link-threshold → 'pending', otherwise 'approved'.
+  const spamStatus = classifySpam(input.table, input.content)
+
+  // Moderation policy: when manual moderation is on, fresh comments are
+  // queued unless an `autoApprove` rule fires — either `authenticated` (from the
+  // session) or `previouslyApproved` (from the guest-email lookup the caller
+  // already resolved).
+  const moderationStatus = resolveCommentModerationStatus(input.moderationConfig, {
+    isAuthenticated: input.isAuthenticated,
+    priorApprovedCommentExists: input.priorApprovedCommentExists,
+  })
+  return { spamStatus, combinedStatus: combineModerationVerdicts(spamStatus, moderationStatus) }
+}
+
+export function handleCreateComment(c: Context, app: App) {
+  return runHandlerEffect(c, answerFailures(c, createCommentResponse(c, app)))
+}
+
+/** Gate, store and answer a comment, as one program. */
+const createCommentResponse = (c: Context, app: App) =>
+  Effect.gen(function* () {
+    const gate = yield* checkCreateCommentGate(c, app)
+    if (!gate.ok) return gate.response
+    const { session, tableId, userRole } = getTableContext(c)
+    const { table, validated, combinedStatus } = gate
+    // A comment an automation's request posts past the depth limit: refused before it is stored.
+    const loop = yield* Effect.result(refuseCommentLoop(app, table.name))
+    if (loop._tag === 'Failure') return toErrorResponse(c, loop.failure)
+    const depths = yield* InProcessDepths
+    const stored = yield* storeCommentPostFiles(c, session.userId, gate)
+    if (stored instanceof Response) return stored
+    const thread = { tableName: table.name, recordId: c.req.param('recordId')! }
+
+    // Every verdict takes this one path and is stored (the moderation queue acts
+    // on the row); the answer's `status` is read back off the stored row.
+    const result = yield* Effect.result(
+      postCommentProgram({
+        app,
+        table,
+        tableId,
+        recordId: thread.recordId,
+        attachments: stored,
+        content: validated.content,
+        parentCommentId: validated.parentCommentId,
+        mentions: validated.mentions,
+        guestName: validated.guestName,
+        guestEmail: validated.guestEmail,
+        author: { kind: 'session', session, userRole },
+        status: combinedStatus,
+        // The comment automations run before the post answers.
+        // A request the app sent to itself: its comment automations run one level deeper.
+        announce: (event) =>
+          triggerCommentEventAutomations({
+            ...{ ...event, app },
+            ...(depths === undefined ? {} : { depth: depths.recordEventDepth + 1 }),
+          }),
+      }).pipe(
+        // Every failure the program answers precedes the save (the reply's parent,
+        // the record, the insert); a step after it is logged, never a failure.
+        // So the files go only when nothing was written.
+        Effect.tapError(() => removeStoredCommentFiles(stored.map((file) => file.storageKey)))
+      )
+    )
+    if (result._tag === 'Failure') return handleCommentError(c, result.failure)
+
+    // Emit ONLY the display comment (no-email `user`): the author with an email
+    // feeds the comment trigger and must never reach the wire.
+    const { comment, mentioned } = result.success
+    return shapedJson(
+      c,
+      {
+        comment: {
+          ...createdCommentBody(app, comment, mentioned.mentions),
+          ...attachmentsField(storedAttachmentsOf(thread, comment.id, stored)),
+        },
+        status: comment.status,
+      },
+      createCommentResponseSchema,
+      201
+    )
+  })

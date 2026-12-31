@@ -1,0 +1,16 @@
+# Each new account gets its public profile as it signs up, so the app never
+# shows a shared note without a name beside it. The person edits it later
+# through the API: `PATCH /api/tables/profiles/records/<id>`.
+name: welcome-profile
+trigger:
+  type: auth
+  events: [signUp]
+actions:
+  - name: profile
+    type: record
+    operator: create
+    props:
+      table: profiles
+      data:
+        account: '{{trigger.data.user.id}}'
+        display_name: '{{trigger.data.user.name}}'

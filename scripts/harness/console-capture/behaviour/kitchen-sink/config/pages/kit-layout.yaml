@@ -1,0 +1,50 @@
+# Category "layout": aspect-ratio, card, container, flex, grid,
+# message-scroller, resizable, sidebar.
+name: kit-layout
+path: /kit/layout
+meta:
+  title: Layout · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: flex
+    props:
+      className: min-h-svh
+    children:
+      - type: sidebar
+        groups:
+          - landmark: Kit
+            items:
+              - { label: Layout, href: /kit/layout, icon: layout-grid }
+              - { label: Data, href: /kit/data, icon: table }
+      - type: container
+        props:
+          className: flex flex-1 flex-col gap-4 px-5 py-10
+        children:
+          - { type: text, element: h1, content: Layout }
+          - type: grid
+            props: { className: grid grid-cols-3 gap-3 }
+            children:
+              - { component: stat-card, vars: { label: Rows, value: '35' } }
+              - { component: stat-card, vars: { label: Tables, value: '5' } }
+              - { component: stat-card, vars: { label: Forms, value: '3' } }
+          - { type: card, children: [{ type: text, content: A card on its own. }] }
+          - {
+              type: aspect-ratio,
+              ratio: 16/9,
+              children: [{ type: image, props: { src: /mark.svg, alt: '' } }],
+            }
+          - type: message-scroller
+            height: 200px
+            children:
+              - { type: marker, content: Today, variant: separator }
+              - {
+                  type: message,
+                  author: Ada,
+                  children: [{ type: bubble, content: Is the export ready? }],
+                }
+          - type: resizable
+            children:
+              - { type: text, content: Inbox }
+              - { type: text, content: Message }

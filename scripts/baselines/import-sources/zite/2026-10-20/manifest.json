@@ -1,0 +1,211 @@
+{
+  "tool": "zite",
+  "kinds": [
+    "tables"
+  ],
+  "version": "2026-10-20",
+  "retrieved": "2026-10-20",
+  "pins": "The Zite Database REST API as a table and data source: database, tables, fields and paginated records, auth, errors and rate limits.",
+  "pageContract": null,
+  "account": "A Zite workspace with a database of two linked tables using every API field type (formula, lookup, attachments, single-link and multi-link fields), at least 3 records each and one attachment, plus an API key from Developer settings. Capture GET /bases/{id}, each table's fields, two record pages, a 401, a 404 and a forced rate-limit answer.",
+  "sources": [
+    {
+      "url": "https://developers.zite.com/llms.txt",
+      "what": "The documentation index, 2026-10-20."
+    },
+    {
+      "url": "https://developers.zite.com/api/overview.md",
+      "what": "Base URL, auth, rate limit, error envelope."
+    },
+    {
+      "url": "https://developers.zite.com/api/databases/get-database-by-id.md",
+      "what": "Database, Table, Field, View schemas."
+    },
+    {
+      "url": "https://developers.zite.com/api/fields/list-fields.md",
+      "what": "List fields and the FieldType enum."
+    },
+    {
+      "url": "https://developers.zite.com/api/records/list-records.md",
+      "what": "List records, pagination, Record schema, error examples."
+    },
+    {
+      "url": "https://developers.zite.com/api/field-types.md",
+      "what": "Value shapes and field templates."
+    },
+    {
+      "url": "https://developers.zite.com/limits.md",
+      "what": "Platform limits."
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "What the folder pins and the fetch surface.",
+      "bytes": 1348,
+      "sha256": "d913ff513d315da48cd9265a648ee9f9cce6c5ba4352fc1fe4aab09c925f4a77"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Every Zite Database API fact with its verdict, and the feasibility verdict.",
+      "bytes": 8201,
+      "sha256": "3f847de6958ffb05bd8a5681d2c60bc30cb57d93e1c0df54d0e34c673b96be65"
+    },
+    {
+      "path": "samples/list-databases.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.zite.com/llms.txt",
+      "what": "GET /bases: the DatabaseListItem array of get-databases.md.",
+      "bytes": 262,
+      "sha256": "4b6cc5b851c5951b5c6bf56cd87f6519c2d646bf8f3184112ae927b72970edc3"
+    },
+    {
+      "path": "samples/get-database.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.zite.com/llms.txt",
+      "what": "GET /bases/{databaseId}: Database, Table, Field and View schemas of get-database-by-id.md; two linked tables covering every API field type the importer must map, plus source and duration.",
+      "bytes": 5343,
+      "sha256": "77bda20b8e48102b2cf07759a97692ba64ce13551769feaa1fdf87ebca8e1581"
+    },
+    {
+      "path": "samples/list-fields-customers.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.zite.com/llms.txt",
+      "what": "GET .../tables/{tableId}/fields for Customers: ListFieldsResponse of list-fields.md.",
+      "bytes": 1251,
+      "sha256": "66ee744ffb7e2136e664b2ae714aa2e700c4dcd0b734b0f15ef4422ce5554a16"
+    },
+    {
+      "path": "samples/list-fields-orders.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.zite.com/llms.txt",
+      "what": "GET .../tables/{tableId}/fields for Orders: ListFieldsResponse of list-fields.md.",
+      "bytes": 1804,
+      "sha256": "c1c0ca12c970517673b7d7fcfaab03856bf7949211e4efd23ae924ddaa6826db"
+    },
+    {
+      "path": "samples/list-records-customers.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.zite.com/llms.txt",
+      "what": "POST .../records/list for Customers: ListRecordsResponse (records, total, hasMore) with data keyed by field id and fields by name.",
+      "bytes": 2623,
+      "sha256": "3b5c6dd7681d5fe9e1a1b7de35a7d49eb343a5a262d96dac8907cd7083ab9f9f"
+    },
+    {
+      "path": "samples/list-records-orders.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.zite.com/llms.txt",
+      "what": "POST .../records/list for Orders: ListRecordsResponse with linked record UUIDs, a lookup, a formula result and an attachment.",
+      "bytes": 2896,
+      "sha256": "fa67718291e6153a71834d75bd95def93220907ca6bd1e449f9957f085806efa"
+    },
+    {
+      "path": "samples/error-429.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://developers.zite.com/llms.txt",
+      "what": "An assumed 429 in the documented { error: { code, message } } envelope; the real code and status are undocumented (facts e2).",
+      "bytes": 84,
+      "sha256": "f2f10fe1da388daec6669813f3a18ebbf02594354192583ec600c8513c7705c3"
+    },
+    {
+      "path": "samples/error-unauthorized.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://zite.com/docs/api/database",
+      "what": "The 401 body, written here: the documented code in the documented envelope, the message our own words.",
+      "bytes": 102,
+      "sha256": "5f16a033d4527bc763eec4dee735c2c0d67bd71030af88d7850bc627b9905b07"
+    },
+    {
+      "path": "samples/error-not-found.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://zite.com/docs/api/database",
+      "what": "The 404 body, written here: the documented code in the documented envelope, the message our own words.",
+      "bytes": 83,
+      "sha256": "092894471938f07b8633c428b74961ab3470b183775f4901d0495471379de3f5"
+    }
+  ],
+  "verified": [
+    "Base URL, Bearer auth, the database/fields/records endpoints, offset+limit pagination in a POST body with hasMore and total, the record shape, field types and templates, the error envelope and codes, 30 req/s per database."
+  ],
+  "unverified": [
+    "The rate-limited answer's status, body and Retry-After; attachment URL host and lifetime; single-link values; whether platform-managed field types appear in a field list; view types other than grid."
+  ],
+  "disproved": [],
+  "repull": "Fetch https://developers.zite.com/llms.txt and the four reference pages again; compare. Replace each synthetic sample with a live capture from the sandbox account above in a NEW folder zite/<date>/.",
+  "fake": {
+    "realBaseUrl": "https://tables.zite.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": false,
+      "body": {
+        "error": {
+          "code": "RATE_LIMITED",
+          "message": "Too many requests"
+        }
+      }
+    },
+    "errorSamples": {
+      "401": "samples/error-unauthorized.synthetic.json",
+      "404": "samples/error-not-found.synthetic.json"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/v1/bases",
+        "sample": "samples/list-databases.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/bases/{databaseId}",
+        "sample": "samples/get-database.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/bases/{databaseId}/tables/tCusN7wq2Lp/fields",
+        "sample": "samples/list-fields-customers.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/bases/{databaseId}/tables/tOrdK4vz8Rm/fields",
+        "sample": "samples/list-fields-orders.synthetic.json"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/bases/{databaseId}/tables/tCusN7wq2Lp/records/list",
+        "sample": "samples/list-records-customers.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "body",
+          "itemsKey": "records",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "hasMoreKey": "hasMore",
+          "totalKey": "total"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/bases/{databaseId}/tables/tOrdK4vz8Rm/records/list",
+        "sample": "samples/list-records-orders.synthetic.json",
+        "paginate": {
+          "style": "offset",
+          "in": "body",
+          "itemsKey": "records",
+          "sizeParam": "limit",
+          "cursorParam": "offset",
+          "hasMoreKey": "hasMore",
+          "totalKey": "total"
+        }
+      }
+    ],
+    "attachmentUrlPattern": "^https://example\\.invalid/zite-attachments/"
+  }
+}

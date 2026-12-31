@@ -1,0 +1,106 @@
+# Console: Customer Organisations
+
+> **Feature Area**: Admin Dashboard - the customers of an app serving several (`/_admin/organizations`)
+> **Schema**: wire contracts `src/domain/models/api/auth/organization-surfaces/staff-organizations.ts`
+> **API Routes**: `GET /api/admin/organizations`, and those of [Customer Organisations](../../organizations/customer-organizations.md)
+> **E2E Specs**: `specs/admin/console/dashboard/customer-organizations.spec.ts`
+> **Decision**: DEC-2065 (points 21 to 23, 25)
+> **Status**: `[x]` Complete
+
+---
+
+## Overview
+
+An operator whose app serves several customers finds them on a page of the console, under "People & access". She sees which are open, closed and erased, who owns each, and opens one. On its page she reads its people and ends it.
+
+A criterion says what a page does; its look and the console's own words are the config's.
+
+---
+
+## US-ADMIN-CONSOLE-DASHBOARD-CUSTOMER-ORGANIZATIONS: The operator reads her customers and ends one from the console
+
+**As a** person who runs an app for several customers,
+**I want to** see them in one list and act on one from its page,
+**so that** the console answers "who is my customer" without a terminal.
+
+### Acceptance Criteria
+
+| Spec ID                                  | Criterion                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Status |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| ADMIN-DASHBOARD-ORGANIZATIONS-001        | The list shows each organisation with its state, its number of people, its first owner and how many more, its opening and closing dates, and the true number of organisations                                                                                                                                                                                                                                                                                                                                               | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-002        | An open organisation with no owner is marked "No owner", and an erased one reads "Name erased"                                                                                                                                                                                                                                                                                                                                                                                                                              | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-003        | Searching by name and filtering by state each narrow the list and its number, and the address of the page keeps both                                                                                                                                                                                                                                                                                                                                                                                                        | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-004        | A line opens the page of that organisation: its state, people counted, owners, opening date, and a link to the record describing it by its title                                                                                                                                                                                                                                                                                                                                                                            | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-005        | An app that names no table for its organisations shows no such link                                                                                                                                                                                                                                                                                                                                                                                                                                                         | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-006        | She opens an organisation by a name and the address of its owner, and the fields the app requires; it is in the list without a page load, and its owner works in it at once                                                                                                                                                                                                                                                                                                                                                 | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-007        | An address with no account, a missing required field and a value another customer already has are each refused under their field; the last reads "{label} is already in use" in the language she reads the console in, and not whose it is; nothing is opened                                                                                                                                                                                                                                                               | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-008        | In an app without `auth.organizations` the page is missing and the menu has no line for it                                                                                                                                                                                                                                                                                                                                                                                                                                  | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-009        | The page that draws who reaches what is called "Access" in the menu and in its title, in every app, at the address it had                                                                                                                                                                                                                                                                                                                                                                                                   | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-010        | The page lists the people of the organisation with name, address, role and joining date, owners first, 25 at a time with the pager of every console list                                                                                                                                                                                                                                                                                                                                                                    | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-011        | "Close it" says how many people lose access ("2 people", "1 person") and asks for the name; typed, the state, the closing date and the acts offered change on the page without a page load; renamed since the page was drawn, it stays open and the page says that is not its name now                                                                                                                                                                                                                                      | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-012        | "Erase it" is off while the organisation is open, with a line saying why                                                                                                                                                                                                                                                                                                                                                                                                                                                    | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-013        | Erasing a closed one asks for its name and says what goes and what the law keeps; on its way the button reads "Erasing…" and takes no second press; done, the page reads "Name erased", names nobody and offers nothing more                                                                                                                                                                                                                                                                                                | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-014        | An erasure held by a link, a store out of reach or files left is told on the page, in a line that stays, with what holds it, and may be asked again from there                                                                                                                                                                                                                                                                                                                                                              | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-015        | Where administrators need a passkey, closing asks for it after the name; given, the act goes through without typing the name again; declined, nothing changes; not confirmed by the device, the question stays, says "Your passkey was not confirmed. Nothing changed." and may be answered again. Declining it or leaving the page closes the question and sends nothing, and her device is no longer asked: what it confirms after that counts for nothing                                                                | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-016        | Read-only staff read the list and the page of one, and are offered neither closing nor erasing                                                                                                                                                                                                                                                                                                                                                                                                                              | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-017        | A member of the app and a visitor who type the address get the missing page of the console, with no name in it                                                                                                                                                                                                                                                                                                                                                                                                              | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-018        | In French every word of the pages and the dialogs is French, the refusal of an erasure and the number of people who lose access included                                                                                                                                                                                                                                                                                                                                                                                    | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-019        | On a phone, each line shows the name, the state and who owns it, "N more" included; the number of people is on its page. The list, the page and the dialogs stay within the screen                                                                                                                                                                                                                                                                                                                                          | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-020        | The list shows 25 at a time with the pager every console list has ("1–25 of 62"), and "N organisations" when all fit on one page. A list narrowed after that keeps its pager ("1–1 of 1"). The first page is drawn with the page, in one read whatever the number of organisations, and no request follows until she acts                                                                                                                                                                                                   | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-021        | On the page of an open organisation nobody owns, a notice says so and each line of its people carries "Make owner". One question, with nothing to type and no passkey, makes that person its owner: the notice and every such button go, she comes first as "Owner", the number of owners follows, without a page load, and nothing else changes. It is offered nowhere else: not where somebody owns it, once it is closed or erased, where nobody is left (the page says there is nobody to name), nor to read-only staff | ✅     |
+| ADMIN-DASHBOARD-ORGANIZATIONS-REGRESSION | An operator finds a customer, opens its page, closes it, erases it, and opens a new one                                                                                                                                                                                                                                                                                                                                                                                                                                     | ✅     |
+
+### What a write redraws
+
+| Write        | Concerned                                              | Refresh                    |
+| ------------ | ------------------------------------------------------ | -------------------------- |
+| Open one     | The list and its number                                | In place, 0 document loads |
+| Close, erase | The facts, the people and the acts offered on the page | In place, 0 document loads |
+| Make owner   | The facts, the people and the notice                   | In place, 0 document loads |
+
+### What a refused erasure says
+
+The words are the engine's, under `organizations.*`, in the language the administrator reads the console in. They come as the `message` of the answer, and the page draws them as they are.
+
+| Why                  | In English                                                                                                                                                                                         | In French                                                                                                                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linked`             | Not erased. 2 records of quotes (job) belong to other organisations but are linked to records of this one. Link them to a record of their own organisation, then erase again. Nothing was deleted. | Rien n’a été effacé. 2 enregistrements de quotes (job) appartiennent à d’autres organisations mais sont reliés à des enregistrements de celle-ci. Relie-les à un enregistrement de leur propre organisation, puis efface à nouveau. |
+| `store-out-of-reach` | Not erased. Its files are kept in “archive-2025”, which the storage settings in force do not reach. Use the settings those files were stored with, then erase again. Nothing was deleted.          | Rien n’a été effacé. Ses fichiers sont gardés dans « archive-2025 », que les réglages de stockage en vigueur n’atteignent pas. Reprends les réglages avec lesquels ils ont été stockés, puis efface à nouveau.                      |
+| `files-left`         | Almost done: 3 files are left. The storage did not delete them, or a server is still storing or replacing them. Its records are gone. Erase again later to finish.                                 | Presque fini : il reste 3 fichiers. Le stockage ne les a pas supprimés, ou un serveur est encore en train de les enregistrer ou de les remplacer. Ses enregistrements sont effacés. Efface à nouveau plus tard pour finir.          |
+| `open`               | Not erased. It is still open. Close it, then erase it. Nothing was deleted.                                                                                                                        | Rien n’a été effacé. Elle est encore ouverte. Ferme-la, puis efface-la.                                                                                                                                                             |
+
+- One record and one file are written in the singular. Several tables, and several stores, are each named, separated by commas.
+- "Nothing was deleted" is true of what was just asked: the links and the stores are looked at before anything goes. It says nothing of an earlier attempt that left files.
+
+### What either act answers before it runs
+
+Closing and erasing are refused alike, in the language she reads the console in, and the page draws the sentence where it draws a refused erasure.
+
+| Why                    | In English                                                                | In French                                                                      |
+| ---------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Another name (400)     | That is not the name this organisation has now. Check it, then ask again. | Ce n’est pas le nom actuel de cette organisation. Vérifie-le, puis recommence. |
+| `passkey-needed` (403) | Use your passkey, then ask again.                                         | Utilise ta clé d’accès, puis recommence.                                       |
+
+- Another name reaches the page when somebody renamed the organisation after it was drawn: the button takes only the name the page shows.
+- `passkey-needed` is read only when the question could not be drawn. Otherwise the question stands in its place.
+
+### If she leaves while it is on its way
+
+An erasure goes on when its reader closes the page: a write already started always finishes. The request has no deadline of its own, so while she stays she is answered when the work is over, however long it takes. If she left, the page opened again once the work is over reads "Name erased". Asking a second time in between does no harm.
+
+### What stays after files are left
+
+The name of the organisation, its people and its closing date go last, once no file is left. The page still shows them, and that is what is stored: it reads "Closed", and erasing again finishes it. Its records are already gone, but for those the law keeps, so the link to the record describing it may lead to a missing page until the page is opened again.
+
+### Two people of the staff at once
+
+"Make owner" is the change of role of the people's own route, which keeps no organisation to one owner. When somebody else named an owner while the page was open, the second is answered as the first was: the same person stays its owner and nothing more is written, and another person becomes its second owner. The page then shows every owner there is and offers nothing more.
+
+### What may not grow
+
+The console of an app without organisations: not a menu line, not a statement, not a byte of its navigation.
+
+### Implementation References
+
+- **Config of the page**: `src/admin/config/pages/`, and its line in the menu
+- **The routes**: [Customer Organisations](../../organizations/customer-organizations.md)

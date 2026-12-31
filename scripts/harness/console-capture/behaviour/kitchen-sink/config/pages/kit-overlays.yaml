@@ -1,0 +1,52 @@
+# Category "overlays": alert-dialog, dialog, drawer, hover-card, popover,
+# sheet, toast, tooltip.
+#
+# Each modal overlay opens from a button that names it with `modal`. Declared
+# with no such button, an overlay opens with the page, and its backdrop makes
+# the rest of the page unreachable with no way to close it.
+name: kit-overlays
+path: /kit/overlays
+meta:
+  title: Overlays · Kitchen sink
+access:
+  require: authenticated
+  redirectTo: /sign-in
+components:
+  - type: container
+    props:
+      className: mx-auto flex max-w-4xl flex-col gap-4 px-5 py-10
+    children:
+      - { type: text, element: h1, content: Overlays }
+      - type: button-group
+        children:
+          - type: button
+            variant: destructive
+            props: { label: Delete specimen, interactions: { click: { modal: confirm-dialog } } }
+          - type: button
+            props: { label: About, interactions: { click: { modal: info-dialog } } }
+          - type: button
+            props: { label: Open drawer, interactions: { click: { modal: kit-drawer } } }
+          - type: button
+            props: { label: Open sheet, interactions: { click: { modal: kit-sheet } } }
+      - type: alert-dialog
+        props: { id: confirm-dialog, title: Delete this specimen? }
+        content: This removes the specimen. It cannot be undone.
+        cancelLabel: Cancel
+        confirmLabel: Delete
+      - type: dialog
+        props: { id: info-dialog, title: About the kitchen sink }
+        children: [{ type: text, content: One of everything. }]
+      - type: drawer
+        props: { id: kit-drawer }
+        title: A drawer
+        children: [{ type: text, content: It slides up from the bottom. }]
+      - type: sheet
+        props: { id: kit-sheet }
+        title: A sheet
+        children: [{ type: text, content: It slides in from the side. }]
+      - { type: hover-card, children: [{ type: link, props: { href: /members } }] }
+      - { type: popover, children: [{ type: button, props: { label: Quick add } }] }
+      - { type: toast }
+      - type: tooltip
+        tooltipContent: Save (Ctrl+S)
+        children: [{ type: button, props: { label: Save } }]

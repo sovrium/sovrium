@@ -1,0 +1,403 @@
+# One invoice. A draft says what is missing before it can be final; a final one
+# says what is left to pay, and what to do when something on it is wrong.
+name: invoice
+path: /invoices/:id
+access: { require: [admin, member, accountant], redirectTo: /sign-in }
+dataSource: { table: invoices, mode: single, param: id }
+meta:
+  title: '$t:invoice.tab'
+  description: '$t:invoices.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.heading }
+    slots:
+      before:
+        - type: link
+          content: '$t:invoices.many'
+          props: { href: /invoices, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      # What can be done next, first on the page.
+      - type: container
+        props: { className: 'flex flex-wrap items-center gap-2 empty:hidden' }
+        children:
+          # The owner alone. Off, with the reason, while something is missing.
+          - type: button
+            content: '$t:action.make-final'
+            size: sm
+            visibility: { roles: [admin], record: { field: status, eq: draft } }
+            disabledWhen: { field: missing, isNotEmpty: true }
+            disabledReason: '$t:invoice.not-yet'
+            action:
+              type: automation
+              name: make-final
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.final' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.record-payment'
+            size: sm
+            visibility: { roles: [admin, member], record: { field: still_due, gt: 0 } }
+            action: { action: openDialog, component: payment-dialog }
+          - type: button
+            content: '$t:action.send'
+            size: sm
+            variant: outline
+            visibility:
+              { roles: [admin, member], record: { field: closed, eq: here }, runtime: email }
+            action:
+              type: automation
+              name: send-invoice
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+              onSuccess: { toast: { variant: success, message: '$t:toast.emailed' } }
+              onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: container
+            visibility: { record: { field: closed, eq: here } }
+            props: { className: contents }
+            children:
+              - type: button
+                content: '$t:action.invoice-sent'
+                size: sm
+                variant: outline
+                visibility: { roles: [admin, member], record: { field: sent_on, isEmpty: true } }
+                action:
+                  type: automation
+                  name: invoice-sent
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.noted' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: button
+            content: '$t:action.see-paper'
+            size: sm
+            variant: outline
+            visibility: { record: { field: closed, neq: imported } }
+            action: { type: navigate, path: /invoices/$record.id/paper }
+          - type: button
+            content: '$t:action.edit'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member], record: { field: status, eq: draft } }
+            action:
+              {
+                type: navigate,
+                path: '/invoices/$record.id?record=$record.id&drawer=invoices-record',
+              }
+          - type: button
+            content: '$t:action.notes'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin, member], record: { field: status, eq: final } }
+            action:
+              {
+                type: navigate,
+                path: '/invoices/$record.id?record=$record.id&drawer=invoices-notes',
+              }
+      - type: alert
+        alertVariant: info
+        visibility: { record: { field: status, eq: finalising } }
+        content: '$t:invoice.waiting'
+      # Asks for the number again, when the first press was cut short.
+      - type: container
+        visibility: { record: { field: status, eq: finalising } }
+        props: { className: contents }
+        children:
+          - type: button
+            content: '$t:invoice.try-again'
+            size: sm
+            variant: outline
+            visibility: { roles: [admin] }
+            action:
+              type: automation
+              name: make-final
+              inputData: { recordId: $record.id }
+              await: true
+              pendingLabel: '$t:ui.wait'
+      - type: container
+        props: { className: flex min-w-0 flex-col gap-8 }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-6 }
+            children:
+              - type: container
+                props: { className: flex flex-wrap items-center gap-2 }
+                children:
+                  - component: invoice-standing
+                  - { type: record-field, props: { field: kind, className: text-sm } }
+                  - type: text
+                    element: span
+                    props: { className: text-sm text-muted-foreground }
+                    content: $record.subject
+                  - type: container
+                    visibility:
+                      { record: { field: standing, in: [to pay, late, part paid, in dispute] } }
+                    props: { className: flex items-baseline gap-2 sm:ml-auto }
+                    children:
+                      - type: text
+                        element: span
+                        props: { className: text-sm text-muted-foreground }
+                        content: '$t:field.still-due'
+                      - type: record-field
+                        props: { field: still_due, className: text-xl font-semibold tabular-nums }
+              - type: container
+                visibility: { record: { field: status, eq: draft } }
+                props: { className: contents }
+                children:
+                  - component: invoice-missing
+              - type: container
+                visibility: { record: { field: status, eq: draft } }
+                props: { className: contents }
+                children:
+                  - type: alert
+                    alertVariant: info
+                    visibility: { roles: [member], record: { field: missing, isEmpty: true } }
+                    content: '$t:invoice.owner-final'
+                  - type: alert
+                    alertVariant: info
+                    visibility: { roles: [admin], record: { field: missing, isEmpty: true } }
+                    content: '$t:invoice.ready'
+              - type: alert
+                alertVariant: warning
+                visibility: { record: { field: paper_elsewhere, eq: 'yes' } }
+                content: '$t:invoice.paper-elsewhere'
+              - type: alert
+                alertVariant: warning
+                visibility: { record: { field: overpaid, gt: 0 } }
+                content: '$t:invoice.overpaid'
+              - type: container
+                visibility: { record: { field: origin, eq: here } }
+                props: { className: contents }
+                children:
+                  - component: invoice-lines
+                  # Reads the record again, so the sums follow each line as it is typed.
+                  - type: container
+                    dataSource:
+                      table: invoices
+                      filter: [{ field: id, operator: eq, value: $record.id }]
+                      limit: 1
+                    children:
+                      - component: sums
+              # Brought in: its lines stayed in the tool it came from.
+              - type: container
+                visibility: { record: { field: origin, eq: imported } }
+                props: { className: flex flex-col gap-3 }
+                children:
+                  - type: text
+                    element: p
+                    props: { className: text-sm text-muted-foreground }
+                    content: '$t:invoice.no-lines'
+                  - type: description-list
+                    items:
+                      - { term: '$t:field.before-tax', field: before_tax }
+                      - { term: '$t:field.tax', field: tax }
+                      - { term: '$t:field.total', field: total }
+                      - { term: '$t:field.other-amount', field: other_amount }
+                      - { term: '$t:field.came-from', field: came_from }
+              - type: container
+                element: section
+                visibility: { record: { field: status, eq: final } }
+                props:
+                  className: flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 px-4 py-3
+                children:
+                  - type: text
+                    element: p
+                    props: { className: min-w-0 flex-1 basis-72 text-sm text-muted-foreground }
+                    content: '$t:invoice.final'
+                  - type: button
+                    content: '$t:action.correct'
+                    size: sm
+                    variant: outline
+                    visibility:
+                      {
+                        roles: [admin, member],
+                        record: { field: standing, notIn: [corrected, credit note] },
+                      }
+                    action:
+                      type: automation
+                      name: correct-invoice
+                      inputData: { recordId: $record.id }
+                      await: true
+                      pendingLabel: '$t:ui.wait'
+                      onSuccess: { toast: { variant: success, message: '$t:toast.corrected' } }
+                      onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          - type: container
+            element: aside
+            props:
+              className: 'grid grid-cols-1 gap-8 border-t border-border pt-6 md:grid-cols-2'
+            children:
+              - type: container
+                props: { className: flex min-w-0 flex-col gap-6 }
+                children:
+                  - type: description-list
+                    items:
+                      - { term: '$t:clients.one', field: client }
+                      - { term: '$t:field.issued-on', detail: $record.issued_on, format: long-date }
+                      - { term: '$t:field.worked-on', detail: $record.worked_on, format: long-date }
+                      - { term: '$t:field.due-on', detail: $record.due_on, format: long-date }
+                      - { term: '$t:field.sent-on', detail: $record.sent_on, format: long-date }
+                      - { term: '$t:field.file', field: file }
+                      - { term: '$t:field.note', field: note }
+                  - type: link
+                    content: '$t:invoice.its-quote'
+                    visibility: { record: { field: quote, isNotEmpty: true } }
+                    props:
+                      {
+                        href: /quotes/$record.quote.raw,
+                        className: text-sm underline underline-offset-4,
+                      }
+                  - type: link
+                    content: '$t:invoice.what-it-corrects'
+                    visibility: { record: { field: corrects, isNotEmpty: true } }
+                    props:
+                      {
+                        href: /invoices/$record.corrects.raw,
+                        className: text-sm underline underline-offset-4,
+                      }
+              - type: container
+                props: { className: flex min-w-0 flex-col gap-6 }
+                children:
+                  - type: container
+                    visibility: { record: { field: status, eq: final } }
+                    props: { className: contents }
+                    children:
+                      - type: container
+                        element: section
+                        visibility: { record: { field: kind, notIn: [credit-note] } }
+                        props:
+                          {
+                            aria-labelledby: payments-title,
+                            className: flex min-w-0 flex-col gap-3,
+                          }
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              {
+                                id: payments-title,
+                                className: text-base font-semibold text-foreground,
+                              }
+                            content: '$t:payments.many'
+                          - type: list
+                            dataSource:
+                              table: payments
+                              filter: [{ field: invoice, operator: eq, value: $record.id }]
+                              sort: [{ field: paid_on, direction: asc }]
+                              limit: 50
+                            listDisplay: { emptyMessage: '$t:payments.empty' }
+                            children:
+                              - type: container
+                                props:
+                                  {
+                                    className: flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm,
+                                  }
+                                children:
+                                  - {
+                                      type: record-field,
+                                      props: { field: paid_on, className: text-sm },
+                                      format: short-date,
+                                    }
+                                  - {
+                                      type: record-field,
+                                      props:
+                                        { field: method, className: text-sm text-muted-foreground },
+                                    }
+                                  - {
+                                      type: record-field,
+                                      props:
+                                        {
+                                          field: amount,
+                                          className: ml-auto font-medium tabular-nums,
+                                        },
+                                    }
+                                  - type: button
+                                    content: '$t:ui.take-away'
+                                    size: xs
+                                    variant: ghost
+                                    visibility: { roles: [admin, member] }
+                                    confirm:
+                                      {
+                                        title: '$t:payments.delete-title',
+                                        message: '$t:payments.delete-ask',
+                                      }
+                                    action: { type: crud, operation: delete, table: payments }
+                  - type: container
+                    element: section
+                    visibility:
+                      {
+                        data:
+                          {
+                            table: invoices,
+                            filter: [{ field: corrects, operator: eq, value: $param.id }],
+                          },
+                      }
+                    props:
+                      { aria-labelledby: corrections-title, className: flex min-w-0 flex-col gap-3 }
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          {
+                            id: corrections-title,
+                            className: text-base font-semibold text-foreground,
+                          }
+                        content: '$t:field.corrections'
+                      - type: list
+                        dataSource:
+                          table: invoices
+                          filter: [{ field: corrects, operator: eq, value: $record.id }]
+                          sort: [{ field: id, direction: asc }]
+                          limit: 20
+                        listDisplay: { emptyMessage: '$t:invoice.no-correction' }
+                        children:
+                          - component: invoice-row
+      # Last on the page, away from the buttons of every day.
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        visibility: { roles: [admin, member], record: { field: status, eq: draft } }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm: { title: '$t:invoices.delete-title', message: '$t:invoices.delete-ask' }
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: invoices,
+                onSuccess: { type: navigate, navigate: /invoices },
+              }
+      # One brought in by mistake can be taken out, by the owner.
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        visibility: { roles: [admin], record: { field: closed, eq: imported } }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm: { title: '$t:past.delete-title', message: '$t:past.delete-ask' }
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: invoices,
+                onSuccess: { type: navigate, navigate: /invoices },
+              }
+      - type: dialog
+        props: { id: payment-dialog }
+        visibility: { roles: [admin, member] }
+        title: '$t:action.record-payment'
+        children:
+          - type: form
+            formRef: new-payment
+            classes: { parts: { title: hidden } }
+            inlinePrefill:
+              prefill: { invoice: $parent.id, amount: $parent.still_due }
+      - $ref: ./_invoices-record.yaml
+      - $ref: ./_invoices-notes.yaml

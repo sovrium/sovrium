@@ -1,0 +1,20 @@
+# The Mark done button on a task's row: one press moves the task to Done.
+# Anyone on the team may press it (a member, and an admin); the completion
+# time is then stamped by stamp-completion, as for any task moved to Done.
+name: mark-done
+label: Mark a task done
+description: From a task's row, move the task to Done.
+enabled: true
+trigger:
+  type: manual
+  label: Mark done
+  requiredRole: member
+actions:
+  - name: finish
+    type: record
+    operator: update
+    props:
+      table: tasks
+      id: '{{trigger.input.recordId}}'
+      data:
+        status: Done

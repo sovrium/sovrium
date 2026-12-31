@@ -1,0 +1,321 @@
+- main:
+  - heading "Sovrium v1 — UI Kit" [level=1]
+  - paragraph: The prebuilt component library. Foundations test tokens in isolation; this page locks the kit shape — every cluster captured on a single rendered surface in light and dark modes.
+  - group:
+    - heading "Buttons" [level=2]
+    - group:
+      - group:
+        - button "primary sm"
+        - button "secondary sm"
+        - button "ghost sm"
+      - group:
+        - button "primary base"
+        - button "secondary base"
+        - button "ghost base"
+      - group:
+        - button "primary lg"
+        - button "secondary lg"
+        - button "ghost lg"
+      - group:
+        - button "disabled" [disabled]
+        - button "loading…" [disabled]
+        - button "disabled" [disabled]
+        - button "disabled" [disabled]
+  - group:
+    - heading "Inputs" [level=2]
+    - group:
+      - group:
+        - text: text (default)
+        - textbox "text (default)": Alex Doe
+      - group:
+        - text: email (default)
+        - textbox "email (default)": alex@example.com
+      - group:
+        - text: number (default)
+        - spinbutton "number (default)": /\d+/
+      - group:
+        - text: password (default)
+        - textbox "password (default)": ••••••••
+      - group:
+        - text: search (default)
+        - searchbox "search (default)": project ideas
+      - group:
+        - text: text (error)
+        - textbox "text (error)" [invalid]: invalid value
+        - text: Required field
+      - group:
+        - text: text (disabled)
+        - textbox "text (disabled)" [disabled]: cannot edit
+      - group:
+        - text: text (readonly)
+        - textbox "text (readonly)": read-only
+  - group:
+    - heading "Selects" [level=2]
+    - group:
+      - group:
+        - text: select
+        - combobox "select": Choose plan
+        - button "Clear"
+      - group:
+        - text: searchable-select
+        - group:
+          - combobox "searchable-select": Choose tag
+          - button "Open searchable-select"
+      - group:
+        - text: plain select
+        - combobox "plain select": Filter status
+        - button "Clear"
+  - group:
+    - heading "Toggles" [level=2]
+    - group:
+      - group:
+        - group: ☐ Option 1 (unchecked)
+        - group: ☑ Option 2 (checked)
+        - group: ⊟ Option 3 (indeterminate)
+        - group: ☐ Option 4 (disabled)
+      - group:
+        - group: ○ Radio A
+        - group: ◉ Radio B (selected)
+        - group: ○ Radio C
+      - group:
+        - switch "Switch on" [checked]
+        - text: Switch on
+        - switch "Switch off"
+        - text: Switch off
+      - group:
+        - button "Toggle" [pressed]
+        - group "Alignment":
+          - button "Left" [pressed]
+          - button "Middle"
+          - button "Right"
+  - group:
+    - heading "Numeric" [level=2]
+    - group:
+      - text: /slider \(single — \d+%\) \d+/
+      - group:
+        - slider /slider \(single — \d+%\)/
+      - text: /slider \(single — \d+%\) \d+/
+      - group:
+        - slider /slider \(single — \d+%\)/
+      - group:
+        - text: quantity
+        - group:
+          - button "decrement"
+          - spinbutton "quantity": "4"
+          - button "increment"
+        - text: zoom %
+        - group:
+          - button "decrement"
+          - spinbutton "zoom %": /\d+/
+          - button "increment"
+  - group:
+    - heading "Date pickers" [level=2]
+    - group:
+      - group:
+        - text: start date
+        - button "start date, Pick a start date"
+      - group:
+        - text: end date
+        - button "end date, Pick an end date"
+  - group:
+    - heading "Overlays" [level=2]
+    - group:
+      - group: dialog
+      - group: alert-dialog
+      - group: drawer (right-side)
+      - group:
+        - text: popover
+        - button "Open popover"
+      - group: tooltip Trigger
+      - group:
+        - text: menu
+        - button "Actions"
+  - group:
+    - heading "Disclosure" [level=2]
+    - group:
+      - text: tabs
+      - tablist:
+        - tab "Overview"
+        - tab "Activity" [selected]
+        - tab "Settings"
+      - tabpanel "Activity": /Activity content panel — \d+ events this week\./
+    - group:
+      - text: accordion (item 2 expanded)
+      - heading "What is included?" [level=3]:
+        - button "What is included?":
+          - text: ""
+          - img
+      - heading "How does billing work?" [level=3]:
+        - button "How does billing work?" [expanded]:
+          - text: ""
+          - img
+      - region "How does billing work?": Billing happens monthly on the day you signed up. Invoices are sent by email.
+      - heading "Can I cancel anytime?" [level=3]:
+        - button "Can I cancel anytime?":
+          - text: ""
+          - img
+  - group:
+    - heading "Feedback" [level=2]
+    - group:
+      - text: badges
+      - group: New Active Archived Overdue Online
+    - group:
+      - text: alerts
+      - alert: Informational message about a recent change.
+      - alert: Your settings have been saved.
+      - alert: You are about to hit your monthly quota.
+      - alert: "/Could not save: server returned a \\d+ response\\./"
+    - group:
+      - text: skeleton + progress + comment-count
+      - group:
+        - group
+        - group:
+          - progressbar
+          - text: /\d+%/
+        - group: /💬 \d+ comments/
+  - group:
+    - heading "Data displays" [level=2]
+    - group:
+      - text: table (header + 3 rows; row 2 selected)
+      - group:
+        - group: Name Status Owner Updated
+        - group: /Project Apollo Active Alex \d+[hmsp]+ ago/
+        - group: Project Banshee Pending Riley 1d ago
+        - group: Project Cobalt Archived Sam 3d ago
+    - group:
+      - text: kanban (2 cols × 2 cards)
+      - group:
+        - group:
+          - text: To do
+          - group: "/Wire login form #\\d+ · alex/"
+          - group: "/Review PR #\\d+ #\\d+ · riley/"
+        - group:
+          - text: In progress
+          - group: "/Ship dark-mode toggle #\\d+ · sam/"
+          - group: "/Migrate auth schema #\\d+ · alex/"
+    - group:
+      - text: chart (simple bar — weekly active users)
+      - group:
+        - group: Mon
+        - group: Tue
+        - group: Wed
+        - group: Thu
+        - group: Fri
+  - group:
+    - heading "Layout" [level=2]
+    - group:
+      - text: card
+      - group:
+        - heading "Card title" [level=3]
+        - paragraph: Card body text — leading-relaxed, foreground-muted color.
+    - group:
+      - text: separator
+      - separator
+    - group:
+      - text: grid (3 × 2)
+      - group:
+        - group: cell 1
+        - group: cell 2
+        - group: cell 3
+        - group: cell 4
+        - group: cell 5
+        - group: cell 6
+    - group:
+      - text: container (max-w-md) + scroll-area
+      - group:
+        - paragraph: "A constrained-width container surface that scrolls vertically. The scrollbar styling comes from the v1 token cascade — `bg-background` body + `border-border` chrome."
+        - paragraph: Second paragraph to push the surface taller than the 6rem height cap so the scroll affordance materialises in the snapshot.
+  - group:
+    - heading "Forms" [level=2]
+    - group:
+      - heading "Sign in" [level=3]
+      - group:
+        - text: email (default)
+        - textbox "email (default)": alex@example.com
+      - group:
+        - text: password (default)
+        - textbox "password (default)": ••••••••
+      - button "Sign in"
+      - text: Forgot password?
+      - heading "Create record" [level=3]
+      - group:
+        - text: title (default)
+        - textbox "title (default)": New project
+      - group:
+        - text: priority
+        - combobox "priority": Medium
+        - button "Clear"
+      - group:
+        - text: description
+        - group: Short description of the project goals.
+      - group:
+        - button "Cancel"
+        - button "Create"
+      - heading "Upload" [level=3]
+      - text: Drop files here
+      - button "Browse files"
+      - button "Drop files here or click to browse"
+      - group:
+        - text: 📄
+        - group: brief.pdf 2.4 MB
+        - text: ✕
+  - group:
+    - heading "Navigation" [level=2]
+    - group:
+      - text: breadcrumb
+      - navigation "Breadcrumb":
+        - list:
+          - listitem:
+            - link "Home":
+              - /url: /
+          - listitem:
+            - link "Workspace":
+              - /url: /workspace
+          - listitem:
+            - link "Tables":
+              - /url: /workspace/tables
+          - listitem: Tasks
+    - group:
+      - text: pagination
+      - navigation "Pagination":
+        - list:
+          - listitem:
+            - button "Previous"
+          - listitem:
+            - button "1"
+          - listitem
+          - listitem:
+            - button "3"
+          - listitem:
+            - button "4"
+          - listitem:
+            - button "5"
+          - listitem
+          - listitem:
+            - button /\d+/
+          - listitem:
+            - button "Next"
+    - group:
+      - text: search-list
+      - group:
+        - group: 🔎 Search results for "kit"
+        - group: Design Kit · /docs/design-kit Toolkit · /docs/toolkit Component Kitchen · /docs/component-kitchen
+    - group:
+      - text: "search-input (scope: page)"
+      - group: 🔎 Search the docs… ⌘ K
+    - group:
+      - text: nav-menu
+      - group: Dashboard Tasks Settings
+  - group:
+    - heading "Typography in chrome" [level=2]
+    - group:
+      - heading "The grace note in business software" [level=1]
+      - heading "A subtitle that sets the scene" [level=2]
+      - paragraph: "Body paragraph. Body paragraph painted with `text-foreground` against `bg-background`. Long-form prose reads at a comfortable 1.6 line-height with `leading-relaxed`."
+      - heading "A small heading" [level=3]
+      - paragraph: "Inline code: `const tokens = await compileCSS(app)` flows naturally with the surrounding sentence."
+      - group: "export const buildKit = (theme: Theme) => kit.assemble(theme)"
+      - group:
+        - paragraph: "\"On peut être rigoureux et avoir le sens de l’accueil.\""
+      - group: • First bullet — tokens cascade through @layer • Second bullet — primitives compose into a kit • Third bullet — every surface comes for free
+      - group: 1. Configure the schema 2. Compose the page 3. Snapshot the result

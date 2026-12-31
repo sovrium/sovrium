@@ -1,0 +1,54 @@
+# One project per job: the quote that won it, the client, and where it stands
+# on its way to an invoice.
+id: 2
+name: projects
+label: $t:table.projects.one
+labelPlural: $t:table.projects.many
+fields:
+  - id: 1
+    name: project
+    label: Project
+    type: single-line-text
+    required: true
+  - id: 2
+    name: client
+    label: Client
+    type: relationship
+    relatedTable: clients
+    relationType: many-to-one
+    displayField: name
+  - id: 3
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - Planned
+      - In progress
+      - Delivered
+      - Invoiced
+    default: Planned
+  - id: 4
+    name: starts_on
+    label: Starts
+    type: date
+  - id: 5
+    name: quotes
+    label: Quotes
+    type: relationship
+    relatedTable: quotes
+    relationType: one-to-many
+    reciprocalField: project
+
+views:
+  - id: all_projects
+    name: All projects
+    isDefault: true
+    sorts:
+      - field: project
+        direction: desc
+
+permissions:
+  read: [admin, member, viewer]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

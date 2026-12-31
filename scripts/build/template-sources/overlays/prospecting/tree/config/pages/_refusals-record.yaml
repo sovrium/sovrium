@@ -1,0 +1,15 @@
+# One line of the “Do not contact” list. It is never deleted: somebody who
+# changes her mind has it lifted, with the reason written.
+type: sheet
+id: refusals-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: do_not_contact }
+recordFields:
+  - { name: address, type: single-line-text }
+  - { name: who_asked, type: single-line-text }
+  - { name: asked_on, type: date }
+  - { name: how, type: single-select }
+  - { name: note, type: long-text }
+  - { name: why_lifted, type: single-line-text }
+  - { name: lifted, type: checkbox }

@@ -1,0 +1,219 @@
+{
+  "id": "7f15043107e2fc95644e93807ee25dd6",
+  "displayName": "Guide Entries",
+  "singularName": "Guide Entry",
+  "fields": [
+    {
+      "id": "5e2a1b3c4d5e6f7890a1b2c3",
+      "isRequired": true,
+      "type": "PlainText",
+      "displayName": "Entry Title",
+      "isEditable": true,
+      "slug": "name",
+      "helpText": "What the entry is called.",
+      "validations": null
+    },
+    {
+      "id": "5e2a1b3c4d5e6f7890a1b2c4",
+      "isRequired": true,
+      "type": "PlainText",
+      "displayName": "Slug",
+      "isEditable": true,
+      "slug": "slug",
+      "helpText": "The last part of its address.",
+      "validations": null
+    },
+    {
+      "id": "6f7e8d9c0b1a2e3d4c5b6a7f",
+      "isRequired": false,
+      "type": "PlainText",
+      "displayName": "Summary",
+      "isEditable": true,
+      "slug": "summary",
+      "helpText": "One or two lines for a list.",
+      "validations": null
+    },
+    {
+      "id": "1a2b3c4d5e6f7a8b9c0d1e2f",
+      "isRequired": false,
+      "type": "RichText",
+      "displayName": "Entry HTML",
+      "isEditable": true,
+      "slug": "entry-html",
+      "helpText": "The article itself.",
+      "validations": null
+    },
+    {
+      "id": "7e8d9c0b1a2e3d4c5b6a7f8e",
+      "isRequired": false,
+      "type": "Image",
+      "displayName": "Illustration Image",
+      "isEditable": true,
+      "slug": "illustration-image",
+      "helpText": "Shown above the article.",
+      "validations": null
+    },
+    {
+      "id": "2f3e4d5c6b7a8e9d0c1b2a3f",
+      "isRequired": false,
+      "type": "VideoLink",
+      "displayName": "Demonstration Video",
+      "isEditable": true,
+      "slug": "demonstration-video",
+      "helpText": "A link to a short film.",
+      "validations": null
+    },
+    {
+      "id": "8e9d0c1b2a3f4e5d6c7b8a9e",
+      "isRequired": false,
+      "type": "Link",
+      "displayName": "More Info Link",
+      "isEditable": true,
+      "slug": "more-info-link",
+      "helpText": "Where to read on.",
+      "validations": null
+    },
+    {
+      "id": "3f4e5d6c7b8a9e0d1c2b3a4f",
+      "isRequired": false,
+      "type": "Number",
+      "displayName": "Importance Level",
+      "isEditable": true,
+      "slug": "importance-level",
+      "helpText": "From 1, rarely needed, to 5, needed on every outing.",
+      "validations": {
+        "format": "integer",
+        "allowNegative": false,
+        "allowZero": false,
+        "minValue": 1,
+        "maxValue": 5
+      }
+    },
+    {
+      "id": "9e0d1c2b3a4f5e6d7c8b9a0e",
+      "isRequired": false,
+      "type": "Switch",
+      "displayName": "Is Essential",
+      "isEditable": true,
+      "slug": "is-essential",
+      "helpText": "On when every outing needs it.",
+      "validations": null
+    },
+    {
+      "id": "4f5e6d7c8b9a0e1d2c3b4a5f",
+      "isRequired": false,
+      "type": "DateTime",
+      "displayName": "First Mentioned",
+      "isEditable": true,
+      "slug": "first-mentioned",
+      "helpText": "The day it first came up.",
+      "validations": null
+    },
+    {
+      "id": "0e1d2c3b4a5f6e7d8c9b0a1e",
+      "isRequired": false,
+      "type": "Color",
+      "displayName": "Hull Color",
+      "isEditable": true,
+      "slug": "hull-color",
+      "helpText": "As a hex value.",
+      "validations": null
+    },
+    {
+      "id": "5f6e7d8c9b0a1e2d3c4b5a6f",
+      "isRequired": false,
+      "type": "Reference",
+      "displayName": "Related Entry",
+      "isEditable": true,
+      "slug": "related-entry",
+      "helpText": "One entry to read next.",
+      "validations": {
+        "collectionId": "8a26154218f3fd06755f04918ff36ee7"
+      }
+    },
+    {
+      "id": "1e2d3c4b5a6f7e8d9c0b1a2f",
+      "isRequired": false,
+      "type": "MultiReference",
+      "displayName": "Mentioned In Entries",
+      "isEditable": true,
+      "slug": "mentioned-in-entries",
+      "helpText": "Every entry that names this one.",
+      "validations": {
+        "collectionId": "8a26154218f3fd06755f04918ff36ee7"
+      }
+    },
+    {
+      "id": "6f7e8d9c0b1a2e3d4c5b6a8f",
+      "isRequired": false,
+      "type": "Option",
+      "displayName": "Item Type",
+      "isEditable": true,
+      "slug": "item-type",
+      "helpText": "Pick one.",
+      "validations": {
+        "options": [
+          {
+            "name": "Boat",
+            "id": "66f6e966c9e1dc700a857ca3"
+          },
+          {
+            "name": "Equipment",
+            "id": "66f6e966c9e1dc700a857ca4"
+          },
+          {
+            "name": "Other",
+            "id": "66f6e966c9e1dc700a857ca5"
+          }
+        ]
+      }
+    },
+    {
+      "id": "2e3d4c5b6a7f8e9d0c1b2a4f",
+      "isRequired": false,
+      "type": "File",
+      "displayName": "Guide File",
+      "isEditable": true,
+      "slug": "guide-file",
+      "validations": null
+    },
+    {
+      "id": "7f8e9d0c1b2a3f4e5d6c8b9e",
+      "isRequired": false,
+      "type": "Email",
+      "displayName": "Contributor Email",
+      "isEditable": true,
+      "slug": "contributor-email",
+      "validations": null
+    },
+    {
+      "id": "3a4f5e6d7c8b9a0e1d2c4b5f",
+      "isRequired": false,
+      "type": "Phone",
+      "displayName": "Emergency Contact",
+      "isEditable": true,
+      "slug": "emergency-contact",
+      "validations": null
+    }
+  ],
+  "slug": "guide-entry",
+  "createdOn": "2024-04-12T12:42:00.000Z",
+  "lastUpdated": "2024-04-12T12:42:00.000Z",
+  "fieldGroups": [
+    {
+      "displayName": "Text",
+      "fieldIds": [
+        "6f7e8d9c0b1a2e3d4c5b6a7f",
+        "1a2b3c4d5e6f7a8b9c0d1e2f"
+      ],
+      "description": "What a reader reads"
+    },
+    {
+      "displayName": "Pictures and film",
+      "fieldIds": [
+        "7e8d9c0b1a2e3d4c5b6a7f8e"
+      ],
+      "description": "What a reader looks at"
+    }
+  ]
+}

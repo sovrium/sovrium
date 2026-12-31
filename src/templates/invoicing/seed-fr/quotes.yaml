@@ -1,0 +1,59 @@
+# Six quotes, one in every state: refused, run out, running out this week, accepted and
+# waiting for its invoice, waiting, and a draft. Where a quote stands is worked out from
+# its step and the day it is valid until.
+records:
+  - key: terrace
+    fields:
+      client: '@companies.brumaire'
+      subject: 'Plantes pour la terrasse'
+      quoted_on: '{{today-70d}}'
+      valid_until: '{{today-40d}}'
+      status: 'refused'
+      sent_on: '{{today-69d}}'
+      answered_on: '{{today-52d}}'
+      deposit_percent: 30
+  - key: shop-window
+    fields:
+      client: '@companies.passemain'
+      subject: 'Plantes pour la vitrine'
+      quoted_on: '{{today-45d}}'
+      valid_until: '{{today-15d}}'
+      status: 'sent'
+      sent_on: '{{today-44d}}'
+      deposit_percent: 0
+  - key: corridors
+    fields:
+      client: '@companies.tournelac'
+      subject: 'Plantes pour les couloirs, deuxième étage'
+      quoted_on: '{{today-26d}}'
+      valid_until: '{{today+4d}}'
+      status: 'sent'
+      sent_on: '{{today-25d}}'
+      deposit_percent: 30
+  - key: yearly-care
+    fields:
+      client: '@companies.tournelac'
+      subject: 'Entretien des plantes, une visite par mois'
+      quoted_on: '{{today-18d}}'
+      valid_until: '{{today+12d}}'
+      status: 'accepted'
+      sent_on: '{{today-17d}}'
+      answered_on: '{{today-3d}}'
+      deposit_percent: 0
+  - key: reception
+    fields:
+      client: '@companies.varenelle'
+      subject: 'Plantes pour l’accueil'
+      quoted_on: '{{today-7d}}'
+      valid_until: '{{today+23d}}'
+      status: 'sent'
+      sent_on: '{{today-6d}}'
+      deposit_percent: 30
+  - key: meeting-room
+    fields:
+      client: '@companies.passerose'
+      subject: 'Deux plantes pour la salle de réunion'
+      quoted_on: '{{today-1d}}'
+      valid_until: '{{today+29d}}'
+      status: 'draft'
+      deposit_percent: 30

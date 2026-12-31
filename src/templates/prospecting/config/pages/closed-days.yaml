@@ -1,0 +1,34 @@
+# The days nobody works, besides the weekends: no message is due on one.
+name: closed-days
+path: /closed-days
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:closed.tab'
+  description: '$t:closed.why'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:closed.many' }
+    slots:
+      actions:
+        - type: button
+          content: '$t:closed.add'
+          size: sm
+          action: { type: navigate, path: '/closed-days?record=new&drawer=closed-days-record' }
+    children:
+      - type: text
+        element: p
+        props: { className: max-w-prose text-sm text-muted-foreground }
+        content: '$t:closed.why'
+      - type: table
+        dataSource:
+          table: closed_days
+          sort: [{ field: day, direction: asc }]
+        readOnly: true
+        phoneLayout: rows
+        columns:
+          - { field: day, format: long-date, frozen: true }
+          - { field: name }
+        onRowClick: { action: openSheet, component: closed-days-record }
+        emptyMessage: '$t:closed.empty'
+      - $ref: ./_closed-days-record.yaml

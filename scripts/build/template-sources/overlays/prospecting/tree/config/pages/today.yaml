@@ -1,0 +1,183 @@
+# The first page of the day: what to send, whom to call, who answered. The
+# app prepares; each message leaves only when somebody opens it and presses.
+name: today
+path: /
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:today.tab'
+  description: '$t:today.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:today.title' }
+    children:
+      # Shown until the first person is there: an empty list teaches nothing.
+      - type: container
+        element: section
+        visibility: { data: { table: contacts, exists: false } }
+        props:
+          aria-labelledby: start-title
+          className: flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 px-4 py-3
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-1 basis-72 flex-col gap-0.5 }
+            children:
+              - type: text
+                element: h2
+                props: { id: start-title, className: text-sm font-semibold text-foreground }
+                content: '$t:start.title'
+              - type: text
+                element: p
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:start.text'
+          - type: container
+            props: { className: flex flex-wrap gap-2 }
+            children:
+              - type: button
+                content: '$t:start.people'
+                size: sm
+                action: { type: navigate, path: /people }
+              - type: button
+                content: '$t:start.sequence'
+                size: sm
+                variant: outline
+                action: { type: navigate, path: '$t:sequence.new-path' }
+      - type: container
+        element: section
+        props: { aria-labelledby: due-title, className: flex min-w-0 flex-col gap-3 }
+        children:
+          - component: section-title
+            vars: { id: due-title, title: '$t:today.due' }
+          # How a message leaves, while no mailbox is connected.
+          - type: container
+            visibility: { unlessRuntime: email }
+            props:
+              {
+                className: flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground,
+              }
+            children:
+              - { type: text, element: span, content: '$t:today.own-mail' }
+              - type: link
+                content: '$t:mailbox.connect'
+                props:
+                  {
+                    href: /my-mailbox,
+                    className: font-medium text-foreground underline underline-offset-4,
+                  }
+          - type: table
+            dataSource:
+              table: messages
+              filter:
+                - { field: state, operator: eq, value: To do }
+                - { field: due_on, operator: lte, value: $today }
+                - { field: sequence_state, operator: eq, value: 'On' }
+              sort: [{ field: due_on, direction: asc }]
+            readOnly: true
+            viewSwitcher: false
+            phoneLayout: rows
+            columns:
+              - { field: contact, frozen: true }
+              - { field: subject, truncate: true }
+              - { field: kind }
+              - { field: sequence }
+              - { field: due_on, format: relative-date }
+              - { field: missing }
+            pagination: { pageSize: 50 }
+            onRowClick: { type: navigate, path: /messages/$record.id }
+            emptyMessage: '$t:today.due-empty'
+      - type: container
+        element: section
+        props: { aria-labelledby: answered-title, className: flex min-w-0 flex-col gap-3 }
+        children:
+          - component: section-title
+            vars: { id: answered-title, title: '$t:today.answered' }
+          - type: table
+            dataSource:
+              table: contacts
+              filter: [{ field: state, operator: eq, value: Answered }]
+              sort: [{ field: last_heard_on, direction: asc }]
+            readOnly: true
+            viewSwitcher: false
+            phoneLayout: rows
+            columns:
+              - { field: name, frozen: true }
+              - { field: company }
+              - { field: last_heard_on, format: short-date }
+              - { field: phone }
+            onRowClick: { type: navigate, path: /people/$record.id }
+            emptyMessage: '$t:today.answered-empty'
+      - type: container
+        element: section
+        props: { aria-labelledby: again-title, className: flex min-w-0 flex-col gap-3 }
+        children:
+          - component: section-title
+            vars: { id: again-title, title: '$t:today.again' }
+          - type: table
+            dataSource:
+              table: contacts
+              filter:
+                - { field: state, operator: eq, value: Later }
+                - { field: write_again_on, operator: lte, value: $today }
+              sort: [{ field: write_again_on, direction: asc }]
+            readOnly: true
+            viewSwitcher: false
+            phoneLayout: rows
+            columns:
+              - { field: name, frozen: true }
+              - { field: company }
+              - { field: write_again_on, format: relative-date }
+              - { field: phone }
+            onRowClick: { type: navigate, path: /people/$record.id }
+            emptyMessage: '$t:today.again-empty'
+      # Only while somebody waits: a colleague answered, and the app held back
+      # what was planned for the others at that company.
+      - type: container
+        element: section
+        visibility:
+          data:
+            {
+              table: follow_ups,
+              filter: [{ field: why_stopped, operator: eq, value: A colleague answered }],
+            }
+        props: { aria-labelledby: held-title, className: flex min-w-0 flex-col gap-3 }
+        children:
+          - component: section-title
+            vars: { id: held-title, title: '$t:today.held', text: '$t:today.held-why' }
+          - type: table
+            dataSource:
+              table: follow_ups
+              filter: [{ field: why_stopped, operator: eq, value: A colleague answered }]
+            readOnly: true
+            viewSwitcher: false
+            phoneLayout: rows
+            columns:
+              - { field: contact, frozen: true }
+              - { field: sequence }
+              - { field: started_on, format: short-date }
+            onRowClick: { type: navigate, path: /people/$record.contact }
+      # Only while there is someone to decide about. Nothing is deleted without you.
+      - type: container
+        element: section
+        visibility:
+          data:
+            { table: contacts, filter: [{ field: last_touch, operator: lt, value: $today-1096d }] }
+        props:
+          aria-labelledby: silent-title
+          className: flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-4 py-3
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-1 basis-72 flex-col gap-0.5 }
+            children:
+              - type: text
+                element: h2
+                props: { id: silent-title, className: text-sm font-semibold text-foreground }
+                content: '$t:today.silent'
+              - type: text
+                element: p
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:review.why'
+          - type: button
+            content: '$t:today.silent-open'
+            size: sm
+            variant: outline
+            action: { type: navigate, path: /people/to-review }

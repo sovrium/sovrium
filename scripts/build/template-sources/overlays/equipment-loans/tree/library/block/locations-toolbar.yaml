@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=locations-filter&exportLabel=Export%20CSV&facetField=building&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20location&newSheet=locations-record&searchLabel=&searchPlaceholder=Search%20locations&table=locations&toolbarLabel=Location%20controls
+name: locations-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Location controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search locations
+    props:
+      aria-label: Search locations
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: locations-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Building
+      aria-label: Building
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: locations
+      field: building
+    publishes:
+      bindTo: locations-filter
+      field: building
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: locations-filter
+    fieldsFrom:
+      table: locations
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: locations-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/locations/export?format=csv
+          filename: locations.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: locations-filter
+          state: failed
+        action:
+          action: openImport
+          table: locations
+      - type: button
+        label: New location
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: locations-filter
+          state: failed
+        action:
+          action: openSheet
+          component: locations-record

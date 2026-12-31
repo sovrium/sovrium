@@ -1,0 +1,3285 @@
+# 469 stock lines; the first is the one the low-stock alert names.
+records:
+  - key: st001
+    fields:
+      item: 'Chêne 27 mm'
+      quantity: 3
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s01'
+  - key: st002
+    fields:
+      item: 'Frêne 27 mm · lot 2'
+      quantity: 42
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s19'
+  - key: st003
+    fields:
+      item: 'Frêne 27 mm · lot 3'
+      quantity: 80
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s41'
+  - key: st004
+    fields:
+      item: 'Charnières Blum · lot 4'
+      quantity: 77
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s10'
+  - key: st005
+    fields:
+      item: 'Vis inox 4×40 · lot 5'
+      quantity: 48
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s32'
+  - key: st006
+    fields:
+      item: 'Vernis mat · lot 6'
+      quantity: 59
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s16'
+  - key: st007
+    fields:
+      item: 'Ipé 21 mm · lot 7'
+      quantity: 44
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s38'
+  - key: st008
+    fields:
+      item: 'Douglas 45 mm · lot 8'
+      quantity: 119
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s03'
+  - key: st009
+    fields:
+      item: 'Vis inox 4×40 · lot 9'
+      quantity: 98
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s11'
+  - key: st010
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 10'
+      quantity: 23
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s38'
+  - key: st011
+    fields:
+      item: 'Huile dure · lot 11'
+      quantity: 26
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s12'
+  - key: st012
+    fields:
+      item: 'Vis inox 4×40 · lot 12'
+      quantity: 114
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s01'
+  - key: st013
+    fields:
+      item: 'Placage chêne · lot 13'
+      quantity: 27
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s30'
+  - key: st014
+    fields:
+      item: 'Vis inox 4×40 · lot 14'
+      quantity: 55
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s40'
+  - key: st015
+    fields:
+      item: 'Chêne 41 mm · lot 15'
+      quantity: 6
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s08'
+  - key: st016
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 16'
+      quantity: 11
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s11'
+  - key: st017
+    fields:
+      item: 'Vernis mat · lot 17'
+      quantity: 116
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s15'
+  - key: st018
+    fields:
+      item: 'Charnières Blum · lot 18'
+      quantity: 32
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s01'
+  - key: st019
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 19'
+      quantity: 12
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s35'
+  - key: st020
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 20'
+      quantity: 20
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s23'
+  - key: st021
+    fields:
+      item: 'Charnières Blum · lot 21'
+      quantity: 32
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s22'
+  - key: st022
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 22'
+      quantity: 90
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s08'
+  - key: st023
+    fields:
+      item: 'Ipé 21 mm · lot 23'
+      quantity: 117
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s37'
+  - key: st024
+    fields:
+      item: 'Placage chêne · lot 24'
+      quantity: 44
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s01'
+  - key: st025
+    fields:
+      item: 'Vis inox 4×40 · lot 25'
+      quantity: 84
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s26'
+  - key: st026
+    fields:
+      item: 'Placage chêne · lot 26'
+      quantity: 35
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s18'
+  - key: st027
+    fields:
+      item: 'Charnières Blum · lot 27'
+      quantity: 67
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s40'
+  - key: st028
+    fields:
+      item: 'Douglas 45 mm · lot 28'
+      quantity: 70
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s11'
+  - key: st029
+    fields:
+      item: 'Chêne 41 mm · lot 29'
+      quantity: 24
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s19'
+  - key: st030
+    fields:
+      item: 'Chêne 41 mm · lot 30'
+      quantity: 101
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s31'
+  - key: st031
+    fields:
+      item: 'Huile dure · lot 31'
+      quantity: 82
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s09'
+  - key: st032
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 32'
+      quantity: 120
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s31'
+  - key: st033
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 33'
+      quantity: 96
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s06'
+  - key: st034
+    fields:
+      item: 'Douglas 45 mm · lot 34'
+      quantity: 50
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s13'
+  - key: st035
+    fields:
+      item: 'Huile dure · lot 35'
+      quantity: 12
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s33'
+  - key: st036
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 36'
+      quantity: 1
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s10'
+  - key: st037
+    fields:
+      item: 'Hêtre 22 mm · lot 37'
+      quantity: 48
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s15'
+  - key: st038
+    fields:
+      item: 'Douglas 45 mm · lot 38'
+      quantity: 89
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s29'
+  - key: st039
+    fields:
+      item: 'Coulisses Tandembox · lot 39'
+      quantity: 5
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s06'
+  - key: st040
+    fields:
+      item: 'Charnières Blum · lot 40'
+      quantity: 9
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s08'
+  - key: st041
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 41'
+      quantity: 106
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s38'
+  - key: st042
+    fields:
+      item: 'Douglas 45 mm · lot 42'
+      quantity: 21
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s29'
+  - key: st043
+    fields:
+      item: 'Chêne 41 mm · lot 43'
+      quantity: 0
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s08'
+  - key: st044
+    fields:
+      item: 'Vernis mat · lot 44'
+      quantity: 65
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s35'
+  - key: st045
+    fields:
+      item: 'Hêtre 22 mm · lot 45'
+      quantity: 75
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s10'
+  - key: st046
+    fields:
+      item: 'Huile dure · lot 46'
+      quantity: 82
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s35'
+  - key: st047
+    fields:
+      item: 'Vernis mat · lot 47'
+      quantity: 19
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s29'
+  - key: st048
+    fields:
+      item: 'Noyer 27 mm · lot 48'
+      quantity: 119
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s21'
+  - key: st049
+    fields:
+      item: 'Charnières Blum · lot 49'
+      quantity: 63
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s37'
+  - key: st050
+    fields:
+      item: 'Hêtre 22 mm · lot 50'
+      quantity: 115
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s37'
+  - key: st051
+    fields:
+      item: 'Placage chêne · lot 51'
+      quantity: 103
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s17'
+  - key: st052
+    fields:
+      item: 'Douglas 45 mm · lot 52'
+      quantity: 51
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s20'
+  - key: st053
+    fields:
+      item: 'Chêne 41 mm · lot 53'
+      quantity: 64
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s28'
+  - key: st054
+    fields:
+      item: 'Charnières Blum · lot 54'
+      quantity: 78
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s40'
+  - key: st055
+    fields:
+      item: 'Placage chêne · lot 55'
+      quantity: 34
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s39'
+  - key: st056
+    fields:
+      item: 'Charnières Blum · lot 56'
+      quantity: 53
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s24'
+  - key: st057
+    fields:
+      item: 'Hêtre 22 mm · lot 57'
+      quantity: 47
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s09'
+  - key: st058
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 58'
+      quantity: 14
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s36'
+  - key: st059
+    fields:
+      item: 'Douglas 45 mm · lot 59'
+      quantity: 19
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s01'
+  - key: st060
+    fields:
+      item: 'Placage chêne · lot 60'
+      quantity: 43
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s13'
+  - key: st061
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 61'
+      quantity: 52
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s17'
+  - key: st062
+    fields:
+      item: 'Coulisses Tandembox · lot 62'
+      quantity: 28
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s18'
+  - key: st063
+    fields:
+      item: 'Hêtre 22 mm · lot 63'
+      quantity: 58
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s02'
+  - key: st064
+    fields:
+      item: 'Ipé 21 mm · lot 64'
+      quantity: 11
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s11'
+  - key: st065
+    fields:
+      item: 'Chêne 41 mm · lot 65'
+      quantity: 31
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s33'
+  - key: st066
+    fields:
+      item: 'Vis inox 4×40 · lot 66'
+      quantity: 89
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s12'
+  - key: st067
+    fields:
+      item: 'Huile dure · lot 67'
+      quantity: 117
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s27'
+  - key: st068
+    fields:
+      item: 'Coulisses Tandembox · lot 68'
+      quantity: 47
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s10'
+  - key: st069
+    fields:
+      item: 'Hêtre 22 mm · lot 69'
+      quantity: 50
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s35'
+  - key: st070
+    fields:
+      item: 'Frêne 27 mm · lot 70'
+      quantity: 7
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s39'
+  - key: st071
+    fields:
+      item: 'Coulisses Tandembox · lot 71'
+      quantity: 15
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s05'
+  - key: st072
+    fields:
+      item: 'Chêne 27 mm · lot 72'
+      quantity: 38
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s17'
+  - key: st073
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 73'
+      quantity: 19
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s11'
+  - key: st074
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 74'
+      quantity: 110
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s29'
+  - key: st075
+    fields:
+      item: 'Frêne 27 mm · lot 75'
+      quantity: 4
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s39'
+  - key: st076
+    fields:
+      item: 'Chêne 41 mm · lot 76'
+      quantity: 20
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s28'
+  - key: st077
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 77'
+      quantity: 82
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s03'
+  - key: st078
+    fields:
+      item: 'Chêne 41 mm · lot 78'
+      quantity: 23
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s41'
+  - key: st079
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 79'
+      quantity: 105
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s32'
+  - key: st080
+    fields:
+      item: 'Vernis mat · lot 80'
+      quantity: 115
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s19'
+  - key: st081
+    fields:
+      item: 'Chêne 41 mm · lot 81'
+      quantity: 112
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s11'
+  - key: st082
+    fields:
+      item: 'Coulisses Tandembox · lot 82'
+      quantity: 70
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s29'
+  - key: st083
+    fields:
+      item: 'Charnières Blum · lot 83'
+      quantity: 69
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s36'
+  - key: st084
+    fields:
+      item: 'Frêne 27 mm · lot 84'
+      quantity: 93
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s28'
+  - key: st085
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 85'
+      quantity: 83
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s31'
+  - key: st086
+    fields:
+      item: 'Chêne 27 mm · lot 86'
+      quantity: 70
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s36'
+  - key: st087
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 87'
+      quantity: 7
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s35'
+  - key: st088
+    fields:
+      item: 'Ipé 21 mm · lot 88'
+      quantity: 86
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s25'
+  - key: st089
+    fields:
+      item: 'Hêtre 22 mm · lot 89'
+      quantity: 71
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s05'
+  - key: st090
+    fields:
+      item: 'Coulisses Tandembox · lot 90'
+      quantity: 78
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s26'
+  - key: st091
+    fields:
+      item: 'Chêne 27 mm · lot 91'
+      quantity: 104
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s32'
+  - key: st092
+    fields:
+      item: 'Frêne 27 mm · lot 92'
+      quantity: 57
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s37'
+  - key: st093
+    fields:
+      item: 'Charnières Blum · lot 93'
+      quantity: 102
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s02'
+  - key: st094
+    fields:
+      item: 'Chêne 27 mm · lot 94'
+      quantity: 17
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s10'
+  - key: st095
+    fields:
+      item: 'Chêne 27 mm · lot 95'
+      quantity: 114
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s32'
+  - key: st096
+    fields:
+      item: 'Coulisses Tandembox · lot 96'
+      quantity: 98
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s36'
+  - key: st097
+    fields:
+      item: 'Placage chêne · lot 97'
+      quantity: 31
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s07'
+  - key: st098
+    fields:
+      item: 'Huile dure · lot 98'
+      quantity: 73
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s08'
+  - key: st099
+    fields:
+      item: 'Huile dure · lot 99'
+      quantity: 54
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s24'
+  - key: st100
+    fields:
+      item: 'Chêne 41 mm · lot 100'
+      quantity: 89
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s19'
+  - key: st101
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 101'
+      quantity: 111
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s21'
+  - key: st102
+    fields:
+      item: 'Noyer 27 mm · lot 102'
+      quantity: 60
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s16'
+  - key: st103
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 103'
+      quantity: 86
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s25'
+  - key: st104
+    fields:
+      item: 'Douglas 45 mm · lot 104'
+      quantity: 81
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s24'
+  - key: st105
+    fields:
+      item: 'Chêne 27 mm · lot 105'
+      quantity: 9
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s32'
+  - key: st106
+    fields:
+      item: 'Chêne 41 mm · lot 106'
+      quantity: 17
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s29'
+  - key: st107
+    fields:
+      item: 'Frêne 27 mm · lot 107'
+      quantity: 18
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s12'
+  - key: st108
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 108'
+      quantity: 103
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s23'
+  - key: st109
+    fields:
+      item: 'Huile dure · lot 109'
+      quantity: 54
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s23'
+  - key: st110
+    fields:
+      item: 'Huile dure · lot 110'
+      quantity: 16
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s41'
+  - key: st111
+    fields:
+      item: 'Chêne 41 mm · lot 111'
+      quantity: 117
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s23'
+  - key: st112
+    fields:
+      item: 'Noyer 27 mm · lot 112'
+      quantity: 86
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s28'
+  - key: st113
+    fields:
+      item: 'Placage chêne · lot 113'
+      quantity: 111
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s37'
+  - key: st114
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 114'
+      quantity: 0
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s11'
+  - key: st115
+    fields:
+      item: 'Hêtre 22 mm · lot 115'
+      quantity: 66
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s03'
+  - key: st116
+    fields:
+      item: 'Ipé 21 mm · lot 116'
+      quantity: 7
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s37'
+  - key: st117
+    fields:
+      item: 'Chêne 27 mm · lot 117'
+      quantity: 32
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s20'
+  - key: st118
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 118'
+      quantity: 78
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s40'
+  - key: st119
+    fields:
+      item: 'Charnières Blum · lot 119'
+      quantity: 8
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s36'
+  - key: st120
+    fields:
+      item: 'Charnières Blum · lot 120'
+      quantity: 78
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s26'
+  - key: st121
+    fields:
+      item: 'Ipé 21 mm · lot 121'
+      quantity: 117
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s41'
+  - key: st122
+    fields:
+      item: 'Chêne 41 mm · lot 122'
+      quantity: 78
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s26'
+  - key: st123
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 123'
+      quantity: 98
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s25'
+  - key: st124
+    fields:
+      item: 'Douglas 45 mm · lot 124'
+      quantity: 58
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s25'
+  - key: st125
+    fields:
+      item: 'Charnières Blum · lot 125'
+      quantity: 62
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s28'
+  - key: st126
+    fields:
+      item: 'Frêne 27 mm · lot 126'
+      quantity: 64
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s07'
+  - key: st127
+    fields:
+      item: 'Ipé 21 mm · lot 127'
+      quantity: 100
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s02'
+  - key: st128
+    fields:
+      item: 'Ipé 21 mm · lot 128'
+      quantity: 96
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s38'
+  - key: st129
+    fields:
+      item: 'Huile dure · lot 129'
+      quantity: 65
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s02'
+  - key: st130
+    fields:
+      item: 'Chêne 27 mm · lot 130'
+      quantity: 92
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s39'
+  - key: st131
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 131'
+      quantity: 51
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s02'
+  - key: st132
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 132'
+      quantity: 72
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s06'
+  - key: st133
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 133'
+      quantity: 36
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s29'
+  - key: st134
+    fields:
+      item: 'Placage chêne · lot 134'
+      quantity: 81
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s07'
+  - key: st135
+    fields:
+      item: 'Huile dure · lot 135'
+      quantity: 27
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s39'
+  - key: st136
+    fields:
+      item: 'Frêne 27 mm · lot 136'
+      quantity: 10
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s31'
+  - key: st137
+    fields:
+      item: 'Placage chêne · lot 137'
+      quantity: 37
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s24'
+  - key: st138
+    fields:
+      item: 'Frêne 27 mm · lot 138'
+      quantity: 13
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s27'
+  - key: st139
+    fields:
+      item: 'Chêne 27 mm · lot 139'
+      quantity: 60
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s32'
+  - key: st140
+    fields:
+      item: 'Frêne 27 mm · lot 140'
+      quantity: 116
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s12'
+  - key: st141
+    fields:
+      item: 'Vis inox 4×40 · lot 141'
+      quantity: 2
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s30'
+  - key: st142
+    fields:
+      item: 'Hêtre 22 mm · lot 142'
+      quantity: 23
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s21'
+  - key: st143
+    fields:
+      item: 'Ipé 21 mm · lot 143'
+      quantity: 44
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s32'
+  - key: st144
+    fields:
+      item: 'Charnières Blum · lot 144'
+      quantity: 11
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s07'
+  - key: st145
+    fields:
+      item: 'Huile dure · lot 145'
+      quantity: 83
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s04'
+  - key: st146
+    fields:
+      item: 'Chêne 41 mm · lot 146'
+      quantity: 109
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s04'
+  - key: st147
+    fields:
+      item: 'Charnières Blum · lot 147'
+      quantity: 61
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s26'
+  - key: st148
+    fields:
+      item: 'Ipé 21 mm · lot 148'
+      quantity: 47
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s22'
+  - key: st149
+    fields:
+      item: 'Coulisses Tandembox · lot 149'
+      quantity: 8
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s17'
+  - key: st150
+    fields:
+      item: 'Ipé 21 mm · lot 150'
+      quantity: 26
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s08'
+  - key: st151
+    fields:
+      item: 'Chêne 41 mm · lot 151'
+      quantity: 17
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s28'
+  - key: st152
+    fields:
+      item: 'Vernis mat · lot 152'
+      quantity: 20
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s36'
+  - key: st153
+    fields:
+      item: 'Hêtre 22 mm · lot 153'
+      quantity: 12
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s34'
+  - key: st154
+    fields:
+      item: 'Chêne 41 mm · lot 154'
+      quantity: 5
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s21'
+  - key: st155
+    fields:
+      item: 'Ipé 21 mm · lot 155'
+      quantity: 38
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s15'
+  - key: st156
+    fields:
+      item: 'Chêne 27 mm · lot 156'
+      quantity: 91
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s14'
+  - key: st157
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 157'
+      quantity: 78
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s14'
+  - key: st158
+    fields:
+      item: 'Placage chêne · lot 158'
+      quantity: 78
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s17'
+  - key: st159
+    fields:
+      item: 'Noyer 27 mm · lot 159'
+      quantity: 105
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s02'
+  - key: st160
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 160'
+      quantity: 0
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s28'
+  - key: st161
+    fields:
+      item: 'Douglas 45 mm · lot 161'
+      quantity: 4
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s14'
+  - key: st162
+    fields:
+      item: 'Vernis mat · lot 162'
+      quantity: 40
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s04'
+  - key: st163
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 163'
+      quantity: 15
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s36'
+  - key: st164
+    fields:
+      item: 'Chêne 27 mm · lot 164'
+      quantity: 14
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s31'
+  - key: st165
+    fields:
+      item: 'Vernis mat · lot 165'
+      quantity: 29
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s04'
+  - key: st166
+    fields:
+      item: 'Vernis mat · lot 166'
+      quantity: 10
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s02'
+  - key: st167
+    fields:
+      item: 'Noyer 27 mm · lot 167'
+      quantity: 38
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s09'
+  - key: st168
+    fields:
+      item: 'Vis inox 4×40 · lot 168'
+      quantity: 17
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s33'
+  - key: st169
+    fields:
+      item: 'Hêtre 22 mm · lot 169'
+      quantity: 12
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s23'
+  - key: st170
+    fields:
+      item: 'Placage chêne · lot 170'
+      quantity: 87
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s12'
+  - key: st171
+    fields:
+      item: 'Charnières Blum · lot 171'
+      quantity: 117
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s20'
+  - key: st172
+    fields:
+      item: 'Huile dure · lot 172'
+      quantity: 1
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s24'
+  - key: st173
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 173'
+      quantity: 76
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s29'
+  - key: st174
+    fields:
+      item: 'Douglas 45 mm · lot 174'
+      quantity: 60
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s12'
+  - key: st175
+    fields:
+      item: 'Frêne 27 mm · lot 175'
+      quantity: 41
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s39'
+  - key: st176
+    fields:
+      item: 'Coulisses Tandembox · lot 176'
+      quantity: 93
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s06'
+  - key: st177
+    fields:
+      item: 'Placage chêne · lot 177'
+      quantity: 97
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s31'
+  - key: st178
+    fields:
+      item: 'Frêne 27 mm · lot 178'
+      quantity: 38
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s17'
+  - key: st179
+    fields:
+      item: 'Placage chêne · lot 179'
+      quantity: 33
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s03'
+  - key: st180
+    fields:
+      item: 'Placage chêne · lot 180'
+      quantity: 59
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s12'
+  - key: st181
+    fields:
+      item: 'Hêtre 22 mm · lot 181'
+      quantity: 60
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s29'
+  - key: st182
+    fields:
+      item: 'Noyer 27 mm · lot 182'
+      quantity: 50
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s34'
+  - key: st183
+    fields:
+      item: 'Douglas 45 mm · lot 183'
+      quantity: 16
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s37'
+  - key: st184
+    fields:
+      item: 'Chêne 41 mm · lot 184'
+      quantity: 2
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s21'
+  - key: st185
+    fields:
+      item: 'Placage chêne · lot 185'
+      quantity: 69
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s14'
+  - key: st186
+    fields:
+      item: 'Huile dure · lot 186'
+      quantity: 3
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s05'
+  - key: st187
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 187'
+      quantity: 87
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s01'
+  - key: st188
+    fields:
+      item: 'Coulisses Tandembox · lot 188'
+      quantity: 120
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s10'
+  - key: st189
+    fields:
+      item: 'Placage chêne · lot 189'
+      quantity: 78
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s07'
+  - key: st190
+    fields:
+      item: 'Chêne 27 mm · lot 190'
+      quantity: 88
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s40'
+  - key: st191
+    fields:
+      item: 'Vernis mat · lot 191'
+      quantity: 53
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s14'
+  - key: st192
+    fields:
+      item: 'Vis inox 4×40 · lot 192'
+      quantity: 47
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s14'
+  - key: st193
+    fields:
+      item: 'Coulisses Tandembox · lot 193'
+      quantity: 88
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s33'
+  - key: st194
+    fields:
+      item: 'Frêne 27 mm · lot 194'
+      quantity: 3
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s30'
+  - key: st195
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 195'
+      quantity: 103
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s05'
+  - key: st196
+    fields:
+      item: 'Ipé 21 mm · lot 196'
+      quantity: 60
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s22'
+  - key: st197
+    fields:
+      item: 'Chêne 41 mm · lot 197'
+      quantity: 64
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s38'
+  - key: st198
+    fields:
+      item: 'Coulisses Tandembox · lot 198'
+      quantity: 38
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s09'
+  - key: st199
+    fields:
+      item: 'Frêne 27 mm · lot 199'
+      quantity: 39
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s30'
+  - key: st200
+    fields:
+      item: 'Chêne 27 mm · lot 200'
+      quantity: 11
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s26'
+  - key: st201
+    fields:
+      item: 'Vis inox 4×40 · lot 201'
+      quantity: 4
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s03'
+  - key: st202
+    fields:
+      item: 'Ipé 21 mm · lot 202'
+      quantity: 77
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s13'
+  - key: st203
+    fields:
+      item: 'Chêne 41 mm · lot 203'
+      quantity: 64
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s39'
+  - key: st204
+    fields:
+      item: 'Chêne 27 mm · lot 204'
+      quantity: 37
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s40'
+  - key: st205
+    fields:
+      item: 'Huile dure · lot 205'
+      quantity: 85
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s35'
+  - key: st206
+    fields:
+      item: 'Vis inox 4×40 · lot 206'
+      quantity: 57
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s26'
+  - key: st207
+    fields:
+      item: 'Huile dure · lot 207'
+      quantity: 98
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s09'
+  - key: st208
+    fields:
+      item: 'Charnières Blum · lot 208'
+      quantity: 86
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s35'
+  - key: st209
+    fields:
+      item: 'Huile dure · lot 209'
+      quantity: 17
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s21'
+  - key: st210
+    fields:
+      item: 'Douglas 45 mm · lot 210'
+      quantity: 35
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s04'
+  - key: st211
+    fields:
+      item: 'Hêtre 22 mm · lot 211'
+      quantity: 10
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s25'
+  - key: st212
+    fields:
+      item: 'Placage chêne · lot 212'
+      quantity: 10
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s02'
+  - key: st213
+    fields:
+      item: 'Placage chêne · lot 213'
+      quantity: 6
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s37'
+  - key: st214
+    fields:
+      item: 'Placage chêne · lot 214'
+      quantity: 35
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s22'
+  - key: st215
+    fields:
+      item: 'Noyer 27 mm · lot 215'
+      quantity: 64
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s09'
+  - key: st216
+    fields:
+      item: 'Vis inox 4×40 · lot 216'
+      quantity: 29
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s11'
+  - key: st217
+    fields:
+      item: 'Noyer 27 mm · lot 217'
+      quantity: 69
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s30'
+  - key: st218
+    fields:
+      item: 'Chêne 27 mm · lot 218'
+      quantity: 98
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s14'
+  - key: st219
+    fields:
+      item: 'Hêtre 22 mm · lot 219'
+      quantity: 61
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s25'
+  - key: st220
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 220'
+      quantity: 56
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s36'
+  - key: st221
+    fields:
+      item: 'Chêne 41 mm · lot 221'
+      quantity: 64
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s34'
+  - key: st222
+    fields:
+      item: 'Placage chêne · lot 222'
+      quantity: 110
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s13'
+  - key: st223
+    fields:
+      item: 'Coulisses Tandembox · lot 223'
+      quantity: 108
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s18'
+  - key: st224
+    fields:
+      item: 'Ipé 21 mm · lot 224'
+      quantity: 112
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s41'
+  - key: st225
+    fields:
+      item: 'Chêne 41 mm · lot 225'
+      quantity: 3
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s39'
+  - key: st226
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 226'
+      quantity: 96
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s27'
+  - key: st227
+    fields:
+      item: 'Chêne 41 mm · lot 227'
+      quantity: 58
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s02'
+  - key: st228
+    fields:
+      item: 'Charnières Blum · lot 228'
+      quantity: 100
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s02'
+  - key: st229
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 229'
+      quantity: 38
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s25'
+  - key: st230
+    fields:
+      item: 'Placage chêne · lot 230'
+      quantity: 93
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s02'
+  - key: st231
+    fields:
+      item: 'Charnières Blum · lot 231'
+      quantity: 34
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s26'
+  - key: st232
+    fields:
+      item: 'Vernis mat · lot 232'
+      quantity: 24
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s15'
+  - key: st233
+    fields:
+      item: 'Hêtre 22 mm · lot 233'
+      quantity: 56
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s02'
+  - key: st234
+    fields:
+      item: 'Placage chêne · lot 234'
+      quantity: 18
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s34'
+  - key: st235
+    fields:
+      item: 'Vernis mat · lot 235'
+      quantity: 20
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s23'
+  - key: st236
+    fields:
+      item: 'Huile dure · lot 236'
+      quantity: 101
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s29'
+  - key: st237
+    fields:
+      item: 'Chêne 27 mm · lot 237'
+      quantity: 5
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s26'
+  - key: st238
+    fields:
+      item: 'Frêne 27 mm · lot 238'
+      quantity: 47
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s16'
+  - key: st239
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 239'
+      quantity: 40
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s38'
+  - key: st240
+    fields:
+      item: 'Placage chêne · lot 240'
+      quantity: 83
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s23'
+  - key: st241
+    fields:
+      item: 'Charnières Blum · lot 241'
+      quantity: 73
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s41'
+  - key: st242
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 242'
+      quantity: 58
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s33'
+  - key: st243
+    fields:
+      item: 'Chêne 41 mm · lot 243'
+      quantity: 28
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s13'
+  - key: st244
+    fields:
+      item: 'Vernis mat · lot 244'
+      quantity: 99
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s31'
+  - key: st245
+    fields:
+      item: 'Charnières Blum · lot 245'
+      quantity: 68
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s14'
+  - key: st246
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 246'
+      quantity: 83
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s19'
+  - key: st247
+    fields:
+      item: 'Charnières Blum · lot 247'
+      quantity: 73
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s17'
+  - key: st248
+    fields:
+      item: 'Frêne 27 mm · lot 248'
+      quantity: 84
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s23'
+  - key: st249
+    fields:
+      item: 'Noyer 27 mm · lot 249'
+      quantity: 114
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s20'
+  - key: st250
+    fields:
+      item: 'Charnières Blum · lot 250'
+      quantity: 3
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s35'
+  - key: st251
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 251'
+      quantity: 5
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s40'
+  - key: st252
+    fields:
+      item: 'Charnières Blum · lot 252'
+      quantity: 93
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s11'
+  - key: st253
+    fields:
+      item: 'Charnières Blum · lot 253'
+      quantity: 77
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s03'
+  - key: st254
+    fields:
+      item: 'Frêne 27 mm · lot 254'
+      quantity: 96
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s31'
+  - key: st255
+    fields:
+      item: 'Charnières Blum · lot 255'
+      quantity: 111
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s25'
+  - key: st256
+    fields:
+      item: 'Chêne 27 mm · lot 256'
+      quantity: 90
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s04'
+  - key: st257
+    fields:
+      item: 'Huile dure · lot 257'
+      quantity: 120
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s09'
+  - key: st258
+    fields:
+      item: 'Ipé 21 mm · lot 258'
+      quantity: 67
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s39'
+  - key: st259
+    fields:
+      item: 'Placage chêne · lot 259'
+      quantity: 51
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s03'
+  - key: st260
+    fields:
+      item: 'Hêtre 22 mm · lot 260'
+      quantity: 65
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s27'
+  - key: st261
+    fields:
+      item: 'Frêne 27 mm · lot 261'
+      quantity: 43
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s26'
+  - key: st262
+    fields:
+      item: 'Vernis mat · lot 262'
+      quantity: 111
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s07'
+  - key: st263
+    fields:
+      item: 'Vis inox 4×40 · lot 263'
+      quantity: 106
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s09'
+  - key: st264
+    fields:
+      item: 'Placage chêne · lot 264'
+      quantity: 72
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s03'
+  - key: st265
+    fields:
+      item: 'Chêne 27 mm · lot 265'
+      quantity: 66
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s29'
+  - key: st266
+    fields:
+      item: 'Chêne 41 mm · lot 266'
+      quantity: 109
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s31'
+  - key: st267
+    fields:
+      item: 'Ipé 21 mm · lot 267'
+      quantity: 36
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s38'
+  - key: st268
+    fields:
+      item: 'Noyer 27 mm · lot 268'
+      quantity: 38
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s27'
+  - key: st269
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 269'
+      quantity: 92
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s26'
+  - key: st270
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 270'
+      quantity: 22
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s37'
+  - key: st271
+    fields:
+      item: 'Hêtre 22 mm · lot 271'
+      quantity: 114
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s15'
+  - key: st272
+    fields:
+      item: 'Vis inox 4×40 · lot 272'
+      quantity: 119
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s31'
+  - key: st273
+    fields:
+      item: 'Huile dure · lot 273'
+      quantity: 54
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s37'
+  - key: st274
+    fields:
+      item: 'Hêtre 22 mm · lot 274'
+      quantity: 94
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s35'
+  - key: st275
+    fields:
+      item: 'Douglas 45 mm · lot 275'
+      quantity: 54
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s05'
+  - key: st276
+    fields:
+      item: 'Chêne 41 mm · lot 276'
+      quantity: 15
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s29'
+  - key: st277
+    fields:
+      item: 'Hêtre 22 mm · lot 277'
+      quantity: 48
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s04'
+  - key: st278
+    fields:
+      item: 'Chêne 41 mm · lot 278'
+      quantity: 44
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s20'
+  - key: st279
+    fields:
+      item: 'Noyer 27 mm · lot 279'
+      quantity: 15
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s28'
+  - key: st280
+    fields:
+      item: 'Noyer 27 mm · lot 280'
+      quantity: 33
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s04'
+  - key: st281
+    fields:
+      item: 'Placage chêne · lot 281'
+      quantity: 19
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s04'
+  - key: st282
+    fields:
+      item: 'Charnières Blum · lot 282'
+      quantity: 50
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s37'
+  - key: st283
+    fields:
+      item: 'Chêne 27 mm · lot 283'
+      quantity: 55
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s02'
+  - key: st284
+    fields:
+      item: 'Vernis mat · lot 284'
+      quantity: 49
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s13'
+  - key: st285
+    fields:
+      item: 'Huile dure · lot 285'
+      quantity: 68
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s20'
+  - key: st286
+    fields:
+      item: 'Huile dure · lot 286'
+      quantity: 2
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s16'
+  - key: st287
+    fields:
+      item: 'Chêne 27 mm · lot 287'
+      quantity: 6
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s02'
+  - key: st288
+    fields:
+      item: 'Ipé 21 mm · lot 288'
+      quantity: 16
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s12'
+  - key: st289
+    fields:
+      item: 'Placage chêne · lot 289'
+      quantity: 57
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s19'
+  - key: st290
+    fields:
+      item: 'Hêtre 22 mm · lot 290'
+      quantity: 43
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s06'
+  - key: st291
+    fields:
+      item: 'Noyer 27 mm · lot 291'
+      quantity: 19
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s05'
+  - key: st292
+    fields:
+      item: 'Vernis mat · lot 292'
+      quantity: 85
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s16'
+  - key: st293
+    fields:
+      item: 'Chêne 41 mm · lot 293'
+      quantity: 67
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s02'
+  - key: st294
+    fields:
+      item: 'Ipé 21 mm · lot 294'
+      quantity: 21
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s40'
+  - key: st295
+    fields:
+      item: 'Charnières Blum · lot 295'
+      quantity: 31
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s12'
+  - key: st296
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 296'
+      quantity: 109
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s37'
+  - key: st297
+    fields:
+      item: 'Ipé 21 mm · lot 297'
+      quantity: 19
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s21'
+  - key: st298
+    fields:
+      item: 'Douglas 45 mm · lot 298'
+      quantity: 101
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s38'
+  - key: st299
+    fields:
+      item: 'Noyer 27 mm · lot 299'
+      quantity: 35
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s08'
+  - key: st300
+    fields:
+      item: 'Chêne 27 mm · lot 300'
+      quantity: 33
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s06'
+  - key: st301
+    fields:
+      item: 'Huile dure · lot 301'
+      quantity: 8
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s17'
+  - key: st302
+    fields:
+      item: 'Chêne 27 mm · lot 302'
+      quantity: 95
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s08'
+  - key: st303
+    fields:
+      item: 'Chêne 27 mm · lot 303'
+      quantity: 85
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s06'
+  - key: st304
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 304'
+      quantity: 88
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s21'
+  - key: st305
+    fields:
+      item: 'Placage chêne · lot 305'
+      quantity: 5
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s07'
+  - key: st306
+    fields:
+      item: 'Noyer 27 mm · lot 306'
+      quantity: 19
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s25'
+  - key: st307
+    fields:
+      item: 'Vernis mat · lot 307'
+      quantity: 54
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s01'
+  - key: st308
+    fields:
+      item: 'Chêne 41 mm · lot 308'
+      quantity: 88
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s36'
+  - key: st309
+    fields:
+      item: 'Coulisses Tandembox · lot 309'
+      quantity: 1
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s03'
+  - key: st310
+    fields:
+      item: 'Douglas 45 mm · lot 310'
+      quantity: 89
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s34'
+  - key: st311
+    fields:
+      item: 'Coulisses Tandembox · lot 311'
+      quantity: 34
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s31'
+  - key: st312
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 312'
+      quantity: 109
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s36'
+  - key: st313
+    fields:
+      item: 'Noyer 27 mm · lot 313'
+      quantity: 106
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s39'
+  - key: st314
+    fields:
+      item: 'Noyer 27 mm · lot 314'
+      quantity: 47
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s08'
+  - key: st315
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 315'
+      quantity: 21
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s36'
+  - key: st316
+    fields:
+      item: 'Frêne 27 mm · lot 316'
+      quantity: 78
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s22'
+  - key: st317
+    fields:
+      item: 'Charnières Blum · lot 317'
+      quantity: 17
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s14'
+  - key: st318
+    fields:
+      item: 'Chêne 41 mm · lot 318'
+      quantity: 103
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s41'
+  - key: st319
+    fields:
+      item: 'Vernis mat · lot 319'
+      quantity: 111
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s22'
+  - key: st320
+    fields:
+      item: 'Noyer 27 mm · lot 320'
+      quantity: 77
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s38'
+  - key: st321
+    fields:
+      item: 'Placage chêne · lot 321'
+      quantity: 44
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s18'
+  - key: st322
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 322'
+      quantity: 89
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s10'
+  - key: st323
+    fields:
+      item: 'Huile dure · lot 323'
+      quantity: 80
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s34'
+  - key: st324
+    fields:
+      item: 'Chêne 27 mm · lot 324'
+      quantity: 107
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s36'
+  - key: st325
+    fields:
+      item: 'Douglas 45 mm · lot 325'
+      quantity: 70
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s22'
+  - key: st326
+    fields:
+      item: 'Placage chêne · lot 326'
+      quantity: 87
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s41'
+  - key: st327
+    fields:
+      item: 'Hêtre 22 mm · lot 327'
+      quantity: 15
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s32'
+  - key: st328
+    fields:
+      item: 'Huile dure · lot 328'
+      quantity: 52
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s04'
+  - key: st329
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 329'
+      quantity: 76
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s37'
+  - key: st330
+    fields:
+      item: 'Charnières Blum · lot 330'
+      quantity: 2
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s36'
+  - key: st331
+    fields:
+      item: 'Huile dure · lot 331'
+      quantity: 5
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s03'
+  - key: st332
+    fields:
+      item: 'Chêne 27 mm · lot 332'
+      quantity: 43
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s18'
+  - key: st333
+    fields:
+      item: 'Ipé 21 mm · lot 333'
+      quantity: 26
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s03'
+  - key: st334
+    fields:
+      item: 'Placage chêne · lot 334'
+      quantity: 31
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s05'
+  - key: st335
+    fields:
+      item: 'Huile dure · lot 335'
+      quantity: 105
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s21'
+  - key: st336
+    fields:
+      item: 'Coulisses Tandembox · lot 336'
+      quantity: 28
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s03'
+  - key: st337
+    fields:
+      item: 'Huile dure · lot 337'
+      quantity: 82
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s32'
+  - key: st338
+    fields:
+      item: 'Vis inox 4×40 · lot 338'
+      quantity: 72
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s24'
+  - key: st339
+    fields:
+      item: 'Noyer 27 mm · lot 339'
+      quantity: 78
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s26'
+  - key: st340
+    fields:
+      item: 'Vernis mat · lot 340'
+      quantity: 63
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s17'
+  - key: st341
+    fields:
+      item: 'Chêne 27 mm · lot 341'
+      quantity: 5
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s16'
+  - key: st342
+    fields:
+      item: 'Chêne 41 mm · lot 342'
+      quantity: 34
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s32'
+  - key: st343
+    fields:
+      item: 'Hêtre 22 mm · lot 343'
+      quantity: 21
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s18'
+  - key: st344
+    fields:
+      item: 'Frêne 27 mm · lot 344'
+      quantity: 27
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s07'
+  - key: st345
+    fields:
+      item: 'Vernis mat · lot 345'
+      quantity: 87
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s31'
+  - key: st346
+    fields:
+      item: 'Douglas 45 mm · lot 346'
+      quantity: 75
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s40'
+  - key: st347
+    fields:
+      item: 'Placage chêne · lot 347'
+      quantity: 59
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s12'
+  - key: st348
+    fields:
+      item: 'Placage chêne · lot 348'
+      quantity: 44
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s20'
+  - key: st349
+    fields:
+      item: 'Ipé 21 mm · lot 349'
+      quantity: 47
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s03'
+  - key: st350
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 350'
+      quantity: 120
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s37'
+  - key: st351
+    fields:
+      item: 'Noyer 27 mm · lot 351'
+      quantity: 13
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s29'
+  - key: st352
+    fields:
+      item: 'Noyer 27 mm · lot 352'
+      quantity: 79
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s25'
+  - key: st353
+    fields:
+      item: 'Placage chêne · lot 353'
+      quantity: 93
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s06'
+  - key: st354
+    fields:
+      item: 'Noyer 27 mm · lot 354'
+      quantity: 69
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s17'
+  - key: st355
+    fields:
+      item: 'Ipé 21 mm · lot 355'
+      quantity: 54
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s01'
+  - key: st356
+    fields:
+      item: 'Chêne 41 mm · lot 356'
+      quantity: 120
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s25'
+  - key: st357
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 357'
+      quantity: 74
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s15'
+  - key: st358
+    fields:
+      item: 'Coulisses Tandembox · lot 358'
+      quantity: 60
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s08'
+  - key: st359
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 359'
+      quantity: 88
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s21'
+  - key: st360
+    fields:
+      item: 'Charnières Blum · lot 360'
+      quantity: 35
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s40'
+  - key: st361
+    fields:
+      item: 'Douglas 45 mm · lot 361'
+      quantity: 99
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s38'
+  - key: st362
+    fields:
+      item: 'Huile dure · lot 362'
+      quantity: 106
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s11'
+  - key: st363
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 363'
+      quantity: 69
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s02'
+  - key: st364
+    fields:
+      item: 'Chêne 27 mm · lot 364'
+      quantity: 70
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s30'
+  - key: st365
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 365'
+      quantity: 19
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s01'
+  - key: st366
+    fields:
+      item: 'Placage chêne · lot 366'
+      quantity: 111
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s08'
+  - key: st367
+    fields:
+      item: 'Ipé 21 mm · lot 367'
+      quantity: 47
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s20'
+  - key: st368
+    fields:
+      item: 'Charnières Blum · lot 368'
+      quantity: 77
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s22'
+  - key: st369
+    fields:
+      item: 'Chêne 27 mm · lot 369'
+      quantity: 27
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s41'
+  - key: st370
+    fields:
+      item: 'Placage chêne · lot 370'
+      quantity: 22
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s25'
+  - key: st371
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 371'
+      quantity: 79
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s34'
+  - key: st372
+    fields:
+      item: 'Chêne 41 mm · lot 372'
+      quantity: 43
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s27'
+  - key: st373
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 373'
+      quantity: 87
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s30'
+  - key: st374
+    fields:
+      item: 'Chêne 27 mm · lot 374'
+      quantity: 21
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s24'
+  - key: st375
+    fields:
+      item: 'Chêne 41 mm · lot 375'
+      quantity: 11
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s30'
+  - key: st376
+    fields:
+      item: 'Ipé 21 mm · lot 376'
+      quantity: 47
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s16'
+  - key: st377
+    fields:
+      item: 'Placage chêne · lot 377'
+      quantity: 102
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s35'
+  - key: st378
+    fields:
+      item: 'Coulisses Tandembox · lot 378'
+      quantity: 11
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s41'
+  - key: st379
+    fields:
+      item: 'Chêne 27 mm · lot 379'
+      quantity: 44
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s25'
+  - key: st380
+    fields:
+      item: 'Douglas 45 mm · lot 380'
+      quantity: 116
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s18'
+  - key: st381
+    fields:
+      item: 'Vernis mat · lot 381'
+      quantity: 89
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s15'
+  - key: st382
+    fields:
+      item: 'Charnières Blum · lot 382'
+      quantity: 14
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s02'
+  - key: st383
+    fields:
+      item: 'Coulisses Tandembox · lot 383'
+      quantity: 109
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s39'
+  - key: st384
+    fields:
+      item: 'Vis inox 4×40 · lot 384'
+      quantity: 95
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s14'
+  - key: st385
+    fields:
+      item: 'Vernis mat · lot 385'
+      quantity: 0
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s38'
+  - key: st386
+    fields:
+      item: 'Chêne 27 mm · lot 386'
+      quantity: 4
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s09'
+  - key: st387
+    fields:
+      item: 'Hêtre 22 mm · lot 387'
+      quantity: 18
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s05'
+  - key: st388
+    fields:
+      item: 'Noyer 27 mm · lot 388'
+      quantity: 15
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s19'
+  - key: st389
+    fields:
+      item: 'Ipé 21 mm · lot 389'
+      quantity: 101
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s08'
+  - key: st390
+    fields:
+      item: 'Douglas 45 mm · lot 390'
+      quantity: 108
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s20'
+  - key: st391
+    fields:
+      item: 'Placage chêne · lot 391'
+      quantity: 39
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s17'
+  - key: st392
+    fields:
+      item: 'Chêne 41 mm · lot 392'
+      quantity: 8
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s18'
+  - key: st393
+    fields:
+      item: 'Charnières Blum · lot 393'
+      quantity: 98
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s39'
+  - key: st394
+    fields:
+      item: 'Douglas 45 mm · lot 394'
+      quantity: 37
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s34'
+  - key: st395
+    fields:
+      item: 'Chêne 41 mm · lot 395'
+      quantity: 7
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s07'
+  - key: st396
+    fields:
+      item: 'Noyer 27 mm · lot 396'
+      quantity: 7
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s35'
+  - key: st397
+    fields:
+      item: 'Noyer 27 mm · lot 397'
+      quantity: 13
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s23'
+  - key: st398
+    fields:
+      item: 'Charnières Blum · lot 398'
+      quantity: 49
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s14'
+  - key: st399
+    fields:
+      item: 'Vernis mat · lot 399'
+      quantity: 3
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s06'
+  - key: st400
+    fields:
+      item: 'Chêne 27 mm · lot 400'
+      quantity: 61
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s36'
+  - key: st401
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 401'
+      quantity: 31
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s10'
+  - key: st402
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 402'
+      quantity: 99
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s17'
+  - key: st403
+    fields:
+      item: 'Chêne 27 mm · lot 403'
+      quantity: 110
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s09'
+  - key: st404
+    fields:
+      item: 'Chêne 27 mm · lot 404'
+      quantity: 66
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s34'
+  - key: st405
+    fields:
+      item: 'Vernis mat · lot 405'
+      quantity: 98
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s08'
+  - key: st406
+    fields:
+      item: 'Coulisses Tandembox · lot 406'
+      quantity: 9
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s03'
+  - key: st407
+    fields:
+      item: 'Ipé 21 mm · lot 407'
+      quantity: 113
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s38'
+  - key: st408
+    fields:
+      item: 'Vis inox 4×40 · lot 408'
+      quantity: 13
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s33'
+  - key: st409
+    fields:
+      item: 'Placage chêne · lot 409'
+      quantity: 66
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s23'
+  - key: st410
+    fields:
+      item: 'Coulisses Tandembox · lot 410'
+      quantity: 58
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s26'
+  - key: st411
+    fields:
+      item: 'Huile dure · lot 411'
+      quantity: 48
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s35'
+  - key: st412
+    fields:
+      item: 'Ipé 21 mm · lot 412'
+      quantity: 1
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s37'
+  - key: st413
+    fields:
+      item: 'Vis inox 4×40 · lot 413'
+      quantity: 26
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s21'
+  - key: st414
+    fields:
+      item: 'Coulisses Tandembox · lot 414'
+      quantity: 75
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s15'
+  - key: st415
+    fields:
+      item: 'Chêne 41 mm · lot 415'
+      quantity: 81
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s05'
+  - key: st416
+    fields:
+      item: 'Huile dure · lot 416'
+      quantity: 105
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s03'
+  - key: st417
+    fields:
+      item: 'Noyer 27 mm · lot 417'
+      quantity: 79
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s08'
+  - key: st418
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 418'
+      quantity: 28
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s18'
+  - key: st419
+    fields:
+      item: 'Frêne 27 mm · lot 419'
+      quantity: 2
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s07'
+  - key: st420
+    fields:
+      item: 'Frêne 27 mm · lot 420'
+      quantity: 120
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s15'
+  - key: st421
+    fields:
+      item: 'Coulisses Tandembox · lot 421'
+      quantity: 115
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s17'
+  - key: st422
+    fields:
+      item: 'Placage chêne · lot 422'
+      quantity: 82
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s11'
+  - key: st423
+    fields:
+      item: 'Placage chêne · lot 423'
+      quantity: 87
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s06'
+  - key: st424
+    fields:
+      item: 'Vis inox 4×40 · lot 424'
+      quantity: 79
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s32'
+  - key: st425
+    fields:
+      item: 'Vis inox 4×40 · lot 425'
+      quantity: 10
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s03'
+  - key: st426
+    fields:
+      item: 'Huile dure · lot 426'
+      quantity: 20
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s05'
+  - key: st427
+    fields:
+      item: 'Ipé 21 mm · lot 427'
+      quantity: 33
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s06'
+  - key: st428
+    fields:
+      item: 'Vernis mat · lot 428'
+      quantity: 93
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s16'
+  - key: st429
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 429'
+      quantity: 12
+      threshold: 20
+      unit: 'piece'
+      supplier: '@suppliers.s09'
+  - key: st430
+    fields:
+      item: 'Huile dure · lot 430'
+      quantity: 13
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s21'
+  - key: st431
+    fields:
+      item: 'Placage chêne · lot 431'
+      quantity: 69
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s03'
+  - key: st432
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 432'
+      quantity: 48
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s15'
+  - key: st433
+    fields:
+      item: 'Frêne 27 mm · lot 433'
+      quantity: 0
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s38'
+  - key: st434
+    fields:
+      item: 'Placage chêne · lot 434'
+      quantity: 29
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s32'
+  - key: st435
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 435'
+      quantity: 54
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s11'
+  - key: st436
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 436'
+      quantity: 97
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s40'
+  - key: st437
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 437'
+      quantity: 61
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s20'
+  - key: st438
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 438'
+      quantity: 97
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s36'
+  - key: st439
+    fields:
+      item: 'Noyer 27 mm · lot 439'
+      quantity: 118
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s13'
+  - key: st440
+    fields:
+      item: 'Huile dure · lot 440'
+      quantity: 96
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s24'
+  - key: st441
+    fields:
+      item: 'Placage chêne · lot 441'
+      quantity: 94
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s20'
+  - key: st442
+    fields:
+      item: 'Vernis mat · lot 442'
+      quantity: 48
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s24'
+  - key: st443
+    fields:
+      item: 'Huile dure · lot 443'
+      quantity: 18
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s23'
+  - key: st444
+    fields:
+      item: 'Charnières Blum · lot 444'
+      quantity: 79
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s32'
+  - key: st445
+    fields:
+      item: 'Placage chêne · lot 445'
+      quantity: 56
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s38'
+  - key: st446
+    fields:
+      item: 'Placage chêne · lot 446'
+      quantity: 42
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s26'
+  - key: st447
+    fields:
+      item: 'Hêtre 22 mm · lot 447'
+      quantity: 84
+      threshold: 10
+      unit: 'm²'
+      supplier: '@suppliers.s03'
+  - key: st448
+    fields:
+      item: 'Placage chêne · lot 448'
+      quantity: 51
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s30'
+  - key: st449
+    fields:
+      item: 'Vernis mat · lot 449'
+      quantity: 33
+      threshold: 20
+      unit: 'box'
+      supplier: '@suppliers.s25'
+  - key: st450
+    fields:
+      item: 'Huile dure · lot 450'
+      quantity: 113
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s05'
+  - key: st451
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 451'
+      quantity: 97
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s09'
+  - key: st452
+    fields:
+      item: 'Vis inox 4×40 · lot 452'
+      quantity: 12
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s20'
+  - key: st453
+    fields:
+      item: 'Hêtre 22 mm · lot 453'
+      quantity: 21
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s03'
+  - key: st454
+    fields:
+      item: 'Charnières Blum · lot 454'
+      quantity: 106
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s35'
+  - key: st455
+    fields:
+      item: 'Huile dure · lot 455'
+      quantity: 115
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s33'
+  - key: st456
+    fields:
+      item: 'Contreplaqué bouleau 18 mm · lot 456'
+      quantity: 102
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s23'
+  - key: st457
+    fields:
+      item: 'Vernis mat · lot 457'
+      quantity: 112
+      threshold: 10
+      unit: 'box'
+      supplier: '@suppliers.s11'
+  - key: st458
+    fields:
+      item: 'Coulisses Tandembox · lot 458'
+      quantity: 18
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s17'
+  - key: st459
+    fields:
+      item: 'MDF hydrofuge 19 mm · lot 459'
+      quantity: 19
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s15'
+  - key: st460
+    fields:
+      item: 'Chêne 27 mm · lot 460'
+      quantity: 23
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s39'
+  - key: st461
+    fields:
+      item: 'Charnières Blum · lot 461'
+      quantity: 112
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s18'
+  - key: st462
+    fields:
+      item: 'Coulisses Tandembox · lot 462'
+      quantity: 80
+      threshold: 10
+      unit: 'piece'
+      supplier: '@suppliers.s16'
+  - key: st463
+    fields:
+      item: 'Huile dure · lot 463'
+      quantity: 87
+      threshold: 5
+      unit: 'piece'
+      supplier: '@suppliers.s37'
+  - key: st464
+    fields:
+      item: 'Charnières Blum · lot 464'
+      quantity: 90
+      threshold: 20
+      unit: 'board'
+      supplier: '@suppliers.s39'
+  - key: st465
+    fields:
+      item: 'Noyer 27 mm · lot 465'
+      quantity: 25
+      threshold: 5
+      unit: 'board'
+      supplier: '@suppliers.s33'
+  - key: st466
+    fields:
+      item: 'Noyer 27 mm · lot 466'
+      quantity: 116
+      threshold: 5
+      unit: 'm²'
+      supplier: '@suppliers.s37'
+  - key: st467
+    fields:
+      item: 'Vernis mat · lot 467'
+      quantity: 14
+      threshold: 20
+      unit: 'm²'
+      supplier: '@suppliers.s23'
+  - key: st468
+    fields:
+      item: 'Hêtre 22 mm · lot 468'
+      quantity: 12
+      threshold: 10
+      unit: 'board'
+      supplier: '@suppliers.s09'
+  - key: st469
+    fields:
+      item: 'Charnières Blum · lot 469'
+      quantity: 69
+      threshold: 5
+      unit: 'box'
+      supplier: '@suppliers.s11'

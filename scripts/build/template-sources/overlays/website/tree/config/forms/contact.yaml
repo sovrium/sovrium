@@ -1,0 +1,48 @@
+# The contact form, drawn on the contact page and also answering on its own
+# at /forms/contact. A message lands in the `messages` table as
+# New, and `notify-new-message` tells the studio's inbox. Nobody needs an
+# account to send one; the hidden honeypot field keeps most robots out. A
+# brief attached to it lands in the private `briefs` bucket.
+id: 1
+name: contact
+title: $t:form.contact.title
+description: $t:form.contact.description
+access:
+  require: all
+submitTo:
+  table: messages
+display:
+  submitLabel: $t:form.contact.send
+fields:
+  - {
+      kind: table-field,
+      column: name,
+      required: true,
+      label: '$t:form.contact.name',
+      autocomplete: name,
+    }
+  - {
+      kind: table-field,
+      column: email,
+      required: true,
+      label: '$t:form.contact.email',
+      autocomplete: email,
+    }
+  - {
+      kind: table-field,
+      column: company,
+      label: '$t:form.contact.company',
+      autocomplete: organization,
+    }
+  - { kind: table-field, column: message, required: true, label: '$t:form.contact.message' }
+  # Optional: a brief as a PDF, if the visitor has one written already.
+  - kind: table-field
+    column: brief
+    label: $t:form.contact.brief
+    helpText: $t:form.contact.briefHelp
+    accept: application/pdf
+    maxFileSize: 10485760
+onSuccess:
+  type: successPage
+  title: $t:form.contact.sentTitle
+  message: $t:form.contact.sentMessage

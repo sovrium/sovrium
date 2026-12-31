@@ -1,0 +1,162 @@
+name: Load Tier
+
+# Started by hand, reported, never a gate: both jobs measure time, and a shared
+# runner's clock says nothing certain about the code. The gate is the
+# `Performance Check (counts)` job of ci.yml. Compare a figure with others of the
+# same run only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      clients:
+        description: 'Simulated users (concurrency comes from this, not from a per-client rate)'
+        required: false
+        default: '24'
+      duration_ms:
+        description: 'Measured window per scenario, in ms'
+        required: false
+        default: '5000'
+      dialects:
+        description: 'Comma-separated: sqlite,postgres'
+        required: false
+        default: 'sqlite,postgres'
+      perf_shapes:
+        description: 'Timed check: space-separated shapes, empty for all'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-tier
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  load:
+    name: Measure Load
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      # Compose rather than `services:`: the load needs `max_connections=400`, a
+      # server argument, and `--wait` returns when the health check passes.
+      - name: Start PostgreSQL
+        run: |
+          docker compose --project-name load --file - up --detach --wait <<'YAML'
+          services:
+            postgres:
+              image: pgvector/pgvector:pg16
+              command: ['-c', 'max_connections=400']
+              environment:
+                POSTGRES_USER: test
+                POSTGRES_PASSWORD: dummy
+                POSTGRES_DB: test
+              ports: ['127.0.0.1:15433:5432']
+              healthcheck:
+                test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'test']
+                interval: 1s
+                timeout: 3s
+                retries: 60
+          YAML
+
+      - name: Measure
+        env:
+          TEST_DATABASE_CONTAINER_URL: postgresql://test:dummy@127.0.0.1:15433/test
+          LOAD_CLIENTS: ${{ inputs.clients }}
+          LOAD_DURATION_MS: ${{ inputs.duration_ms }}
+          LOAD_DIALECTS: ${{ inputs.dialects }}
+        run: |
+          bun run scripts/harness/measure-load.ts \
+            --clients "$LOAD_CLIENTS" \
+            --duration-ms "$LOAD_DURATION_MS" \
+            --dialects "$LOAD_DIALECTS" \
+            --json-out load-results.json \
+            --summary-out load-summary.md
+
+      - name: Publish the summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f load-summary.md ]; then
+            cat load-summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Load tier: no summary was produced (see the job log)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-results
+          path: |
+            load-results.json
+            load-summary.md
+          retention-days: 30
+          if-no-files-found: warn
+
+  timed:
+    name: Performance Check (timed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Measure (timed, both engines)
+        env:
+          PERF_DIALECTS: ${{ inputs.dialects }}
+          PERF_SHAPES: ${{ inputs.perf_shapes }}
+        run: |
+          ARGS=(--timed --dialects "$PERF_DIALECTS" --wait)
+          read -ra SHAPES <<< "$PERF_SHAPES"
+          for shape in "${SHAPES[@]}"; do ARGS+=(--shape "$shape"); done
+          bun run perf:check "${ARGS[@]}"
+
+      - name: Publish the summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f perf-results/perf-summary.md ]; then
+            cat perf-results/perf-summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Timed check: no summary was produced (see the job log)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-check-timed
+          path: perf-results/
+          retention-days: 30
+          if-no-files-found: warn

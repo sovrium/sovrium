@@ -1,0 +1,8 @@
+- group:
+  - heading "video" [level=2]
+  - group "Video player":
+    - button "Play"
+    - slider "Playback position"
+    - text: /0:\d+ \/ 0:\d+/
+    - button "Mute"
+    - button "Full screen"

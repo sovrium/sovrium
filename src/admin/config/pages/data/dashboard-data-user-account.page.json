@@ -1,0 +1,863 @@
+{
+  "id": "dashboard-data-user-account",
+  "name": "dashboard-data-user-account",
+  "path": "/users/:id",
+  "meta": {
+    "title": "$t:admin.meta.userAccount"
+  },
+  "components": [
+    {
+      "component": "console-shell",
+      "key": "container-1",
+      "vars": {
+        "bodyClass": "flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6"
+      },
+      "slots": {
+        "trail": [
+          {
+            "type": "container",
+            "key": "admin-user-account-trail",
+            "element": "div",
+            "props": {
+              "className": "contents [&>li]:contents"
+            },
+            "dataSource": {
+              "system": {
+                "endpoint": "/api/admin/users",
+                "rowsKey": "users",
+                "idKey": "id",
+                "query": {
+                  "id": "$param.id",
+                  "limit": "1"
+                }
+              }
+            },
+            "children": [
+              {
+                "type": "breadcrumb",
+                "separator": "›",
+                "props": {
+                  "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+                  "data-testid": "breadcrumb"
+                },
+                "derive": "path",
+                "home": {
+                  "label": "$app.label"
+                },
+                "labels": {
+                  "users": "$t:admin.crumb.users"
+                },
+                "currentLabel": "$record.name"
+              }
+            ]
+          },
+          {
+            "component": "console-header-end",
+            "key": "chrome-end"
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "container",
+          "key": "admin-user-account-header",
+          "element": "header",
+          "props": {
+            "id": "admin-user-account-header",
+            "className": "contents [&>li]:list-none"
+          },
+          "dataSource": {
+            "system": {
+              "endpoint": "/api/admin/users",
+              "rowsKey": "users",
+              "idKey": "id",
+              "query": {
+                "id": "$param.id",
+                "limit": "1"
+              }
+            }
+          },
+          "children": [
+            {
+              "type": "link",
+              "key": "user-back-link",
+              "props": {
+                "href": "/users",
+                "className": "inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4",
+                "data-testid": "user-back-link"
+              },
+              "children": [
+                {
+                  "type": "icon",
+                  "props": {
+                    "name": "arrow-left",
+                    "size": 20,
+                    "aria-hidden": "true"
+                  }
+                },
+                {
+                  "type": "text",
+                  "element": "span",
+                  "content": "$t:admin.common.back.users"
+                }
+              ]
+            },
+            {
+              "type": "container",
+              "key": "identity",
+              "element": "div",
+              "props": {
+                "className": "flex min-w-0 items-center gap-4",
+                "data-testid": "user-account-identity"
+              },
+              "children": [
+                {
+                  "type": "avatar",
+                  "label": "$record.name",
+                  "size": "lg",
+                  "props": {
+                    "className": "size-12"
+                  }
+                },
+                {
+                  "type": "container",
+                  "key": "identity-text",
+                  "element": "div",
+                  "props": {
+                    "className": "flex min-w-0 flex-col gap-1"
+                  },
+                  "children": [
+                    {
+                      "type": "container",
+                      "key": "identity-title",
+                      "element": "div",
+                      "props": {
+                        "className": "flex min-w-0 flex-wrap items-center gap-2"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "element": "h1",
+                          "props": {
+                            "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
+                          },
+                          "content": "$record.name"
+                        },
+                        {
+                          "type": "badge",
+                          "badgeVariant": "secondary",
+                          "content": "$record.roleLabel"
+                        },
+                        {
+                          "type": "badge",
+                          "badgeVariant": "success",
+                          "visibility": {
+                            "record": {
+                              "field": "status",
+                              "eq": "active"
+                            }
+                          },
+                          "content": "$t:admin.users.state.active"
+                        },
+                        {
+                          "type": "badge",
+                          "badgeVariant": "outline",
+                          "visibility": {
+                            "record": {
+                              "field": "status",
+                              "eq": "unclaimed"
+                            }
+                          },
+                          "content": "$t:admin.users.status.unclaimed"
+                        },
+                        {
+                          "type": "badge",
+                          "badgeVariant": "destructive",
+                          "visibility": {
+                            "record": {
+                              "field": "banned",
+                              "eq": true
+                            }
+                          },
+                          "content": "$t:admin.users.state.banned"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "element": "p",
+                      "props": {
+                        "className": "text-muted-foreground min-w-0 text-sm break-all"
+                      },
+                      "content": "$record.email"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "admin-surface-content-2-2",
+          "element": "div",
+          "props": {
+            "className": "flex flex-col gap-6"
+          },
+          "children": [
+            {
+              "type": "container",
+              "key": "admin-user-account-actions",
+              "element": "div",
+              "visibility": {
+                "capability": "administer-accounts"
+              },
+              "props": {
+                "id": "admin-user-account-actions",
+                "className": "contents [&>li]:list-none"
+              },
+              "dataSource": {
+                "system": {
+                  "endpoint": "/api/admin/users",
+                  "rowsKey": "users",
+                  "idKey": "id",
+                  "query": {
+                    "id": "$param.id",
+                    "limit": "1"
+                  }
+                }
+              },
+              "children": [
+                {
+                  "type": "container",
+                  "key": "actions-region",
+                  "element": "div",
+                  "props": {
+                    "role": "group",
+                    "aria-label": "$t:admin.users.account.actions.region",
+                    "className": "flex flex-wrap items-center gap-2"
+                  },
+                  "children": [
+                    {
+                      "type": "button",
+                      "label": "$t:admin.users.changeRole",
+                      "variant": "outline",
+                      "size": "sm",
+                      "props": {
+                        "type": "button"
+                      },
+                      "editSelect": {
+                        "field": "role",
+                        "label": "$t:admin.common.role",
+                        "saveLabel": "$t:admin.common.save",
+                        "optionsSource": {
+                          "system": {
+                            "endpoint": "/api/admin/roles",
+                            "rowsKey": "roles"
+                          },
+                          "valueKey": "name",
+                          "labelKey": "label"
+                        }
+                      },
+                      "action": {
+                        "type": "fetch",
+                        "url": "/api/auth/admin/set-role",
+                        "method": "POST",
+                        "body": {
+                          "userId": "$record.id",
+                          "role": "$record.role"
+                        },
+                        "responseEnvelope": "better-auth",
+                        "onSuccess": {
+                          "type": "toast",
+                          "message": "$t:admin.users.roleUpdated"
+                        },
+                        "onError": {
+                          "type": "toast",
+                          "variant": "error",
+                          "message": "$t:admin.users.refused"
+                        }
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "label": "$t:admin.users.changeGroups",
+                      "variant": "outline",
+                      "size": "sm",
+                      "props": {
+                        "type": "button"
+                      },
+                      "editSelect": {
+                        "field": "groups",
+                        "label": "$t:admin.common.groups",
+                        "saveLabel": "$t:admin.common.save",
+                        "multiple": true,
+                        "optionsSource": {
+                          "system": {
+                            "endpoint": "/api/admin/groups",
+                            "rowsKey": "groups"
+                          },
+                          "valueKey": "name",
+                          "labelKey": "label"
+                        }
+                      },
+                      "action": {
+                        "type": "fetch",
+                        "url": "/api/admin/users/$record.id/groups",
+                        "method": "PUT",
+                        "body": {
+                          "groups": "$record.groups"
+                        },
+                        "onSuccess": {
+                          "type": "toast",
+                          "message": "$t:admin.users.groupsUpdated"
+                        }
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "label": "$t:admin.common.liftBan",
+                      "variant": "outline",
+                      "size": "sm",
+                      "props": {
+                        "type": "button"
+                      },
+                      "visibility": {
+                        "record": {
+                          "field": "banned",
+                          "eq": true
+                        }
+                      },
+                      "action": {
+                        "type": "fetch",
+                        "url": "/api/auth/admin/unban-user",
+                        "method": "POST",
+                        "body": {
+                          "userId": "$record.id"
+                        },
+                        "responseEnvelope": "better-auth",
+                        "onSuccess": {
+                          "type": "toast",
+                          "message": "$t:admin.users.unbanned"
+                        },
+                        "onError": {
+                          "type": "toast",
+                          "variant": "error",
+                          "message": "$t:admin.users.refused"
+                        }
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "label": "$t:admin.users.exportData",
+                      "variant": "outline",
+                      "size": "sm",
+                      "props": {
+                        "type": "button"
+                      },
+                      "action": {
+                        "type": "fetch",
+                        "mode": "download",
+                        "url": "/api/admin/users/$record.id/export",
+                        "filename": "$record.email.json"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "container",
+              "key": "facts-region",
+              "element": "section",
+              "props": {
+                "aria-label": "$t:admin.users.account.facts.region",
+                "className": "rounded-xl ring-1 ring-foreground/10"
+              },
+              "children": [
+                {
+                  "type": "container",
+                  "key": "admin-user-account-facts",
+                  "element": "div",
+                  "props": {
+                    "id": "admin-user-account-facts",
+                    "className": "contents [&>li]:list-none"
+                  },
+                  "dataSource": {
+                    "system": {
+                      "endpoint": "/api/admin/users",
+                      "rowsKey": "users",
+                      "idKey": "id",
+                      "query": {
+                        "id": "$param.id",
+                        "limit": "1"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "description-list",
+                      "props": {
+                        "className": "px-4 [&_dd]:break-words",
+                        "data-testid": "user-account-facts"
+                      },
+                      "items": [
+                        {
+                          "term": "$t:admin.common.email",
+                          "detail": "$record.email"
+                        },
+                        {
+                          "term": "$t:admin.common.role",
+                          "detail": "$record.roleLabel"
+                        },
+                        {
+                          "term": "$t:admin.common.groups",
+                          "detail": "$record.groupLabels"
+                        },
+                        {
+                          "term": "$t:admin.users.account.created",
+                          "detail": "$record.createdAt",
+                          "format": "day-relative-time"
+                        },
+                        {
+                          "term": "$t:admin.users.account.lastSignIn",
+                          "detail": "$record.lastSignInAt",
+                          "format": "day-relative-time"
+                        },
+                        {
+                          "term": "$t:admin.users.account.sessions",
+                          "detail": "$record.activeSessionCount"
+                        },
+                        {
+                          "term": "$t:admin.users.account.twoFactor",
+                          "detail": "$record.twoFactorEnabled",
+                          "format": "yes-no"
+                        },
+                        {
+                          "term": "$t:admin.users.account.signInMethods",
+                          "detail": "$record.signInMethodLabels"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "container",
+              "key": "access-region",
+              "element": "section",
+              "visibility": {
+                "capability": "administer-accounts"
+              },
+              "props": {
+                "aria-label": "$t:admin.users.account.access.region",
+                "className": "flex flex-col gap-3"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "element": "h2",
+                  "props": {
+                    "className": "text-foreground text-sm font-medium"
+                  },
+                  "content": "$t:admin.users.account.access.heading"
+                },
+                {
+                  "type": "container",
+                  "key": "access-region-2",
+                  "element": "div",
+                  "props": {
+                    "className": "flex flex-wrap items-start justify-between gap-3"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "element": "p",
+                      "props": {
+                        "className": "text-muted-foreground max-w-xl text-sm leading-relaxed"
+                      },
+                      "content": "$t:admin.users.account.access.body"
+                    },
+                    {
+                      "type": "link",
+                      "visibility": {
+                        "declares": "data"
+                      },
+                      "props": {
+                        "href": "/organisation?tab=reach",
+                        "className": "text-foreground border-border hover:bg-muted inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium"
+                      },
+                      "content": "$t:admin.users.account.access.reach"
+                    }
+                  ]
+                },
+                {
+                  "component": "console-ledger",
+                  "key": "ledger",
+                  "vars": {
+                    "ariaLabel": "$t:admin.users.account.access.grid",
+                    "dataSource": {
+                      "system": {
+                        "endpoint": "/api/tables/user_access/records",
+                        "rowsKey": "records",
+                        "idKey": "id",
+                        "query": {
+                          "user_id": "$param.id"
+                        }
+                      }
+                    },
+                    "columns": [
+                      {
+                        "field": "table_slug",
+                        "label": "$t:admin.common.table"
+                      },
+                      {
+                        "field": "record_labels",
+                        "label": "$t:admin.common.records"
+                      },
+                      {
+                        "field": "role",
+                        "label": "$t:admin.common.role"
+                      },
+                      {
+                        "field": "created_at",
+                        "label": "$t:admin.users.granted",
+                        "format": "short-date"
+                      }
+                    ],
+                    "emptyMessage": "$t:admin.users.noAccess",
+                    "emptyDescription": "$t:admin.users.noAccess.guidance"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "container",
+              "key": "roles-region",
+              "element": "section",
+              "props": {
+                "aria-label": "$t:admin.users.account.roles.region",
+                "className": "flex flex-col gap-3"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "element": "h2",
+                  "props": {
+                    "className": "text-foreground text-sm font-medium"
+                  },
+                  "content": "$t:admin.users.account.roles.heading"
+                },
+                {
+                  "type": "container",
+                  "key": "roles-region-2",
+                  "element": "div",
+                  "props": {
+                    "className": "flex flex-wrap items-center gap-2"
+                  },
+                  "children": [
+                    {
+                      "type": "container",
+                      "key": "roles-region-2-1",
+                      "element": "div",
+                      "props": {
+                        "className": "contents [&>li]:list-none"
+                      },
+                      "dataSource": {
+                        "system": {
+                          "endpoint": "/api/admin/roles",
+                          "rowsKey": "roles",
+                          "idKey": "name"
+                        }
+                      },
+                      "children": [
+                        {
+                          "type": "badge",
+                          "props": {
+                            "className": "border-border bg-background text-foreground"
+                          },
+                          "content": "$record.label"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "element": "span",
+                      "props": {
+                        "className": "text-muted-foreground text-sm"
+                      },
+                      "content": "$t:admin.users.account.roles.source"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "container",
+              "key": "danger-region",
+              "element": "section",
+              "visibility": {
+                "capability": "administer-accounts"
+              },
+              "props": {
+                "aria-label": "$t:admin.users.account.danger.region",
+                "className": "flex flex-col gap-3"
+              },
+              "children": [
+                {
+                  "type": "container",
+                  "key": "admin-user-account-danger",
+                  "element": "div",
+                  "props": {
+                    "id": "admin-user-account-danger",
+                    "className": "contents [&>li]:list-none"
+                  },
+                  "dataSource": {
+                    "system": {
+                      "endpoint": "/api/admin/users",
+                      "rowsKey": "users",
+                      "idKey": "id",
+                      "query": {
+                        "id": "$param.id",
+                        "limit": "1"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "container",
+                      "key": "danger-card",
+                      "element": "div",
+                      "visibility": {
+                        "condition": {
+                          "field": "$user.id",
+                          "operator": "neq",
+                          "value": "$param.id"
+                        }
+                      },
+                      "props": {
+                        "className": "flex flex-col gap-3 rounded-xl px-4 py-4 ring-1 ring-foreground/10",
+                        "data-testid": "user-account-danger"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "element": "h2",
+                          "props": {
+                            "className": "text-foreground text-sm font-medium"
+                          },
+                          "content": "$t:admin.users.account.danger.heading"
+                        },
+                        {
+                          "type": "container",
+                          "key": "danger-end",
+                          "element": "div",
+                          "props": {
+                            "className": "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 first-of-type:border-t-0 first-of-type:pt-0"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-muted-foreground min-w-0 max-w-xl flex-1 text-sm",
+                                "data-testid": "user-account-danger-consequence"
+                              },
+                              "content": "$t:admin.users.account.danger.end"
+                            },
+                            {
+                              "type": "button",
+                              "label": "$t:admin.users.endAll",
+                              "variant": "destructive",
+                              "size": "sm",
+                              "props": {
+                                "type": "button"
+                              },
+                              "confirm": {
+                                "title": "$t:admin.users.endConfirm",
+                                "message": "$t:admin.users.endMessage",
+                                "role": "alertdialog",
+                                "confirmLabel": "$t:admin.users.endSessions",
+                                "cancelLabel": "$t:admin.common.cancel"
+                              },
+                              "action": {
+                                "type": "fetch",
+                                "url": "/api/auth/admin/revoke-user-sessions",
+                                "method": "POST",
+                                "body": {
+                                  "userId": "$record.id"
+                                },
+                                "responseEnvelope": "better-auth",
+                                "onSuccess": {
+                                  "type": "toast",
+                                  "message": "$t:admin.users.sessionsEnded"
+                                },
+                                "onError": {
+                                  "type": "toast",
+                                  "variant": "error",
+                                  "message": "$t:admin.users.refused"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "container",
+                          "key": "danger-ban",
+                          "element": "div",
+                          "props": {
+                            "className": "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 first-of-type:border-t-0 first-of-type:pt-0"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-muted-foreground min-w-0 max-w-xl flex-1 text-sm",
+                                "data-testid": "user-account-danger-consequence"
+                              },
+                              "content": "$t:admin.users.account.danger.ban"
+                            },
+                            {
+                              "type": "button",
+                              "label": "$t:admin.users.ban",
+                              "variant": "destructive",
+                              "size": "sm",
+                              "props": {
+                                "type": "button"
+                              },
+                              "confirm": {
+                                "title": "$t:admin.users.banConfirm",
+                                "message": "$t:admin.users.banMessage",
+                                "role": "alertdialog",
+                                "confirmLabel": "$t:admin.users.ban",
+                                "cancelLabel": "$t:admin.common.cancel"
+                              },
+                              "action": {
+                                "type": "fetch",
+                                "url": "/api/auth/admin/ban-user",
+                                "method": "POST",
+                                "body": {
+                                  "userId": "$record.id"
+                                },
+                                "responseEnvelope": "better-auth",
+                                "onSuccess": {
+                                  "type": "toast",
+                                  "message": "$t:admin.users.banned"
+                                },
+                                "onError": {
+                                  "type": "toast",
+                                  "variant": "error",
+                                  "message": "$t:admin.users.refused"
+                                }
+                              }
+                            }
+                          ],
+                          "visibility": {
+                            "record": {
+                              "field": "banned",
+                              "eq": false
+                            }
+                          }
+                        },
+                        {
+                          "type": "container",
+                          "key": "danger-delete",
+                          "element": "div",
+                          "props": {
+                            "className": "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 first-of-type:border-t-0 first-of-type:pt-0"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-muted-foreground min-w-0 max-w-xl flex-1 text-sm",
+                                "data-testid": "user-account-danger-consequence"
+                              },
+                              "content": "$t:admin.users.account.danger.delete"
+                            },
+                            {
+                              "type": "button",
+                              "label": "$t:admin.users.delete",
+                              "variant": "destructive",
+                              "size": "sm",
+                              "props": {
+                                "type": "button"
+                              },
+                              "confirm": {
+                                "title": "$t:admin.users.deleteConfirm",
+                                "message": "$t:admin.users.deleteMessage",
+                                "role": "alertdialog",
+                                "confirmLabel": "$t:admin.users.delete",
+                                "cancelLabel": "$t:admin.common.cancel",
+                                "irreversible": true
+                              },
+                              "action": {
+                                "type": "fetch",
+                                "url": "/api/auth/admin/remove-user",
+                                "method": "POST",
+                                "body": {
+                                  "userId": "$record.id"
+                                },
+                                "responseEnvelope": "better-auth",
+                                "onSuccess": {
+                                  "type": "toast",
+                                  "message": "$t:admin.users.deleted",
+                                  "navigate": "/users"
+                                },
+                                "onError": {
+                                  "type": "toast",
+                                  "variant": "error",
+                                  "message": "$t:admin.users.deleteUnconfirmed"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "container",
+                      "element": "div",
+                      "visibility": {
+                        "condition": {
+                          "field": "$user.id",
+                          "operator": "eq",
+                          "value": "$param.id"
+                        }
+                      },
+                      "props": {
+                        "className": "text-muted-foreground text-sm",
+                        "data-testid": "user-account-self-note"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "element": "span",
+                          "props": {
+                            "className": "text-foreground font-medium"
+                          },
+                          "content": "$t:admin.users.account.danger.self.chrome"
+                        },
+                        {
+                          "type": "text",
+                          "element": "span",
+                          "props": {
+                            "className": "ml-1"
+                          },
+                          "content": "$t:admin.users.account.danger.self.guidance"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

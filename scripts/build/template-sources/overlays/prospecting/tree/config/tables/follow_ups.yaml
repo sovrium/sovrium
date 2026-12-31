@@ -1,0 +1,99 @@
+# One person in one sequence: where she is in it, and why it stopped.
+#
+# Reaching a step prepares its message (config/automations/prepare-step.yaml);
+# stopping or pausing it takes the waiting message with it (follow-up-moved).
+id: 5
+name: follow_ups
+label: '$t:follow-ups.one'
+labelPlural: '$t:follow-ups.many'
+fields:
+  - id: 1
+    name: contact
+    label: '$t:people.one'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+    required: true
+    onDelete: cascade
+  - id: 2
+    name: sequence
+    label: '$t:sequences.one'
+    type: relationship
+    relatedTable: sequences
+    relationType: many-to-one
+    displayField: name
+    required: true
+  - id: 3
+    name: state
+    label: '$t:field.state'
+    type: single-select
+    default: In progress
+    options:
+      - { value: In progress, label: '$t:state.in-progress', color: '#dbeafe' }
+      - { value: Paused, label: '$t:sequence.paused', color: '#fef3c7' }
+      - { value: Stopped, label: '$t:follow-up.stopped', color: '#fee2e2' }
+      - { value: Finished, label: '$t:follow-up.finished', color: '#e2e8f0' }
+  - id: 4
+    name: why_stopped
+    label: '$t:field.why-stopped'
+    type: single-select
+    options:
+      - { value: They answered, label: '$t:why.answered' }
+      - { value: A colleague answered, label: '$t:why.colleague' }
+      - { value: They asked you to stop, label: '$t:why.refused' }
+      - { value: By hand, label: '$t:why.by-hand' }
+  - id: 5
+    name: outcome
+    label: '$t:field.outcome'
+    type: single-select
+    default: No answer
+    options:
+      - { value: No answer, label: '$t:outcome.none', color: '#e2e8f0' }
+      - { value: Answered, label: '$t:state.answered', color: '#fef3c7' }
+      - { value: Interested, label: '$t:state.interested', color: '#dcfce7' }
+      - { value: Not interested, label: '$t:state.not-interested', color: '#fee2e2' }
+      - { value: Refused, label: '$t:outcome.refused', color: '#fee2e2' }
+  - { id: 6, name: step_reached, label: '$t:field.step-reached', type: integer, default: 0 }
+  - { id: 7, name: started_on, label: '$t:field.started-on', type: date }
+  - id: 8
+    name: messages
+    label: '$t:messages.many'
+    type: relationship
+    relatedTable: messages
+    relationType: one-to-many
+    foreignKey: follow_up
+  - id: 9
+    name: resume
+    type: button
+    label: '$t:action.carry-on'
+    action: automation
+    automation: follow-up-resume
+    visibleWhen: { field: state, eq: Paused }
+  - id: 10
+    name: stop
+    type: button
+    label: '$t:action.stop'
+    action: automation
+    automation: follow-up-stop
+    visibleWhen: { field: state, in: [In progress, Paused] }
+
+# The app already declines both and says why on the person's page; these hold
+# for whatever else writes here, another program or an AI.
+rules:
+  - name: nobody-who-refused
+    kind: validate
+    on: [create]
+    require: { field: contact.refused, operator: neq, value: true }
+    message: '$t:rule.refused'
+  - name: only-a-sequence-turned-on
+    kind: validate
+    on: [create]
+    require: { field: sequence.state, operator: eq, value: 'On' }
+    message: '$t:rule.turn-on-first'
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

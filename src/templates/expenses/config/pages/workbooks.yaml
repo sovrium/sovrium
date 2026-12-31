@@ -1,0 +1,50 @@
+# The list of workbooks: the studio's free-form spreadsheets. A row opens the
+# workbook itself, a full spreadsheet on its own page; a name typed into the
+# blank row at the bottom adds one, which starts as a single empty sheet.
+name: workbooks
+path: /workbooks
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Workbooks · Harbourline Studio
+  description: The studio's spreadsheets, each one a grid of cells and formulas.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: flex-1 text-[15px] font-semibold text-foreground
+                content: Workbooks
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: workbooks
+                columns:
+                  - { field: name, label: Name, editable: true }
+                  - { field: description, label: What it is for, editable: true }
+                  - { field: owner, label: Owner }
+                  - { field: book, label: Sheets }
+                  - { field: updated_at, label: Last changed, format: relative-time }
+                onRowClick:
+                  type: navigate
+                  path: /workbooks/$record.id
+                emptyMessage: No workbook yet.
+                emptyDescription: A workbook is a spreadsheet of free cells and formulas. Type a name into the blank row, then open the workbook to start typing.

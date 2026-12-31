@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "eb184233-6ca8-4518-a970-af0495f9c834",
+  "prevIds": [
+    "6f6b3183-34e3-4d00-a90e-6d02a960e044"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "file_storage_metadata",
+        "store"
+      ],
+      "writes": [
+        "s|col|system.file_storage_metadata.store",
+        "n|col|system.file_storage_metadata.store",
+        "e|col|system.file_storage_metadata.store"
+      ],
+      "reads": [
+        "n|tbl|system.file_storage_metadata",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "file_storage_metadata",
+        "name": "store",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

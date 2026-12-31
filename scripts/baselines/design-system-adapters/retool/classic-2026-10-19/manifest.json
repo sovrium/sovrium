@@ -1,0 +1,205 @@
+{
+  "provider": "Retool (classic apps: JSON export and ToolScript ZIP)",
+  "version": "docs snapshot 2026-10-19 (the formats carry no version; ToolScript needs self-hosted >= 3.6.0, YAML removed Q2 2025)",
+  "retrieved": "2026-10-19",
+  "pins": "Retool as an import-only migration source: what a classic-app export contains, the ToolScript file layout and element syntax, the classic component catalogue and 12-column grid, the apps-vs-classic-apps split, and the ownership clause of the terms; each fact with a verdict in facts.md. Since 2026-10-20 also two REAL exports under export-sample/: a ToolScript ZIP unpacked (toolscript/, 2026-09-30, MIT) and a JSON export (json/, 2024-09-12, Apache-2.0), each with its repository LICENSE beside it.",
+  "sources": [
+    {
+      "url": "https://docs.retool.com/llms.txt",
+      "what": "Retool's documentation index; its pages were read 2026-10-19, and facts.md cites each by its address. No page is copied here."
+    },
+    {
+      "url": "https://docs.retool.com/legal/customer-terms-of-service",
+      "what": "Retool Customer Terms of Service, read 2026-10-19 for fact d1; no copy is kept."
+    },
+    {
+      "url": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/tree/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2",
+      "what": "A Retool classic-app ToolScript export (GUI.zip, members unpacked) kept as an original platform export by an MIT-licensed research repository; read 2026-10-20."
+    },
+    {
+      "url": "https://github.com/Orestistsira/cacao-knowledge-base/tree/5b8f09a6f22fd2c7de1d3069f0803f776c4b44a3/frontend",
+      "what": "Retool classic-app JSON exports in an Apache-2.0 repository; Create Page.json pinned. Read 2026-10-20."
+    }
+  ],
+  "files": [
+    {
+      "path": "export-sample/json/Create Page.json",
+      "origin": "derived",
+      "source": "https://github.com/Orestistsira/cacao-knowledge-base/blob/5b8f09a6f22fd2c7de1d3069f0803f776c4b44a3/frontend/Create%20Page.json",
+      "what": "A real Retool classic-app JSON export (page createdAt 2024-09-12). Changed here: the numeric page and user ids are 0 and the app UUIDs are placeholders; every other byte is upstream's.",
+      "bytes": 22672,
+      "sha256": "299b0256b576c4cb241f74001fbb85b2c7424cc0feda7b5f60904d45486b8318",
+      "licence": "Apache-2.0",
+      "licenceNotice": "export-sample/json/LICENSE-cacao-knowledge-base.txt"
+    },
+    {
+      "path": "export-sample/json/LICENSE-cacao-knowledge-base.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/Orestistsira/cacao-knowledge-base/blob/5b8f09a6f22fd2c7de1d3069f0803f776c4b44a3/LICENSE",
+      "what": "The Apache-2.0 licence of the source repository (GitHub owner Orestistsira), byte for byte, renamed with a .txt suffix. Upstream leaves the sample notice of its appendix unfilled and names no copyright holder elsewhere.",
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "licence": "Apache-2.0"
+    },
+    {
+      "path": "export-sample/toolscript/.positions/.addInventory.positions.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/.positions/.addInventory.positions.json",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 1390,
+      "sha256": "ffdd3fc3e259477539251ac5539056f0986fea2f509c319f22ade4fdc92b4383",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/.positions/.global_positions.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/.positions/.global_positions.json",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 90,
+      "sha256": "924f175d38472435a51bf3ed424da457a3a35909b7ded2c30b433722e5e5237d",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/.positions/.inventory.positions.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/.positions/.inventory.positions.json",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 1178,
+      "sha256": "43862d77380121f06aaa15dfc5c974a0a88e090f8f5c17e86a7b1afa6d4fabf3",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/LICENSE-besser-migration-hub.txt",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/LICENSE",
+      "what": "The MIT licence (Copyright (c) 2024 BESSER-PEARL) of the source repository; renamed with a .txt suffix.",
+      "bytes": 1069,
+      "sha256": "419b32e5ebdd79541f44156ba74842ba5b885abd95e87adc710369662ce681b7",
+      "licence": "MIT"
+    },
+    {
+      "path": "export-sample/toolscript/header.rsx",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/header.rsx",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 4571,
+      "sha256": "f585086ae27c41303d24d94c0895b93a4e6321a0b3461aa995fedeae7a601dc6",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/lib/getInventory.sql",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/lib/getInventory.sql",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 24,
+      "sha256": "0da75231c93ef381f37c083dfd5d257e5e72c8b8b737ac104f2f051ecec07f43",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/lib/getInventoryPaginated.sql",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/lib/getInventoryPaginated.sql",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 125,
+      "sha256": "793447d03d08314d62cb354a94922a1efa6fd4d2077bcf579c08984daaed3312",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/lib/getLocations.sql",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/lib/getLocations.sql",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 40,
+      "sha256": "d934be36de51f9c96c17bef43f5b4d1d93a26abfb53866e396c93ca71195ecef",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/lib/getTableSize.sql",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/lib/getTableSize.sql",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 31,
+      "sha256": "82037a57ec164c4c0f5ddb674dfaa67227499ad889d867f5315a9341b186e914",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/lib/getVendorInventory.sql",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/lib/getVendorInventory.sql",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 146,
+      "sha256": "f28405edf44bfe080611823f5b18ed55881ac6236a969853724c2563e1a41b2b",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/main.rsx",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/main.rsx",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 129,
+      "sha256": "0a8dcfe4a4b8778b1fb4ba3ffb6a026f9421741e4bbc5b3c372f87b742cdb2c7",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/metadata.json",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/metadata.json",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 393,
+      "sha256": "51a44d46e9dbb95ff9ce376be6f8909a0bdff2b635f0dedc39d40ac9da9b58f6",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/src/addInventory.rsx",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/src/addInventory.rsx",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 4895,
+      "sha256": "2f72d71dec6fb05e88d9c3de3ab6b2e0852f9e1be31dba0618aca33ea23997cc",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "export-sample/toolscript/src/inventory.rsx",
+      "origin": "upstream-verbatim",
+      "source": "https://github.com/BESSER-PEARL/BESSER-Migration-Hub/blob/5ab832e7895c4031717ec081ca721094dfee29fd/evaluation_replication/examples/retool/example2/GUI/src/inventory.rsx",
+      "what": "A real Retool classic-app ToolScript export (toolscriptVersion 1.0.0, appTemplate 4.67.0, entries dated 2026-09-30), the ZIP members unpacked byte for byte.",
+      "bytes": 13186,
+      "sha256": "c17d7248c42910b915fefcc5c6784e68e469afedcaa2c45783ac314b4358c8da",
+      "licence": "MIT",
+      "licenceNotice": "export-sample/toolscript/LICENSE-besser-migration-hub.txt"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Every Retool fact the import rests on, with a verdict and its source, and the feasibility verdict.",
+      "bytes": 12724,
+      "sha256": "4021575918a979a1c0f8d05d9eb004059d2e1d785b571437b25688884493c8a0"
+    }
+  ],
+  "verified": [
+    "Classic apps export as JSON or a ToolScript ZIP; the ToolScript file layout and syntax are documented; 12-column grid; new-style apps are React source; customers own their Custom Apps.",
+    "The JSON export structure: page.data.appState is a Transit-encoded string; plugins with position2 grid fields (facts a3).",
+    "The ToolScript positions encoding: per-component container/subcontainer/rowGroup/row/col/width/height, 12 columns, fractional rows, defaults omitted (b3); metadata.json fields (b2b).",
+    "The ZIP export menu carries no plan condition in the docs, and ToolScript is available to cloud instances (b7, b8)."
+  ],
+  "unverified": [
+    "The row height in pixels (c5): neither the docs nor the exports carry it.",
+    "That a Free Retool Cloud account can export a ToolScript ZIP: the docs state no plan condition but never name the Free plan (b8).",
+    "A mobile positions file, .defaults.json and functions.rsx: not in the pinned sample.",
+    "Whether the JSON appState shape holds beyond the one 2024-09 sample."
+  ],
+  "repull": "Read each page facts.md cites, compare, and add a NEW folder retool/classic-<date>/ when a fact changes. Pin a real ToolScript ZIP export here as export-sample/ before writing the parser. For export-sample/: download GUI.zip from the BESSER commit and unpack its members under toolscript/ (dropping the GUI/ root), and Create Page.json from the cacao commit; regenerate their bytes and sha256 rows."
+}

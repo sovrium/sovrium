@@ -1,0 +1,59 @@
+# The requests sent through the group registration
+# (config/forms/group-registration.yaml), one per school or association that
+# wants a session of its own. The team reads each one and answers it by email.
+id: 5
+name: group_registration_responses
+label: Group request
+labelPlural: Group requests
+fields:
+  - id: 1
+    name: organisation
+    label: School or association
+    type: single-line-text
+    required: true
+  - id: 2
+    name: contact_name
+    label: Contact
+    type: single-line-text
+    required: true
+  - id: 3
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 4
+    name: track
+    label: Track
+    type: single-select
+    required: true
+    options:
+      - Woodworking
+      - Electronics
+  - id: 5
+    name: people
+    label: People
+    type: integer
+    min: 1
+    max: 60
+    required: true
+  - id: 6
+    name: notes
+    label: Notes
+    type: long-text
+  - id: 7
+    name: submitted
+    label: Submitted
+    type: created-at
+
+views:
+  - id: all_groups
+    name: All group requests
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

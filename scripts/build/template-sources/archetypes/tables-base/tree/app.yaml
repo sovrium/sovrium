@@ -1,0 +1,30 @@
+# The entry point of a tables app. Everything it holds is declared in the
+# files under config/, each pulled in by a `$ref`, so one change touches one
+# small file.
+#
+# A tables app is a set of linked tables, a page per way of looking at them
+# (a grid, a board, a calendar, a gallery), and a drawer that opens one record
+# in place. Sign-in comes first: the records belong to a team, not the public.
+name: tables-base-app
+displayName: Tables Base App
+version: 1.0.0
+description: >-
+  Linked tables for a small team, each with its own pages and a drawer that
+  opens a record without leaving the list.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# The home page is listed first: it is where a signed-in person lands.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/sign-in.yaml
+
+# The "Built with Sovrium" badge floats in the corner: every page fills the
+# window beside a full-height sidebar, so a line after the content would give
+# the page a second scroll.
+badge:
+  placement: floating

@@ -1,0 +1,14 @@
+# Answers questions about quotes and clients, reading only.
+name: quote-assistant
+role: member
+systemPrompt: >-
+  You help the workshop team follow their quotes. Answer briefly, in the
+  language of the question, and name the quotes you read.
+tools:
+  tables:
+    - quotes
+    - clients
+    - projects
+  actions:
+    - record.read
+    - record.list

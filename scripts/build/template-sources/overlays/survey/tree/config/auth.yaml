@@ -1,0 +1,53 @@
+# Who signs in, and how.
+#
+# Answering a form needs no account. Reading the answers does: they belong to
+# the team that asked. So nobody signs themselves up: the first administrator
+# comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the first start
+# (see `.env.example`), and everyone else is added by an admin with
+# `sovrium admin create <email>`.
+#
+# Three roles, from the most to the least trusted:
+# - `admin` leads the research: she also deletes records and changes who
+#   interviews whom (config/tables/researchers.yaml);
+# - `member` reads every response, books and runs the interviews;
+# - `viewer` (built in) is a stakeholder: she reads the summary, the answers
+#   and where each panelist stands, never who a respondent is (name, email,
+#   address, files, consent), and changes nothing.
+# Each table's `permissions` block says which is which, so a new table states
+# its own rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+
+# The app's own sign-in page: the sign-in links Sovrium draws itself (a
+# session that expired, the two-step code page opened with nothing to
+# confirm) lead here.
+loginPage: /sign-in
+
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+
+# Single sign-on through your company's identity provider. Replace the two
+# addresses with your provider's. Its signing certificate is read from the
+# environment (NORTHLIGHT_SSO_CERT, see `.env.example`); while it is empty the
+# provider is off and the sign-in page offers email only.
+sso:
+  - id: northlight
+    type: saml
+    label: Sign in with SSO
+    allowSignUp: false
+    saml:
+      entityId: https://research.northlight.example/saml
+      entryPoint: https://idp.northlight.example/saml/sso
+      cert: $env.NORTHLIGHT_SSO_CERT
+
+# API keys: each person may make her own on the Account page (/account), for a
+# script or a notebook reading the responses with her own role. Off unless
+# declared.
+apiKeys: true
+
+# An authenticator app as a second factor, for every account that wants one;
+# each person turns it on herself on the Account page (/account).
+twoFactor:
+  issuer: Northlight
+  backupCodes: true

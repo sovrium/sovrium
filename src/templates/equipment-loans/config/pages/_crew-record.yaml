@@ -1,0 +1,7 @@
+# One crew member opened in place, with the loans they have taken.
+type: sheet
+id: crew-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: crew

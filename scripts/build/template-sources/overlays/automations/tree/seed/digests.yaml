@@ -1,0 +1,42 @@
+# A digest for each of the last five mornings, as the morning-digest workflow
+# writes them: the orders of the day before, what they came to, its
+# headline and, on the last two mornings, what was new at the paper mill.
+# Nothing came in on one of those days, and its digest says so.
+records:
+  - key: d02
+    fields:
+      day: '{{today-4d}}'
+      orders: 1
+      revenue: 310.00
+      headline: '1 order for €310.00'
+      sent_to: team@birchandco.example
+  - key: d03
+    fields:
+      day: '{{today-3d}}'
+      orders: 0
+      revenue: 0
+      headline: '0 orders for €0.00'
+      sent_to: team@birchandco.example
+  - key: d04
+    fields:
+      day: '{{today-2d}}'
+      orders: 1
+      revenue: 31.00
+      headline: '1 order for €31.00'
+      sent_to: team@birchandco.example
+  - key: d05
+    fields:
+      day: '{{today-1d}}'
+      orders: 2
+      revenue: 66.90
+      headline: '2 orders for €66.90'
+      sent_to: team@birchandco.example
+      supplier_news: Recycled kraft notebooks, A5. Fountain-pen paper, 120 g.
+  - key: d06
+    fields:
+      day: '{{today}}'
+      orders: 2
+      revenue: 303.60
+      headline: '2 orders for €303.60'
+      sent_to: team@birchandco.example
+      supplier_news: Linen-bound sketchbooks.

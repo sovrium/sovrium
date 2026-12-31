@@ -1,0 +1,252 @@
+# The people: who calls, who decides, who signs, who pays.
+#
+# Only the name is asked for. Some people are known by a phone number, two may
+# share one address (info@, a family's), and an old address book holds the same
+# person twice: none of them is refused. A person who looks like one you already
+# have is pointed out instead (`maybe_same_as`, below).
+id: 2
+name: contacts
+label: '$t:contacts.one'
+labelPlural: '$t:contacts.many'
+fields:
+  - id: 1
+    name: name
+    label: '$t:field.name'
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: '$t:field.email'
+    type: email
+  - id: 3
+    name: phone
+    label: '$t:field.phone'
+    type: phone-number
+  # What the person does there, in her own words.
+  - id: 4
+    name: role
+    label: '$t:field.job-title'
+    type: single-line-text
+  # The main company. Type a name the list does not have, and the picker offers
+  # to add it: a new contact and her company are one gesture.
+  - id: 5
+    name: company
+    label: '$t:companies.one'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  # An architect with two practices, a farmer who also chairs the cooperative.
+  - id: 10
+    name: other_companies
+    label: '$t:field.other-companies'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-many
+    allowMultiple: true
+    displayField: name
+  - id: 7
+    name: owner
+    label: '$t:field.owner'
+    type: user
+    default: $currentUser
+    allowMultiple: false
+  - id: 11
+    name: other_emails
+    label: '$t:field.other-emails'
+    type: single-line-text
+  - id: 12
+    name: other_phones
+    label: '$t:field.other-phones'
+    type: single-line-text
+  - id: 13
+    name: status
+    label: '$t:field.status'
+    type: single-select
+    options:
+      - { value: Prospect, label: '$t:status.prospect', color: '#e2e8f0' }
+      - { value: Customer, label: '$t:status.customer', color: '#dcfce7' }
+      - { value: Partner, label: '$t:status.partner', color: '#dbeafe' }
+      - { value: Supplier, label: '$t:status.supplier', color: '#fef3c7' }
+      - { value: Past customer, label: '$t:status.past', color: '#fee2e2' }
+    default: Prospect
+  # Words of your own, to find a group of people again. A tag that does not
+  # exist yet is added from what you type.
+  - id: 14
+    name: tags
+    label: '$t:tags.many'
+    type: relationship
+    relatedTable: tags
+    relationType: many-to-many
+    allowMultiple: true
+    displayField: name
+    allowCreate: true
+  - id: 15
+    name: address
+    label: '$t:field.address'
+    type: long-text
+  - id: 16
+    name: link
+    label: '$t:field.link'
+    type: url
+  - id: 17
+    name: notes
+    label: '$t:field.notes'
+    type: long-text
+  # Where the person's details came from: she may ask, and whoever wrote to her
+  # first has to be able to say. An import fills it from the file's own column.
+  - id: 18
+    name: source
+    label: '$t:field.person-source'
+    type: single-line-text
+  # The day the person came on file. Typed for someone brought in from
+  # elsewhere, today for anyone added here.
+  - id: 19
+    name: known_since
+    label: '$t:field.known-since'
+    type: date
+    default: today
+  # The date an older address book gave for the last exchange. The calls and
+  # meetings logged here take over from it.
+  - id: 20
+    name: earlier_contact
+    label: '$t:field.earlier-contact'
+    type: date
+  # Ticked for someone who had already asked an earlier tool not to be written
+  # to. A refusal given since is logged like a call, see below.
+  - id: 21
+    name: opted_out
+    label: '$t:field.opted-out'
+    type: checkbox
+    default: false
+  # Someone already on file with the same email, phone or name. Filled when a
+  # contact is added by hand (config/automations/point-out-duplicate.yaml); the
+  # new contact is kept all the same, and you decide.
+  - id: 22
+    name: maybe_same_as
+    label: '$t:field.maybe-same-as'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+  - id: 23
+    name: activities
+    label: '$t:activities.many'
+    type: relationship
+    relatedTable: activities
+    relationType: one-to-many
+    foreignKey: contact
+  - id: 24
+    name: tasks
+    label: '$t:tasks.many'
+    type: relationship
+    relatedTable: tasks
+    relationType: one-to-many
+    foreignKey: contact
+  - id: 25
+    name: last_logged
+    label: '$t:field.last-logged'
+    type: rollup
+    relationshipField: activities
+    relatedField: date
+    aggregation: max
+  # The later of the two: the last call or meeting logged here, or the date the
+  # older tool gave.
+  - id: 26
+    name: last_contacted
+    label: '$t:field.last-contacted'
+    type: formula
+    formula: GREATEST(COALESCE(last_logged, earlier_contact), COALESCE(earlier_contact, last_logged))
+    resultType: date
+  # The day of the next thing planned with this person: her first task not done.
+  - id: 27
+    name: next_step_on
+    label: '$t:field.next-step'
+    type: rollup
+    relationshipField: tasks
+    relatedField: due_date
+    aggregation: min
+    filters: { field: status, operator: notEquals, value: Done }
+  # The last sign of life: the last contact, or the day she came on file when
+  # nobody ever spoke to her. The list of people to erase or ask again reads it.
+  - id: 28
+    name: last_news
+    label: '$t:field.last-news'
+    type: formula
+    formula: COALESCE(last_contacted, known_since)
+    resultType: date
+  # A refusal to be contacted is logged like a call, with its day and what was
+  # said, and so is a change of mind. The two dates below are read from those
+  # lines, which is why no file you bring in can wipe a refusal away.
+  - id: 29
+    name: refused_on
+    label: '$t:field.refused-on'
+    type: rollup
+    relationshipField: activities
+    relatedField: date
+    aggregation: max
+    filters: { field: kind, operator: equals, value: Refusal }
+  - id: 30
+    name: agreed_on
+    label: '$t:field.agreed-on'
+    type: rollup
+    relationshipField: activities
+    relatedField: date
+    aggregation: max
+    filters: { field: kind, operator: equals, value: Agreement }
+  - id: 31
+    name: do_not_contact
+    label: '$t:field.do-not-contact'
+    type: formula
+    formula: IF(refused_on IS NOT NULL AND (agreed_on IS NULL OR agreed_on < refused_on), refused_on, IF(opted_out AND agreed_on IS NULL, known_since))
+    resultType: date
+
+import:
+  fireEvents: false
+
+views:
+  - id: all_contacts
+    name: All contacts
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+  - id: mine
+    name: Mine
+    filters:
+      and:
+        - { field: owner, operator: equals, value: $currentUser.id }
+    sorts:
+      - { field: name, direction: asc }
+  # Nobody spoke to them for three years, and nobody has since they came on
+  # file either: erase them, or ask whether they still want to hear from you.
+  # 1096 days are three years, a leap day included.
+  - id: three_years_silent
+    name: Three years without news
+    filters:
+      and:
+        - { field: last_news, operator: lessThan, value: $today-1096d }
+    sorts:
+      - { field: last_news, direction: asc }
+  - id: do_not_contact
+    name: Do not contact
+    filters:
+      and:
+        - { field: do_not_contact, operator: isNotEmpty }
+    sorts:
+      - { field: name, direction: asc }
+  - id: maybe_twice
+    name: Maybe twice
+    filters:
+      and:
+        - { field: maybe_same_as, operator: isNotEmpty }
+    sorts:
+      - { field: name, direction: asc }
+
+permissions:
+  read: [admin, member, assistant, viewer]
+  create: [admin, member, assistant]
+  update: [admin, member, assistant]
+  delete: [admin, member]
+  fields:
+    - { field: notes, read: [admin, member, assistant, viewer] }

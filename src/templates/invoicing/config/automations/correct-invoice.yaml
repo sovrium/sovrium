@@ -1,0 +1,86 @@
+# “Correct this invoice”: a final invoice does not change, so two drafts are
+# prepared from it. The credit note names it and takes it all back; the other is
+# the right invoice, to put right before it is made final. To take back a part
+# only, change the lines of the credit note and delete the other draft.
+name: correct-invoice
+label: Correct a final invoice
+description: Prepare a credit note for a final invoice, and a new draft with the same lines.
+enabled: true
+trigger:
+  type: manual
+  label: Correct a final invoice
+  requiredRole: member
+actions:
+  - name: old
+    type: record
+    operator: read
+    props: { table: invoices, id: '{{trigger.input.recordId}}' }
+  - name: invoiced
+    type: record
+    operator: list
+    props:
+      table: invoice_lines
+      filter:
+        logic: and
+        conditions:
+          - { field: invoice, operator: equals, value: '{{trigger.input.recordId}}' }
+      limit: 500
+  - name: creditNote
+    type: record
+    operator: create
+    props:
+      table: invoices
+      data:
+        client: '{{old.record.client}}'
+        quote: '{{old.record.quote}}'
+        subject: '{{old.record.subject}}'
+        kind: credit-note
+        corrects: '{{trigger.input.recordId}}'
+  - name: again
+    type: record
+    operator: create
+    props:
+      table: invoices
+      data:
+        client: '{{old.record.client}}'
+        quote: '{{old.record.quote}}'
+        subject: '{{old.record.subject}}'
+        kind: '{{old.record.kind}}'
+        worked_on: '{{old.record.worked_on}}'
+        note: '{{old.record.note}}'
+  - name: lines
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        rows: '{{invoiced.records}}'
+        old: '{{old.record}}'
+        invoices: ['{{creditNote.result.id}}', '{{again.result.id}}']
+        language: '{{trigger.user.language}}'
+      code: |
+        async function execute(context) {
+          const { rows, old, invoices, language } = context.inputData
+          const french = String(language ?? '').startsWith('fr')
+          const before = Number(old.final_before_tax ?? old.final_total ?? 0)
+          const rate = ['20', '10', '5.5'].find(
+            (one) => Math.abs((before * Number(one)) / 100 - Number(old.final_tax ?? 0)) < 0.02
+          )
+          // An invoice brought in has no lines: its whole amount makes one, at the
+          // rate its tax gives. Check it when the old invoice had several rates.
+          const said =
+            rows.length > 0
+              ? rows
+              : [{ label: french ? `Facture ${old.number}` : `Invoice ${old.number}`, quantity: 1, price: before, vat_rate: rate ?? '0' }]
+          return {
+            items: invoices.flatMap((invoice) =>
+              said.map((row) => ({
+                invoice, product: row.product, label: row.label, description: row.description,
+                quantity: row.quantity, unit: row.unit, price: row.price, vat_rate: row.vat_rate,
+              }))
+            ),
+          }
+        }
+  - name: writeLines
+    type: record
+    operator: batchCreate
+    props: { table: invoice_lines, items: '{{lines.result.items}}' }

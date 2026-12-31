@@ -1,0 +1,12 @@
+{
+  // The type-aware guard next door (`eslint/prefer-immutable-types-scope.test.ts`)
+  // lints this fixture with `projectService: true`, which resolves the NEAREST
+  // tsconfig to the file. The root `tsconfig.json` includes `src specs scripts`
+  // and not `eslint`, so without this file the fixture has no type
+  // information — and `functional/prefer-immutable-types` is type-aware, so it
+  // reports NOTHING and the guard passes while proving nothing. That is the
+  // exact "narrowed to silence" failure the guard was written to catch, which
+  // makes an empty program the worst possible way to host it.
+  "extends": "../../tsconfig.json",
+  "include": ["."]
+}

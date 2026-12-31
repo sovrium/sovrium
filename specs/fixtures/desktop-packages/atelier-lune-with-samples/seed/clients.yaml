@@ -1,0 +1,16 @@
+records:
+  - key: cafe-du-renard-bleu
+    fields:
+      name: Café du Renard Bleu
+      email: bonjour@cafe-du-renard-bleu.example
+      city: Lyon
+  - key: maison-coquelicot
+    fields:
+      name: Maison Coquelicot
+      email: commandes@maison-coquelicot.example
+      city: Annecy
+  - key: hotel-lune-rousse
+    fields:
+      name: Hôtel de la Lune Rousse
+      email: achats@hotel-lune-rousse.example
+      city: Lyon

@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=messages-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=Status&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20message&newSheet=messages-record&searchLabel=&searchPlaceholder=Search%20messages&table=messages&toolbarLabel=Message%20controls
+name: messages-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Message controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search messages
+    props:
+      aria-label: Search messages
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: messages-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: messages
+      field: status
+    publishes:
+      bindTo: messages-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: messages-filter
+    fieldsFrom:
+      table: messages
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: messages-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/messages/export?format=csv
+          filename: messages.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: messages-filter
+          state: failed
+        action:
+          action: openImport
+          table: messages
+      - type: button
+        label: New message
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: messages-filter
+          state: failed
+        action:
+          action: openSheet
+          component: messages-record

@@ -1,0 +1,27 @@
+# Ce que les gens ont répondu. Une réponse attend une décision dans Aujourd’hui.
+records:
+  - key: milosorrel
+    fields:
+      contact: '@contacts.milosorrel'
+      received_on: '{{today-3d}}'
+      what_they_said: 'Merci, je vois avec mes collègues.'
+      what_next: 'They answered'
+  - key: quinnastley
+    fields:
+      contact: '@contacts.quinnastley'
+      received_on: '{{today-2d}}'
+      what_they_said: 'Oui, une journée au printemps nous irait bien.'
+      what_next: 'Interested'
+  - key: thealang
+    fields:
+      contact: '@contacts.thealang'
+      received_on: '{{today-5d}}'
+      what_they_said: 'Pas maintenant. Réécrivez-moi après les vacances.'
+      what_next: 'Write again later'
+      write_again_on: '{{today}}'
+  - key: willacroft
+    fields:
+      contact: '@contacts.willacroft'
+      received_on: '{{today-3d}}'
+      what_they_said: 'Merci de ne plus m’écrire.'
+      what_next: 'Do not write to me again'

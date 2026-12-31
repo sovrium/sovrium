@@ -1,0 +1,4 @@
+# The covers, the gallery images and the portraits: a public bucket, so a
+# visitor's browser loads them with no session; nothing else is stored in it.
+name: images
+public: true

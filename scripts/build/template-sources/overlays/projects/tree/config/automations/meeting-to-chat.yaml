@@ -1,0 +1,32 @@
+# Each new meeting note is posted to the team chat, so whoever missed the
+# meeting knows its notes are written. It posts only once whoever runs the
+# app sets TEAM_CHAT_WEBHOOK_URL to the chat's incoming webhook; until then
+# it stops quietly at its first step.
+name: meeting-to-chat
+label: New meeting note — post it to the team chat
+description: Post each new meeting note to TEAM_CHAT_WEBHOOK_URL, once it is set.
+enabled: true
+trigger:
+  type: record
+  table: meeting_notes
+  events: [create]
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: $env.TEAM_CHAT_WEBHOOK_URL, operator: isNotEmpty }
+      onFalse: stop
+  - name: post
+    type: http
+    operator: request
+    retry: { maxAttempts: 3 }
+    props:
+      method: POST
+      url: $env.TEAM_CHAT_WEBHOOK_URL
+      body:
+        text: 'New meeting note: {{trigger.data.record.title}}'
+        title: '{{trigger.data.record.title}}'
+        id: '{{trigger.data.record.id}}'

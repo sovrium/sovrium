@@ -1,0 +1,23 @@
+# Saying why a deal was lost is enough to lose it: the "Lost" button asks for
+# the reason, and the stage follows.
+name: deal-lost-reason
+label: Reason given, move the deal to Lost
+description: Move a deal still in play to Lost once its reason is filled in.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [update]
+  watchFields: [why_lost]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.why_lost}}', operator: isNotEmpty }
+      - { field: '{{trigger.data.record.stage}}', operator: notIn, value: [Won, Lost] }
+actions:
+  - name: moveToLost
+    type: record
+    operator: update
+    props:
+      table: deals
+      id: '{{trigger.data.record.id}}'
+      data: { stage: Lost }

@@ -1,0 +1,17 @@
+{
+  "object": "list",
+  "results": [],
+  "next_cursor": null,
+  "has_more": false,
+  "type": "property_item",
+  "property_item": {
+    "id": "roll",
+    "next_url": null,
+    "type": "rollup",
+    "rollup": {
+      "type": "number",
+      "number": 189000,
+      "function": "sum"
+    }
+  }
+}

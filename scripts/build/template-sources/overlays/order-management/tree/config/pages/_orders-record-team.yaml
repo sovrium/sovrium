@@ -1,0 +1,37 @@
+# One order opened in place for ops and admins, who may run the order actions:
+# its fields, the refund requests filed on it, and at its foot the way to the
+# order's actions page, so a phone (which draws no row menu) reaches each of
+# them. Finance and viewers open orders-record, without it, and every action's
+# workflow refuses a role that may not run it anyway.
+# "New refund request" under that list files one more, already linked to this
+# order: the amount and the reason, and the refund-approval workflow takes it
+# from there. The button is drawn only for a role that may create a request.
+type: sheet
+id: orders-record-team
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: orders
+related:
+  - label: '$t:ui.refund-requests'
+    table: refunds
+    field: for_order
+    columns:
+      - { field: amount, label: '$t:ui.amount' }
+      - { field: reason, label: '$t:ui.reason' }
+      - { field: decision, label: '$t:ui.decision' }
+    sort: [{ field: requested_at, direction: desc }]
+    limit: 10
+    emptyMessage: '$t:ui.no-refund-requested-on-this-order'
+    onRowClick: { action: openSheet, component: refunds-record }
+# A sheet's footer runs navigation, not workflows: the order's actions page
+# runs each one and says how it ended.
+actions:
+  - label: '$t:ui.order-actions'
+    action:
+      type: navigate
+      path: /orders/$record.id/actions
+  - label: '$t:ui.delivery-signature'
+    action:
+      type: navigate
+      path: /orders/$record.id/signature

@@ -1,0 +1,50 @@
+# Money received for an invoice, whole or in part. What is left is worked out
+# from these, so a payment typed by mistake is simply taken away.
+id: 8
+name: payments
+label: '$t:payments.one'
+labelPlural: '$t:payments.many'
+fields:
+  - id: 1
+    name: invoice
+    label: '$t:invoices.one'
+    type: relationship
+    relatedTable: invoices
+    relationType: many-to-one
+    displayField: number
+    required: true
+  - { id: 2, name: paid_on, label: '$t:field.received-on', type: date, default: today }
+  - {
+      id: 3,
+      name: amount,
+      label: '$t:field.amount-received',
+      type: currency,
+      currency: EUR,
+      precision: 2,
+      required: true,
+    }
+  - id: 4
+    name: method
+    label: '$t:field.method'
+    type: single-select
+    options:
+      - { value: transfer, label: '$t:value.transfer' }
+      - { value: card, label: '$t:value.card' }
+      - { value: cheque, label: '$t:value.cheque' }
+      - { value: cash, label: '$t:value.cash' }
+      - { value: other, label: '$t:value.other' }
+  - { id: 5, name: reference, label: '$t:field.payment-reference', type: single-line-text }
+
+rules:
+  - name: payment-on-a-final-invoice
+    kind: validate
+    require: { field: invoice.status, operator: eq, value: final }
+    message: '$t:rule.payment-on-final'
+
+legalKeep: { years: 10, field: paid_on }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

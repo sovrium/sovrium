@@ -1,0 +1,49 @@
+# The barista quiz's answers, for the hiring team: who took it, the score the
+# form worked out on send, and each answer, newest first. The quiz taker is
+# not shown her score on screen; the team reads it here before the interview.
+name: quiz-answers
+path: /quiz-answers
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Quiz answers · Forms App
+  description: The barista quiz answers and their scores, for the hiring team.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Quiz answers
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: barista_quiz_responses
+                  sort: [{ field: submitted, direction: desc }]
+                columns:
+                  - { field: full_name, label: Name, frozen: true }
+                  - { field: score, label: Score }
+                  - { field: espresso_shots, label: Shots in a doppio }
+                  - { field: milk_for_flat_white, label: Milk for a flat white }
+                  - { field: grind_for_filter, label: Grind for filter }
+                  - { field: submitted, label: Submitted }
+                emptyMessage: No quiz answers yet.
+                emptyDescription: An answer appears here when an applicant sends the barista quiz from the careers page.

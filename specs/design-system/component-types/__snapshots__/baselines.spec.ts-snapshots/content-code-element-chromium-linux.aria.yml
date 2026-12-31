@@ -1,0 +1,7 @@
+- group:
+  - heading "code-element" [level=2]
+  - figure "app.ts":
+    - text: ""
+    - button "Copy"
+    - status
+    - code: "const greet = (name: string): string => { return `Hello, ${name}!` } console.log(greet('Sovrium'))"

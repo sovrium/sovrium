@@ -1,0 +1,6 @@
+name: studio
+path: /studio
+components:
+  - type: text
+    element: h1
+    content: Inside the studio

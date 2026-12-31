@@ -1,0 +1,48 @@
+# A receipt of each equipment request: a PDF of the answers, mailed to the
+# person who sent the form, to keep or forward to a supplier. The form
+# trigger knows who sent it (`trigger.user`). Sending needs the server's mail
+# settings (SMTP_* in `.env`); without them the message is logged rather
+# than sent.
+name: equipment-receipt
+label: Equipment — mail a receipt
+description: Mail the person who sent the equipment form a PDF of their answers.
+enabled: true
+trigger:
+  type: form
+  form: equipment
+actions:
+  - name: receipt
+    type: document
+    operator: generatePdf
+    props:
+      template:
+        inline: |
+          <html><body style="font-family: sans-serif; font-size: 12px; color: #111">
+          <h1 style="font-size: 18px">Equipment request</h1>
+          <p>Asked by {{name}} ({{request.team}}).</p>
+          <table style="border-collapse: collapse; width: 100%">
+          <tr><th style="text-align: left; padding: 4px 8px 4px 0">Item</th><td>{{request.item}}</td></tr>
+          {{#if request.software_name}}<tr><th style="text-align: left; padding: 4px 8px 4px 0">Software</th><td>{{request.software_name}}</td></tr>{{/if}}
+          <tr><th style="text-align: left; padding: 4px 8px 4px 0">Needed by</th><td>{{request.needed_by}}</td></tr>
+          <tr><th style="text-align: left; padding: 4px 8px 4px 0">Estimated cost</th><td>{{request.estimated_cost}}</td></tr>
+          <tr><th style="text-align: left; padding: 4px 8px 4px 0">Urgency</th><td>{{request.urgency}} of 5</td></tr>
+          <tr><th style="text-align: left; padding: 4px 8px 4px 0">Why it is needed</th><td>{{request.justification}}</td></tr>
+          </table>
+          <p>Your manager decides from the Approvals list. Follow the request under My requests.</p>
+          </body></html>
+      data:
+        request: '{{trigger.data}}'
+        name: '{{trigger.user.name}}'
+      output:
+        filename: 'equipment-request.pdf'
+  - name: mailReceipt
+    type: email
+    operator: send
+    props:
+      to: '{{trigger.user.email}}'
+      subject: 'Your equipment request: {{trigger.data.item}}'
+      body: |
+        <p>Hello {{trigger.user.name}},</p>
+        <p>Your equipment request is in. A copy of your answers is attached.</p>
+      attachments:
+        - { step: receipt }

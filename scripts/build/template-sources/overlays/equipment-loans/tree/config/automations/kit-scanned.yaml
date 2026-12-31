@@ -1,0 +1,138 @@
+# The scanner at the cage door. When a case comes back, scanning its label
+# POSTs the item's asset tag here, and the loan that has the item out is
+# marked Returned and stamped with the time, with nobody at a keyboard.
+#
+# POST `{ "asset_tag": "FN-AUD-005" }` to
+#   /api/automations/kit-scanned/webhook
+# with the header `Authorization: Bearer <CAGE_SCANNER_TOKEN>`. A call without
+# the token, or with another one, is refused with a 401 and changes nothing.
+# Put the same random value in the scanner's settings and in `.env`.
+#
+# Every other call that changes nothing says why, with a 422 the scanner can
+# show: a body that is not JSON or has no asset tag, a tag that is not a tag,
+# a tag no item carries, or an item that is not out on a loan.
+name: kit-scanned
+label: Case scanned at the cage — mark its loan returned
+description: Mark the open loan of a scanned item as Returned.
+enabled: true
+trigger:
+  type: webhook
+  method: POST
+  auth:
+    type: bearer
+    token: $env.CAGE_SCANNER_TOKEN
+  rateLimit: { maxRequests: 60, windowSeconds: 60 }
+actions:
+  # The item, by the tag on its label.
+  - name: item
+    type: record
+    operator: list
+    props:
+      table: equipment
+      filter:
+        conditions:
+          - field: asset_tag
+            operator: equals
+            value: '{{trigger.data.body.asset_tag}}'
+      limit: 1
+  # Its loan that is out, if there is one.
+  - name: open
+    type: record
+    operator: list
+    props:
+      table: loans
+      filter:
+        conditions:
+          - field: equipment
+            operator: equals
+            value: '{{steps.item.records.0.id}}'
+          - field: status
+            operator: equals
+            value: Out
+      limit: 1
+  - name: check
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        # A body that is not JSON, or that names no tag, reaches the steps
+        # above with an empty value: say so before anything else.
+        - name: No tag
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.asset_tag}}'
+                operator: isEmpty
+          actions:
+            - name: refuseNoTag
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: missing_asset_tag
+                  message: 'The body must be JSON with an asset_tag, such as {"asset_tag": "FN-AUD-005"}. Nothing was changed.'
+        # A tag is letters, digits and dashes; anything else (a list, an
+        # object, a sentence, a space or an underscore) is not one.
+        - name: Not a tag
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.asset_tag}}'
+                operator: matches
+                value: '[^A-Za-z0-9-]|^$'
+          actions:
+            - name: refuseBadTag
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: invalid_asset_tag
+                  message: 'An asset tag is letters, digits and dashes, as printed on the label. Nothing was changed.'
+        - name: Unknown tag
+          condition:
+            conditions:
+              - field: '{{steps.item.records}}'
+                operator: isEmpty
+          actions:
+            - name: refuseUnknown
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: unknown_asset_tag
+                  message: 'No item carries the tag {{trigger.data.body.asset_tag}}. Nothing was changed.'
+        - name: Not out
+          condition:
+            conditions:
+              - field: '{{steps.open.records}}'
+                operator: isEmpty
+          actions:
+            - name: refuseNotOut
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: not_out
+                  message: '{{trigger.data.body.asset_tag}} is not out on a loan, so there is nothing to return. Nothing was changed.'
+        - name: Back on the shelf
+          actions:
+            - name: now
+              type: date
+              operator: now
+              props: {}
+            - name: back
+              type: record
+              operator: update
+              props:
+                table: loans
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{steps.open.records.0.id}}'
+                data:
+                  status: Returned
+                  returned_on: '{{now.instant}}'

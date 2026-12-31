@@ -1,0 +1,18 @@
+# “Turn on”: people can be put in the sequence, and its messages show on Today.
+name: sequence-on
+label: Turn on
+description: Turn a sequence on, or on again after a pause.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: Turn on
+  requiredRole: member
+actions:
+  - name: turn_on
+    type: record
+    operator: update
+    props:
+      table: sequences
+      id: '{{trigger.input.recordId}}'
+      data: { state: 'On' }

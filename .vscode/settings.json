@@ -1,0 +1,27 @@
+{
+  // The upstream sources `bun run vendor:fetch` brings (Effect, Better Auth, Drizzle,
+  // Hono, Bun) — a read-only, gitignored reading copy for coding agents, per ADR-031.
+  // Over 100,000 files, Bun's most of them, that an editor would otherwise index,
+  // watch, and offer as auto-import targets.
+  //
+  // `autoImportFileExcludePatterns` is the one that matters for correctness
+  // rather than comfort: without it the TypeScript language service happily
+  // suggests `import { Hono } from '../../vendor/hono/src/hono'`, which is the
+  // exact fork `sovrium/no-vendor-import` exists to reject. The editor would be
+  // proposing a completion the lint gate then fails.
+  //
+  // Agents read these trees by explicit path (`@vendor/hono/src/...`), which
+  // `files.exclude` does not prevent — it hides them from the tree view and
+  // quick-open, not from a direct open.
+  "typescript.preferences.autoImportFileExcludePatterns": ["vendor/**"],
+  "javascript.preferences.autoImportFileExcludePatterns": ["vendor/**"],
+  "files.exclude": {
+    "vendor/**": true
+  },
+  "files.watcherExclude": {
+    "vendor/**": true
+  },
+  "search.exclude": {
+    "vendor/**": true
+  }
+}

@@ -1,0 +1,36 @@
+# Who is asked to answer a form, and whether they have: one row per person
+# and form, filed by the admin. Each practitioner reads her own row; the
+# admin reads them all on /follow-ups. The answer stamps the row
+# (config/automations/stamp-room-check.yaml); nobody marks herself answered.
+id: 5
+name: assignments
+label: Assignment
+labelPlural: Assignments
+fields:
+  - id: 1
+    name: person
+    label: Person
+    type: user
+    required: true
+  - id: 2
+    name: form
+    label: Form
+    type: single-line-text
+    required: true
+  - id: 3
+    name: answered_at
+    label: Answered
+    type: datetime
+  - id: 4
+    name: created_by
+    label: Filed by
+    type: created-by
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin]
+  delete: [admin]
+rowLevelPermissions:
+  read:
+    when: { field: person, operator: eq, value: $currentUser.id }
+    exemptRoles: [admin]

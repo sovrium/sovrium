@@ -1,0 +1,245 @@
+# The summary, where the team lands: where hiring stands today. Four figures,
+# a chart per question worth counting across the three forms, and the latest
+# applications. Each part reads its table on every visit, so the page never
+# needs updating by hand; a row opens its application in the same drawer as on
+# the Applications page.
+name: home
+path: /
+# The accountant is listed so the landing in config/auth.yaml can send him
+# on to /new-hires; he never sees this page.
+access:
+  require: [admin, member, viewer, accountant]
+  redirectTo: /sign-in
+meta:
+  title: Summary · Forms App
+  description: Where hiring stands, across the application, reference and offer forms.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Summary
+              # The application a candidate sees, one click away.
+              - type: link
+                props:
+                  href: /forms/application
+                  className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+                content: Open the application form
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # A café owner (the viewer role) also has the application's own
+              # results page, a summary by role and availability.
+              - type: container
+                element: section
+                visibility: { roles: [viewer] }
+                props:
+                  aria-label: Season summary
+                  className: flex flex-col gap-1.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: The season so far
+                  - type: link
+                    props:
+                      href: /forms/application/results
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: See the applications by role and availability
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: It counts the applications sent through the form, so a new season starts at zero.
+              # Four figures, each computed on every visit.
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                children:
+                  - type: kpi
+                    label: Applications
+                    dataSource:
+                      table: application_responses
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Waiting for screening
+                    dataSource:
+                      table: candidates
+                      filter:
+                        - { field: stage, operator: eq, value: New }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Average fit score
+                    dataSource:
+                      table: application_responses
+                    kpiAggregate: { function: avg, field: fit_score }
+                    kpiFormat: { type: number, options: { maximumFractionDigits: '1' } }
+                  - type: kpi
+                    label: Hired
+                    dataSource:
+                      table: candidates
+                      filter:
+                        - { field: stage, operator: eq, value: Hired }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Candidates by stage
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Candidates by stage
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: candidates
+                        chartAggregate:
+                          function: count
+                          groupBy: stage
+                          order: option
+                        emptyMessage: Each stage fills in once applications come in.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Applications by role
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Applications by role
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: application_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: role
+                          order: option
+                        emptyMessage: Each role appears here once someone applies.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Where applicants came from
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Where applicants came from
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: application_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: source
+                        emptyMessage: Add ?source=jobboard to an application link to see which board brings people in.
+                  # The referees' answers are the hiring team's: a café owner
+                  # does not see this chart.
+                  - type: container
+                    element: section
+                    visibility: { roles: [admin, member] }
+                    props:
+                      aria-label: Would referees rehire
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Would referees rehire
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: reference_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: would_rehire
+                          order: option
+                        emptyMessage: The answers appear here once referees reply.
+              - type: container
+                element: section
+                props:
+                  aria-label: Latest applications
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Latest applications
+                  - type: list
+                    dataSource:
+                      table: application_responses
+                      sort:
+                        - { field: submitted, direction: desc }
+                      limit: 6
+                    onRowClick:
+                      action: openSheet
+                      component: application_responses-record
+                    listDisplay:
+                      maxItems: 6
+                      emptyMessage: No applications yet. Share the form at /forms/application.
+                      itemTemplate:
+                        title: $record.full_name
+                        metadata:
+                          - { field: role }
+                          - { field: source }
+              # The application's link as a QR code, served by the form itself
+              # (/forms/application/qr.svg): print it for the café windows.
+              - type: container
+                element: section
+                props:
+                  aria-label: Share the application
+                  className: flex min-w-0 items-center gap-4 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: image
+                    props:
+                      src: /forms/application/qr.svg
+                      alt: QR code of the application form
+                      className: size-28 flex-none rounded-sm bg-white p-1
+                  - type: container
+                    props:
+                      className: flex flex-col gap-1
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Share the application
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Print this code for the café windows. It opens /forms/application on a phone.
+              - $ref: ./_application_responses-record.yaml

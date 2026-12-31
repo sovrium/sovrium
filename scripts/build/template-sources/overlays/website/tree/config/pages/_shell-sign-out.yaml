@@ -1,0 +1,12 @@
+# Sign out, at the foot of the sidebar and of the phone's menu drawer, so
+# every width has a way out.
+type: button
+variant: ghost
+props:
+  className: h-8 w-full justify-start px-2 text-sm text-muted-foreground
+content: Sign out
+action:
+  type: auth
+  method: logout
+  onSuccess:
+    navigate: /sign-in

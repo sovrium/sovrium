@@ -1,0 +1,122 @@
+# Nine deals: six in play, at least one at each stage, one won, and two lost for two
+# different reasons. Every day is relative to the day you load them.
+records:
+  - key: halden-barn
+    fields:
+      name: 'Halden Farm, barn roof 36 kWp'
+      stage: 'Quote sent'
+      amount: 41400
+      currency: 'EUR'
+      close_date: '{{today+9d}}'
+      company: '@companies.halden'
+      contact: '@contacts.ingrid'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Web'
+      created_at: '{{today-52d}}'
+      notes: 'Wants it running before the harvest.'
+  - key: northgate-work
+    fields:
+      name: 'Northgate Garage, workshop roof 24 kWp'
+      stage: 'New'
+      amount: 27600
+      currency: 'EUR'
+      close_date: '{{today+72d}}'
+      company: '@companies.northgate'
+      contact: '@contacts.garry'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Architect'
+      created_at: '{{today-4d}}'
+  - key: quarry-work
+    fields:
+      name: 'Quarry Lane Workshops, workshop roof 120 kWp'
+      stage: 'Negotiating'
+      amount: 114000
+      currency: 'EUR'
+      close_date: '{{today+3d}}'
+      company: '@companies.quarry'
+      contact: '@contacts.hannah'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Web'
+      created_at: '{{today-110d}}'
+  - key: tarn-shed
+    fields:
+      name: 'Tarn Valley Poultry, cattle shed 90 kWp'
+      stage: 'Quote sent'
+      amount: 85500
+      currency: 'EUR'
+      close_date: '{{today-4d}}'
+      company: '@companies.tarn'
+      contact: '@contacts.arlo'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Architect'
+      created_at: '{{today-70d}}'
+  - key: upland-barn
+    fields:
+      name: 'Upland Wool, barn roof 22 kWp'
+      stage: 'Survey booked'
+      amount: 25300
+      currency: 'EUR'
+      close_date: '{{today+44d}}'
+      company: '@companies.upland'
+      contact: '@contacts.fern'
+      owner: '@user:lena.duval@tables-base-app.example'
+      source: 'Web'
+      created_at: '{{today-21d}}'
+  - key: dunmore-store
+    fields:
+      name: 'Dunmore Joinery, cold store 16 kWp'
+      stage: 'Design ready'
+      amount: 18400
+      currency: 'EUR'
+      close_date: '{{today+33d}}'
+      company: '@companies.dunmore'
+      contact: '@contacts.sam-dunmore'
+      owner: '@user:lena.duval@tables-base-app.example'
+      source: 'Architect'
+      created_at: '{{today-26d}}'
+  - key: dunmore-work-won
+    fields:
+      name: 'Dunmore Joinery, workshop roof 48 kWp'
+      stage: 'Won'
+      amount: 55200
+      currency: 'EUR'
+      close_date: '{{today-37d}}'
+      company: '@companies.dunmore'
+      contact: '@contacts.sam-dunmore'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Architect'
+      created_at: '{{today-160d}}'
+      closed_on: '{{today-37d}}'
+      reached: 'Negotiating'
+  - key: northgate-work-lost
+    fields:
+      name: 'Northgate Garage, workshop roof 40 kWp'
+      stage: 'Lost'
+      amount: 46000
+      currency: 'EUR'
+      close_date: '{{today-47d}}'
+      company: '@companies.northgate'
+      contact: '@contacts.garry'
+      owner: '@user:tom.marsh@tables-base-app.example'
+      source: 'Architect'
+      created_at: '{{today-132d}}'
+      closed_on: '{{today-47d}}'
+      why_lost: 'Price'
+      lost_note: 'Two thousand euros above the other quote.'
+      reached: 'Negotiating'
+  - key: upland-shed-lost
+    fields:
+      name: 'Upland Wool, cattle shed 50 kWp'
+      stage: 'Lost'
+      amount: 47500
+      currency: 'EUR'
+      close_date: '{{today-58d}}'
+      company: '@companies.upland'
+      contact: '@contacts.fern'
+      owner: '@user:lena.duval@tables-base-app.example'
+      source: 'Web'
+      created_at: '{{today-120d}}'
+      closed_on: '{{today-58d}}'
+      why_lost: 'Not feasible'
+      lost_note: 'The frame will not take the weight without new purlins.'
+      reached: 'Survey booked'

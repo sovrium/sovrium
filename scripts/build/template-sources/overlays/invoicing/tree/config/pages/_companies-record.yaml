@@ -1,0 +1,19 @@
+# Everything a client says about herself. An invoice needs the address.
+type: sheet
+id: companies-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: companies }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: kind, type: single-select }
+  - { name: address, type: single-line-text }
+  - { name: postal_code, type: single-line-text }
+  - { name: city, type: single-line-text }
+  - { name: country, type: single-line-text }
+  - { name: email, type: email }
+  - { name: phone, type: phone-number }
+  - { name: registration_number, type: single-line-text }
+  - { name: vat_number, type: single-line-text }
+  - { name: no_reminders, type: checkbox }
+  - { name: notes, type: long-text }

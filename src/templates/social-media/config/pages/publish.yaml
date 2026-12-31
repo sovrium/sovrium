@@ -1,0 +1,245 @@
+# One post on one network, in the order you publish it: copy the words, take the
+# pictures, open the network, then say here that it is out. On a phone the four
+# buttons stay under your thumb.
+name: publish
+path: /publish/:id
+access: { require: [admin, member], redirectTo: /sign-in }
+dataSource: { table: versions, mode: single, param: id }
+meta:
+  title: '$t:publish.tab'
+  description: '$t:today.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.network }
+    slots:
+      before:
+        - type: link
+          content: '$t:today.title'
+          props: { href: /, className: text-xs text-muted-foreground hover:text-foreground }
+    children:
+      - type: container
+        props: { className: flex w-full max-w-2xl flex-col gap-6 }
+        children:
+          - type: container
+            props: { className: flex flex-col gap-1.5 }
+            children:
+              - type: link
+                content: $record.post
+                props:
+                  {
+                    href: /posts/$record.post.raw,
+                    className: text-base font-medium underline underline-offset-4,
+                  }
+              - type: container
+                props: { className: flex flex-wrap items-center gap-x-3 gap-y-1 text-sm }
+                children:
+                  - { type: record-field, props: { field: state, className: font-semibold } }
+                  # The day is read on the post itself.
+                  - type: container
+                    dataSource:
+                      table: posts
+                      filter: [{ field: id, operator: eq, value: $record.post.raw }]
+                      limit: 1
+                    children:
+                      - type: record-field
+                        props: { field: planned_for, className: text-muted-foreground }
+                        format: datetime
+              - type: text
+                element: p
+                visibility: { record: { field: state, eq: To publish } }
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:publish.waiting'
+              - type: text
+                element: p
+                visibility: { record: { field: state, eq: Published } }
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:publish.out'
+              - type: text
+                element: p
+                visibility: { record: { field: state, eq: Skipped } }
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:publish.skipped'
+          - type: container
+            element: section
+            props: { aria-labelledby: words-title, className: flex flex-col gap-2 }
+            children:
+              - type: container
+                props: { className: flex flex-wrap items-baseline justify-between gap-x-3 }
+                children:
+                  - type: text
+                    element: h2
+                    props: { id: words-title, className: text-base font-semibold text-foreground }
+                    content: '$t:publish.words'
+                  - type: text
+                    element: span
+                    visibility: { record: { field: longest_text, isNotEmpty: true } }
+                    props: { className: text-xs text-muted-foreground tabular-nums }
+                    content: '$t:publish.length'
+              - type: alert
+                alertVariant: warning
+                visibility: { record: { field: too_long, eq: 'yes' } }
+                content: '$t:publish.too-long'
+              - type: text
+                element: p
+                visibility: { record: { field: text, isNotEmpty: true } }
+                props:
+                  className: whitespace-pre-wrap break-words rounded-lg border border-border bg-card p-4 text-sm text-foreground
+                content: $record.text
+              - type: text
+                element: p
+                visibility: { record: { field: text, isEmpty: true } }
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:publish.no-words'
+          - type: container
+            element: section
+            dataSource:
+              table: posts
+              filter: [{ field: id, operator: eq, value: $record.post.raw }]
+              limit: 1
+            children:
+              - type: container
+                visibility: { record: { field: pictures, isNotEmpty: true } }
+                props: { className: flex flex-col gap-2 }
+                children:
+                  - type: text
+                    element: h2
+                    props: { className: text-base font-semibold text-foreground }
+                    content: '$t:field.pictures'
+                  - type: file-preview
+                    field: pictures
+                    altField: picture_words
+                    height: 320
+                  - type: container
+                    visibility: { record: { field: picture_words, isNotEmpty: true } }
+                    props: { className: flex flex-col items-start gap-1 text-sm }
+                    children:
+                      - type: text
+                        element: span
+                        props: { className: text-muted-foreground }
+                        content: '$t:field.picture-words'
+                      - { type: text, element: p, content: $record.picture_words }
+          - type: container
+            visibility: { record: { field: state, neq: Not used } }
+            props:
+              className: 'grid grid-cols-2 gap-2 border-t border-border bg-background py-3 max-md:sticky max-md:bottom-0 max-md:z-10 md:flex md:flex-wrap md:items-center'
+            children:
+              - type: button
+                content: '$t:action.copy-words'
+                props: { className: max-md:w-full }
+                variant: outline
+                visibility: { record: { field: text, isNotEmpty: true } }
+                action: { type: clipboard, value: $record.text }
+              - type: link
+                content: '$t:action.open-network'
+                visibility: { record: { field: network_address, isNotEmpty: true } }
+                props:
+                  href: $record.network_address
+                  target: _blank
+                  rel: noopener
+                  className: inline-flex h-8 items-center justify-center rounded-lg border border-border px-2.5 text-sm font-medium hover:bg-muted
+              - type: button
+                content: '$t:action.out'
+                props: { className: max-md:w-full }
+                visibility: { record: { field: state, eq: To publish } }
+                action:
+                  type: automation
+                  name: version-out
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.out' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+              - type: button
+                content: '$t:action.skip'
+                props: { className: max-md:w-full }
+                variant: ghost
+                visibility: { record: { field: state, eq: To publish } }
+                action:
+                  type: automation
+                  name: version-skip
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.skipped' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+              - type: button
+                content: '$t:action.not-out'
+                props: { className: max-md:w-full }
+                variant: ghost
+                visibility: { record: { field: state, eq: Published } }
+                action:
+                  type: automation
+                  name: version-not-out
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.not-out' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+              - type: button
+                content: '$t:action.after-all'
+                props: { className: max-md:w-full }
+                variant: outline
+                visibility: { record: { field: state, eq: Skipped } }
+                action:
+                  type: automation
+                  name: version-not-out
+                  inputData: { recordId: $record.id }
+                  await: true
+                  pendingLabel: '$t:ui.wait'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.after-all' } }
+                  onError: { toast: { variant: error, message: '$t:toast.failed' } }
+          # Other words for this network alone. The post and the other networks keep
+          # theirs.
+          - type: container
+            element: section
+            visibility: { record: { field: state, neq: Published } }
+            children:
+              - type: form
+                dataSource: { table: versions, mode: single, param: id }
+                showHeader: false
+                classes: { parts: { submit: self-start } }
+                fields:
+                  - field: own_text
+                    label: '$t:publish.own-words'
+                    description: '$t:publish.own-words-help'
+                    control: textarea
+                action:
+                  type: crud
+                  operation: update
+                  table: versions
+                  submitLabel: '$t:action.save-words'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.saved' } }
+          # Once it is out: its address, and later what the network shows.
+          - type: container
+            element: section
+            visibility: { record: { field: state, eq: Published } }
+            props: { aria-labelledby: figures-title, className: flex flex-col gap-3 }
+            children:
+              - type: text
+                element: h2
+                props: { id: figures-title, className: text-base font-semibold text-foreground }
+                content: '$t:publish.figures'
+              - type: text
+                element: p
+                props: { className: text-sm text-muted-foreground }
+                content: '$t:publish.figures-help'
+              - type: form
+                dataSource: { table: versions, mode: single, param: id }
+                layout: two-column
+                showHeader: false
+                classes: { parts: { submit: self-start } }
+                fields:
+                  - { field: views }
+                  - { field: likes }
+                  - { field: comments }
+                  - { field: shares }
+                  - { field: clicks }
+                  - { field: figures_read_on }
+                  - { field: address }
+                action:
+                  type: crud
+                  operation: update
+                  table: versions
+                  submitLabel: '$t:action.save-figures'
+                  onSuccess: { toast: { variant: success, message: '$t:toast.saved' } }

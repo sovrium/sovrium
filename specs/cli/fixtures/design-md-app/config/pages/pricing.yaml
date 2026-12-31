@@ -1,0 +1,6 @@
+name: pricing
+path: /pricing
+components:
+  - type: text
+    element: h1
+    content: Pricing

@@ -1,0 +1,9 @@
+# The two short links the configuration declares. The four the Links page
+# marks "Console" are created through the running server by the capture
+# (scenarios.json), because a link an operator makes is not a config key.
+- slug: avis
+  title: Laisser un avis
+  to: https://g.page/atelier-nord/review
+- slug: catalogue
+  title: Catalogue 2026 (PDF)
+  to: /catalogue-2026.pdf

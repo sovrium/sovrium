@@ -1,0 +1,3 @@
+- group:
+  - heading "spinner" [level=2]
+  - status "Loading"

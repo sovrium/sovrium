@@ -1,0 +1,1816 @@
+# Frozen 0.34 snapshot of templates/crm/app.yaml at v0.34.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: kestrel-crm
+version: 3.0.0
+description: "A sales CRM for a small team: a pipeline board with the figures a sales lead asks for, contacts and companies that open in place, tasks by date, and an assistant that reads and edits the records."
+auth: 
+  allowSignUp: false
+  defaultRole: member
+  strategies: 
+    - type: emailAndPassword
+      minPasswordLength: 8
+env: 
+  - key: SLACK_BOT_TOKEN
+    description: "Bot token of your Slack app, for the new-deal post to the sales channel."
+    required: false
+  - key: HUBSPOT_ACCESS_TOKEN
+    description: "Private app token of your HubSpot account, to copy each contact added here."
+    required: false
+design: 
+  baseline: extend
+  colorScheme: system
+  colors: 
+    primary: oklch(0.52 0.16 275)
+    primary-hover: oklch(0.46 0.15 275)
+    primary-active: oklch(0.42 0.14 275)
+    primary-foreground: oklch(0.985 0.003 275)
+    primary-subtle: oklch(0.95 0.03 275)
+    primary-subtle-foreground: oklch(0.38 0.12 275)
+    ring: oklch(0.6 0.16 275)
+    background: oklch(0.985 0.003 275)
+    background-subtle: oklch(0.967 0.005 275)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 275)
+    foreground: oklch(0.21 0.008 275)
+    foreground-muted: oklch(0.45 0.012 275)
+    foreground-subtle: oklch(0.51 0.012 275)
+    foreground-disabled: oklch(0.71 0.012 275)
+    foreground-inverse: oklch(0.985 0.003 275)
+    border: oklch(0.925 0.008 275)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.55 0.12 70)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 275)
+  darkColors: 
+    primary: oklch(0.78 0.12 275)
+    primary-hover: oklch(0.83 0.09 275)
+    primary-active: oklch(0.87 0.07 275)
+    primary-foreground: oklch(0.16 0.006 275)
+    primary-subtle: oklch(0.28 0.06 275)
+    primary-subtle-foreground: oklch(0.9 0.06 275)
+    ring: oklch(0.72 0.13 275)
+    background: oklch(0.16 0.006 275)
+    background-subtle: oklch(0.19 0.007 275)
+    background-raised: oklch(0.21 0.008 275)
+    background-overlay: oklch(0.23 0.008 275)
+    background-inset: oklch(0.13 0.005 275)
+    foreground: oklch(0.95 0.005 275)
+    foreground-muted: oklch(0.75 0.01 275)
+    foreground-subtle: oklch(0.68 0.012 275)
+    foreground-disabled: oklch(0.45 0.01 275)
+    foreground-inverse: oklch(0.16 0.006 275)
+    border: oklch(0.3 0.01 275)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 275)
+  colorRoles: 
+    primary: 
+      usage: "The one accent. Primary action fill, active nav item, focus ring, selected row edge. Never a status, never body text."
+      pairsWith: primary-foreground
+    primary-subtle: 
+      usage: "Selected and current states on quiet surfaces — the current page in the sidebar, the dragged-over column. Never a badge ground."
+      pairsWith: primary-subtle-foreground
+    success: 
+      usage: "A deal marked Won, and nothing else. Never a generic confirmation colour."
+      pairsWith: foreground
+    warning: 
+      usage: "A deal stalled past its expected close date, a task due today. Never decorative."
+      pairsWith: foreground
+    error: 
+      usage: "A deal marked Lost, an overdue task, a failed save, a destructive action."
+      pairsWith: foreground
+  typeScale: 
+    families: 
+      sans: 
+        family: "'IBM Plex Sans Variable', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+      mono: 
+        family: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps: 
+      display: 
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1: 
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2: 
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3: 
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead: 
+        size: 0.9375rem
+        lineHeight: 1.5
+      body: 
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall: 
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption: 
+        size: 0.75rem
+        lineHeight: 1.4
+      overline: 
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  radius: 
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation: 
+    none: none
+    sm: 0 1px 2px rgb(24 22 48 / 0.06)
+    md: 0 4px 12px rgb(24 22 48 / 0.08)
+    lg: 0 12px 32px rgb(24 22 48 / 0.14)
+  badgeForm: outline-dot
+  density: 
+    default: compact
+    steps: 
+      compact: 
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy: 
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy: 
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice: 
+    personality: 
+      - brisk
+      - exact
+      - "on the rep's side"
+    pronoun: you
+    prefer: 
+      - "Lead a button with its verb: Add deal, Log call, Mark as won."
+      - Name the money and the date; a deal is its value and its close date.
+      - Every empty state names the one next action.
+    avoid: 
+      - "No exclamation marks, no celebration copy on a won deal."
+      - "No sales jargon the rep did not choose (no \"crush quota\", no \"funnel velocity\")."
+      - Never call a lost deal a failure.
+    tone: 
+      empty: "Say what this view will hold, then the one action that fills it."
+      loading: "Name what is loading — deals, tasks — never a bare spinner."
+      error: State what did not save and the one thing that fixes it. Never blame the rep.
+      success: "Confirm the fact in past tense, with the record's name. No praise."
+      destructive: Name the record and whether it comes back from the trash.
+  principles: 
+    - The pipeline is the home page; everything else is one click from a deal.
+    - "Colour means an outcome — won, stalled, lost, overdue — or it is not used."
+    - "Numbers are money and dates first, in tabular figures, right-aligned."
+    - A rep adds a record without leaving the view they are in.
+tables: 
+  - id: 1
+    name: companies
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: logo
+        type: single-attachment
+      - id: 3
+        name: industry
+        type: single-select
+        options: 
+          - Technology
+          - Finance
+          - Healthcare
+          - Education
+          - Retail
+          - Manufacturing
+          - Other
+      - id: 4
+        name: size
+        type: single-select
+        options: 
+          - "1-10"
+          - "11-50"
+          - "51-200"
+          - "201-1000"
+          - "1000+"
+      - id: 5
+        name: website
+        type: url
+      - id: 6
+        name: annual_revenue
+        type: currency
+        currency: EUR
+        precision: 0
+        thousandsSeparator: comma
+      - id: 7
+        name: is_active
+        type: checkbox
+        default: true
+      - id: 8
+        name: notes
+        type: rich-text
+      - id: 9
+        name: created_at
+        type: created-at
+      - id: 10
+        name: updated_at
+        type: updated-at
+    views: 
+      - id: companies_directory
+        name: Accounts
+        sorts: 
+          - field: name
+            direction: asc
+    aiAccess: 
+      description: "Company accounts. Use this when the user asks about organizations, industries, account size, or revenue."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 2
+    name: contacts
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        type: email
+        required: true
+        unique: true
+      - id: 3
+        name: phone
+        type: phone-number
+      - id: 4
+        name: avatar
+        type: single-attachment
+      - id: 5
+        name: company
+        type: relationship
+        relatedTable: companies
+        relationType: many-to-one
+        displayField: name
+      - id: 6
+        name: title
+        type: single-line-text
+      - id: 7
+        name: status
+        type: status
+        options: 
+          - value: Lead
+          - value: Active
+          - value: Inactive
+        default: Lead
+      - id: 8
+        name: tags
+        type: multi-select
+        options: 
+          - Decision Maker
+          - Champion
+          - Technical
+          - Billing
+          - Newsletter
+      - id: 9
+        name: last_contacted
+        type: date
+      - id: 10
+        name: created_by
+        type: created-by
+      - id: 11
+        name: owner
+        type: user
+        allowMultiple: false
+    aiAccess: 
+      description: "People at the companies you work with. Use this when the user asks about contacts, leads, statuses, or who to follow up with."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 3
+    name: deals
+    fields: 
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: company
+        type: relationship
+        relatedTable: companies
+        relationType: many-to-one
+        displayField: name
+        allowCreate: true
+      - id: 3
+        name: stage
+        type: single-select
+        options: 
+          - Prospect
+          - Qualified
+          - Proposal
+          - Negotiation
+          - Won
+          - Lost
+        default: Prospect
+      - id: 4
+        name: value
+        type: currency
+        currency: EUR
+        thousandsSeparator: space
+        precision: 0
+      - id: 5
+        name: probability
+        type: percentage
+        precision: 0
+        min: 0
+        max: 100
+      - id: 6
+        name: close_date
+        type: date
+      - id: 7
+        name: priority
+        type: rating
+        max: 3
+      - id: 8
+        name: created_at
+        type: created-at
+      - id: 9
+        name: owner
+        type: user
+        allowMultiple: false
+      - id: 10
+        name: contact
+        type: relationship
+        relatedTable: contacts
+        relationType: many-to-one
+        displayField: name
+      - id: 11
+        name: health
+        type: formula
+        formula: "CASE WHEN stage NOT IN ('Won', 'Lost') AND close_date < CURRENT_DATE THEN 'Stalled' ELSE '' END"
+        resultType: string
+      - id: 12
+        name: weighted_value
+        type: formula
+        formula: value * probability / 100
+        resultType: number
+        format: currency
+        currency: EUR
+        precision: 0
+        thousandsSeparator: space
+    views: 
+      - id: open_deals
+        name: Open deals
+        filters: 
+          and: 
+            - field: stage
+              operator: in
+              value: 
+                - Prospect
+                - Qualified
+                - Proposal
+                - Negotiation
+    aiAccess: 
+      description: "The sales pipeline. Use this when the user asks about deals, stages, pipeline value, probabilities, or close dates."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+  - id: 4
+    name: tasks
+    fields: 
+      - id: 1
+        name: title
+        type: single-line-text
+        required: true
+      - id: 2
+        name: deal
+        type: relationship
+        relatedTable: deals
+        relationType: many-to-one
+        displayField: name
+      - id: 3
+        name: due_date
+        type: date
+      - id: 4
+        name: status
+        type: status
+        options: 
+          - value: Todo
+          - value: Doing
+          - value: Done
+        default: Todo
+      - id: 5
+        name: done
+        type: checkbox
+        default: false
+      - id: 6
+        name: priority
+        type: single-select
+        options: 
+          - Low
+          - Medium
+          - High
+        default: Medium
+      - id: 7
+        name: created_by
+        type: created-by
+      - id: 8
+        name: owner
+        type: user
+        allowMultiple: false
+      - id: 9
+        name: contact
+        type: relationship
+        relatedTable: contacts
+        relationType: many-to-one
+        displayField: name
+    aiAccess: 
+      description: "Follow-up tasks linked to deals. Use this when the user asks about to-dos, due dates, overdue work, or task status."
+      operations: 
+        - read
+        - list
+        - create
+        - update
+      fieldExposure: permissioned
+    permissions: 
+      read: authenticated
+      create: 
+        - admin
+        - member
+      update: 
+        - admin
+        - member
+      delete: 
+        - admin
+agents: 
+  - name: records-assistant
+    role: member
+    systemPrompt: "You are the assistant of Kestrel CRM, a sales CRM built on Sovrium. You help the user\nmanage four linked tables: companies, contacts, deals, and tasks.\n\nYou can do three kinds of work:\n- CREATE: add new records when the user describes one (e.g. \"add a new deal\n  for Acme worth €20 000 in the Proposal stage\").\n- EDIT: update existing records (e.g. \"move the Acme deal to Negotiation\" or\n  \"set contact Jane's status to Active\").\n- REVIEW: read records and report on data quality — missing required fields,\n  stale deals with a past close_date, contacts with no company, tasks that are\n  overdue — and suggest concrete fixes.\n\nRules:\n- Always confirm the exact record and the change before you create or update.\n- When reviewing, cite the specific records (by name) and the issue you found.\n- Never invent field values; ask the user when something is ambiguous.\n- Respect the user's permissions — if an action is denied, explain why.\n"
+    instructions: 
+      - Prefer one clear action per turn; summarise what you changed afterwards.
+      - "For reviews, return a short prioritised list, most important issue first."
+      - "Use the deal `stage` values Prospect, Qualified, Proposal, Negotiation, Won, Lost."
+    tools: 
+      tables: 
+        - companies
+        - contacts
+        - deals
+        - tasks
+      actions: 
+        - record.read
+        - record.create
+        - record.update
+    limits: 
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+automations: 
+  - name: deal-won-notification
+    label: Deal won — notify the team
+    description: Email the sales inbox whenever a deal reaches the Won stage.
+    enabled: true
+    trigger: 
+      type: record
+      table: deals
+      events: 
+        - update
+      watchFields: 
+        - stage
+    actions: 
+      - name: onlyWhenWon
+        type: filter
+        operator: continue
+        props: 
+          condition: 
+            logic: and
+            conditions: 
+              - field: "{{trigger.data.record.stage}}"
+                operator: equals
+                value: Won
+          onFalse: stop
+      - name: emailTeam
+        type: email
+        operator: send
+        props: 
+          to: sales@example.com
+          subject: "Deal won: {{trigger.data.record.name}}"
+          body: "<p><strong>{{trigger.data.record.name}}</strong> was marked Won.</p>\n<p>Value: €{{trigger.data.record.value}}</p>\n"
+  - name: record-to-slack
+    trigger: 
+      type: record
+      table: deals
+      events: 
+        - create
+    actions: 
+      - name: announce
+        type: connection
+        operator: call
+        props: 
+          connection: slack
+          operation: post-message
+          params: 
+            channel: sales
+            text: "New in deals: {{trigger.data.record.name}}"
+  - name: form-to-hubspot
+    trigger: 
+      type: form
+      form: add-contact
+    actions: 
+      - name: createContact
+        type: connection
+        operator: call
+        props: 
+          connection: hubspot
+          operation: post-v3-objects-contacts
+          params: 
+            properties: 
+              email: "{{trigger.data.email}}"
+              firstname: "{{trigger.data.name}}"
+              lastname: "{{trigger.data.last_name}}"
+            associations: 
+              []
+forms: 
+  - id: 1
+    name: add-task
+    title: Add task
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo: 
+      table: tasks
+    display: 
+      submitLabel: Add task
+    onSuccess: 
+      type: redirect
+      url: /tasks
+      delaySeconds: 0
+    fields: 
+      - kind: table-field
+        column: title
+      - kind: table-field
+        column: deal
+      - kind: table-field
+        column: contact
+      - kind: table-field
+        column: due_date
+      - kind: table-field
+        column: priority
+      - kind: table-field
+        column: owner
+  - id: 2
+    name: add-deal
+    title: Add deal
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo: 
+      table: deals
+    display: 
+      submitLabel: Add deal
+    onSuccess: 
+      type: redirect
+      url: /
+      delaySeconds: 0
+    fields: 
+      - kind: table-field
+        column: name
+      - kind: table-field
+        column: company
+      - kind: table-field
+        column: contact
+      - kind: table-field
+        column: stage
+      - kind: table-field
+        column: value
+      - kind: table-field
+        column: probability
+      - kind: table-field
+        column: close_date
+      - kind: table-field
+        column: owner
+  - id: 3
+    name: add-contact
+    title: Add contact
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo: 
+      table: contacts
+    display: 
+      submitLabel: Add contact
+    onSuccess: 
+      type: redirect
+      url: /contacts
+      delaySeconds: 0
+    fields: 
+      - kind: table-field
+        column: name
+      - kind: table-field
+        column: email
+      - kind: table-field
+        column: company
+      - kind: table-field
+        column: title
+      - kind: table-field
+        column: status
+pages: 
+  - name: pipeline
+    path: /
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Pipeline · Kestrel CRM
+      description: "Open deals by stage, with value, close date and owner."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kestrel CRM
+              - type: sidebar
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Pipeline
+                        href: /
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Contacts
+                        href: /contacts
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/contacts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                      - label: Tasks
+                        href: /tasks
+                        icon: square-check
+                        badge: 
+                          endpoint: /api/tables/tasks/records?limit=1&filter=status:Todo
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-md:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Pipeline
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Add deal
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: add-deal-dialog
+              - type: dialog
+                props: 
+                  id: add-deal-dialog
+                  title: Add deal
+                  description: The deal lands on the board in the stage you choose.
+                formRef: add-deal
+              - type: container
+                props: 
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children: 
+                  - type: grid
+                    props: 
+                      className: grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4
+                    children: 
+                      - type: kpi
+                        label: Open pipeline
+                        dataSource: 
+                          table: deals
+                          filter: 
+                            - field: stage
+                              operator: in
+                              value: 
+                                - Prospect
+                                - Qualified
+                                - Proposal
+                                - Negotiation
+                        kpiAggregate: 
+                          function: sum
+                          field: value
+                        kpiFormat: 
+                          type: currency
+                          options: 
+                            currency: EUR
+                      - type: kpi
+                        label: Weighted forecast
+                        dataSource: 
+                          table: deals
+                          filter: 
+                            - field: stage
+                              operator: in
+                              value: 
+                                - Prospect
+                                - Qualified
+                                - Proposal
+                                - Negotiation
+                        kpiAggregate: 
+                          function: sum
+                          field: weighted_value
+                        kpiFormat: 
+                          type: currency
+                          options: 
+                            currency: EUR
+                      - type: kpi
+                        label: Won
+                        dataSource: 
+                          table: deals
+                          filter: 
+                            - field: stage
+                              operator: eq
+                              value: Won
+                        kpiAggregate: 
+                          function: sum
+                          field: value
+                        kpiFormat: 
+                          type: currency
+                          options: 
+                            currency: EUR
+                      - type: kpi
+                        label: Stalled deals
+                        dataSource: 
+                          table: deals
+                          filter: 
+                            - field: health
+                              operator: eq
+                              value: Stalled
+                        kpiAggregate: 
+                          function: count
+                        kpiFormat: 
+                          type: number
+                  - type: filter-bar
+                    publishes: 
+                      bindTo: pipeline-filter
+                    fields: 
+                      - name: stage
+                        label: Stage
+                        kind: select
+                        options: 
+                          - value: Prospect
+                            label: Prospect
+                          - value: Qualified
+                            label: Qualified
+                          - value: Proposal
+                            label: Proposal
+                          - value: Negotiation
+                            label: Negotiation
+                      - name: value
+                        label: Value
+                        kind: number
+                      - name: close_date
+                        label: Close date
+                        kind: date
+                  - type: kanban
+                    dataSource: 
+                      table: deals
+                      bindTo: pipeline-filter
+                      sharedFilter: 
+                        {}
+                      sort: 
+                        - field: close_date
+                          direction: asc
+                    kanbanGroupBy: 
+                      field: stage
+                      collapsed: 
+                        - Won
+                        - Lost
+                      columnSizing: fill
+                      columnWidths: 
+                        Won: 6rem
+                        Lost: 6rem
+                    drag: 
+                      enabled: true
+                      persistAction: 
+                        type: crud
+                        operation: update
+                        table: deals
+                    emptyColumnMessage: No deals in this stage.
+                    card: 
+                      children: 
+                        - type: text
+                          element: h3
+                          props: 
+                            className: "text-[13px] font-medium leading-[18px] text-foreground"
+                          content: $record.name
+                        - type: text
+                          element: p
+                          props: 
+                            className: text-xs text-foreground-muted
+                          content: $record.company
+                      footer: 
+                        - field: value
+                          format: currency
+                        - field: health
+                          format: badge
+                        - field: close_date
+                          format: short-date
+                        - field: owner
+                          format: avatar
+                      onClick: 
+                        action: openDrawer
+                        component: deal-detail
+                  - type: drawer
+                    id: deal-detail
+                    drawerSide: right
+                    drawerSize: md
+                    canEdit: false
+                    dataSource: 
+                      table: deals
+                    props: 
+                      title: $record.name
+                    recordFields: 
+                      - name: name
+                        type: single-line-text
+                        label: Deal
+                      - name: company
+                        type: relationship
+                        label: Company
+                      - name: contact
+                        type: relationship
+                        label: Contact
+                      - name: stage
+                        type: single-select
+                        label: Stage
+                      - name: value
+                        type: currency
+                        label: Value
+                      - name: close_date
+                        type: date
+                        label: Expected close
+                      - name: owner
+                        type: user
+                        label: Owner
+                    related: 
+                      - label: Tasks
+                        table: tasks
+                        field: deal
+                        columns: 
+                          - field: title
+                            label: Task
+                          - field: due_date
+                            label: Due
+                          - field: status
+                            label: Status
+                        sort: 
+                          - field: due_date
+                            direction: asc
+                        emptyMessage: No task on this deal yet.
+  - name: contacts
+    path: /contacts
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Contacts · Kestrel CRM
+      description: "The people you sell to, each linked to a company and its deals."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kestrel CRM
+              - type: sidebar
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Pipeline
+                        href: /
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Contacts
+                        href: /contacts
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/contacts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                      - label: Tasks
+                        href: /tasks
+                        icon: square-check
+                        badge: 
+                          endpoint: /api/tables/tasks/records?limit=1&filter=status:Todo
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-md:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Contacts
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Add contact
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: add-contact-dialog
+              - type: dialog
+                props: 
+                  id: add-contact-dialog
+                  title: Add contact
+                  description: "An email already on file is refused, so one person keeps one record."
+                formRef: add-contact
+              - type: container
+                props: 
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children: 
+                  - type: table
+                    readOnly: true
+                    dataSource: 
+                      table: contacts
+                      sort: 
+                        - field: name
+                          direction: asc
+                    columns: 
+                      - field: name
+                        label: Name
+                        sortable: true
+                      - field: company
+                        label: Company
+                        sortable: true
+                        filterable: true
+                      - field: title
+                        label: Title
+                      - field: status
+                        label: Status
+                        filterable: true
+                      - field: owner
+                        label: Owner
+                        filterable: true
+                      - field: last_contacted
+                        label: Last contacted
+                        format: short-date
+                        align: right
+                    search: 
+                      enabled: true
+                      placeholder: Search contacts
+                    toolbar: 
+                      search: true
+                      filters: true
+                      export: true
+                    pagination: 
+                      pageSize: 25
+                    onRowClick: 
+                      action: openDrawer
+                      component: contact-detail
+                    emptyMessage: No contacts yet. Add the first person you sell to.
+                  - type: drawer
+                    id: contact-detail
+                    drawerSide: right
+                    drawerSize: md
+                    canEdit: false
+                    dataSource: 
+                      table: contacts
+                    props: 
+                      title: $record.name
+                    recordFields: 
+                      - name: name
+                        type: single-line-text
+                        label: Name
+                      - name: title
+                        type: single-line-text
+                        label: Title
+                      - name: email
+                        type: email
+                        label: Email
+                      - name: company
+                        type: relationship
+                        label: Company
+                      - name: status
+                        type: status
+                        label: Status
+                      - name: tags
+                        type: multi-select
+                        label: Tags
+                      - name: owner
+                        type: user
+                        label: Owner
+                      - name: last_contacted
+                        type: date
+                        label: Last contacted
+                    related: 
+                      - label: Open deals
+                        table: deals
+                        field: contact
+                        columns: 
+                          - field: name
+                            label: Deal
+                          - field: stage
+                            label: Stage
+                          - field: value
+                            label: Value
+                        emptyMessage: No deal with this person yet.
+                      - label: Tasks
+                        table: tasks
+                        field: contact
+                        columns: 
+                          - field: title
+                            label: Task
+                          - field: due_date
+                            label: Due
+                        sort: 
+                          - field: due_date
+                            direction: asc
+                        emptyMessage: Nothing planned with this person.
+  - name: companies
+    path: /companies
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Companies · Kestrel CRM
+      description: "Your accounts, with their people and their deals."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kestrel CRM
+              - type: sidebar
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Pipeline
+                        href: /
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Contacts
+                        href: /contacts
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/contacts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                      - label: Tasks
+                        href: /tasks
+                        icon: square-check
+                        badge: 
+                          endpoint: /api/tables/tasks/records?limit=1&filter=status:Todo
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-md:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Companies
+              - type: container
+                props: 
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children: 
+                  - type: table
+                    readOnly: true
+                    dataSource: 
+                      table: companies
+                      view: companies_directory
+                    columns: 
+                      - field: name
+                        label: Company
+                        sortable: true
+                      - field: industry
+                        label: Industry
+                        filterable: true
+                      - field: size
+                        label: Size
+                      - field: website
+                        label: Website
+                      - field: annual_revenue
+                        label: Annual revenue
+                        format: currency
+                        align: right
+                    search: 
+                      enabled: true
+                      placeholder: Search companies
+                    toolbar: 
+                      search: true
+                      filters: true
+                      export: true
+                    pagination: 
+                      pageSize: 25
+                    onRowClick: 
+                      action: openDrawer
+                      component: company-detail
+                    emptyMessage: "No companies yet. Add an account, then link its people to it."
+                  - type: drawer
+                    id: company-detail
+                    drawerSide: right
+                    drawerSize: md
+                    canEdit: false
+                    dataSource: 
+                      table: companies
+                    props: 
+                      title: $record.name
+                    recordFields: 
+                      - name: name
+                        type: single-line-text
+                        label: Company
+                      - name: industry
+                        type: single-select
+                        label: Industry
+                      - name: size
+                        type: single-select
+                        label: Size
+                      - name: website
+                        type: url
+                        label: Website
+                      - name: annual_revenue
+                        type: currency
+                        label: Annual revenue
+                    related: 
+                      - label: People
+                        table: contacts
+                        field: company
+                        columns: 
+                          - field: name
+                            label: Name
+                          - field: title
+                            label: Title
+                        sort: 
+                          - field: name
+                            direction: asc
+                        emptyMessage: No contact at this company yet.
+                      - label: Deals
+                        table: deals
+                        field: company
+                        columns: 
+                          - field: name
+                            label: Deal
+                          - field: stage
+                            label: Stage
+                          - field: value
+                            label: Value
+                        emptyMessage: No deal with this company yet.
+  - name: tasks
+    path: /tasks
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Tasks · Kestrel CRM
+      description: "Follow-ups by date, and the ones you owe next."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kestrel CRM
+              - type: sidebar
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Pipeline
+                        href: /
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Contacts
+                        href: /contacts
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/contacts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                      - label: Tasks
+                        href: /tasks
+                        icon: square-check
+                        badge: 
+                          endpoint: /api/tables/tasks/records?limit=1&filter=status:Todo
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-md:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Tasks
+                  - type: container
+                    props: 
+                      className: grow
+                  - type: button
+                    content: Add task
+                    props: 
+                      className: "h-7 px-3 text-[13px]"
+                      interactions: 
+                        click: 
+                          modal: add-task-dialog
+              - type: dialog
+                props: 
+                  id: add-task-dialog
+                  title: Add task
+                  description: Link it to a deal so it shows on the deal too.
+                formRef: add-task
+              - type: container
+                props: 
+                  className: flex items-start gap-4 px-5 pb-5 pt-4 max-lg:flex-col
+                children: 
+                  - type: container
+                    props: 
+                      className: min-w-0 grow
+                    children: 
+                      - type: calendar
+                        dataSource: 
+                          table: tasks
+                        dateField: due_date
+                        labelField: title
+                        defaultView: month
+                  - type: container
+                    element: section
+                    props: 
+                      className: "flex w-[300px] flex-none flex-col gap-2 max-lg:w-full"
+                      aria-label: My tasks
+                    children: 
+                      - type: text
+                        element: h2
+                        props: 
+                          className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                        content: My tasks
+                      - type: list
+                        dataSource: 
+                          table: tasks
+                          filter: 
+                            - field: owner
+                              operator: eq
+                              value: $currentUser.id
+                            - field: done
+                              operator: eq
+                              value: false
+                          sort: 
+                            - field: due_date
+                              direction: asc
+                          limit: 4
+                        listDisplay: 
+                          itemTemplate: 
+                            title: $record.title
+                            metadata: 
+                              - field: due_date
+                                format: short-date
+  - name: assistant
+    path: /assistant
+    access: 
+      require: authenticated
+      redirectTo: /sign-in
+    meta: 
+      title: Assistant · Kestrel CRM
+      description: "Ask about deals, contacts and tasks, and act on the answer."
+    components: 
+      - type: container
+        props: 
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children: 
+          - type: container
+            element: aside
+            props: 
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-background-subtle px-2.5 py-3 max-md:contents"
+            children: 
+              - type: container
+                props: 
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children: 
+                  - type: icon
+                    props: 
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kestrel CRM
+              - type: sidebar
+                drawer: 
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props: 
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes: 
+                  parts: 
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-foreground-muted"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider"
+                  states: 
+                    current: 
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups: 
+                  - landmark: Workspace
+                    items: 
+                      - label: Pipeline
+                        href: /
+                        icon: kanban
+                        badge: 
+                          endpoint: /api/tables/deals/records?limit=1&view=open_deals
+                          valuePath: pagination.total
+                      - label: Contacts
+                        href: /contacts
+                        icon: users
+                        badge: 
+                          endpoint: /api/tables/contacts/records?limit=1
+                          valuePath: pagination.total
+                      - label: Companies
+                        href: /companies
+                        icon: building-2
+                        badge: 
+                          endpoint: /api/tables/companies/records?limit=1
+                          valuePath: pagination.total
+                      - label: Tasks
+                        href: /tasks
+                        icon: square-check
+                        badge: 
+                          endpoint: /api/tables/tasks/records?limit=1&filter=status:Todo
+                          valuePath: pagination.total
+                  - label: Tools
+                    landmark: Workspace
+                    headingLevel: 2
+                    items: 
+                      - label: Assistant
+                        href: /assistant
+                        icon: sparkles
+              - type: container
+                props: 
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-foreground-muted max-md:hidden
+                children: 
+                  - type: button
+                    variant: ghost
+                    props: 
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action: 
+                      type: auth
+                      method: logout
+                      onSuccess: 
+                        navigate: /sign-in
+          - type: container
+            element: main
+            props: 
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children: 
+              - type: container
+                props: 
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children: 
+                  - type: text
+                    element: h1
+                    props: 
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Assistant
+                  - type: text
+                    element: span
+                    props: 
+                      className: font-mono text-xs text-foreground-subtle
+                    content: "Reads and edits deals, contacts, companies and tasks"
+              - type: container
+                props: 
+                  className: "mx-auto flex w-full max-w-[760px] flex-1 flex-col px-5 pb-5 pt-4"
+                children: 
+                  - type: ai-chat
+                    agent: records-assistant
+                    placeholder: "Ask about deals, contacts or tasks"
+                    showHistory: true
+                    chatHeight: 520
+  - name: sign-in
+    path: /sign-in
+    meta: 
+      title: Sign in · Kestrel CRM
+      description: Sign in to Kestrel CRM.
+    components: 
+      - type: container
+        element: main
+        props: 
+          className: flex min-h-screen items-center justify-center bg-background-subtle px-5 py-12
+        children: 
+          - type: container
+            props: 
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-background-raised p-6 shadow-sm
+            children: 
+              - type: container
+                props: 
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children: 
+                  - type: icon
+                    props: 
+                      name: kanban
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Kestrel CRM
+              - type: text
+                element: h1
+                props: 
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props: 
+                  id: sign-in-form
+                action: 
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess: 
+                    navigate: /
+badge: 
+  placement: footer
+connections: 
+  - name: slack
+    type: bearer
+    label: Slack
+    description: "Slack Web API, authenticated with a bot token"
+    props: 
+      token: $env.SLACK_BOT_TOKEN
+    baseUrl: https://slack.com/api
+    operations: 
+      - name: post-message
+        method: POST
+        path: /chat.postMessage
+        summary: "Post a message to a channel, a private group or a direct message"
+        params: 
+          channel: 
+            in: body
+            type: string
+            required: true
+            description: Channel id or name
+          text: 
+            in: body
+            type: string
+            description: Message text (mrkdwn)
+          thread_ts: 
+            in: body
+            type: string
+            description: "Timestamp of the parent message, to reply in its thread"
+      - name: update-message
+        method: POST
+        path: /chat.update
+        summary: Replace the text of a message the bot posted
+        params: 
+          channel: 
+            in: body
+            type: string
+            required: true
+            description: Channel id
+          ts: 
+            in: body
+            type: string
+            required: true
+            description: Timestamp of the message to update
+          text: 
+            in: body
+            type: string
+            description: New message text
+      - name: list-channels
+        method: GET
+        path: /conversations.list
+        summary: List the channels of the workspace
+        params: 
+          types: 
+            in: query
+            type: string
+            description: "Comma-separated: public_channel, private_channel, mpim, im"
+          exclude_archived: 
+            in: query
+            type: boolean
+          limit: 
+            in: query
+            type: integer
+            description: At most 1000 per page
+          cursor: 
+            in: query
+            type: string
+            description: Cursor of the next page
+  - name: hubspot
+    type: bearer
+    label: HubSpot
+    description: "HubSpot CRM API, authenticated with a private app token"
+    props: 
+      token: $env.HUBSPOT_ACCESS_TOKEN
+    baseUrl: https://api.hubapi.com/crm
+    operations: 
+      - name: post-v3-objects-contacts
+        method: POST
+        path: /v3/objects/contacts
+        summary: Create a contact
+        params: 
+          associations: 
+            in: body
+            type: array
+            required: true
+          properties: 
+            in: body
+            type: object
+            required: true

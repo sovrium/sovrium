@@ -1,0 +1,68 @@
+# Every equipment request as a grid, the way a responses workbook lays it
+# out: who asked and when, a column per question, then the decision. The
+# views split it by decision and group it by team; the footer adds up the
+# estimated cost; a row opens the whole request in its drawer. Only a manager
+# opens it.
+name: equipment-responses
+path: /equipment_responses
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Equipment · Meridian Desk
+  description: Every equipment request, a column per question, with its decision.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Equipment
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: equipment-responses-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: equipment_responses
+                  bindTo: equipment-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: requester, label: Requested by, frozen: true }
+                  - { field: submitted, label: Submitted }
+                  - { field: team, label: Team }
+                  - { field: item, label: Item }
+                  - { field: software_name, label: Software }
+                  - { field: needed_by, label: Needed by }
+                  - { field: estimated_cost, label: Cost, align: right }
+                  - { field: urgency, label: Urgency }
+                  - { field: status, label: Decision }
+                  - { field: decided_on, label: Decided on }
+                summary:
+                  - { field: requester, function: count, label: Requests }
+                  - { field: estimated_cost, function: sum, label: Total }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: equipment_responses-record
+                emptyMessage: No equipment requests yet.
+                emptyDescription: Share the form at /forms/equipment, or bring your old responses across with sovrium import; every request lands here.
+                noMatchMessage: No requests match these filters.
+              - $ref: ./_equipment_responses-record.yaml

@@ -1,0 +1,130 @@
+# What happened: every call, meeting, email and visit, one line each, with whom
+# and what was said. A contact, a company and a deal each show their own lines,
+# and "Last contacted" everywhere is the day of the latest one.
+#
+# Only the day matters to the app, so only the day is certain to be there: an
+# old call brought in from a file may have lost the person or the deal.
+id: 7
+name: activities
+label: '$t:activities.one'
+labelPlural: '$t:activities.many'
+fields:
+  - id: 1
+    name: kind
+    label: '$t:field.kind'
+    type: single-select
+    options:
+      - { value: Call, label: '$t:kind.call', color: '#dbeafe' }
+      - { value: Meeting, label: '$t:kind.meeting', color: '#e0e7ff' }
+      - { value: Email, label: '$t:kind.email', color: '#cffafe' }
+      - { value: Visit, label: '$t:kind.visit', color: '#dcfce7' }
+      - { value: Note, label: '$t:kind.note', color: '#e2e8f0' }
+      # Two lines that change who may be contacted (config/tables/contacts.yaml).
+      - { value: Refusal, label: '$t:kind.refusal', color: '#fee2e2' }
+      - { value: Agreement, label: '$t:kind.agreement', color: '#fef3c7' }
+    default: Call
+  - id: 2
+    name: date
+    label: '$t:field.when'
+    type: date
+    default: today
+  - id: 3
+    name: notes
+    label: '$t:field.what-was-said'
+    type: long-text
+  - id: 4
+    name: outcome
+    label: '$t:field.outcome'
+    type: single-select
+    options:
+      - { value: Spoke, label: '$t:outcome.spoke' }
+      - { value: Left a message, label: '$t:outcome.message' }
+      - { value: No answer, label: '$t:outcome.no-answer' }
+      - { value: Call back, label: '$t:outcome.call-back' }
+  - id: 5
+    name: direction
+    label: '$t:field.direction'
+    type: single-select
+    options:
+      - { value: Out, label: '$t:direction.out' }
+      - { value: In, label: '$t:direction.in' }
+  - id: 6
+    name: owner
+    label: '$t:field.by'
+    type: user
+    default: $currentUser
+    allowMultiple: false
+  - id: 7
+    name: contact
+    label: '$t:field.with'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  - id: 8
+    name: also_present
+    label: '$t:field.also-present'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-many
+    allowMultiple: true
+    displayField: name
+  # Left empty, it is filled with the person's own company
+  # (config/automations/after-a-call.yaml).
+  - id: 9
+    name: company
+    label: '$t:companies.one'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  - id: 10
+    name: deal
+    label: '$t:deals.one'
+    type: relationship
+    relatedTable: deals
+    relationType: many-to-one
+    displayField: name
+  # What to do next, and when: filled in, it becomes a task of its own
+  # (config/automations/after-a-call.yaml).
+  - id: 11
+    name: next_step
+    label: '$t:field.next-step'
+    type: single-line-text
+  - id: 12
+    name: next_step_on
+    label: '$t:field.next-step-on'
+    type: date
+  - id: 13
+    name: created_at
+    label: '$t:field.added'
+    type: created-at
+
+import:
+  fireEvents: false
+
+views:
+  - id: all_activities
+    name: All calls and meetings
+    isDefault: true
+    sorts:
+      - { field: date, direction: desc }
+      - { field: created_at, direction: desc }
+  - id: my_activities
+    name: Mine
+    filters:
+      and:
+        - { field: owner, operator: equals, value: $currentUser.id }
+    sorts:
+      - { field: date, direction: desc }
+      - { field: created_at, direction: desc }
+
+permissions:
+  read: [admin, member, assistant, viewer]
+  create: [admin, member, assistant]
+  update: [admin, member, assistant]
+  delete: [admin, member, assistant]
+  fields:
+    - { field: notes, read: [admin, member, assistant, viewer] }

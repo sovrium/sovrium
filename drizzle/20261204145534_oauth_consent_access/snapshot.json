@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "810346dc-3dc1-464d-84f8-61a541672f4b",
+  "prevIds": [
+    "d9a7d123-c782-4308-9b0a-1548dab83946"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "oauth_consent",
+        "access"
+      ],
+      "writes": [
+        "s|col|auth.oauth_consent.access",
+        "n|col|auth.oauth_consent.access",
+        "e|col|auth.oauth_consent.access"
+      ],
+      "reads": [
+        "n|tbl|auth.oauth_consent",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "oauth_consent",
+        "name": "access",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

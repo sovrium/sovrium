@@ -1,0 +1,1 @@
+ALTER TABLE "system"."owed_object_deletes" ADD COLUMN "not_before" timestamp with time zone;

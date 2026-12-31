@@ -1,0 +1,15 @@
+# Who the paper is from, as My business says it today. A final invoice does not
+# use this: it kept its own copy.
+name: seller-today
+type: container
+render: transparent
+dataSource: { table: my_business, limit: 1 }
+visibility: { data: { table: my_business } }
+props: { className: flex flex-col sm:text-right }
+children:
+  - { type: text, element: p, props: { className: font-medium }, content: $record.name }
+  - { type: text, element: p, content: $record.address }
+  - { type: text, element: p, content: $record.postal_code $record.city }
+  - { type: text, element: p, content: $record.registration_number }
+  - { type: text, element: p, content: $record.vat_number }
+  - { type: text, element: p, content: $record.email }

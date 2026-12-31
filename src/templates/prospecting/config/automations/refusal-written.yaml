@@ -1,0 +1,41 @@
+# A line of the “Do not contact” list is written, corrected or lifted: check
+# everyone it covers. A whole company is written as the end of its addresses,
+# with or without the @: “@example.com” covers “ann@example.com” and nobody at
+# “not-example.com”.
+name: refusal-written
+label: Apply a line of the Do not contact list
+description: Check everyone a refusal covers, when it is written, corrected or lifted.
+enabled: true
+confidential: true
+trigger:
+  type: record
+  table: do_not_contact
+  events: [create, update]
+  watchFields: [address, lifted]
+actions:
+  - name: everyone
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        address: '{{trigger.data.record.address}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const { record, automation } = context.actions as any
+          const asked = String(context.inputData.address ?? '').trim().toLowerCase().replace(/^@/, '')
+          if (asked === '') return { people: 0 }
+          const find = async (field: string) => {
+            const conditions = [{ field, operator: 'contains', value: asked }]
+            return (await record.list({ table: 'contacts', filter: { logic: 'and', conditions }, limit: 1000 })).records
+          }
+          const byAddress = (await find('email')).filter((person: any) => {
+            const email = String(person.email ?? '').toLowerCase()
+            return email === asked || email.endsWith('@' + asked)
+          })
+          const byPhone = asked.includes('@') ? [] : (await find('phone')).filter((person: any) => person.phone === asked)
+          const people = [...byAddress, ...byPhone]
+          for (const person of people) {
+            await automation.call({ name: 'check-address', inputData: { contact: String(person.id), lift: 'yes' } })
+          }
+          return { people: people.length }
+        }

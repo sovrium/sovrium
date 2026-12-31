@@ -1,0 +1,68 @@
+# What people ask for before you know them. "Follow up" turns the enquiry into a
+# contact and a deal (config/automations/follow-enquiry.yaml); nothing is typed
+# twice.
+name: enquiries
+path: /enquiries
+access: { require: [admin, member, assistant, viewer], redirectTo: /sign-in }
+query:
+  tab: { default: waiting, enum: [waiting, all, old] }
+meta:
+  title: '$t:enquiries.tab'
+  description: '$t:enquiries.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:enquiries.many' }
+    slots:
+      actions:
+        - type: link
+          content: '$t:enquiries.form'
+          props:
+            {
+              href: '$t:enquiries.form-link',
+              target: _blank,
+              className: text-sm text-muted-foreground underline-offset-4 hover:underline,
+            }
+    children:
+      - component: enquiries-toolbar
+      - type: tabs
+        tabsVariant: line
+        defaultTab: $query.tab
+        panels:
+          - { id: waiting, label: '$t:enquiries.waiting' }
+          - { id: all, label: '$t:enquiries.all' }
+          - { id: old, label: '$t:enquiries.old' }
+        children:
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - component: enquiries-grid
+                vars:
+                  rows:
+                    { table: enquiries, view: waiting, bindTo: enquiries-filter, sharedFilter: {} }
+                  empty: '$t:enquiries.empty'
+          - type: container
+            props: { className: pt-4 }
+            children:
+              - component: enquiries-grid
+                vars:
+                  rows:
+                    {
+                      table: enquiries,
+                      view: all_enquiries,
+                      bindTo: enquiries-filter,
+                      sharedFilter: {},
+                    }
+                  empty: '$t:enquiries.empty'
+          - type: container
+            props: { className: flex flex-col gap-4 pt-4 }
+            children:
+              - type: text
+                element: p
+                props: { className: max-w-prose text-sm text-muted-foreground }
+                content: '$t:enquiries.old-why'
+              - component: enquiries-grid
+                vars:
+                  rows: { table: enquiries, view: over_three_years }
+                  empty: '$t:enquiries.old-empty'
+      - $ref: ./_enquiries-record.yaml

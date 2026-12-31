@@ -1,0 +1,38 @@
+# Two days after a refund request is filed, if nobody has decided it yet, the
+# admins get a reminder: a customer is waiting for an answer.
+name: refund-reminder
+label: Refund reminder
+description: Remind the admins of a refund request still waiting after two days.
+enabled: true
+trigger:
+  type: record
+  table: refunds
+  events: [create]
+actions:
+  - name: twoDays
+    type: delay
+    operator: wait
+    props: { duration: 2d }
+  - name: request
+    type: record
+    operator: read
+    props: { table: refunds, id: '{{trigger.data.record.id}}' }
+  - name: stillPending
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '{{request.record.decision}}', operator: equals, value: Pending }
+  - name: settings
+    type: record
+    operator: list
+    props: { table: settings, limit: 1 }
+  - name: remind
+    type: email
+    operator: send
+    continueOnError: true
+    props:
+      to: '{{settings.records.0.support_email}}'
+      subject: 'Refund request {{request.record.ref}} has waited two days'
+      body: 'A refund of {{request.record.amount}} EUR is still waiting for a decision on Approvals.'

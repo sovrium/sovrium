@@ -1,0 +1,18 @@
+# “No answer yet”: the app cannot read your mailbox, so it asks before a second message.
+name: nothing-yet
+label: No answer yet
+description: Say that nobody answered, so that the next message can leave.
+enabled: true
+confidential: true
+trigger:
+  type: manual
+  label: No answer yet
+  requiredRole: member
+actions:
+  - name: checked
+    type: record
+    operator: update
+    props:
+      table: messages
+      id: '{{trigger.input.recordId}}'
+      data: { answer_checked: true }

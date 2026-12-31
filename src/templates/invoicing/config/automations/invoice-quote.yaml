@@ -1,0 +1,54 @@
+# “Invoice all of it” on an accepted quote: a draft invoice with the same client
+# and the same lines, to read before it is made final.
+name: invoice-quote
+label: Invoice all of a quote
+description: From an accepted quote, prepare a draft invoice with the same lines.
+enabled: true
+trigger:
+  type: manual
+  label: Invoice all of a quote
+  requiredRole: member
+actions:
+  - name: quote
+    type: record
+    operator: read
+    props: { table: quotes, id: '{{trigger.input.recordId}}' }
+  - name: quoted
+    type: record
+    operator: list
+    props:
+      table: quote_lines
+      filter:
+        logic: and
+        conditions:
+          - { field: quote, operator: equals, value: '{{trigger.input.recordId}}' }
+      limit: 500
+  - name: draft
+    type: record
+    operator: create
+    props:
+      table: invoices
+      data:
+        client: '{{quote.record.client}}'
+        quote: '{{trigger.input.recordId}}'
+        subject: '{{quote.record.subject}}'
+        kind: invoice
+  - name: lines
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { rows: '{{quoted.records}}', invoice: '{{draft.result.id}}' }
+      code: |
+        async function execute(context) {
+          const { rows, invoice } = context.inputData
+          return {
+            items: rows.map((row) => ({
+              invoice, product: row.product, label: row.label, description: row.description,
+              quantity: row.quantity, unit: row.unit, price: row.price, vat_rate: row.vat_rate,
+            })),
+          }
+        }
+  - name: writeLines
+    type: record
+    operator: batchCreate
+    props: { table: invoice_lines, items: '{{lines.result.items}}' }

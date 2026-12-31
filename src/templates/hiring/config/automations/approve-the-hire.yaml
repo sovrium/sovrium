@@ -1,0 +1,82 @@
+# An accepted offer waits for an admin's yes before the welcome goes out: the
+# admin sees the request in the console and decides there, or from the mail
+# the request sends. On a yes, the new team member gets a welcome email.
+name: approve-the-hire
+label: Offer accepted — approve the hire
+description: Ask an admin to approve each accepted offer, then welcome the new team member.
+enabled: true
+trigger:
+  type: record
+  table: offer_acceptance_responses
+  events:
+    - create
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.decision}}'
+        operator: equals
+        value: Accept
+actions:
+  # Only an answer sent from an offer link the team mailed counts: the
+  # candidate is the one that link was sent for. The key is checked for the
+  # shape of a mailed key first, since the lookup compares it with a uuid.
+  - name: onlyWithAKey
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.link_token}}'
+            operator: matches
+            value: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      onFalse: stop
+  - name: linkSent
+    type: record
+    operator: list
+    props:
+      table: candidate_links
+      limit: 1
+      filter:
+        logic: and
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.link_token}}'
+          - field: form
+            operator: equals
+            value: offer-acceptance
+  - name: onlyFromTheCandidate
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{linkSent.records}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: candidate
+    type: record
+    operator: read
+    props: { table: candidates, id: '{{linkSent.records.0.candidate}}' }
+  - name: approveHire
+    type: approval
+    operator: request
+    props:
+      approvers: all-admins
+      message: 'Welcome {{steps.candidate.record.full_name}} to the team as {{steps.candidate.record.role}}?'
+      options:
+        - { value: approve, label: Welcome them }
+        - { value: reject, label: Not yet }
+      timeout: 7d
+      onTimeout: reject
+  - name: welcome
+    type: email
+    operator: send
+    props:
+      from: 'Harbor & Co hiring <hiring@harborandco.example>'
+      to: '{{steps.candidate.record.email}}'
+      subject: 'Welcome to Harbor & Co, {{steps.candidate.record.full_name}}'
+      body: |
+        <p>Hello {{steps.candidate.record.full_name}},</p>
+        <p>Welcome to the team. Your café lead will send you your first rota and
+        everything you need for your first day.</p>
+        <p>The Harbor &amp; Co hiring team</p>

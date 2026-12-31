@@ -1,0 +1,33 @@
+# When a manager approves or declines a time off request, write the day it was
+# decided, so the person who asked reads when it happened. The automation
+# watches `status` and writes only `decided_on`, so it never starts itself
+# again.
+name: date-time-off-decision
+label: Time off — date the decision
+description: Write today's date on a time off request the moment it is approved or declined.
+enabled: true
+trigger:
+  type: record
+  table: time_off_responses
+  events:
+    - update
+  watchFields:
+    - status
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: in
+        value: [Approved, Declined]
+actions:
+  - name: dateDecision
+    type: record
+    operator: update
+    props:
+      table: time_off_responses
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.id}}'
+      data:
+        decided_on: '{{today}}'

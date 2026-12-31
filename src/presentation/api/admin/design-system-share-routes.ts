@@ -1,0 +1,181 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * The admin half of the design-system share link (ADR-022 amendment A3 Part 2).
+ *
+ *   - POST   /api/admin/design-system/shares      — mint; returns the plaintext ONCE
+ *   - DELETE /api/admin/design-system/shares/:id  — revoke
+ *
+ * The list (`GET /api/admin/design-system/shares`, metadata only) is an admin
+ * read-registry entry in `specimen-share-read-operations.ts`,
+ * mounted with its MCP tool from one description.
+ *
+ * The fourth surface, `GET /s/design-system/{token}`, is the ANONYMOUS reader
+ * and lives in `design-system-share-reader-routes.ts`.
+ * These are admin-guarded like every other A1/A2 surface.
+ *
+ * ─── THE GUARD IS NOT INHERITED, AND THAT IS THE TRAP ───────────────────────
+ *
+ * `/api/admin/design-system.json`, `.md` and `/specimen-rows` are listed in
+ * `admin-route-guards.ts` as EXACT paths with no wildcard, and `/_admin` pages
+ * gate themselves through `resolveCallerHasAccess` rather than the middleware.
+ * So `/api/admin/design-system/shares` inherits nothing from its neighbours: it
+ * carries its own explicit entry in BOTH guard mirrors (auth-enabled and
+ * no-auth), on the bare path AND the `/*` wildcard the `:id` revoke route
+ * needs. An admin design system spec is what notices if that is ever undone.
+ *
+ * ─── THE PLAINTEXT IS EMITTED EXACTLY ONCE ──────────────────────────────────
+ *
+ * `POST` is the only response that ever carries it. The list endpoint is the
+ * natural place for a "copy the link again" affordance and must not become one:
+ * a re-servable token is not revocable in any meaningful sense, because an
+ * operator who can re-read it never learns it was compromised. Nor is the DIGEST served:
+ * the port's `DesignSystemShareRecord` carries neither field.
+ */
+
+import { Effect } from 'effect'
+import {
+  designSystemShareUrl,
+  mintDesignSystemShare,
+  revokeDesignSystemShare,
+} from '@/application/use-cases/design/share'
+import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
+import {
+  designSystemShareMintResponseSchema,
+  designSystemShareRevokeResponseSchema,
+} from '@/domain/models/api/admin/design-system/shares'
+import { logError } from '@/infrastructure/logging/logger'
+import { emitAuditEventAs } from '@/presentation/api/admin/audit-events'
+import { internalError, notFound } from '@/presentation/api/runtime/auth-helpers'
+import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import {
+  answerFailures,
+  respondWith,
+  runHandlerEffect,
+} from '@/presentation/api/runtime/run-effect'
+import type { Severity } from '@/domain/models/api/admin/envelope/severity'
+import type { App } from '@/domain/models/app'
+import type { Context, Hono } from 'hono'
+
+/**
+ * Record a mint or a revoke.
+ *
+ * `emitAuditEvent` DROPS an action missing from `ACTION_CATALOG` with a warning
+ * rather than throwing, so an unregistered action succeeds silently and leaves
+ * no trace — which is why `design.share.created` / `design.share.revoked` are
+ * registered there and asserted by an admin design system spec.
+ *
+ * The share ID is the resource id; the TOKEN is never passed. An audit log is
+ * precisely the artifact an operator exports and forwards, so a token recorded
+ * here would be a token published a second time.
+ */
+const auditShareMutation = (c: Context, action: string, shareId: string, severity: Severity) => {
+  const userId = getSessionContext(c)?.userId
+  return userId === undefined
+    ? Effect.void
+    : emitAuditEventAs(userId, { action, resourceId: shareId, severity, result: 'success' })
+}
+
+/**
+ * `POST /api/admin/design-system/shares` — mint.
+ *
+ * `warning` severity, unlike the `info` the design-system EXPORTS carry: an
+ * export hands the projection to the authenticated operator who asked for it,
+ * while this hands it to the anonymous internet. That is the entry an operator
+ * scans for when reconstructing "when did this become public?".
+ */
+export function handlePostDesignSystemShare(c: Context, app: App): Promise<Response> {
+  const createdBy = getSessionContext(c)?.userId
+  return runHandlerEffect(
+    c,
+    answerFailures(
+      c,
+      Effect.gen(function* () {
+        const result = yield* Effect.result(
+          mintDesignSystemShare({
+            appName: app.name,
+            ...(createdBy === undefined ? {} : { createdBy }),
+          })
+        )
+        if (result._tag === 'Failure') {
+          logError('[admin] design-system share mint failed', result.failure)
+          return internalError(c)
+        }
+
+        const { share, token } = result.success
+        yield* auditShareMutation(c, AUDIT_ACTIONS.DESIGN_SHARE_CREATED, share.id, 'warning')
+
+        c.header('Cache-Control', 'no-store')
+        return yield* respondWith(
+          c,
+          Effect.succeed({
+            id: share.id,
+            createdAt: share.createdAt.toISOString(),
+            // The one and only emission of the plaintext, in the one response the
+            // operator asked for by taking an action.
+            token,
+            url: designSystemShareUrl(token),
+          }),
+          designSystemShareMintResponseSchema,
+          201
+        )
+      })
+    )
+  )
+}
+
+/**
+ * `DELETE /api/admin/design-system/shares/:id` — revoke.
+ *
+ * 404 on an unknown or already-revoked id, never 403 and never a silent 200:
+ * an operator who is told "revoked" about a share that was already dead learns
+ * nothing, and one told 200 about an id that never existed stops trusting the
+ * answer.
+ */
+export function handleDeleteDesignSystemShare(c: Context, app: App): Promise<Response> | Response {
+  const id = c.req.param('id')
+  if (id === undefined || id.length === 0) return notFound(c, 'Not found')
+
+  return runHandlerEffect(
+    c,
+    answerFailures(
+      c,
+      Effect.gen(function* () {
+        const result = yield* Effect.result(revokeDesignSystemShare(app.name, id))
+        if (result._tag === 'Failure') {
+          logError('[admin] design-system share revoke failed', result.failure)
+          return internalError(c)
+        }
+        if (!result.success) return notFound(c, 'Not found')
+
+        yield* auditShareMutation(c, AUDIT_ACTIONS.DESIGN_SHARE_REVOKED, id, 'info')
+
+        c.header('Cache-Control', 'no-store')
+        return yield* respondWith(
+          c,
+          Effect.succeed({ success: true, id, revoked: true }),
+          designSystemShareRevokeResponseSchema
+        )
+      })
+    )
+  )
+}
+
+/**
+ * Chain the two admin share actions onto a Hono instance.
+ *
+ * The share is scoped by `app.name`.
+ */
+
+export function chainAdminDesignSystemShareRoutes<T extends Hono>(honoApp: T, app: App): T {
+  return honoApp
+    .post('/api/admin/design-system/shares', (c) => handlePostDesignSystemShare(c, app))
+    .delete('/api/admin/design-system/shares/:id', (c) =>
+      handleDeleteDesignSystemShare(c, app)
+    ) as T
+}

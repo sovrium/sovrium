@@ -1,0 +1,12 @@
+# The purposes the cookie notice asks about, for the two trackers on the
+# interview check-in (config/forms/interview-check-in.yaml). Nothing they
+# gate loads before the visitor accepts, and refusing is as easy as
+# accepting. The survey carries no tracker.
+purposes:
+  - id: measurement
+    label: Measuring visits
+    description: Google Analytics counts visits to the check-in and the check-ins sent, never the answers.
+  - id: advertising
+    label: Advertising
+    description: The Meta Pixel tells the newsletter campaign which posts brought a check-in, never the answers.
+policyHref: /privacy

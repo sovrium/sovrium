@@ -1,0 +1,25 @@
+# Every new enquiry becomes a call to make today: it shows on the Today
+# page of every sales person until someone takes it. The words come from the
+# enquiry itself, so they read the same in every language.
+name: new-enquiry
+label: New enquiry, call back today
+description: Add a call to make today for a new enquiry.
+enabled: true
+# Its runs keep what was done, never the names or the words.
+confidential: true
+trigger:
+  type: record
+  table: enquiries
+  events: [create]
+actions:
+  - name: addCall
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: '{{trigger.data.record.name}}{{#if trigger.data.record.company_name}} · {{trigger.data.record.company_name}}{{/if}}'
+        kind: Call
+        status: To do
+        due_date: '{{today}}'
+        notes: '{{trigger.data.record.phone}} {{trigger.data.record.email}} {{trigger.data.record.message}}'

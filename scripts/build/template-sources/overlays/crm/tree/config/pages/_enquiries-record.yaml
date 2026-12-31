@@ -1,0 +1,23 @@
+# An enquiry to read, to correct or to add by hand after a phone call.
+type: sheet
+id: enquiries-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: enquiries }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: company_name, type: single-line-text }
+  - { name: phone, type: phone-number }
+  - { name: email, type: email }
+  - { name: city, type: single-line-text }
+  - { name: message, type: long-text }
+  - { name: status, type: single-select }
+  - { name: source, type: single-line-text }
+  - { name: contact, type: relationship }
+  - { name: deal, type: relationship }
+# Offered to those the table lets delete. It goes to the bin first.
+actions:
+  - label: '$t:ui.delete'
+    variant: destructive
+    confirm: '$t:enquiries.delete-ask'
+    action: { type: crud, operation: delete, table: enquiries }

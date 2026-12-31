@@ -1,0 +1,782 @@
+{
+  "matrix": {
+    "viewports": ["desktop", "tablet", "mobile"],
+    "schemes": ["light", "dark"]
+  },
+  "scenarios": [
+    {
+      "id": "anonymous-pages",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/sign-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "sign-in",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/contacts"
+          }
+        },
+        {
+          "shot": {
+            "state": "redirected-to-sign-in",
+            "mode": "viewport"
+          }
+        },
+        {
+          "goto": {
+            "path": "/forms/enquiry"
+          }
+        },
+        {
+          "shot": {
+            "state": "enquiry-form",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/forms/enquiry?lang=fr"
+          }
+        },
+        {
+          "shot": {
+            "state": "enquiry-form-french",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/en/thanks"
+          }
+        },
+        {
+          "shot": {
+            "state": "thanks",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/fr/thanks"
+          }
+        },
+        {
+          "shot": {
+            "state": "thanks-french",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/nope",
+            "expectStatus": 404
+          }
+        },
+        {
+          "shot": {
+            "state": "not-found",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-today",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/today"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-today-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/today"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-tasks",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/tasks"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-tasks-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/tasks"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-calls",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/calls"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-calls-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/calls"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-contacts",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/contacts"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-contacts-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/contacts"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-companies",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/companies"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-companies-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/companies"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-deals",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/deals"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-deals-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/deals"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-deals-list",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/deals/list"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-deals-list-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/deals/list"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-deals-calendar",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/deals/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-deals-calendar-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/deals/calendar"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-enquiries",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/enquiries"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-enquiries-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/enquiries"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-figures",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/figures"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-figures-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/figures"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-bring-in",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/bring-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-bring-in-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/bring-in"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-bin",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/bin"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-bin-empty",
+      "as": "admin",
+      "datasets": ["empty"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/bin"
+          }
+        },
+        {
+          "shot": {
+            "state": "empty",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-calls-new",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/calls/new"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-contact",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/contacts/1"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"Log a call\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "log-a-call",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-company",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/companies/1"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-deal",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/deals/1"
+          }
+        },
+        {
+          "shot": {
+            "state": "default",
+            "mode": "full"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"Lost\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "why-it-was-lost",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-contacts-add",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/contacts"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "main button:visible:text-is(\"Add a contact\")"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[role=dialog]:visible"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "add-a-contact",
+            "mode": "viewport"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-contacts-three-years",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/contacts?tab=silent"
+          }
+        },
+        {
+          "shot": {
+            "state": "three-years-without-news",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-contact-refused",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/contacts?tab=refused"
+          }
+        },
+        {
+          "shot": {
+            "state": "do-not-contact",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-bin-tasks",
+      "as": "admin",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/bin?tab=tasks"
+          }
+        },
+        {
+          "shot": {
+            "state": "deleted-tasks",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "member-pages",
+      "as": "member",
+      "datasets": ["seeded"],
+      "steps": [
+        {
+          "goto": {
+            "path": "/today"
+          }
+        },
+        {
+          "shot": {
+            "state": "today",
+            "mode": "full"
+          }
+        },
+        {
+          "goto": {
+            "path": "/deals"
+          }
+        },
+        {
+          "shot": {
+            "state": "deals",
+            "mode": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "enquiry-form-validation",
+      "as": "anonymous",
+      "steps": [
+        {
+          "goto": {
+            "path": "/forms/enquiry"
+          }
+        },
+        {
+          "click": {
+            "target": {
+              "css": "button[type=submit]:visible"
+            }
+          }
+        },
+        {
+          "waitFor": {
+            "target": {
+              "css": "[aria-invalid=true]"
+            }
+          }
+        },
+        {
+          "shot": {
+            "state": "validation",
+            "mode": "full"
+          }
+        }
+      ]
+    }
+  ]
+}

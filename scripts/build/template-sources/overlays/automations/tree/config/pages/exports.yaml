@@ -1,0 +1,82 @@
+# The week's orders, as CSV files: one every Friday at 17:00, written by the
+# export-orders workflow, and one more each time an admin asks for one now. A
+# row opens the export, with its file to download. Admins only: the files list
+# buyers' addresses.
+name: exports
+path: /exports
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Exports · Birch & Co
+  description: The week's orders as CSV files, for the bookkeeper.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Exports
+              - type: container
+                props:
+                  role: group
+                  aria-label: Export actions
+                  className: ml-auto flex items-center gap-2
+                children:
+                  - type: button
+                    variant: outline
+                    props:
+                      className: h-8 px-3 text-sm
+                    content: Export the week's orders now
+                    action:
+                      type: fetch
+                      method: POST
+                      url: /api/automations/export-orders/trigger
+                      body: {}
+                      onSuccess:
+                        type: toast
+                        message: The week's orders are exported. Open the new export to download its file.
+                      onError:
+                        type: toast
+                        variant: error
+                        message: The export did not finish. Run history says why.
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Every Friday at 17:00 the week's orders are written to a CSV file for the bookkeeper. The run that writes it keeps no address in Run history.
+              - type: table
+                props:
+                  aria-label: Exports
+                dataSource:
+                  table: exports
+                columns:
+                  - { field: name, label: Export, frozen: true }
+                  - { field: orders, label: Orders, align: right }
+                  - { field: exported_at, label: Exported }
+                pagination:
+                  pageSize: 25
+                onRowClick:
+                  action: openSheet
+                  component: exports-record
+                emptyMessage: No export yet.
+                emptyDescription: The first one is written on Friday at 17:00, or now with Export the week's orders now.
+              - $ref: ./_exports-record.yaml

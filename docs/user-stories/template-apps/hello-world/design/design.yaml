@@ -1,0 +1,79 @@
+# Hello world: the design tokens of the starter, read by template-apps/canvas/generator to paint its
+# boards. The same values are written inline in src/templates/hello-world/app.yaml, because the
+# template is one file on purpose: change both together.
+#
+# A minimal system: twelve colour keys, the standard radius, the scheme and a voice. A starter that
+# declared tokens its one page never reads would teach the wrong first lesson, so nothing else is here.
+#
+#   accent     a graphite navy, the starter's quiet default rather than a product identity
+#   neutrals   cool greys; `foreground-subtle` holds 4.5:1 on `background-subtle` in both schemes
+#   type       Geist, the platform's; no `typeScale` key
+#   radius     standard 4 / 8 / 12
+#   density    the platform's; no key
+#   elevation  the platform's; no key
+#   zones      none
+#
+# Three keys are easy to forget: `primary-foreground` in both blocks, so text on the accent follows the
+# scheme; `primary-active`, which otherwise falls back to the achromatic default; and
+# `background-raised`, so a card takes this palette's colour in both schemes. No `success` / `warning` /
+# `error`: the page has no state to signal.
+colorScheme: system
+
+colors:
+  primary: '#1e3a5f'
+  primary-hover: '#15293f'
+  primary-active: '#10213a'
+  primary-foreground: '#ffffff'
+  ring: '#3b6ea5'
+  background: '#ffffff'
+  background-subtle: '#f6f7f9'
+  background-raised: '#ffffff'
+  foreground: '#15181c'
+  foreground-muted: '#4f555d'
+  foreground-subtle: '#6b727b'
+  border: '#e3e5e9'
+
+# The dark accent stays mid-tone for the white label on it: #3b6ea5 holds 5.3:1 against white.
+darkColors:
+  primary: '#3b6ea5'
+  primary-hover: '#4b82bd'
+  primary-active: '#5b93cf'
+  primary-foreground: '#ffffff'
+  ring: '#5b93cf'
+  background: '#101215'
+  background-subtle: '#181b1f'
+  background-raised: '#181b1f'
+  foreground: '#e9ebee'
+  foreground-muted: '#a3a9b1'
+  foreground-subtle: '#8a9099'
+  border: '#282c32'
+
+radius:
+  sm: 0.25rem
+  md: 0.5rem
+  lg: 0.75rem
+  full: 9999px
+
+voice:
+  personality:
+    - welcoming
+    - plain
+    - brief
+  pronoun: you
+  prefer:
+    - Say that it runs, then name the one file to open.
+    - One link to the documentation, one to the next step — never a menu.
+  avoid:
+    - No exclamation marks, not even in "Hello, world".
+    - No claim about the product; the page proves it runs, nothing more.
+  tone:
+    empty: Not used — the page is the empty state of the app.
+    loading: Not used — the page is static.
+    error: Name the route that is missing and link back to the start.
+    success: Confirm the change landed — the page shows the new heading after a save.
+    destructive: Not used.
+
+principles:
+  - The first page says it works, names the file to edit, and gets out of the way.
+  - It disappears when the first real page is written at /.
+  - One accent, used once.

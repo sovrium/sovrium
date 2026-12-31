@@ -1,0 +1,8 @@
+# The CSV files export-orders writes, which only an admin reads.
+name: exports
+maxFileSize: 5242880
+allowedMimeTypes: ['text/csv']
+permissions:
+  download: [admin]
+  upload: [admin]
+  delete: [admin]

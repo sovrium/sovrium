@@ -1,0 +1,47 @@
+[
+  {
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "customers",
+    "column_name": "id",
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "customers_pkey"
+  },
+  {
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "customers",
+    "column_name": "email",
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "customers_email_key"
+  },
+  {
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "orders",
+    "column_name": "id",
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "orders_pkey"
+  },
+  {
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "customers",
+    "column_name": "id",
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "orders_customer_id_fkey"
+  },
+  {
+    "table_catalog": "retool",
+    "table_schema": "public",
+    "table_name": "orders",
+    "column_name": "code",
+    "constraint_catalog": "retool",
+    "constraint_schema": "public",
+    "constraint_name": "orders_code_key"
+  }
+]

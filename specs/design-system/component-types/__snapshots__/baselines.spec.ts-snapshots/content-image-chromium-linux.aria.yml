@@ -1,0 +1,7 @@
+- group:
+  - heading "image" [level=2]
+  - group:
+    - img "Default image swatch"
+    - img "Avatar swatch"
+    - img "Thumbnail swatch"
+    - img "Hero swatch"

@@ -1,0 +1,60 @@
+# Where a counter uploads the sheet of a shelf count, inside the app beside
+# the ledger: the form (config/forms/count-upload.yaml), then the sheets
+# uploaded so far with what each one held.
+name: count-upload
+path: /movements/count-upload
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Upload a stock count · Copperleaf Tea Co.
+  description: Upload the CSV sheet of a shelf count, and see what each sheet held.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Upload a stock count
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: max-w-xl
+                children:
+                  - type: form
+                    formRef: count-upload
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold text-foreground
+                content: Count uploads
+              - type: table
+                dataSource:
+                  table: count_uploads
+                columns:
+                  - { field: title, label: Title }
+                  - { field: warehouse, label: Warehouse }
+                  - { field: result, label: Result }
+                  - { field: set_aside, label: Set aside }
+                  - { field: lines_read, label: Lines recorded, align: right }
+                  - { field: units_counted, label: Units recorded, align: right }
+                  - { field: uploaded_at, label: Uploaded, format: relative-time }
+                emptyMessage: No count sheet uploaded yet.
+                emptyDescription: Upload the first one with the form above.

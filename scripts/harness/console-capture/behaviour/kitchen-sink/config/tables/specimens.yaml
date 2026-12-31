@@ -1,0 +1,181 @@
+# One column of every stand-alone field type, so a single grid, drawer and
+# form show how each type renders, edits and validates. The types that need
+# another table (relationship, lookup, rollup, count) live on `children`, the
+# system columns on `audit`, and the seven AI types on `ai_lab`.
+#
+# The seed writes 35 rows: one page of the console grid holds 25, so the
+# second page and the pager exist without anyone adding data by hand.
+id: 1
+name: specimens
+fields:
+  # Text
+  - id: 1
+    name: title
+    type: single-line-text
+    required: true
+  - id: 2
+    name: notes
+    type: long-text
+  - id: 3
+    name: body
+    type: rich-text
+  - id: 4
+    name: contact_email
+    type: email
+  - id: 5
+    name: phone
+    type: phone-number
+  - id: 6
+    name: website
+    type: url
+  # Numbers
+  - id: 7
+    name: quantity
+    type: integer
+    min: 0
+    max: 1000
+  - id: 8
+    name: weight
+    type: decimal
+  - id: 9
+    name: score
+    type: number
+  - id: 10
+    name: price
+    type: currency
+    currency: EUR
+  - id: 11
+    name: discount
+    type: percentage
+  - id: 12
+    name: completion
+    type: progress
+  - id: 13
+    name: stars
+    type: rating
+    max: 5
+  # Dates and times
+  - id: 14
+    name: due_on
+    type: date
+  - id: 15
+    name: starts_at
+    type: datetime
+  - id: 16
+    name: opens_at
+    type: time
+  - id: 17
+    name: effort
+    type: duration
+  # Choices
+  - id: 18
+    name: active
+    type: checkbox
+    default: false
+  - id: 19
+    name: tags
+    type: multi-select
+    options:
+      - Alpha
+      - Beta
+      - Gamma
+  - id: 20
+    name: priority
+    type: single-select
+    options:
+      - Low
+      - Medium
+      - High
+    default: Medium
+  - id: 21
+    name: stage
+    type: status
+    options:
+      - value: Draft
+      - value: Review
+      - value: Done
+    default: Draft
+  # Media
+  - id: 22
+    name: sku
+    type: barcode
+  - id: 23
+    name: cover
+    type: single-attachment
+    bucket: media
+  - id: 24
+    name: documents
+    type: multiple-attachments
+    bucket: private
+  - id: 25
+    name: approval
+    type: signature
+  # People
+  - id: 26
+    name: owner
+    type: user
+    allowMultiple: false
+  # Structured and computed
+  - id: 27
+    name: aliases
+    type: array
+    itemType: text
+  - id: 28
+    name: snippet
+    type: code
+    language: json
+  - id: 29
+    name: swatch
+    type: color
+  - id: 30
+    name: line_total
+    type: formula
+    formula: quantity * price
+    resultType: number
+  - id: 31
+    name: location
+    type: geolocation
+  - id: 32
+    name: payload
+    type: json
+  - id: 33
+    name: recompute
+    type: button
+    label: Recompute
+    action: automation
+    automation: specimen-recompute
+  # Read by admins only, so a member's drawer lacks it while an admin's shows it.
+  - id: 34
+    name: internal_cost
+    type: currency
+    currency: EUR
+
+# Comments on a row feed config/automations/comment-digest.yaml.
+comments:
+  threading: true
+
+permissions:
+  read: authenticated
+  comment: authenticated
+  create:
+    - admin
+    - member
+    - editor
+  update:
+    - admin
+    - member
+    - editor
+  delete:
+    - admin
+  fields:
+    - field: internal_cost
+      read:
+        - admin
+      write:
+        - admin
+    # The editor reads the price but cannot change it.
+    - field: price
+      read: authenticated
+      write:
+        - admin
+        - member

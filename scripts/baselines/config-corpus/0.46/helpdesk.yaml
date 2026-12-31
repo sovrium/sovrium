@@ -1,0 +1,2161 @@
+# Frozen 0.46 snapshot of src/templates/helpdesk/app.yaml at v0.46.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: tallyline-support
+version: 2.0.0
+description: "A small team's helpdesk: a public ticket form with attachments and no account, one queue by status with who holds each ticket, every ticket with its conversation in a drawer, reports for the team lead, and a rating once a ticket is resolved."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.16 10)
+    primary-hover: oklch(0.46 0.15 10)
+    primary-active: oklch(0.42 0.14 10)
+    primary-foreground: oklch(0.985 0.003 10)
+    primary-subtle: oklch(0.95 0.03 10)
+    primary-subtle-foreground: oklch(0.38 0.12 10)
+    ring: oklch(0.6 0.16 10)
+    background: oklch(0.985 0.003 10)
+    background-subtle: oklch(0.967 0.005 10)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 10)
+    foreground: oklch(0.21 0.008 10)
+    foreground-muted: oklch(0.45 0.012 10)
+    foreground-subtle: oklch(0.51 0.012 10)
+    foreground-disabled: oklch(0.71 0.012 10)
+    foreground-inverse: oklch(0.985 0.003 10)
+    border: oklch(0.925 0.008 10)
+    success: oklch(0.52 0.12 155)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 38)
+    destructive-foreground: oklch(0.985 0.003 10)
+  darkColors:
+    primary: oklch(0.78 0.12 10)
+    primary-hover: oklch(0.83 0.09 10)
+    primary-active: oklch(0.87 0.07 10)
+    primary-foreground: oklch(0.16 0.006 10)
+    primary-subtle: oklch(0.28 0.06 10)
+    primary-subtle-foreground: oklch(0.9 0.06 10)
+    ring: oklch(0.72 0.13 10)
+    background: oklch(0.16 0.006 10)
+    background-subtle: oklch(0.19 0.007 10)
+    background-raised: oklch(0.21 0.008 10)
+    background-overlay: oklch(0.23 0.008 10)
+    background-inset: oklch(0.13 0.005 10)
+    foreground: oklch(0.95 0.005 10)
+    foreground-muted: oklch(0.75 0.01 10)
+    foreground-subtle: oklch(0.68 0.012 10)
+    foreground-disabled: oklch(0.45 0.01 10)
+    foreground-inverse: oklch(0.16 0.006 10)
+    border: oklch(0.3 0.01 10)
+    success: oklch(0.75 0.12 155)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 38)
+    destructive-foreground: oklch(0.16 0.006 10)
+  colorRoles:
+    primary:
+      usage: "The one accent. Primary action fill, the current nav entry, the focus ring, the Send ticket button. Never a status and never a priority."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: "Selected and current states on quiet surfaces — the current page, the queue tab in use, the column a ticket is dragged over."
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "A ticket marked Resolved, a submission received, and nothing else."
+      pairsWith: foreground
+    warning:
+      usage: A first response due within the hour.
+      pairsWith: foreground
+    error:
+      usage: "A first response overdue, an Urgent ticket still open, a failed submission, a destructive action."
+      pairsWith: foreground
+  typeScale:
+    steps:
+      display:
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h1:
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+      h2:
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+      h3:
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 0.9375rem
+        lineHeight: 1.5
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+  radius:
+    sm: 0.5rem
+    md: 0.75rem
+    lg: 1rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px rgb(20 20 30 / 0.06)
+    md: 0 4px 12px rgb(20 20 30 / 0.08)
+    lg: 0 12px 32px rgb(20 20 30 / 0.14)
+  zones:
+    - pattern: /triage
+      zone: product
+    - pattern: /tickets
+      zone: product
+    - pattern: /reports
+      zone: product
+    - pattern: everything else
+      zone: marketing
+      voice:
+        avoid:
+          - "No internal vocabulary on the public side — no \"triage\", no \"queue\", no \"SLA\"."
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+    byZone:
+      product: cozy
+      marketing: roomy
+  voice:
+    personality:
+      - reassuring
+      - precise
+      - human
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Send ticket, Assign to me, Mark resolved."
+      - "Say when the requester will hear back, and keep the promise the app can keep."
+      - Every empty state names the one next action.
+    avoid:
+      - "No exclamation marks, no \"Oops\", no ticket-as-case-number jargon on the public side."
+      - "Never promise a reply channel the app does not have (no \"just reply to this email\")."
+      - Never blame the requester for a missing detail; ask for it.
+    tone:
+      empty: "Say what this queue will hold, then the one action that fills it."
+      loading: "Name what is loading — the queue, the tickets — never a bare spinner."
+      error: State what did not send and the one thing that fixes it; keep what the person typed.
+      success: Confirm in past tense what happened and when they will hear back.
+      destructive: Name the ticket and whether it comes back.
+  principles:
+    - The requester always knows what happens next and when.
+    - Every open ticket shows who holds it and when its answer is due.
+    - "Colour means an outcome — resolved, due soon, overdue — or it is not used."
+    - The queue is understood without a tour.
+env:
+  - key: BASE_URL
+    description: "The public address of this app, used in the links the emails carry."
+    required: false
+    default: http://localhost:3000
+    secret: false
+  - key: LINEAR_API_KEY
+    description: Personal API key of the Linear account that files escalated bug reports.
+    required: false
+  - key: LINEAR_TEAM_ID
+    description: Id of the Linear team that receives escalated bug reports.
+    required: false
+    secret: false
+tables:
+  - id: 1
+    name: tickets
+    fields:
+      - id: 1
+        name: subject
+        type: single-line-text
+        required: true
+      - id: 2
+        name: details
+        type: long-text
+      - id: 3
+        name: status
+        type: status
+        options:
+          - value: New
+            color: "#6F6668"
+          - value: Open
+            color: "#6F6668"
+          - value: Waiting on customer
+            color: "#6F6668"
+          - value: Resolved
+            color: "#2E7D4F"
+          - value: Closed
+            color: "#6F6668"
+        default: New
+      - id: 4
+        name: priority
+        type: single-select
+        options:
+          - value: Low
+            color: "#6F6668"
+          - value: Normal
+            color: "#6F6668"
+          - value: High
+            color: "#6F6668"
+          - value: Urgent
+            color: "#B4452A"
+        default: Normal
+      - id: 5
+        name: category
+        type: single-select
+        options:
+          - value: Question
+            color: "#6F6668"
+          - value: Bug report
+            color: "#6F6668"
+          - value: Billing
+            color: "#6F6668"
+          - value: Feature request
+            color: "#6F6668"
+      - id: 6
+        name: requester_name
+        type: single-line-text
+      - id: 7
+        name: requester_email
+        type: email
+        required: true
+      - id: 8
+        name: assignee
+        type: user
+        allowMultiple: false
+      - id: 9
+        name: resolved_at
+        type: datetime
+      - id: 10
+        name: created_at
+        type: created-at
+      - id: 11
+        name: opened_at
+        type: datetime
+      - id: 12
+        name: first_reply_due
+        type: datetime
+      - id: 13
+        name: company
+        type: single-line-text
+      - id: 14
+        name: attachment
+        type: single-attachment
+        allowedFileTypes:
+          - image/png
+          - image/jpeg
+          - image/webp
+          - application/pdf
+          - text/plain
+        maxFileSize: 10485760
+      - id: 15
+        name: unassigned
+        type: formula
+        formula: "CASE WHEN assignee IS NULL OR assignee = '' THEN 1 ELSE 0 END"
+        resultType: number
+    views:
+      - id: open_queue
+        name: Open queue
+        filters:
+          and:
+            - field: status
+              operator: in
+              value:
+                - New
+                - Open
+                - Waiting on customer
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      comment:
+        - admin
+        - member
+  - id: 2
+    name: ticket_replies
+    fields:
+      - id: 1
+        name: ticket
+        type: relationship
+        relatedTable: tickets
+        relationType: many-to-one
+        displayField: subject
+        required: true
+      - id: 2
+        name: kind
+        type: single-select
+        options:
+          - value: From the requester
+            color: "#6F6668"
+          - value: Reply
+            color: "#6F6668"
+          - value: Internal note
+            color: "#6F6668"
+        default: Reply
+      - id: 3
+        name: author
+        type: user
+        allowMultiple: false
+      - id: 4
+        name: body
+        type: long-text
+        required: true
+      - id: 5
+        name: posted_at
+        type: datetime
+      - id: 6
+        name: author_name
+        type: single-line-text
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 3
+    name: ratings
+    fields:
+      - id: 1
+        name: ticket
+        type: relationship
+        relatedTable: tickets
+        relationType: many-to-one
+        displayField: subject
+        required: true
+        unique: true
+      - id: 2
+        name: score
+        type: rating
+        max: 5
+        required: true
+      - id: 3
+        name: comment
+        type: long-text
+      - id: 4
+        name: rated_at
+        type: created-at
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+      delete:
+        - admin
+forms:
+  - id: 1
+    name: contact-support
+    title: How can we help?
+    description: A person on the team reads every ticket. We usually reply within one business day.
+    access:
+      require: all
+    submitTo:
+      table: tickets
+    antiSpam:
+      honeypot: true
+    display:
+      submitLabel: Send ticket
+    onSuccess:
+      type: redirect
+      url: /thanks
+      delaySeconds: 0
+    fields:
+      - kind: section
+        heading: What happened?
+      - kind: table-field
+        column: subject
+        required: true
+        label: Subject
+      - kind: table-field
+        column: category
+        label: Topic
+      - kind: table-field
+        column: attachment
+        label: Screenshot or file
+        helpText: "PNG, JPG or PDF, up to 10 MB."
+        accept: "image/png,image/jpeg,image/webp,application/pdf,text/plain"
+        maxFileSize: 10485760
+        dropZone: true
+      - kind: table-field
+        column: details
+        label: Details
+        helpText: The steps you took and what you expected help us answer on the first reply.
+      - kind: section
+        heading: How do we reach you?
+      - kind: table-field
+        column: requester_name
+        autocomplete: name
+        label: Your name
+      - kind: table-field
+        column: requester_email
+        required: true
+        label: Email
+  - id: 2
+    name: rate-answer
+    title: How did we do?
+    description: Your ticket is resolved. Tell us whether the answer worked — it takes one click.
+    access:
+      require: all
+    submitTo:
+      table: ratings
+    antiSpam:
+      honeypot: true
+    display:
+      submitLabel: Send rating
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: Your rating is with the team. It helps us answer the next ticket better.
+    prefill:
+      ticket: $query.ticket
+    fields:
+      - kind: table-field
+        column: ticket
+        hidden: true
+      - kind: table-field
+        column: score
+        required: true
+        label: How did we do?
+        helpText: "1 is poor, 5 is excellent."
+      - kind: table-field
+        column: comment
+        label: Anything we should know?
+automations:
+  - name: when-a-ticket-arrives
+    label: New ticket — set its due time and tell the team
+    description: "Stamp a new ticket with its arrival and first-reply due time, then tell the team's inbox."
+    enabled: true
+    trigger:
+      type: record
+      table: tickets
+      events:
+        - create
+    actions:
+      - name: arrivedAt
+        type: date
+        operator: now
+        props: {}
+      - name: replyDue
+        type: date
+        operator: add
+        props:
+          input: "{{arrivedAt.instant}}"
+          hours: 4
+      - name: stampTicket
+        type: record
+        operator: update
+        props:
+          table: tickets
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            opened_at: "{{arrivedAt.instant}}"
+            first_reply_due: "{{replyDue.instant}}"
+      - name: emailTeam
+        type: email
+        operator: send
+        props:
+          to: support@example.com
+          subject: "New ticket: {{trigger.data.record.subject}}"
+          body: "<p><strong>{{trigger.data.record.subject}}</strong> came in from\n{{trigger.data.record.requester_name}} ({{trigger.data.record.requester_email}}).</p>\n<p>Its first reply is due in four hours. It waits in the Queue.</p>\n"
+  - name: when-resolved
+    label: Ticket resolved — stamp it and ask for a rating
+    description: Stamp a resolved ticket with its resolution time and email the requester a link to rate the answer.
+    enabled: true
+    trigger:
+      type: record
+      table: tickets
+      events:
+        - update
+      watchFields:
+        - status
+    actions:
+      - name: onlyWhenResolved
+        type: filter
+        operator: continue
+        props:
+          condition:
+            logic: and
+            conditions:
+              - field: "{{trigger.data.record.status}}"
+                operator: equals
+                value: Resolved
+          onFalse: stop
+      - name: resolvedAt
+        type: date
+        operator: now
+        props: {}
+      - name: stampTicket
+        type: record
+        operator: update
+        props:
+          table: tickets
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            resolved_at: "{{resolvedAt.instant}}"
+      - name: emailRequester
+        type: email
+        operator: send
+        props:
+          to: "{{trigger.data.record.requester_email}}"
+          subject: "Resolved: {{trigger.data.record.subject}}"
+          body: "<p>Hello {{trigger.data.record.requester_name}},</p>\n<p>Your ticket <strong>{{trigger.data.record.subject}}</strong> is resolved.</p>\n<p>Did the answer work? One click tells us:\n<a href=\"$env.BASE_URL/rate?ticket={{trigger.data.record.id}}\">rate this answer</a>.</p>\n<p>If something is still wrong, send a new ticket from the support page.</p>\n"
+  - name: collect-ticket-notes
+    label: New note — collect it for the morning digest
+    description: "Collect each new internal note on a ticket for the next morning's notes digest."
+    enabled: true
+    trigger:
+      type: comment
+      table: tickets
+      when: created
+    actions:
+      - name: collect
+        type: digest
+        operator: collect
+        props:
+          digestKey: ticket-notes
+          item: "#{{trigger.record.id}} {{trigger.record.subject}} — {{trigger.comment.author.name}}"
+          deduplicateBy: "{{trigger.comment.id}}"
+  - name: morning-notes-digest
+    label: Weekday mornings — email the notes digest
+    description: "Every weekday at 08:30, email the team one digest of the internal notes written since the last one."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 30 8 * * 1-5
+      timezone: Europe/Paris
+    actions:
+      - name: drain
+        type: digest
+        operator: release
+        props:
+          digestKey: ticket-notes
+          limit: 100
+      - name: onlyWhenNotes
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{drain.items}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: emailTeam
+        type: email
+        operator: send
+        props:
+          to: support@example.com
+          subject: "Notes on tickets: {{count drain.items}} new"
+          body: "<p>The internal notes written on tickets since the last digest:</p>\n<p>{{join drain.items \"<br>\"}}</p>\n<p>Open a ticket from All tickets to read its notes in full.</p>\n"
+  - name: nightly-reset
+    label: Reset the demo to its seed every night
+    description: "At 04:07 every night, bring the app back to its seed data — only when the host sets SOVRIUM_SELF_SEED=reset."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 7 4 * * *
+      history: minimal
+    actions:
+      - name: reset
+        type: app
+        operator: seed
+        props:
+          mode: reset
+  - name: record-to-linear-issue
+    trigger:
+      type: record
+      table: tickets
+      events:
+        - create
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.category}}"
+            operator: equals
+            value: Bug report
+    actions:
+      - name: issue
+        type: connection
+        operator: call
+        props:
+          connection: linear
+          operation: graphql
+          params:
+            query: "mutation IssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier url } } }"
+            variables:
+              input:
+                teamId: $env.LINEAR_TEAM_ID
+                title: "{{trigger.data.record.subject}}"
+                description: "{{trigger.data.record.details}}"
+pages:
+  - name: triage
+    path: /triage
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Queue · Tallyline Support
+      description: "Every open ticket by status, with who asked, its priority and who holds it."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: message-square
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Tallyline Support
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Queue
+                        href: /triage
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_queue
+                          valuePath: pagination.total
+                      - label: All tickets
+                        href: /tickets
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1
+                          valuePath: pagination.total
+                      - label: Reports
+                        href: /reports
+                        icon: chart-column
+                  - label: Public
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Support form
+                        href: /
+                        icon: globe
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Queue
+                        href: /triage
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_queue
+                          valuePath: pagination.total
+                      - label: All tickets
+                        href: /tickets
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1
+                          valuePath: pagination.total
+                  - label: Public
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Support form
+                        href: /
+                        icon: globe
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Queue
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Open tickets
+                        dataSource:
+                          table: tickets
+                          filter:
+                            - field: status
+                              operator: in
+                              value:
+                                - New
+                                - Open
+                                - Waiting on customer
+                        kpiAggregate:
+                          function: count
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Unassigned
+                        dataSource:
+                          table: tickets
+                          filter:
+                            - field: status
+                              operator: in
+                              value:
+                                - New
+                                - Open
+                                - Waiting on customer
+                            - field: unassigned
+                              operator: eq
+                              value: 1
+                        kpiAggregate:
+                          function: count
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: "Urgent, still open"
+                        dataSource:
+                          table: tickets
+                          filter:
+                            - field: status
+                              operator: in
+                              value:
+                                - New
+                                - Open
+                                - Waiting on customer
+                            - field: priority
+                              operator: eq
+                              value: Urgent
+                        kpiAggregate:
+                          function: count
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Waiting on the customer
+                        dataSource:
+                          table: tickets
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Waiting on customer
+                        kpiAggregate:
+                          function: count
+                  - type: filter-bar
+                    publishes:
+                      bindTo: queue-filter
+                    fields:
+                      - name: subject
+                        label: Search tickets
+                        kind: text
+                      - name: priority
+                        label: Priority
+                        kind: select
+                        options:
+                          - value: Urgent
+                            label: Urgent
+                          - value: High
+                            label: High
+                          - value: Normal
+                            label: Normal
+                          - value: Low
+                            label: Low
+                      - name: category
+                        label: Topic
+                        kind: select
+                        options:
+                          - value: Question
+                            label: Question
+                          - value: Bug report
+                            label: Bug report
+                          - value: Billing
+                            label: Billing
+                          - value: Feature request
+                            label: Feature request
+                  - type: tabs
+                    defaultTab: all
+                    panels:
+                      - id: unassigned
+                        label: Unassigned
+                      - id: mine
+                        label: Mine
+                      - id: all
+                        label: All open
+                    children:
+                      - type: kanban
+                        dataSource:
+                          table: tickets
+                          bindTo: queue-filter
+                          sharedFilter: {}
+                          filter:
+                            - field: unassigned
+                              operator: eq
+                              value: 1
+                        kanbanGroupBy:
+                          field: status
+                          collapsed:
+                            - Resolved
+                            - Closed
+                          columnSizing: fill
+                          columnWidths:
+                            Resolved: 9rem
+                            Closed: 9rem
+                        drag:
+                          enabled: true
+                          persistAction:
+                            type: crud
+                            operation: update
+                            table: tickets
+                        emptyColumnMessage: No tickets here.
+                        card:
+                          children:
+                            - type: text
+                              element: h3
+                              props:
+                                className: "text-[13px] font-medium leading-[18px] text-foreground"
+                              content: $record.subject
+                            - type: text
+                              element: p
+                              props:
+                                className: text-xs text-muted-foreground
+                              content: $record.requester_name · $record.company
+                          footer:
+                            - field: priority
+                              format: badge
+                            - field: assignee
+                      - type: kanban
+                        dataSource:
+                          table: tickets
+                          bindTo: queue-filter
+                          sharedFilter: {}
+                          filter:
+                            - field: assignee
+                              operator: eq
+                              value: $currentUser.id
+                        kanbanGroupBy:
+                          field: status
+                          collapsed:
+                            - Resolved
+                            - Closed
+                          columnSizing: fill
+                          columnWidths:
+                            Resolved: 9rem
+                            Closed: 9rem
+                        drag:
+                          enabled: true
+                          persistAction:
+                            type: crud
+                            operation: update
+                            table: tickets
+                        emptyColumnMessage: No tickets here.
+                        card:
+                          children:
+                            - type: text
+                              element: h3
+                              props:
+                                className: "text-[13px] font-medium leading-[18px] text-foreground"
+                              content: $record.subject
+                            - type: text
+                              element: p
+                              props:
+                                className: text-xs text-muted-foreground
+                              content: $record.requester_name · $record.company
+                          footer:
+                            - field: priority
+                              format: badge
+                            - field: assignee
+                      - type: kanban
+                        dataSource:
+                          table: tickets
+                          bindTo: queue-filter
+                          sharedFilter: {}
+                        kanbanGroupBy:
+                          field: status
+                          collapsed:
+                            - Resolved
+                            - Closed
+                          columnSizing: fill
+                          columnWidths:
+                            Resolved: 9rem
+                            Closed: 9rem
+                        drag:
+                          enabled: true
+                          persistAction:
+                            type: crud
+                            operation: update
+                            table: tickets
+                        emptyColumnMessage: No tickets here.
+                        card:
+                          children:
+                            - type: text
+                              element: h3
+                              props:
+                                className: "text-[13px] font-medium leading-[18px] text-foreground"
+                              content: $record.subject
+                            - type: text
+                              element: p
+                              props:
+                                className: text-xs text-muted-foreground
+                              content: $record.requester_name · $record.company
+                          footer:
+                            - field: priority
+                              format: badge
+                            - field: assignee
+  - name: tickets
+    path: /tickets
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: All tickets · Tallyline Support
+      description: "Every ticket ever filed, with its requester, its status and who holds it."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: message-square
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Tallyline Support
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Queue
+                        href: /triage
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_queue
+                          valuePath: pagination.total
+                      - label: All tickets
+                        href: /tickets
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1
+                          valuePath: pagination.total
+                      - label: Reports
+                        href: /reports
+                        icon: chart-column
+                  - label: Public
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Support form
+                        href: /
+                        icon: globe
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Queue
+                        href: /triage
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_queue
+                          valuePath: pagination.total
+                      - label: All tickets
+                        href: /tickets
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1
+                          valuePath: pagination.total
+                  - label: Public
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Support form
+                        href: /
+                        icon: globe
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: All tickets
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: filter-bar
+                    publishes:
+                      bindTo: tickets-filter
+                    fields:
+                      - name: subject
+                        label: Search subject
+                        kind: text
+                      - name: status
+                        label: Status
+                        kind: select
+                        options:
+                          - value: New
+                            label: New
+                          - value: Open
+                            label: Open
+                          - value: Waiting on customer
+                            label: Waiting on customer
+                          - value: Resolved
+                            label: Resolved
+                          - value: Closed
+                            label: Closed
+                      - name: category
+                        label: Topic
+                        kind: select
+                        options:
+                          - value: Question
+                            label: Question
+                          - value: Bug report
+                            label: Bug report
+                          - value: Billing
+                            label: Billing
+                          - value: Feature request
+                            label: Feature request
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: all-tickets
+                    dataSource:
+                      table: tickets
+                      bindTo: tickets-filter
+                      sharedFilter: {}
+                      sort:
+                        - field: opened_at
+                          direction: desc
+                    columns:
+                      - field: subject
+                        label: Subject
+                      - field: requester_name
+                        label: Requester
+                      - field: company
+                        label: Company
+                      - field: status
+                        label: Status
+                      - field: priority
+                        label: Priority
+                      - field: assignee
+                        label: Held by
+                      - field: first_reply_due
+                        label: First reply due
+                        format: short-date
+                      - field: opened_at
+                        label: Opened
+                        format: short-date
+                    onRowClick:
+                      action: openSheet
+                      component: ticket-detail
+                    pagination:
+                      pageSize: 25
+                    emptyMessage: Every ticket ever sent stays here — nothing expires. Share the support form with your customers to receive the first one.
+              - type: sheet
+                id: ticket-detail
+                drawerSide: right
+                drawerSize: md
+                canEdit: false
+                dataSource:
+                  table: tickets
+                navigation:
+                  fullPage: /tickets/$record.id
+                props:
+                  title: "#$record.id · $record.subject"
+                recordFields:
+                  - name: subject
+                    type: single-line-text
+                    label: Subject
+                  - name: requester_name
+                    type: single-line-text
+                    label: Requester
+                  - name: company
+                    type: single-line-text
+                    label: Company
+                  - name: requester_email
+                    type: email
+                    label: Email
+                  - name: status
+                    type: status
+                    label: Status
+                  - name: priority
+                    type: single-select
+                    label: Priority
+                  - name: category
+                    type: single-select
+                    label: Topic
+                  - name: assignee
+                    type: user
+                    label: Held by
+                  - name: first_reply_due
+                    type: datetime
+                    label: First reply due
+                  - name: opened_at
+                    type: datetime
+                    label: Opened
+                  - name: details
+                    type: long-text
+                    label: Details
+                related:
+                  - label: Conversation
+                    table: ticket_replies
+                    field: ticket
+                    columns:
+                      - field: posted_at
+                        label: When
+                      - field: author_name
+                        label: From
+                      - field: kind
+                        label: Kind
+                      - field: body
+                        label: Message
+                    sort:
+                      - field: posted_at
+                        direction: asc
+                    emptyMessage: "No message yet. The requester's first words are in Details above."
+  - name: ticket
+    path: /tickets/:id
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Ticket · Tallyline Support
+      description: "One ticket, with what the requester wrote and the team's internal notes."
+      favicon: ./favicon.svg
+    dataSource:
+      table: tickets
+      mode: single
+      param: id
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: message-square
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Tallyline Support
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Queue
+                        href: /triage
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_queue
+                          valuePath: pagination.total
+                      - label: All tickets
+                        href: /tickets
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1
+                          valuePath: pagination.total
+                      - label: Reports
+                        href: /reports
+                        icon: chart-column
+                  - label: Public
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Support form
+                        href: /
+                        icon: globe
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Queue
+                        href: /triage
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_queue
+                          valuePath: pagination.total
+                      - label: All tickets
+                        href: /tickets
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1
+                          valuePath: pagination.total
+                  - label: Public
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Support form
+                        href: /
+                        icon: globe
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: link
+                    props:
+                      href: /tickets
+                      className: text-sm text-muted-foreground hover:text-foreground
+                    content: All tickets
+                  - type: text
+                    element: span
+                    props:
+                      className: text-sm text-muted-foreground
+                      aria-hidden: "true"
+                    content: /
+                  - type: text
+                    element: h1
+                    props:
+                      className: "min-w-0 truncate text-[15px] font-semibold text-foreground"
+                    content: "#$record.id · $record.subject"
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-background p-4 sm:p-5
+                      aria-label: What the requester wrote
+                    children:
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: $record.requester_name · $record.requester_email
+                      - type: text
+                        element: p
+                        props:
+                          className: whitespace-pre-line text-sm text-foreground
+                        content: $record.details
+                  - component: record-comments
+  - name: reports
+    path: /reports
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Reports · Tallyline Support
+      description: "Where the tickets stand, and the volume by topic."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: message-square
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Tallyline Support
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Queue
+                        href: /triage
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_queue
+                          valuePath: pagination.total
+                      - label: All tickets
+                        href: /tickets
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1
+                          valuePath: pagination.total
+                      - label: Reports
+                        href: /reports
+                        icon: chart-column
+                  - label: Public
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Support form
+                        href: /
+                        icon: globe
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] uppercase tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: Queue
+                        href: /triage
+                        icon: kanban
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1&view=open_queue
+                          valuePath: pagination.total
+                      - label: All tickets
+                        href: /tickets
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/tickets/records?limit=1
+                          valuePath: pagination.total
+                  - label: Public
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Support form
+                        href: /
+                        icon: globe
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Reports
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Open tickets
+                        dataSource:
+                          table: tickets
+                          filter:
+                            - field: status
+                              operator: in
+                              value:
+                                - New
+                                - Open
+                                - Waiting on customer
+                        kpiAggregate:
+                          function: count
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Unassigned
+                        dataSource:
+                          table: tickets
+                          filter:
+                            - field: status
+                              operator: in
+                              value:
+                                - New
+                                - Open
+                                - Waiting on customer
+                            - field: unassigned
+                              operator: eq
+                              value: 1
+                        kpiAggregate:
+                          function: count
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: "Urgent, still open"
+                        dataSource:
+                          table: tickets
+                          filter:
+                            - field: status
+                              operator: in
+                              value:
+                                - New
+                                - Open
+                                - Waiting on customer
+                            - field: priority
+                              operator: eq
+                              value: Urgent
+                        kpiAggregate:
+                          function: count
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Resolved
+                        dataSource:
+                          table: tickets
+                          filter:
+                            - field: status
+                              operator: in
+                              value:
+                                - Resolved
+                                - Closed
+                        kpiAggregate:
+                          function: count
+                  - type: container
+                    element: section
+                    props:
+                      className: flex min-w-0 flex-col gap-1
+                      aria-label: Tickets by topic
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: "text-[14px] font-semibold text-foreground"
+                        content: Tickets by topic
+                      - type: text
+                        element: p
+                        props:
+                          className: text-xs text-muted-foreground
+                        content: "Every ticket, open or finished, by what it was about"
+                      - type: chart
+                        chartType: bar
+                        props:
+                          className: "h-[240px]"
+                        dataSource:
+                          table: tickets
+                        chartAggregate:
+                          color: primary
+                          function: count
+                          groupBy: category
+                          order: value-desc
+  - name: home
+    path: /
+    meta:
+      title: Contact support · Tallyline
+      description: Tell us what went wrong. A person on the team reads every ticket and usually replies within one business day.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: border-b border-border bg-background
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+                children:
+                  - type: container
+                    props:
+                      className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: message-square
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Tallyline Support
+                  - type: container
+                    props:
+                      className: grow
+                  - type: container
+                    element: nav
+                    props:
+                      aria-label: Site
+                      className: flex items-center gap-5 text-sm
+                    children:
+                      - type: link
+                        props:
+                          href: /
+                          className: font-medium text-foreground max-md:hidden
+                        content: Contact support
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: whitespace-nowrap text-muted-foreground hover:text-foreground
+                        content: Team sign-in
+          - type: container
+            element: div
+            props:
+              className: "mx-auto flex w-full max-w-[1100px] flex-1 items-start gap-14 px-6 py-10 max-md:flex-col max-md:gap-8 max-md:px-4 max-md:py-6"
+            children:
+              - type: container
+                props:
+                  className: flex min-w-0 flex-1 flex-col gap-6
+                children:
+                  - type: form
+                    formRef: contact-support
+                    props:
+                      headingLevel: h1
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: No account needed. We only use your email to answer this ticket.
+              - type: container
+                element: aside
+                props:
+                  className: "flex w-[300px] flex-none flex-col gap-3.5 pt-1 max-md:w-full"
+                  aria-label: What happens next
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: "font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                    content: What happens next
+                  - type: container
+                    props:
+                      className: flex items-start gap-3
+                    children:
+                      - type: icon
+                        props:
+                          name: mail
+                          size: 16
+                          className: box-content flex-none rounded-md border border-border p-2 text-muted-foreground
+                      - type: container
+                        props:
+                          className: flex flex-col gap-0.5
+                        children:
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm font-medium text-foreground
+                            content: The team sees it at once
+                          - type: text
+                            element: p
+                            props:
+                              className: "text-[13px] text-muted-foreground"
+                            content: It lands in the queue the moment you send it.
+                  - type: container
+                    props:
+                      className: flex items-start gap-3
+                    children:
+                      - type: icon
+                        props:
+                          name: users
+                          size: 16
+                          className: box-content flex-none rounded-md border border-border p-2 text-muted-foreground
+                      - type: container
+                        props:
+                          className: flex flex-col gap-0.5
+                        children:
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm font-medium text-foreground
+                            content: A person replies
+                          - type: text
+                            element: p
+                            props:
+                              className: "text-[13px] text-muted-foreground"
+                            content: "Usually within one business day, by email."
+                  - type: container
+                    props:
+                      className: flex items-start gap-3
+                    children:
+                      - type: icon
+                        props:
+                          name: circle-check
+                          size: 16
+                          className: box-content flex-none rounded-md border border-border p-2 text-muted-foreground
+                      - type: container
+                        props:
+                          className: flex flex-col gap-0.5
+                        children:
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm font-medium text-foreground
+                            content: You tell us if it worked
+                          - type: text
+                            element: p
+                            props:
+                              className: "text-[13px] text-muted-foreground"
+                            content: One question once it is resolved.
+          - type: container
+            element: footer
+            props:
+              className: border-t border-border
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-muted-foreground"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: "Tallyline · support answers from Lyon, Monday to Friday"
+  - name: thanks
+    path: /thanks
+    meta:
+      title: We have your ticket · Tallyline
+      description: Your ticket is with the team. A person replies by email within one business day.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: border-b border-border bg-background
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+                children:
+                  - type: container
+                    props:
+                      className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: message-square
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Tallyline Support
+                  - type: container
+                    props:
+                      className: grow
+                  - type: container
+                    element: nav
+                    props:
+                      aria-label: Site
+                      className: flex items-center gap-5 text-sm
+                    children:
+                      - type: link
+                        props:
+                          href: /
+                          className: font-medium text-foreground max-md:hidden
+                        content: Contact support
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: whitespace-nowrap text-muted-foreground hover:text-foreground
+                        content: Team sign-in
+          - type: container
+            element: div
+            props:
+              className: "mx-auto flex w-full max-w-[620px] flex-1 flex-col gap-4 px-6 pt-16 pb-10 max-md:px-4 max-md:pt-8"
+            children:
+              - type: icon
+                props:
+                  name: circle-check
+                  size: 28
+                  className: text-success
+              - type: text
+                element: h1
+                props:
+                  className: "text-[30px] font-semibold leading-tight tracking-tight text-foreground max-md:text-2xl"
+                content: We have your ticket
+              - type: text
+                element: p
+                props:
+                  className: "text-[15px] text-muted-foreground"
+                content: "It is in the team's queue, and a person will reply to the address you gave within one business day."
+              - type: container
+                children:
+                  - type: link
+                    props:
+                      href: /
+                      className: "inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-foreground hover:bg-muted"
+                    content: Send another ticket
+          - type: container
+            element: footer
+            props:
+              className: border-t border-border
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-muted-foreground"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: "Tallyline · support answers from Lyon, Monday to Friday"
+  - name: rate
+    path: /rate
+    meta:
+      title: Rate this answer · Tallyline
+      description: One question about the answer you got from the Tallyline support team.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex min-h-screen flex-col bg-background text-foreground
+        children:
+          - type: container
+            element: header
+            props:
+              className: border-b border-border bg-background
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex h-14 max-w-[1100px] items-center gap-6 px-6 max-md:px-4"
+                children:
+                  - type: container
+                    props:
+                      className: flex items-center gap-2.5 whitespace-nowrap text-sm font-semibold text-foreground
+                    children:
+                      - type: icon
+                        props:
+                          name: message-square
+                          size: 14
+                          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                      - type: text
+                        element: span
+                        content: Tallyline Support
+                  - type: container
+                    props:
+                      className: grow
+                  - type: container
+                    element: nav
+                    props:
+                      aria-label: Site
+                      className: flex items-center gap-5 text-sm
+                    children:
+                      - type: link
+                        props:
+                          href: /
+                          className: font-medium text-foreground max-md:hidden
+                        content: Contact support
+                      - type: link
+                        props:
+                          href: /sign-in
+                          className: whitespace-nowrap text-muted-foreground hover:text-foreground
+                        content: Team sign-in
+          - type: container
+            element: div
+            props:
+              className: "mx-auto flex w-full max-w-[620px] flex-1 flex-col gap-5 px-6 pt-12 pb-10 max-md:px-4 max-md:pt-8"
+            children:
+              - type: form
+                formRef: rate-answer
+                props:
+                  headingLevel: h1
+          - type: container
+            element: footer
+            props:
+              className: border-t border-border
+            children:
+              - type: container
+                props:
+                  className: "mx-auto flex max-w-[1100px] items-center px-6 py-4 text-xs text-muted-foreground"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: "Tallyline · support answers from Lyon, Monday to Friday"
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Team sign-in · Tallyline Support
+      description: Sign in to Tallyline Support.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: message-square
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Tallyline Support
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Team sign-in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /triage
+              - type: link
+                props:
+                  href: /
+                  className: text-xs text-muted-foreground hover:text-foreground
+                content: Looking for help? Send a ticket instead.
+badge:
+  placement: footer
+connections:
+  - name: linear
+    type: apiKey
+    label: Linear
+    description: "Linear GraphQL API, authenticated with a personal API key"
+    props:
+      key: $env.LINEAR_API_KEY
+      header: Authorization
+    baseUrl: https://api.linear.app
+    operations:
+      - name: graphql
+        method: POST
+        path: /graphql
+        summary: Run a query or a mutation of the Linear API
+        params:
+          query:
+            in: body
+            type: string
+            required: true
+            description: The GraphQL document
+          variables:
+            in: body
+            type: object
+          operationName:
+            in: body
+            type: string
+components:
+  - name: record-comments
+    type: container
+    element: section
+    props:
+      className: flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:p-5
+      aria-label: Internal notes
+    children:
+      - type: text
+        element: h2
+        props:
+          className: text-md font-semibold text-foreground
+        content: Internal notes
+      - type: comments
+        sort: newest
+        limit: 20
+        paginationStyle: loadMore
+        emptyText: No note yet. Notes stay inside the team — the requester never sees them.
+        props:
+          placeholder: Write a note for the team…

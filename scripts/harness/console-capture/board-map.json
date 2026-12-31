@@ -1,0 +1,47 @@
+{
+  "note": "Board -> capture-folder mapping for `capture-console.ts --boards`. The mapping is NOT derivable from the file name: Main.dc.html -> design-system has no mechanical relation to its slug. Every design-system--ui-kit* board (the kit index and one per component type) was removed on 2026-10-15 with the console's UI kit: no console route captures against them any more. `dark` names the board the canvas SHIPS for dark where one exists; a slug with no `dark` entry has no dark board and the capture reports it rather than deriving one. `capture` carries the options THIS slug needs, and exists so that `capture-console.ts` with no flags is the correct recapture: `code` and `code-editor` split 2/2 like their console twins only at dpr 1 / maxPartHeight 4000, and a default run silently reopens `part-count-mismatch` on both. The value used is written into that folder's capture.json, so `compare-captures.ts` can name the cause and not only the symptom. Resolution order is default < capture < an explicit --dpr / --max-part-height on the command line.",
+  "boards": {
+    "design-system": {
+      "light": "Main.dc.html",
+      "dark": "MainDark.dc.html",
+      "page": "Console"
+    },
+    "design-system--foundations": {
+      "light": "Foundations.dc.html",
+      "dark": "FoundationsDark.dc.html",
+      "page": "Console"
+    },
+    "design-system--components": {
+      "light": "Components.dc.html",
+      "dark": "ComponentsDark.dc.html",
+      "page": "Console"
+    },
+    "design-system--components--console-topbar": {
+      "light": "ComponentConsoleTopbar.dc.html",
+      "dark": "ComponentConsoleTopbarDark.dc.html",
+      "page": "Console"
+    },
+    "design-system--components--console-data-page-header": {
+      "light": "ComponentDataPageHeader.dc.html",
+      "page": "Console"
+    },
+    "design-system--components--console-empty-state-card": {
+      "light": "ComponentEmptyStateCard.dc.html",
+      "page": "Console"
+    },
+    "design-system--components--console-audit-row": {
+      "light": "ComponentAuditRow.dc.html",
+      "page": "Console"
+    },
+    "design-system--brand": {
+      "light": "Brand.dc.html",
+      "dark": "BrandDark.dc.html",
+      "page": "Console"
+    },
+    "design-system--voice": {
+      "light": "Voice.dc.html",
+      "dark": "VoiceDark.dc.html",
+      "page": "Console"
+    }
+  }
+}

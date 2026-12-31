@@ -1,0 +1,14 @@
+# Posts that go together.
+records:
+  - key: spring
+    fields:
+      name: 'Ouverture de printemps'
+      aim: 'Remplir les deux premiers samedis.'
+      starts_on: '{{today-14d}}'
+      ends_on: '{{today+16d}}'
+  - key: ferns
+    fields:
+      name: 'Semaine des fougères'
+      aim: 'Vendre les fougères poussées ici.'
+      starts_on: '{{today+4d}}'
+      ends_on: '{{today+10d}}'

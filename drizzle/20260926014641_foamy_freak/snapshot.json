@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "29fdbd8e-8764-49ae-ae6f-18953fbdadac",
+  "prevIds": [
+    "597161ff-695b-45ba-8188-5cdb2f1f1a85"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "approvers"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.approvers",
+        "n|col|system.automation_approval_requests.approvers",
+        "e|col|system.automation_approval_requests.approvers"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "approvers",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

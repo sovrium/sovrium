@@ -1,0 +1,15 @@
+- group:
+  - heading "reorderable-list" [level=2]
+  - list:
+    - listitem:
+      - button "Drag to reorder"
+      - text: First task — research
+    - listitem:
+      - button "Drag to reorder"
+      - text: Second task — draft
+    - listitem:
+      - button "Drag to reorder"
+      - text: Third task — review
+    - listitem:
+      - button "Drag to reorder"
+      - text: Fourth task — publish

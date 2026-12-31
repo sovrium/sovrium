@@ -1,0 +1,12 @@
+# The name of a sequence, and the two lines the app puts under each message.
+type: sheet
+id: sequences-record
+drawerSide: right
+drawerSize: md
+dataSource: { table: sequences }
+recordFields:
+  - { name: name, type: single-line-text }
+  - { name: purpose, type: long-text }
+  - { name: sender_line, type: single-line-text }
+  - { name: refusal_line, type: single-line-text }
+  - { name: language, type: single-select }

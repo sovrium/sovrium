@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline' 'unsafe-eval'; style-src 'self' file: 'unsafe-inline'; font-src 'self' file: data:; img-src 'self' file: data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>dashboard-two-factor · sovrium-admin-dashboard</title>
+<script src="./support.js"></script>
+<script src="../ds/sovrium-admin-dashboard/components/bundle.js"></script>
+<link rel="stylesheet" href="../pages.css">
+<link rel="stylesheet" href="../proto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{rootClass}}"><div class="bg-background text-foreground" data-sovrium-page="dashboard-two-factor"><main><section data-admin-base-path="/" class="flex min-h-svh w-full flex-col items-center justify-center gap-6 p-6 md:p-10 bg-muted" data-kit="container" data-sovrium-id="dashboard-two-factor:/components/0" data-kit-locked="template"><div class="flex w-full max-w-sm flex-col gap-6" role="group"><a href="../dashboard-overview/DashboardOverview.dc.html" data-sovrium-href="/" data-sovrium-page="dashboard-overview" class="hover:text-[var(--sv-primary-hover,oklch(0.272_0_0))] underline-offset-4 decoration-2 focus-visible:outline-none focus-visible:underline focus-visible:decoration-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 transition-colors duration-150 flex items-center gap-2 text-sm font-medium text-foreground self-center"><div data-app-mark="monogram" aria-hidden="true" class="flex size-6 items-center justify-center overflow-hidden rounded-md bg-primary text-xs font-semibold text-primary-foreground data-[app-mark=logo]:bg-transparent" role="group">SD</div><span>Sovrium Admin Dashboard</span></a><div data-slot="card" class="group/card rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] data-[size=sm]:[--card-spacing:--spacing(3)] *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl card flex flex-col gap-4 overflow-hidden px-0 py-4 text-sm" data-size="default" role="group"><div data-slot="card-header" class="grid auto-rows-min gap-1 px-4 text-center" role="group"><h1 data-slot="card-title" class="font-medium leading-snug text-foreground text-xl">Enter your code</h1><p data-slot="card-description" class="text-sm text-muted-foreground">Two-step verification is on for this account.</p></div><div data-slot="card-content" class="px-4" role="group"><div data-slot="field-group" class="flex w-full flex-col gap-5" role="group"><div class="flex flex-col gap-5 [&amp;:has(#admin-two-factor-recovery:not([style*=none]))_#admin-two-factor-form]:hidden" role="group" data-kit="container" data-sovrium-id="dashboard-two-factor:/components/0/children/0" data-kit-layout="flex-col gap-5"><div data-island="auth-form" data-island-props="{&quot;method&quot;:&quot;verifyTwoFactor&quot;,&quot;factor&quot;:&quot;totp&quot;,&quot;fields&quot;:[{&quot;name&quot;:&quot;code&quot;,&quot;label&quot;:&quot;Verification code&quot;,&quot;required&quot;:true,&quot;inputType&quot;:&quot;text&quot;,&quot;autoComplete&quot;:&quot;one-time-code&quot;,&quot;inputMode&quot;:&quot;numeric&quot;,&quot;errorId&quot;:&quot;verifyTwoFactor-totp-code-error&quot;}],&quot;submitLabel&quot;:&quot;Verify&quot;,&quot;pendingLabel&quot;:&quot;Verifying…&quot;,&quot;redirectUrl&quot;:&quot;/&quot;,&quot;twoFactorNotice&quot;:{&quot;message&quot;:&quot;Your sign-in has expired — start again.&quot;,&quot;linkLabel&quot;:&quot;Back to sign in&quot;,&quot;href&quot;:&quot;/login&quot;,&quot;shown&quot;:false,&quot;focusCode&quot;:true},&quot;fieldRefusals&quot;:{&quot;INVALID_CODE&quot;:{&quot;field&quot;:&quot;code&quot;,&quot;message&quot;:&quot;That code didn’t work. Try the code your app shows now.&quot;}},&quot;data-testid&quot;:&quot;child-0&quot;,&quot;id&quot;:&quot;admin-two-factor-form&quot;}" style="min-height:1px;min-width:1px;display:block;width:100%"><form id="admin-two-factor-form" class="flex w-full flex-col gap-3.5" style="min-height:1px;min-width:1px" data-action-type="auth" data-action-method="verifyTwoFactor" data-on-success-redirect="/" novalidate data-kit="form" data-sovrium-id="dashboard-two-factor:/components/0/children/0/children/0"><div data-field="code"><label class="flex w-full flex-col gap-1"><span class="text-foreground text-sm leading-[19px] font-medium">Verification code</span><input id="verifyTwoFactor-totp-code-error-control" type="text" autocomplete="one-time-code" inputmode="numeric" aria-invalid="false" aria-required="true" aria-describedby="verifyTwoFactor-totp-code-error" class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40" name="code"></label><div id="verifyTwoFactor-totp-code-error" hidden></div></div><div data-error-summary hidden></div><div data-error hidden></div><a data-slot="button" class="group/button inline-flex shrink-0 items-center justify-center border bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 border-transparent bg-primary text-primary-foreground hover:bg-primary/80 rounded-lg text-sm [&amp;_svg:not([class*='size-'])]:size-4 h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 w-full" data-proto-submit="" href="../dashboard-overview/DashboardOverview.dc.html" role="button">Verify</a><button type="submit" disabled data-slot="button" class="group/button inline-flex shrink-0 items-center justify-center border bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 border-transparent bg-primary text-primary-foreground hover:bg-primary/80 rounded-lg text-sm [&amp;_svg:not([class*='size-'])]:size-4 h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 w-full" data-proto-pending="">Verifying…</button></form></div><x-import component-from-global-scope="SovriumAdminDashboard.Button" variant="ghost" data-kit="button" data-sovrium-id="dashboard-two-factor:/components/0/children/0/children/1" data-kit-variant="ghost"><button data-slot="button" data-variant="ghost" aria-controls="admin-two-factor-recovery" class="group/button inline-flex shrink-0 items-center justify-center border bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 border-transparent hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50 rounded-lg text-sm [&amp;_svg:not([class*='size-'])]:size-4 h-8 gap-1.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 btn btn-ghost self-start px-0" data-size="default" data-click-toggle-element="#admin-two-factor-recovery" aria-expanded="false" data-dc-node="dashboard-two-factor:/components/0/children/0/children/1"><span class="[[aria-expanded=true]_&amp;]:hidden" data-kit="text" data-sovrium-id="dashboard-two-factor:/components/0/children/0/children/1/children/0">Use a recovery code instead</span><span class="hidden [[aria-expanded=true]_&amp;]:inline" data-kit="text" data-sovrium-id="dashboard-two-factor:/components/0/children/0/children/1/children/1">Use your authenticator app instead</span></button></x-import><div id="admin-two-factor-recovery" class="flex flex-col gap-3" style="display:none" role="group" data-kit="container" data-sovrium-id="dashboard-two-factor:/components/0/children/0/children/2" data-kit-layout="flex-col gap-3"><div data-island="auth-form" data-island-props="{&quot;method&quot;:&quot;verifyTwoFactor&quot;,&quot;factor&quot;:&quot;backupCode&quot;,&quot;fields&quot;:[{&quot;name&quot;:&quot;code&quot;,&quot;label&quot;:&quot;Recovery code&quot;,&quot;required&quot;:true,&quot;inputType&quot;:&quot;text&quot;,&quot;autoComplete&quot;:&quot;off&quot;,&quot;errorId&quot;:&quot;verifyTwoFactor-backupCode-code-error&quot;}],&quot;submitLabel&quot;:&quot;Verify&quot;,&quot;pendingLabel&quot;:&quot;Verifying…&quot;,&quot;redirectUrl&quot;:&quot;/&quot;,&quot;twoFactorNotice&quot;:{&quot;message&quot;:&quot;Your sign-in has expired — start again.&quot;,&quot;linkLabel&quot;:&quot;Back to sign in&quot;,&quot;href&quot;:&quot;/login&quot;,&quot;shown&quot;:false,&quot;focusCode&quot;:true},&quot;fieldRefusals&quot;:{&quot;INVALID_CODE&quot;:{&quot;field&quot;:&quot;code&quot;,&quot;message&quot;:&quot;That code didn’t work. Try the code your app shows now.&quot;}},&quot;data-testid&quot;:&quot;child-0&quot;,&quot;id&quot;:&quot;admin-two-factor-recovery-form&quot;}" style="min-height:1px;min-width:1px;display:block;width:100%"><form id="admin-two-factor-recovery-form" class="flex w-full flex-col gap-3.5" style="min-height:1px;min-width:1px" data-action-type="auth" data-action-method="verifyTwoFactor" data-on-success-redirect="/" novalidate data-kit="form" data-sovrium-id="dashboard-two-factor:/components/0/children/0/children/2/children/0"><div data-field="code"><label class="flex w-full flex-col gap-1"><span class="text-foreground text-sm leading-[19px] font-medium">Recovery code</span><input id="verifyTwoFactor-backupCode-code-error-control" type="text" autocomplete="off" aria-invalid="false" aria-required="true" aria-describedby="verifyTwoFactor-backupCode-code-error" class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40" name="code"></label><div id="verifyTwoFactor-backupCode-code-error" hidden></div></div><div data-error-summary hidden></div><div data-error hidden></div><a data-slot="button" class="group/button inline-flex shrink-0 items-center justify-center border bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 border-transparent bg-primary text-primary-foreground hover:bg-primary/80 rounded-lg text-sm [&amp;_svg:not([class*='size-'])]:size-4 h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 w-full" data-proto-submit="" href="../dashboard-overview/DashboardOverview.dc.html" role="button">Verify</a><button type="submit" disabled data-slot="button" class="group/button inline-flex shrink-0 items-center justify-center border bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 border-transparent bg-primary text-primary-foreground hover:bg-primary/80 rounded-lg text-sm [&amp;_svg:not([class*='size-'])]:size-4 h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 w-full" data-proto-pending="">Verifying…</button></form></div></div><a href="../dashboard-login/DashboardLogin.dc.html" data-sovrium-href="/login" data-sovrium-page="dashboard-login" class="text-primary hover:text-[var(--sv-primary-hover,oklch(0.272_0_0))] decoration-2 focus-visible:outline-none focus-visible:underline focus-visible:decoration-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 transition-colors duration-150 text-center text-sm underline-offset-4 hover:underline" data-kit="link" data-sovrium-id="dashboard-two-factor:/components/0/children/0/children/3">Back to sign in</a></div></div></div></div></div><button type="button" class="proto-scrim" aria-label="Close" onClick="{{op.close}}"></button><div class="proto-modal" data-proto-overlay="confirm" data-open="{{cf.open}}" role="alertdialog" aria-modal="true" aria-label="{{cf.title}}"><div class="proto-dialog"><div class="proto-dialog-header"><h2 class="proto-dialog-title">{{cf.title}}</h2><p class="proto-dialog-description">{{cf.message}}</p></div><sc-if value="{{cf.hasInput}}" hint-placeholder-val="{{false}}"><label class="proto-field"><span>{{cf.inputLabel}}</span><input class="proto-input" type="text"></label></sc-if><div class="proto-dialog-footer"><button type="button" class="proto-btn" data-variant="outline" onClick="{{cf.cancel}}">{{cf.cancelLabel}}</button><button type="button" class="proto-btn" data-variant="{{cf.variant}}" onClick="{{cf.ok}}">{{cf.confirmLabel}}</button></div></div></div><div class="proto-toast" role="status" aria-live="polite"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg><span>{{toast}}</span></div><div class="proto-bar"><div class="proto-bar-panel" role="region" aria-label="Prototype controls"><div class="proto-bar-group" data-label="State" role="group" aria-label="State"><div class="proto-seg"><input type="button" value="Loaded" aria-pressed="{{bar.p_loaded}}" onClick="{{bar.s_loaded}}"><input type="button" value="Loading" aria-pressed="{{bar.p_loading}}" onClick="{{bar.s_loading}}"></div></div><div class="proto-bar-group" data-label="Theme" role="group" aria-label="Theme"><div class="proto-seg"><input type="button" value="Light" aria-pressed="{{bar.p_light}}" onClick="{{bar.s_light}}"><input type="button" value="Dark" aria-pressed="{{bar.p_dark}}" onClick="{{bar.s_dark}}"></div></div></div><input type="button" class="proto-bar-toggle" value="Prototype" aria-expanded="{{bar.open}}" onClick="{{bar.toggle}}"></div></section></main></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["Loaded","Loading"],"default":"Loaded","section":"Prototype"},"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Prototype"},"$preview":{"width":1280,"height":720}}'>
+const CFG = {"page":"dashboard-two-factor","shell":false,"views":["loaded","loading"],"flags":{"pl":false,"pe":false,"px":false},"coll":[],"tabs":[],"overlays":[],"grids":[],"buttons":[],"cmd":[],"cmdEmpty":"","sheets":{},"gates":[],"viewLabels":{"loaded":"Loaded","loading":"Loading","empty":"Empty","error":"Error","offline":"Offline","forbidden":"404 (no access)","undeclared":"Not declared"},"roleLabels":{"admin":"Admin","readonly":"Admin (read-only)","member":"Member","viewer":"Viewer"}};
+const keyOf = (s) => String(s).replace(/[^A-Za-z0-9]/g, '_');
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    const coll = {}; CFG.coll.forEach((c) => { coll[c.id] = c.open; });
+    const tabs = {}; CFG.tabs.forEach((t) => { tabs[t.id] = t.def; });
+    const grids = {}; CFG.grids.forEach((g) => { const hide = {}; g.cols.forEach((c, i) => { if (c.hidden) hide[i] = true; }); grids[g.id] = { sort: -1, dir: 'asc', page: 0, q: '', menu: null, hide }; });
+    this.state = { view: null, theme: null, role: null, sample: null, bar: false, overlay: null, coll, tabs, grids, sidebar: true, toast: '', confirm: null, cmdQ: '', sheetRow: 0 };
+    // the console's own shortcuts: ⌘K / Ctrl+K search, ⌘B / Ctrl+B the sidebar, Escape closes
+    this.onKey = (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      const k = String(e.key || '').toLowerCase();
+      if (mod && k === 'k' && CFG.overlays.indexOf('cmd') >= 0) { e.preventDefault(); this.setState((s) => ({ overlay: s.overlay === 'cmd' ? null : 'cmd', confirm: null })); }
+      else if (mod && k === 'b' && CFG.shell) { e.preventDefault(); this.setState((s) => ({ sidebar: !s.sidebar })); }
+      else if (k === 'escape') {
+        const s = this.state;
+        const menu = Object.keys(s.grids).some((id) => s.grids[id].menu);
+        if (s.overlay || menu) {
+          const grids = {}; Object.keys(s.grids).forEach((id) => { grids[id] = { ...s.grids[id], menu: null }; });
+          this.setState({ overlay: null, confirm: null, grids });
+        }
+      }
+    };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this.onKey);
+  }
+  componentDidUpdate(prev) {
+    const p = this.props;
+    if (prev.view !== p.view || prev.theme !== p.theme || prev.role !== p.role || prev.sample !== p.sample) {
+      this.setState({ view: null, theme: null, role: null, sample: null });
+    }
+  }
+  componentWillUnmount() {
+    clearTimeout(this.toastTimer);
+    if (typeof document !== 'undefined') document.removeEventListener('keydown', this.onKey);
+  }
+  showToast(msg) {
+    if (!msg) return;
+    clearTimeout(this.toastTimer);
+    this.setState({ toast: msg });
+    this.toastTimer = setTimeout(() => this.setState({ toast: '' }), 3200);
+  }
+  setGrid(id, patch) { this.setState((s) => ({ grids: { ...s.grids, [id]: { ...s.grids[id], ...patch } } })); }
+  rows(g, st) {
+    let list = g.rows.map((row, r) => ({ r, raw: row.raw, cells: row.cells, tones: row.tones, classes: row.classes }));
+    const q = (st.q || '').trim().toLowerCase();
+    if (q) list = list.filter((x) => x.cells.some((c) => String(c).toLowerCase().includes(q)));
+    if (st.sort >= 0) {
+      list = list.slice().sort((a, b) => String(a.cells[st.sort]).localeCompare(String(b.cells[st.sort]), undefined, { numeric: true }));
+      if (st.dir === 'desc') list.reverse();
+    }
+    const paged = g.total > g.pageSize;
+    const start = paged ? st.page * g.pageSize : 0;
+    const shown = paged ? list.slice(start, start + g.pageSize) : list;
+    return { list, shown, start, paged };
+  }
+  renderVals() {
+    const s = this.state;
+    const p = this.props;
+    const set = (patch) => this.setState(patch);
+    // the props panel names a state and a role by its words: read each back to its key
+    const fromLabel = (labels, v) => Object.keys(labels).find((k) => labels[k] === v) || v;
+    const role = s.role || fromLabel(CFG.roleLabels, p.role) || 'admin';
+    const theme = s.theme || p.theme || 'light';
+    let view = s.view || fromLabel(CFG.viewLabels, p.view) || CFG.views[0];
+    if (CFG.views.indexOf(view) < 0) view = CFG.views[0];
+    if (CFG.shell && (role === 'member' || role === 'viewer')) view = 'forbidden';
+    const write = role === 'admin';
+    const close = () => set({ overlay: null, confirm: null });
+    const open = (id) => () => set({ overlay: s.overlay === id ? null : id, confirm: null });
+    const openConfirm = (c) => set({ overlay: 'confirm', confirm: c });
+
+    const ov = {}; const op = { close };
+    CFG.overlays.forEach((id) => { ov[keyOf(id)] = s.overlay === id ? 'true' : 'false'; op[keyOf(id)] = open(id); });
+    op.cmd = open('cmd'); op.acct = open('acct'); op.nav = open('nav');
+
+    // one branch per state: a gated node shows in the contexts its rule holds in
+    const gateView = ['empty', 'error', 'undeclared'].indexOf(view) >= 0 ? view : 'loaded';
+    const sampleLabels = {}; (CFG.variants ? CFG.variants.options : []).forEach((o) => { sampleLabels[o.key] = o.label; });
+    const sample = CFG.variants ? (s.sample || fromLabel(sampleLabels, p.sample) || CFG.variants.options[0].key) : '';
+    const ctxKey = gateView + '|' + (role === 'readonly' ? 'readonly' : 'admin') + (CFG.variants ? '|' + sample : '');
+    const vis = {};
+    CFG.gates.forEach((g) => { vis[g.id] = g.show.indexOf(ctxKey) >= 0 ? 'true' : 'false'; });
+    (CFG.variants ? CFG.variants.options : []).forEach((o) => { vis['x_' + o.key] = sample === o.key ? 'true' : 'false'; });
+
+    const c = {};
+    CFG.coll.forEach((x) => {
+      const isOpen = s.coll[x.id];
+      c[x.id] = { s: isOpen ? 'open' : 'closed', e: isOpen ? 'true' : 'false', t: () => set({ coll: { ...s.coll, [x.id]: !isOpen } }) };
+    });
+    const tb = {};
+    CFG.tabs.forEach((t) => {
+      tb[t.id] = {};
+      t.items.forEach((it) => { tb[t.id][keyOf(it)] = { a: s.tabs[t.id] === it ? 'true' : 'false', go: () => set({ tabs: { ...s.tabs, [t.id]: it } }) }; });
+    });
+
+    const bt = {};
+    CFG.buttons.forEach((b, i) => {
+      bt['b' + i] = () => {
+        if (b.kind === 'confirm') openConfirm(b.confirm);
+        else if (b.kind === 'toast') this.showToast(b.toast);
+        else { close(); this.showToast(b.toast); }
+      };
+    });
+
+    const g = {};
+    CFG.grids.forEach((grid) => {
+      const st = s.grids[grid.id];
+      const { list, shown, start, paged } = this.rows(grid, st);
+      const out = {
+        onSearch: (e) => this.setGrid(grid.id, { q: e && e.target ? e.target.value : '', page: 0 }),
+        noMatch: list.length === 0 && !!(st.q || '').trim(),
+        noMatchText: String(grid.noMatch || '').replace('{query}', (st.q || '').trim()),
+        range: list.length ? (start + 1) + '–' + Math.min(start + grid.pageSize, list.length) + ' of ' + list.length : '',
+        prev: () => this.setGrid(grid.id, { page: Math.max(0, st.page - 1) }),
+        next: () => this.setGrid(grid.id, { page: st.page + 1 }),
+        prevDis: !paged || st.page === 0,
+        nextDis: !paged || start + grid.pageSize >= list.length,
+      };
+      // the View menu: which columns show, and its Hide fields checkboxes
+      const hide = st.hide || {};
+      out.viewIs = st.menu === 'view';
+      out.viewOpen = st.menu === 'view' ? 'true' : 'false';
+      out.viewToggle = () => this.setGrid(grid.id, { menu: st.menu === 'view' ? null : 'view' });
+      out.fields = [];
+      grid.cols.forEach((col, i) => {
+        if (col.kind === 'actions') return;
+        out['v' + i] = hide[i] ? 'hidden' : 'shown';
+        out.fields.push({ label: col.label, checked: hide[i] ? 'false' : 'true', toggle: () => this.setGrid(grid.id, { hide: { ...hide, [i]: !hide[i] } }) });
+      });
+      grid.cols.forEach((col, i) => {
+        const dir = st.sort === i ? st.dir : 'none';
+        out['s' + i] = {
+          dir,
+          aria: dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none',
+          go: () => this.setGrid(grid.id, st.sort === i ? { dir: st.dir === 'asc' ? 'desc' : 'asc' } : { sort: i, dir: 'asc' }),
+        };
+      });
+      out.rows = shown.map((row) => {
+        const r = { href: grid.rowClick && grid.rowClick.kind === 'link' ? grid.rowClick.href : '#' };
+        row.cells.forEach((cell, i) => { r['c' + i] = cell; r['t' + i] = (row.tones || [])[i] || 'neutral'; r['k' + i] = (row.classes || [])[i] || ''; });
+        if (grid.rowClick && grid.rowClick.kind === 'sheet') {
+          const sheet = grid.rowClick.sheet;
+          r.open = () => set({ overlay: sheet, sheetRow: row.r, confirm: null });
+        }
+        grid.cols.forEach((col, i) => {
+          if (col.kind !== 'actions') return;
+          const acts = (col.actions || []).filter((a) => (write || !a.write) && (!a.when || String(row.raw[a.when.field]) === String(a.when.eq)));
+          const menuId = grid.id + ':' + row.r + ':' + i;
+          r['hasA' + i] = acts.length > 0;
+          r['m' + i + 'is'] = st.menu === menuId;
+          r['m' + i + 'open'] = st.menu === menuId ? 'true' : 'false';
+          r['m' + i] = () => this.setGrid(grid.id, { menu: st.menu === menuId ? null : menuId });
+          r['a' + i] = acts.map((a) => ({
+            label: a.label,
+            variant: a.destructive ? 'destructive' : 'default',
+            isLink: a.kind === 'link',
+            isButton: a.kind !== 'link',
+            href: a.href || '#',
+            run: () => {
+              this.setGrid(grid.id, { menu: null });
+              if (a.kind === 'confirm') openConfirm(a.confirm);
+              else if (a.kind === 'toast') this.showToast(a.toast);
+            },
+          }));
+        });
+        return r;
+      });
+      g[grid.id] = out;
+    });
+
+    const sheet = CFG.sheets[s.overlay] || CFG.sheets[Object.keys(CFG.sheets)[0]] || { titles: [''], fields: [[]] };
+    const total = sheet.titles.length;
+    const row = Math.min(s.sheetRow, total - 1);
+    const sh = {
+      title: sheet.titles[row],
+      copy: () => this.showToast('Link copied'),
+      position: (row + 1) + ' of ' + total,
+      prev: () => set({ sheetRow: Math.max(0, s.sheetRow - 1) }),
+      next: () => set({ sheetRow: Math.min(total - 1, s.sheetRow + 1) }),
+      prevDis: s.sheetRow === 0,
+      nextDis: s.sheetRow >= total - 1,
+      save: () => { close(); this.showToast('Saved'); },
+    };
+    (sheet.fields[row] || []).forEach((v, i) => { sh['f' + i] = v; });
+    Object.keys(CFG.sheets).forEach((id) => { (CFG.sheets[id].fields[0] || []).forEach((_, i) => { if (sh['f' + i] === undefined) sh['f' + i] = ''; }); });
+
+    const q = (s.cmdQ || '').trim().toLowerCase();
+    const items = CFG.cmd.filter((x) => !q || x.title.toLowerCase().includes(q));
+    const cmd = { q: s.cmdQ, onQuery: (e) => set({ cmdQ: e && e.target ? e.target.value : '' }), items, hasPages: items.length > 0, none: items.length === 0 };
+
+    const cf = s.confirm || { title: '', message: '', confirmLabel: '', cancelLabel: '' };
+    const confirmVals = {
+      open: s.overlay === 'confirm' ? 'true' : 'false',
+      title: cf.title, message: cf.message, confirmLabel: cf.confirmLabel, cancelLabel: cf.cancelLabel,
+      variant: cf.destructive ? 'destructive' : 'default',
+      hasInput: !!cf.inputLabel, inputLabel: cf.inputLabel || '',
+      cancel: close,
+      ok: () => { close(); this.showToast(cf.toast); },
+    };
+
+    const toggleTheme = () => set({ theme: theme === 'dark' ? 'light' : 'dark' });
+    const bar = { open: s.bar ? 'true' : 'false', toggle: () => set({ bar: !s.bar }), retry: () => set({ view: CFG.views[0], overlay: null }) };
+    CFG.views.forEach((v) => { bar['p_' + v] = view === v ? 'true' : 'false'; bar['s_' + v] = () => set({ view: v, overlay: null }); });
+    ['light', 'dark'].forEach((v) => { bar['p_' + v] = theme === v ? 'true' : 'false'; bar['s_' + v] = () => set({ theme: v }); });
+    ['admin', 'readonly', 'member', 'viewer'].forEach((v) => { bar['p_' + v] = role === v ? 'true' : 'false'; bar['s_' + v] = () => set({ role: v, overlay: null }); });
+    (CFG.variants ? CFG.variants.options : []).forEach((o) => { bar['p_v_' + o.key] = sample === o.key ? 'true' : 'false'; bar['s_v_' + o.key] = () => set({ sample: o.key, overlay: null }); });
+
+    const rootClass = [
+      'proto-root', theme === 'dark' ? 'dark' : '', 'pv-' + view, 'pr-' + role,
+      s.overlay ? 'po-any po-' + keyOf(s.overlay) : '', s.toast ? 'pt-on' : '', s.bar ? 'pb-open' : '',
+      CFG.flags.pl ? 'pl-page' : '', CFG.flags.pe ? 'pe-page' : '', CFG.flags.px ? 'px-page' : '',
+    ].filter(Boolean).join(' ');
+
+    return {
+      rootClass, ov, op, c, tb, bt, g, sh, cmd, vis, cf: confirmVals, bar, toast: s.toast,
+      ui: { copied: () => this.showToast('Copied') },
+      th: {
+        toggle: toggleTheme, toggleClose: () => set({ theme: theme === 'dark' ? 'light' : 'dark', overlay: null }),
+        // the account menu's theme items; System follows the light theme here
+        light: () => set({ theme: 'light', overlay: null }), dark: () => set({ theme: 'dark', overlay: null }), system: () => set({ theme: 'light', overlay: null }),
+      },
+      sb: {
+        state: s.sidebar ? 'expanded' : 'collapsed',
+        collapsible: s.sidebar ? '' : 'icon',
+        e: s.sidebar ? 'true' : 'false',
+        toggle: () => set({ sidebar: !s.sidebar }),
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

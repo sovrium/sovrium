@@ -1,0 +1,478 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { SQL } from 'bun'
+import { Effect, type Context } from 'effect'
+import { SchemaInitializationError } from '@/domain/errors/schema-initialization-error'
+import { readSovriumDevClock } from '@/domain/models/process-env/dev-clock'
+import { DEV_CLOCK_MARKER } from '@/infrastructure/database/formula/formula-dev-clock'
+import { shouldUseView } from '@/infrastructure/database/lookup/lookup-view-generators'
+import { postgresClientOptions } from '@/infrastructure/database/sql/postgres-client-options'
+import { logDebug } from '@/infrastructure/logging/logger'
+import { BetterAuthUsersTableRequired } from '../auth/auth-validation'
+import {
+  openSqliteDdlDatabase,
+  runSqliteSchemaTransaction,
+  sqliteTransactionLike,
+} from '../sql/dialect-ddl'
+import { postgresTransactionLike } from '../sql/sql-execution'
+import { storedFormulaEngineCurrent, type StoredChecksumRow } from './formula-engine-recompute'
+import { logRollbackOperation } from './migration-audit-trail'
+import { storedDataCurrent } from './stored-data-probes'
+import { findStaleViewDefinition } from './view-definition-drift'
+import type { SQLExecutionError, TransactionLike } from '../sql/sql-execution'
+import type { App } from '@/domain/models/app'
+import type { Table } from '@/domain/models/app/tables'
+import type { DatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
+
+/**
+ * Dialect-aware transaction plumbing for the schema-initializer.
+ *
+ * The schema-migration layer (`schema-initializer.ts` → `executeMigrationSteps`
+ * and everything beneath) is uniformly written against the `TransactionLike`
+ * interface. The *only* per-dialect difference is **how a transaction is
+ * opened** — `bun:sql`'s `db.begin(tx => …)` on PostgreSQL versus an explicit
+ * `BEGIN`/`COMMIT`/`ROLLBACK` over a `bun:sqlite` database. This module isolates
+ * that plumbing so `schema-initializer.ts` stays focused on the migration
+ * *steps* themselves.
+ *
+ * `executeMigrationSteps` lives in `schema-initializer.ts` (it depends on a web
+ * of helpers there); it is passed in here as a callback so this module has no
+ * cyclic import.
+ */
+
+/**
+ * The unit of migration work run inside a transaction, supplied by the caller.
+ *
+ * The failure is named rather than erased. A UNION of an infallible and an
+ * `unknown`-failing effect defeats inference at every call site and invites
+ * re-asserting it as `Effect<void, never, never>` — claiming migration steps
+ * cannot fail, when failing is exactly what they do when a statement is
+ * rejected. `runPromiseWith` accepts any error channel, so such an assertion
+ * would buy nothing and hide the one fact worth stating.
+ */
+export type RunMigrationSteps = (
+  tx: TransactionLike,
+  tables: readonly Table[],
+  app: App
+) => Effect.Effect<void, SQLExecutionError | BetterAuthUsersTableRequired, never>
+
+/**
+ * Turn a rejected transaction into the error the operator should see.
+ *
+ * `runMigrationSteps` runs through `Effect.runPromiseWith` so that a failure
+ * rejects the driver callback and the transaction rolls back. Effect 4 rejects
+ * with the ERROR VALUE ITSELF rather than a `FiberFailure` wrapper (measured on
+ * `4.0.0` for a typed fail, a thrown defect, and a failure nested in
+ * `Effect.gen` alike), so the designed error is recoverable here by identity.
+ *
+ * That matters because {@link BetterAuthUsersTableRequired} is a CONFIGURATION
+ * error — "configure Better Auth before using user fields" — and flattening it
+ * into `Schema initialization failed: …` told the operator a migration broke
+ * when nothing had. It is the one failure worth keeping apart; everything else
+ * genuinely is a schema initialization failure.
+ */
+const asSchemaInitFailure = (error: unknown) =>
+  error instanceof BetterAuthUsersTableRequired
+    ? error
+    : new SchemaInitializationError({
+        message: `Schema initialization failed: ${String(error)}`,
+        cause: error,
+      })
+
+/** Everything one `executeSchemaInit` invocation needs, bundled to keep arity low. */
+interface SchemaInitJob {
+  readonly config: DatabaseDialectConfig
+  readonly tables: readonly Table[]
+  readonly app: App
+  readonly runMigrationSteps: RunMigrationSteps
+  readonly runtime: Context.Context<never>
+}
+
+/**
+ * Log a rollback operation in a separate transaction.
+ *
+ * Dialect-aware: PostgreSQL opens a fresh `bun:sql` connection and uses
+ * `db.begin(...)`; SQLite opens a fresh `bun:sqlite` database and drives the
+ * transaction via `runSqliteSchemaTransaction`. Both run `logRollbackOperation`
+ * through the shared `TransactionLike` interface. The whole step is
+ * best-effort (`Effect.ignore`).
+ */
+export const logRollbackError = (
+  config: DatabaseDialectConfig,
+  errorMessage: string,
+  runtime: Context.Context<never>
+): Effect.Effect<void, never, never> =>
+  Effect.gen(function* () {
+    logDebug('[schema] schema init failed — recording rollback')
+
+    const runLogged = (logTx: TransactionLike): Promise<void> =>
+      Effect.runPromiseWith(runtime)(
+        logRollbackOperation(logTx, errorMessage).pipe(
+          Effect.catch(() => {
+            logDebug('[schema] failed to record rollback (non-fatal)')
+            return Effect.void
+          })
+        )
+      )
+
+    if (config.dialect === 'sqlite') {
+      const logDb = openSqliteDdlDatabase(config.path)
+      yield* Effect.tryPromise({
+        try: () => runSqliteSchemaTransaction(logDb, runLogged),
+        catch: () => undefined, // Non-fatal
+        // effect-swallow: the rollback AUDIT ROW is best-effort by design — this runs only because schema init already failed, and the real error is on its way to the operator. Failing here would replace a diagnosable migration error with a bookkeeping one.
+      }).pipe(Effect.ensuring(Effect.sync(() => logDb.close())), Effect.ignore)
+      return
+    }
+
+    const logDb = new SQL(postgresClientOptions(config.databaseUrl, { max: 1 }))
+    // effect-promise: total -- `SQL.close()` resolves once the pool is drained and has no rejection path; it also runs under `Effect.ensuring`, where a failure would mask the audit-write outcome it is cleaning up after.
+    const closeLogDb = Effect.promise(() => logDb.close())
+    // effect-swallow: as in the SQLite arm above — the rollback audit row is best-effort, and the schema-init error it describes is already propagating.
+    yield* Effect.tryPromise({
+      try: () => logDb.begin((logTx) => runLogged(postgresTransactionLike(logTx))),
+      catch: () => undefined, // Non-fatal
+    }).pipe(Effect.ensuring(closeLogDb), Effect.ignore)
+  })
+
+/** Run the migration steps inside a SQLite explicit-transaction boundary. */
+const executeSchemaInitSqlite = (
+  job: Readonly<SchemaInitJob> & {
+    readonly config: Extract<DatabaseDialectConfig, { dialect: 'sqlite' }>
+  }
+): Effect.Effect<void, SchemaInitializationError | BetterAuthUsersTableRequired, never> =>
+  Effect.gen(function* () {
+    const { config, tables, app, runMigrationSteps, runtime } = job
+    const db = openSqliteDdlDatabase(config.path)
+    // `Effect.ensuring`, not a `finally` around `yield*`: `Effect.gen` abandons
+    // its generator on failure, so a `finally` would never close a failed run's
+    // handle. Closed before the rollback is logged, on a connection of its own.
+    yield* Effect.tryPromise({
+      try: () =>
+        runSqliteSchemaTransaction(db, async (tx) => {
+          await Effect.runPromiseWith(runtime)(runMigrationSteps(tx, tables, app))
+        }),
+      catch: asSchemaInitFailure,
+    }).pipe(
+      Effect.ensuring(Effect.sync(() => db.close())),
+      Effect.catch((error) =>
+        Effect.gen(function* () {
+          yield* logRollbackError(config, error.message, runtime)
+          return yield* error
+        })
+      )
+    )
+  })
+
+/** Run the migration steps in a PostgreSQL transaction; close it before logging a rollback (one maintenance connection at a time). */
+const executeSchemaInitPostgres = (
+  job: Readonly<SchemaInitJob> & {
+    readonly config: Extract<DatabaseDialectConfig, { dialect: 'postgres' }>
+  }
+): Effect.Effect<void, SchemaInitializationError | BetterAuthUsersTableRequired, never> =>
+  Effect.gen(function* () {
+    const { config, tables, app, runMigrationSteps, runtime } = job
+    const db = new SQL(postgresClientOptions(config.databaseUrl, { max: 1 }))
+    yield* Effect.tryPromise({
+      try: () =>
+        db.begin((tx) =>
+          Effect.runPromiseWith(runtime)(
+            runMigrationSteps(postgresTransactionLike(tx), tables, app)
+          )
+        ),
+      catch: asSchemaInitFailure,
+    }).pipe(
+      // effect-promise: total -- `SQL.close()` resolves once the pool is drained and has no rejection path; this is the `ensuring` arm, where a teardown failure would displace the schema-init error the caller needs to see.
+      Effect.ensuring(Effect.promise(() => db.close())),
+      Effect.catch((error) =>
+        Effect.gen(function* () {
+          yield* logRollbackError(config, error.message, runtime)
+          return yield* error
+        })
+      )
+    )
+  })
+
+/**
+ * Execute schema initialization within a dialect-appropriate transaction.
+ *
+ * Both dialects run `runMigrationSteps` through the shared `TransactionLike`
+ * interface; the PostgreSQL arm runs exactly the historical bun:sql code path.
+ *
+ * SECURITY NOTE: the migration steps use `tx.unsafe()` for DDL execution. This
+ * is safe because all SQL is generated from validated Effect Schema objects
+ * (not user input), DDL statements cannot use parameter placeholders, and the
+ * transaction boundary guarantees atomic rollback. This pattern is standard
+ * for schema-migration tools (Drizzle, Prisma, …).
+ */
+export const executeSchemaInit = (
+  config: DatabaseDialectConfig,
+  tables: readonly Table[],
+  app: App,
+  runMigrationSteps: RunMigrationSteps
+): Effect.Effect<void, SchemaInitializationError | BetterAuthUsersTableRequired, never> =>
+  Effect.gen(function* () {
+    const runtime = yield* Effect.context<never>()
+    yield* config.dialect === 'sqlite'
+      ? executeSchemaInitSqlite({ config, tables, app, runMigrationSteps, runtime })
+      : executeSchemaInitPostgres({ config, tables, app, runMigrationSteps, runtime })
+  })
+
+/** A fast read-only connection plus its dialect-specific catalog queries. */
+interface QuickConnection {
+  readonly isSqlite: boolean
+  readonly checksumSql: string
+  readonly tableExistsSql: (name: string) => string
+  readonly viewExistsSql: (name: string) => string
+  /** Whether a formula trigger was written against a pinned dev clock (`formula-dev-clock.ts`). */
+  readonly pinnedClockSql: string
+  /** The first installed view whose definition is not the generated one (see `view-definition-drift.ts`). */
+  readonly staleViewDefinition: (tables: readonly Table[]) => Promise<string | undefined>
+  /** Table name → column name → the `data_type` the catalog reports. Empty on SQLite. */
+  readonly liveColumnTypes: () => Promise<ReadonlyMap<string, ReadonlyMap<string, string>>>
+  readonly tx: TransactionLike
+  readonly close: () => unknown
+}
+
+/**
+ * Open a fast read-only connection for the checksum fast-path, with the
+ * dialect-correct catalog queries:
+ *   - Postgres → `new SQL(...)`; `system.schema_checksum` + `information_schema`.
+ *   - SQLite   → a `bun:sqlite` database; `system_schema_checksum` + `sqlite_master`.
+ */
+/** Every public table's columns and the `data_type` the catalog reports for each. */
+const readPostgresColumnTypes = async (
+  pgDb: Readonly<SQL>
+): Promise<ReadonlyMap<string, ReadonlyMap<string, string>>> => {
+  const rows = (await pgDb.unsafe(
+    `SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'`
+  )) as readonly { table_name: string; column_name: string; data_type: string }[]
+  const tableNames = [...new Set(rows.map((row) => row.table_name))]
+  return new Map(
+    tableNames.map((tableName) => [
+      tableName,
+      new Map(
+        rows
+          .filter((row) => row.table_name === tableName)
+          .map((row) => [row.column_name, row.data_type] as const)
+      ),
+    ])
+  )
+}
+
+const openQuickConnection = (config: DatabaseDialectConfig): QuickConnection => {
+  if (config.dialect === 'sqlite') {
+    const sqliteDb = openSqliteDdlDatabase(config.path)
+    return {
+      isSqlite: true,
+      checksumSql: `SELECT checksum, formula_engine_version FROM system_schema_checksum WHERE id = 'singleton'`,
+      // A view answers too: a view-backed table's rows stand behind the view of
+      // its name, as PostgreSQL's `information_schema.tables` (which lists
+      // views) already answers. Asking for a TABLE only sent every boot of an
+      // app whose first table is view-backed down the full migration.
+      tableExistsSql: (name: string) =>
+        `SELECT EXISTS (
+           SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = '${name}'
+         ) as "exists"`,
+      viewExistsSql: (name: string) =>
+        `SELECT EXISTS (
+           SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = '${name}'
+         ) as "exists"`,
+      pinnedClockSql: `SELECT EXISTS (
+           SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%${DEV_CLOCK_MARKER}%'
+         ) as "exists"`,
+      staleViewDefinition: (tables) =>
+        findStaleViewDefinition(sqliteTransactionLike(sqliteDb), tables, 'sqlite'),
+      // No version ever converted a SQLite column: there is no drift to find.
+      liveColumnTypes: async () => new Map(),
+      tx: sqliteTransactionLike(sqliteDb),
+      close: () => sqliteDb.close(),
+    }
+  }
+  // The maintenance slot: one connection. The view checks below queue on it.
+  const pgDb = new SQL(postgresClientOptions(config.databaseUrl, { max: 1 }))
+  return {
+    isSqlite: false,
+    checksumSql: `SELECT checksum, formula_engine_version FROM system.schema_checksum WHERE id = 'singleton'`,
+    tableExistsSql: (name: string) =>
+      `SELECT EXISTS (
+         SELECT FROM information_schema.tables
+         WHERE table_schema = 'public' AND table_name = '${name}'
+       )`,
+    viewExistsSql: (name: string) =>
+      `SELECT EXISTS (
+         SELECT FROM information_schema.views
+         WHERE table_schema = 'public' AND table_name = '${name}'
+       )`,
+    pinnedClockSql: `SELECT EXISTS (
+       SELECT 1 FROM pg_proc WHERE prosrc LIKE '%${DEV_CLOCK_MARKER}%'
+     ) as "exists"`,
+    // One connection: the probe's temporary views live in their session.
+    staleViewDefinition: (tables) =>
+      pgDb.begin((tx) => findStaleViewDefinition(postgresTransactionLike(tx), tables, 'postgres')),
+    liveColumnTypes: () => readPostgresColumnTypes(pgDb),
+    tx: postgresTransactionLike(pgDb),
+    close: () => pgDb.close(),
+  }
+}
+
+/**
+ * Whether the formula triggers were written against the clock this boot runs
+ * on. The checksum hashes the config alone, so without this a boot with
+ * `SOVRIUM_DEV_CLOCK` set would keep triggers written on the real clock, and a
+ * boot after it was unset would keep the pinned day. A pinned boot always
+ * rebuilds (the pinned instant may have moved); an unpinned one rebuilds only
+ * when a trigger still carries the pinned-clock marker.
+ */
+const clockMatchesTriggers = async (quick: Readonly<QuickConnection>): Promise<boolean> => {
+  if (readSovriumDevClock(process.env) !== undefined) {
+    logDebug('[schema] development clock pinned — full migration')
+    return false
+  }
+  const rows = (await quick.tx.unsafe(quick.pinnedClockSql)) as readonly {
+    exists: boolean | number
+  }[]
+  if (rows[0]?.exists) {
+    logDebug('[schema] a formula trigger still reads a pinned clock — full migration')
+    return false
+  }
+  return true
+}
+
+/**
+ * Whether the stored checksum on `quick` matches `currentChecksum`, stored by a
+ * formula engine no older than this binary's (`formula-engine-recompute.ts`).
+ */
+const checksumMatches = async (
+  quick: Readonly<QuickConnection>,
+  currentChecksum: string
+): Promise<boolean> => {
+  const [row] = (await quick.tx.unsafe(quick.checksumSql)) as readonly StoredChecksumRow[]
+  return row?.checksum === currentChecksum && storedFormulaEngineCurrent(row)
+}
+
+/**
+ * The first of `viewNames` the catalog does not hold, probed one at a time on
+ * the quick connection, or `undefined` when every one is there.
+ */
+const firstMissingView = async (
+  quick: Readonly<QuickConnection>,
+  viewNames: readonly string[]
+): Promise<string | undefined> =>
+  viewNames.reduce<Promise<string | undefined>>(async (previous, viewName) => {
+    const missing = await previous
+    if (missing !== undefined) return missing
+    const rows = (await quick.tx.unsafe(quick.viewExistsSql(viewName))) as readonly {
+      exists: boolean | number
+    }[]
+    return rows[0]?.exists ? undefined : viewName
+  }, Promise.resolve(undefined))
+/**
+ * Resolve whether migration can be skipped, given an open `QuickConnection`.
+ *
+ * Returns `true` only when the stored checksum matches, the first expected
+ * table actually exists (defends against template databases that carry a
+ * checksum but no tables), AND every auto-generated lookup/rollup/count view
+ * (named `<tableName>`, sibling of `<tableName>_base`) is still present in
+ * the catalog, AND each of those views (and SQLite's `INSTEAD OF` triggers) is
+ * the one this binary generates (`view-definition-drift.ts`) — the checksum
+ * hashes the config alone, so a view fix shipped in a binary would otherwise
+ * never reach a deployment whose config did not move.
+ *
+ * The view-existence check is defensive: `dropAllObsoleteViews` retains
+ * auto-generated views, but if any are missing (e.g. dropped manually via SQL)
+ * the skip path would leave the database in a state where API reads against
+ * `<tableName>` fail with `no such table`. Forcing a full migration in that
+ * case lets `executeMigrationSteps` recreate them.
+ */
+const resolveSkip = async (
+  quick: Readonly<QuickConnection>,
+  currentChecksum: string,
+  tables: readonly Table[],
+  sanitizeTableName: (name: string) => string
+): Promise<boolean> => {
+  if (!(await clockMatchesTriggers(quick))) return false
+  if (!(await checksumMatches(quick, currentChecksum))) {
+    logDebug('[schema] checksum differs or missing — full migration')
+    return false
+  }
+
+  const firstTableName = tables[0]?.name
+  if (tables.length === 0 || !firstTableName) {
+    logDebug('[schema] checksum matches, no tables to verify — skipping migration')
+    return true
+  }
+
+  const sanitizedTableName = sanitizeTableName(firstTableName)
+  const tableCheck = (await quick.tx.unsafe(quick.tableExistsSql(sanitizedTableName))) as readonly {
+    exists: boolean
+  }[]
+  if (!tableCheck[0]?.exists) {
+    logDebug('[schema] checksum matches but table missing — full migration', {
+      table: sanitizedTableName,
+    })
+    return false
+  }
+
+  // Defensive: every auto-generated lookup/rollup/count view must still be in
+  // the catalog. If any are missing, force a full migration so they get
+  // recreated.
+  const expectedAutoViewNames = tables
+    .filter((table) => shouldUseView(table))
+    .map((table) => sanitizeTableName(table.name))
+
+  // Note: SQLite returns `exists` as integer 0/1, Postgres as boolean. Both
+  // are truthy/falsy correctly, so use `!rows[0]?.exists` (mirrors the
+  // `tableExistsSql` check above) rather than strict equality against `true`.
+  //
+  // One probe at a time, stopping at the first missing view. The probes share
+  // `quick.tx`, a dedicated connection opened with `max: 1` purely for this
+  // fast-path check, so issuing them together only queued them on it.
+  const missingView = await firstMissingView(quick, expectedAutoViewNames)
+  if (missingView !== undefined) {
+    logDebug('[schema] checksum matches but auto-generated view missing — full migration', {
+      view: missingView,
+    })
+    return false
+  }
+
+  return storedDataCurrent(quick, tables)
+}
+
+/**
+ * Check whether the schema checksum matches the stored checksum (fast-path
+ * optimization) — dialect-aware. Returns `true` when migration may be skipped.
+ *
+ * Non-fatal: any failure (e.g. a first-run database with no checksum table)
+ * resolves to `false` so the caller proceeds with a full migration.
+ */
+export const checkShouldSkipMigration = (
+  config: DatabaseDialectConfig,
+  currentChecksum: string,
+  tables: readonly Table[],
+  sanitizeTableName: (name: string) => string
+): Effect.Effect<boolean, SchemaInitializationError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const quick = openQuickConnection(config)
+      try {
+        return await resolveSkip(quick, currentChecksum, tables, sanitizeTableName)
+      } catch {
+        logDebug('[schema] checksum table not found — full migration')
+        return false
+      } finally {
+        await quick.close()
+      }
+    },
+    catch: () =>
+      new SchemaInitializationError({
+        message: 'Failed to check schema checksum',
+        cause: undefined,
+      }),
+    // effect-swallow: an unreadable checksum must mean "cannot prove the schema is unchanged", so the fast path is declined and the FULL migration runs. That is the safe direction — the migration steps are idempotent — and the `catch` arm above has already written the reason at debug level.
+  }).pipe(Effect.orElseSucceed(() => false))

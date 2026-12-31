@@ -1,0 +1,53 @@
+# The workbooks: the studio's free-form spreadsheets, beside the two typed
+# sheets. A workbook is one row whose `book` field holds a whole spreadsheet
+# of several sheets, each a grid of cells where any cell holds a value or a
+# formula such as `=SUM(B2:B13)` or `=Assumptions!B4`. The forecast and the
+# supplier list live here: work that has no fixed columns.
+#
+# A `sheet` field is written only through the grid on its page (and the sheet
+# operations endpoint the grid uses), never by a record form or an import, so
+# a new workbook starts as one empty sheet, `Sheet1`.
+id: 3
+name: workbooks
+label: Workbook
+labelPlural: Workbooks
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: description
+    label: What it is for
+    type: long-text
+  # Whoever starts the workbook; anyone at the studio may open and edit it.
+  - id: 3
+    name: owner
+    label: Owner
+    type: user
+    default: $currentUser
+  - id: 4
+    name: book
+    label: Sheets
+    type: sheet
+    maxCells: 50000
+  - id: 5
+    name: updated_at
+    label: Last changed
+    type: updated-at
+
+views:
+  - id: all_workbooks
+    name: All workbooks
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+
+# A workbook is shared by the whole studio, like a file in a shared folder:
+# everyone signed in reads and edits it; only an admin deletes one.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

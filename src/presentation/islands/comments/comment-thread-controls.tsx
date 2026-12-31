@@ -1,0 +1,74 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * Comment-thread pagination controls.
+ */
+
+import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
+import type { ReactElement } from 'react'
+
+/**
+ * "Previous"/"Next" and the non-current page numbers are the quiet half of a
+ * pager — the current page is the one thing in the row that announces itself,
+ * so it alone takes the primary fill.
+ */
+const PAGER_BUTTON = computePartButtonClasses({ variant: 'secondary', size: 'sm' })
+const CURRENT_PAGE_BUTTON = computePartButtonClasses({ variant: 'default', size: 'sm' })
+
+export function NumberedPagination({
+  total,
+  limit,
+  offset,
+  onSelect,
+}: {
+  readonly total: number
+  readonly limit: number
+  readonly offset: number
+  readonly onSelect: (offset: number) => void
+}): ReactElement | null {
+  const pageCount = Math.max(1, Math.ceil(total / limit))
+  if (pageCount <= 1) return null
+  const currentPage = Math.floor(offset / limit) + 1
+  const pages = Array.from({ length: pageCount }, (_, i) => i + 1)
+  return (
+    <nav className="flex items-center gap-1">
+      <button
+        type="button"
+        data-slot="button"
+        data-size="sm"
+        onClick={() => onSelect(Math.max(0, offset - limit))}
+        disabled={currentPage === 1}
+        className={PAGER_BUTTON}
+      >
+        Previous
+      </button>
+      {pages.map((page) => (
+        <button
+          key={page}
+          type="button"
+          data-slot="button"
+          data-size="sm"
+          onClick={() => onSelect((page - 1) * limit)}
+          className={page === currentPage ? CURRENT_PAGE_BUTTON : PAGER_BUTTON}
+        >
+          {page}
+        </button>
+      ))}
+      <button
+        type="button"
+        data-slot="button"
+        data-size="sm"
+        onClick={() => onSelect(Math.min((pageCount - 1) * limit, offset + limit))}
+        disabled={currentPage === pageCount}
+        className={PAGER_BUTTON}
+      >
+        Next
+      </button>
+    </nav>
+  )
+}

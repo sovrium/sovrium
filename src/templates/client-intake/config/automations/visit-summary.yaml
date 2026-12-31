@@ -1,0 +1,46 @@
+# Once a visit is marked Attended, a one-page summary is filed on it as a
+# PDF, for the patient's paper file and the practitioner's records.
+name: visit-summary
+label: 'Attended visit: file a visit summary'
+description: Make a PDF summary of each attended visit and attach it to the visit.
+enabled: true
+trigger:
+  type: record
+  table: appointments
+  events:
+    - update
+  watchFields:
+    - status
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Attended
+actions:
+  - name: visit
+    type: record
+    operator: read
+    props:
+      table: appointments
+      id: '{{trigger.data.record.id}}'
+  - name: summary
+    type: document
+    operator: generatePdf
+    props:
+      template:
+        inline: |
+          <html><body style="font-family: sans-serif; margin: 40px; line-height: 1.5; font-size: 13px">
+          <h1 style="font-size: 18px">Brightwell Clinic · Visit summary</h1>
+          <p><strong>{{visit.patient_name}}</strong></p>
+          <p>Visit on {{visit.starts_at}} (UTC), room {{visit.room}}.</p>
+          <p>Notes: {{visit.notes}}</p>
+          </body></html>
+      data:
+        visit: '{{steps.visit.record}}'
+      pageSize: A4
+      output:
+        filename: 'visit-{{trigger.data.record.id}}.pdf'
+        attachTo:
+          table: appointments
+          record: '{{trigger.data.record.id}}'
+          field: visit_summary

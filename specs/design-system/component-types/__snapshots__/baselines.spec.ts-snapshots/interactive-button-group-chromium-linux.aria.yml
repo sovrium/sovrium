@@ -1,0 +1,6 @@
+- group:
+  - heading "button-group" [level=2]
+  - group "Edit actions":
+    - button "Save"
+    - button "Cancel"
+    - button "Delete"

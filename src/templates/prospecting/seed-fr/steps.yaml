@@ -1,0 +1,69 @@
+# Les messages de chaque séquence, dans l’ordre : deux pour chacune. L’un est un courrier à
+# la main, un autre est un appel.
+records:
+  - key: bike-day-1
+    fields:
+      sequence: '@sequences.bike-day'
+      position: 1
+      kind: 'Email'
+      wait_days: 0
+      subject: 'Les vélos chez {entreprise}'
+      text: |-
+        Bonjour {prénom},
+
+        Nous passons une journée dans une entreprise, et le soir tous les vélos du garage ont des freins et des lumières qui marchent.
+
+        Combien êtes-vous à venir à vélo chez {entreprise} ?
+  - key: bike-day-2
+    fields:
+      sequence: '@sequences.bike-day'
+      position: 2
+      kind: 'Email'
+      wait_days: 3
+      subject: 'Une journée, une vingtaine de vélos'
+      text: |-
+        Bonjour {prénom},
+
+        En une journée, nous voyons une vingtaine de vélos. Nous apportons le pied, les outils et les pièces.
+
+        Une date ce mois-ci vous irait-elle ?
+  - key: fair-1
+    fields:
+      sequence: '@sequences.fair'
+      position: 1
+      kind: 'Email'
+      wait_days: 0
+      subject: 'Les vélos dont nous avons parlé'
+      text: |-
+        Bonjour {prénom},
+
+        Merci de votre visite sur notre stand. Vous m’avez parlé des vélos chez {entreprise}.
+
+        Voulez-vous que je vienne les voir ?
+  - key: fair-2
+    fields:
+      sequence: '@sequences.fair'
+      position: 2
+      kind: 'By hand'
+      wait_days: 2
+      subject: 'Envoyer la brochure'
+      what_to_do: 'Glisse la brochure de l’atelier dans une enveloppe, avec un mot écrit à la main.'
+  - key: winter-1
+    fields:
+      sequence: '@sequences.winter'
+      position: 1
+      kind: 'Email'
+      wait_days: 0
+      subject: 'Le printemps est là'
+      text: |-
+        Bonjour {prénom},
+
+        Vous m’aviez demandé de vous réécrire quand les jours rallongent.
+  - key: winter-2
+    fields:
+      sequence: '@sequences.winter'
+      position: 2
+      kind: 'Call'
+      wait_days: 3
+      subject: 'Appeler'
+      what_to_do: 'Propose une journée en avril, avant les premières sorties.'

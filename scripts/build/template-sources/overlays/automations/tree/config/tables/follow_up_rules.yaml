@@ -1,0 +1,38 @@
+# Who of the team follows up the orders of each channel: the rules
+# capture-order reads to give an order its owner. Change the person on a row
+# and the next order of that channel goes to her; a channel with no row
+# leaves its orders without an owner.
+id: 6
+name: follow_up_rules
+label: Follow-up rule
+labelPlural: Follow-up rules
+fields:
+  - id: 1
+    name: channel
+    label: Channel
+    type: single-select
+    required: true
+    unique: true
+    options:
+      - Web shop
+      - Market stall
+      - Wholesale
+  - id: 2
+    name: person
+    label: Follows up
+    type: user
+    required: true
+
+views:
+  - id: all_rules
+    name: All rules
+    isDefault: true
+    sorts:
+      - { field: channel, direction: asc }
+
+# The team reads the rules; an admin sets them. A viewer has no use for them.
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

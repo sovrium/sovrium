@@ -1,0 +1,48 @@
+# The moment a time-off request arrives, work out how many days it covers,
+# first and last day included, and write it on the request. It also names
+# the person who asked from the account that filed it (`submitted_by`, which
+# the server stamps), so a request sent by a client that left the hidden
+# `requester` empty still names its owner, reads in My requests and gets
+# its decline mail. A manager reads
+# the length in the Approvals list without counting; the person who asked
+# reads it under My requests.
+name: count-time-off-days
+label: Time off — count the days
+description: Write the number of days a new time-off request covers.
+enabled: true
+trigger:
+  type: record
+  table: time_off_responses
+  events:
+    - create
+actions:
+  - name: countDays
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        from: '{{trigger.data.record.start_date}}'
+        to: '{{trigger.data.record.end_date}}'
+      code: |
+        async function execute(context) {
+          const { from, to } = context.inputData
+          // Dates arrive as YYYY-MM-DD; counted in UTC so a change of
+          // clocks in between never adds or loses a day.
+          const start = Date.parse(`${from}T00:00:00Z`)
+          const end = Date.parse(`${to}T00:00:00Z`)
+          const days = Math.round((end - start) / 86_400_000) + 1
+          return { days: Number.isFinite(days) && days > 0 ? days : null }
+        }
+  - name: writeDays
+    type: record
+    operator: update
+    props:
+      table: time_off_responses
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.id}}'
+      data:
+        days: '{{countDays.days}}'
+        requester: '{{trigger.data.record.submitted_by}}'

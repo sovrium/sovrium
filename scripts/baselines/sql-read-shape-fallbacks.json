@@ -1,0 +1,329 @@
+{
+  "$comment": "SQL Read Shape (scripts/drift/check-sql-read-shape.ts): every computed field of the corpus that its generated read computes through a related VIEW, by decision (ADR-073). A new fallback fails until a row with its reason is added here by hand; --update-baseline only removes rows no fallback matches. The template apps have none, the fixture has one of each reason. The list-window rows: a field a list window, its total or an aggregate cannot compute on the stored rows keeps that read on the table's own view (check-sql-read-shape-window.ts); the guards of list-window.ts (masked lookup, word search, composite key) are probed on the census line, not listed here.",
+  "rows": [
+    {
+      "key": "list-window fixture:chain-10 t0.far -> t0",
+      "reason": "A chain deeper than eight links (MAX_DEPTH in lookup-base-read.ts) stays on the views, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window fixture:chain-10 t1.far -> t1",
+      "reason": "A chain deeper than eight links (MAX_DEPTH in lookup-base-read.ts) stays on the views, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window fixture:fallbacks notes.p_busy -> notes",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window fixture:fallbacks notes.p_hours_left -> notes",
+      "reason": "A lookup of a formula its table computes at read has no stored value to read, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window fixture:fallbacks projects.hours_left -> projects",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window fixture:roads notes.p_name_open -> notes",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window fixture:roads projects.hours_left -> projects",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:crm companies.open_deals -> companies",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:crm contacts.agreed_on -> contacts",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:crm contacts.do_not_contact -> contacts",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:crm contacts.last_contacted -> contacts",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:crm contacts.last_news -> contacts",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:crm contacts.next_step_on -> contacts",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:crm contacts.refused_on -> contacts",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:crm deals.next_step_on -> deals",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:equipment-loans equipment.availability -> equipment",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:equipment-loans equipment.due_back -> equipment",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:equipment-loans equipment.out_count -> equipment",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:expenses budgets.remaining -> budgets",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:expenses budgets.spent -> budgets",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:expenses budgets.state -> budgets",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:inventory products.stock_state -> products",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:inventory products.stock_value -> products",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing bills.standing -> bills",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing companies.late -> companies",
+      "reason": "A rollup of a figure the related table itself computes at read: a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing companies.late_since -> companies",
+      "reason": "A rollup of a figure the related table itself computes at read: a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing companies.owed -> companies",
+      "reason": "A rollup of a figure the related table itself computes at read: a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing companies.to_remind -> companies",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.base_0 -> invoices",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing invoices.base_10 -> invoices",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing invoices.base_20 -> invoices",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing invoices.base_5_5 -> invoices",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing invoices.before_tax -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.heading -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.late_due_on -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.late_left -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.lines_tax -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.missing -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.overpaid -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.standing -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.still_due -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.tax -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.tax_10 -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.tax_20 -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.tax_5_5 -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.total -> invoices",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing invoices.unrated_lines -> invoices",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing quotes.base_0 -> quotes",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing quotes.base_10 -> quotes",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing quotes.base_20 -> quotes",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing quotes.base_5_5 -> quotes",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:invoicing quotes.before_tax -> quotes",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing quotes.standing -> quotes",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing quotes.tax -> quotes",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing quotes.tax_10 -> quotes",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing quotes.tax_20 -> quotes",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing quotes.tax_5_5 -> quotes",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:invoicing quotes.total -> quotes",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:order-management customers.lifetime_value -> customers",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:projects projects.done_count -> projects",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:projects projects.progress -> projects",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:prospecting sequences.answered -> sequences",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:prospecting sequences.interested -> sequences",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:prospecting sequences.next_position -> sequences",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:prospecting sequences.refused -> sequences",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:prospecting sequences.share_answered -> sequences",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:registrations workshops.choice_label -> workshops",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:registrations workshops.on_waitlist -> workshops",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:registrations workshops.seats_left -> workshops",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:registrations workshops.seats_summary -> workshops",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:registrations workshops.seats_taken -> workshops",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:social-media posts.missing -> posts",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "list-window template:social-media posts.used_versions -> posts",
+      "reason": "A computed field with its own filters: their values are literals only the view definition carries, so a list naming it is chosen on the view."
+    },
+    {
+      "key": "list-window template:social-media versions.too_long -> versions",
+      "reason": "A formula only the view computes: a list window, total or figure that names it is chosen on the view (windowRelationSql in lookup-window-columns.ts)."
+    },
+    {
+      "key": "table-view fixture:chain-10 t0.far -> t1",
+      "reason": "A chain deeper than eight links (MAX_DEPTH in lookup-base-read.ts) stays on the views."
+    },
+    {
+      "key": "table-view fixture:chain-10 t1.far -> t2",
+      "reason": "A chain deeper than eight links (MAX_DEPTH in lookup-base-read.ts) stays on the views."
+    },
+    {
+      "key": "table-view fixture:fallbacks notes.p_busy -> projects",
+      "reason": "A lookup filtered on a field the related table computes (a count) cannot test it on the base row."
+    },
+    {
+      "key": "table-view fixture:fallbacks notes.p_hours_left -> projects",
+      "reason": "A lookup of a formula its table computes at read (over rollups) has no stored value to read."
+    },
+    {
+      "key": "table-view template:invoicing companies.late -> invoices",
+      "reason": "A rollup of a formula its related table computes at read (over rollups of its own) has no stored value to add up."
+    },
+    {
+      "key": "table-view template:invoicing companies.late_since -> invoices",
+      "reason": "A rollup of a formula its related table computes at read (over rollups of its own) has no stored value to add up."
+    },
+    {
+      "key": "table-view template:invoicing companies.owed -> invoices",
+      "reason": "A rollup of a formula its related table computes at read (over rollups of its own) has no stored value to add up."
+    }
+  ]
+}

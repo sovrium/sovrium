@@ -1,0 +1,130 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A small online shop wired together by its workflows: each sale the shop
+# POSTs becomes an order with its buyer and its lines, a big wholesale sale
+# waits for an admin's approval, a morning digest sums up the last day, the
+# warehouse hears about every web-shop order, a shipped order asks for a
+# review two days later, and a run that fails is written down where the team
+# reads it. Every run is kept in the app's own database.
+name: birch-and-co
+displayName: Birch & Co
+version: 1.0.0
+description: >-
+  The workflows of a small stationery shop: orders captured from a webhook,
+  a form and a CSV, approvals for big wholesale orders, a morning digest,
+  calls to the warehouse and a log of what failed, with every run kept in
+  your own database.
+
+env:
+  $ref: ./config/env.yaml
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/orders.yaml
+  - $ref: ./config/tables/digests.yaml
+  - $ref: ./config/tables/failures.yaml
+  - $ref: ./config/tables/buyers.yaml
+  - $ref: ./config/tables/order_lines.yaml
+  - $ref: ./config/tables/follow_up_rules.yaml
+  - $ref: ./config/tables/exports.yaml
+
+buckets:
+  - $ref: ./config/buckets/purchase-orders.yaml
+  - $ref: ./config/buckets/exports.yaml
+
+# The outside services the workflows call, one file each, declared once and
+# shared by every workflow that names it. The secret of each is an
+# environment variable, never a value in a file. Until its variable is set, a
+# connection does not fail the workflows that use it: a step that calls it is
+# recorded as skipped, naming the variable to set, unless the workflow checks
+# first and tells the person who started it. Every address is a placeholder:
+# point it at your own service.
+connections:
+  - $ref: ./config/connections/warehouse.yaml
+  - $ref: ./config/connections/birch-shop.yaml
+  - $ref: ./config/connections/twilio.yaml
+  - $ref: ./config/connections/courier.yaml
+  - $ref: ./config/connections/calendar.yaml
+  - $ref: ./config/connections/shop-files.yaml
+
+# The assistant on the Assistant page, which reads the orders and changes
+# nothing, and the chat button the shop's own website shows its visitors.
+agents:
+  - $ref: ./config/agents/orders-assistant.yaml
+  - $ref: ./config/agents/shop-help.yaml
+
+# The order form, for buyers who order without the web shop, and the reorder
+# form the stockists open with a shared password.
+forms:
+  - $ref: ./config/forms/order.yaml
+  - $ref: ./config/forms/wholesale.yaml
+
+# Each workflow is a trigger and the steps after it, run on the server, in a
+# file named after it. The first ones listed move an order along; the last
+# five, from morning-digest on, keep the shop's books and logs.
+automations:
+  - $ref: ./config/automations/capture-order.yaml
+  - $ref: ./config/automations/complete-order.yaml
+  - $ref: ./config/automations/packing-label.yaml
+  - $ref: ./config/automations/choose-delivery.yaml
+  - $ref: ./config/automations/import-orders.yaml
+  - $ref: ./config/automations/poll-shop-orders.yaml
+  - $ref: ./config/automations/confirm-order-form.yaml
+  - $ref: ./config/automations/confirm-reorder-form.yaml
+  - $ref: ./config/automations/email-to-order.yaml
+  - $ref: ./config/automations/notify-warehouse.yaml
+  - $ref: ./config/automations/resend-to-warehouse.yaml
+  - $ref: ./config/automations/ask-warehouse.yaml
+  - $ref: ./config/automations/book-courier.yaml
+  - $ref: ./config/automations/book-follow-up-call.yaml
+  - $ref: ./config/automations/look-up-buyer.yaml
+  - $ref: ./config/automations/orders-to-chat.yaml
+  - $ref: ./config/automations/text-owner.yaml
+  - $ref: ./config/automations/ask-for-review.yaml
+  - $ref: ./config/automations/morning-digest.yaml
+  - $ref: ./config/automations/check-shop-page.yaml
+  - $ref: ./config/automations/export-orders.yaml
+  - $ref: ./config/automations/open-order-folders.yaml
+  - $ref: ./config/automations/log-failure.yaml
+
+# Listed in the order of the sidebar: the overview is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/workflows.yaml
+  - $ref: ./config/pages/runs.yaml
+  - $ref: ./config/pages/approvals.yaml
+  - $ref: ./config/pages/orders.yaml
+  - $ref: ./config/pages/orders-mine.yaml
+  - $ref: ./config/pages/orders-board.yaml
+  - $ref: ./config/pages/orders-trash.yaml
+  - $ref: ./config/pages/buyers.yaml
+  - $ref: ./config/pages/digests.yaml
+  - $ref: ./config/pages/failures.yaml
+  - $ref: ./config/pages/exports.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/join.yaml
+  - $ref: ./config/pages/forgot-password.yaml
+  - $ref: ./config/pages/choose-password.yaml
+  - $ref: ./config/pages/two-step.yaml
+
+# No "Built with Sovrium" badge: these are the shop's own pages, and its
+# buyers read the order forms. Set `badge: true` to show it.
+badge: false
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/orders-toolbar.yaml
+  - $ref: ./library/block/failures-toolbar.yaml
+  # The second sign-in step, for an account with two-step sign-in on.
+  - $ref: ./library/block/auth-two-factor.yaml

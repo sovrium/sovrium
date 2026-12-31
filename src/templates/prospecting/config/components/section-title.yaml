@@ -1,0 +1,19 @@
+# The title of a part of a page, with a line under it when there is something
+# to explain.
+name: section-title
+type: container
+render: transparent
+inputs:
+  id: { kind: text, required: true }
+  title: { kind: text, required: true }
+  text: { kind: text }
+props: { className: flex flex-col gap-0.5 }
+children:
+  - type: text
+    element: h2
+    props: { id: $id, className: text-base font-semibold text-foreground }
+    content: $title
+  - type: text
+    element: p
+    props: { className: max-w-prose text-sm text-muted-foreground empty:hidden }
+    content: $text

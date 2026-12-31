@@ -1,0 +1,32 @@
+{
+  "displayName": "Email Form",
+  "createdOn": "2026-02-10T08:00:00.000Z",
+  "lastUpdated": "2026-08-21T11:40:00.000Z",
+  "fields": {
+    "660d5bcc9c0772150459dfb1": {
+      "displayName": "Name",
+      "type": "Plain",
+      "placeholder": null,
+      "userVisible": true
+    },
+    "589a331aa51e760df7ccb89d": {
+      "displayName": "Email",
+      "type": "Email",
+      "placeholder": "you@example.com",
+      "userVisible": true
+    }
+  },
+  "responseSettings": {
+    "redirectUrl": "https://example.com",
+    "redirectMethod": "GET",
+    "redirectAction": null,
+    "sendEmailConfirmation": true
+  },
+  "id": "589a331aa51e760df7ccb89e",
+  "siteId": "580e63e98c9a982ac9b8b741",
+  "siteDomainId": "6419db964a9c436a4baf6248",
+  "pageId": "6419db964a9c43f6a3af6348",
+  "pageName": "Home",
+  "formElementId": "00000000-0000-4000-8000-000000000021",
+  "workspaceId": "580e63fc8c9a982ac9b8b744"
+}

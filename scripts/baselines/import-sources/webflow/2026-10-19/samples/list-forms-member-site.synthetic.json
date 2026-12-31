@@ -1,0 +1,53 @@
+{
+  "forms": [
+    {
+      "displayName": "Member sign-up",
+      "createdOn": "2016-10-24T19:41:29.156Z",
+      "lastUpdated": "2016-10-24T19:43:17.271Z",
+      "fields": [
+        {
+          "6a1b2c3d4e5f6a7b8c9d0e22": {
+            "displayName": "Name",
+            "type": "Plain",
+            "placeholder": "Your name",
+            "userVisible": true
+          }
+        },
+        {
+          "6a1b2c3d4e5f6a7b8c9d0e23": {
+            "displayName": "Email",
+            "type": "Email",
+            "placeholder": "you@example.com",
+            "userVisible": true
+          }
+        },
+        {
+          "6a1b2c3d4e5f6a7b8c9d0e24": {
+            "displayName": "Password",
+            "type": "Password",
+            "placeholder": null,
+            "userVisible": true
+          }
+        }
+      ],
+      "responseSettings": {
+        "redirectUrl": "https://example.com",
+        "redirectMethod": "GET",
+        "redirectAction": null,
+        "sendEmailConfirmation": true
+      },
+      "id": "6a1b2c3d4e5f6a7b8c9d0e20",
+      "siteId": "6a1b2c3d4e5f6a7b8c9d0e1f",
+      "siteDomainId": "6419db964a9c436a4baf6248",
+      "pageId": "6419db964a9c43f6a3af6348",
+      "pageName": "Home",
+      "workspaceId": "580e63fc8c9a982ac9b8b744",
+      "formElementId": "6a1b2c3d4e5f6a7b8c9d0e21"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "offset": 0,
+    "total": 1
+  }
+}

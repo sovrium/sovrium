@@ -1,0 +1,8 @@
+# Where uploaded receipts are kept: the server's own disk by default, or the
+# object storage `STORAGE_PROVIDER` names.
+name: receipts
+allowedMimeTypes: [image/avif, image/webp, image/png, image/jpeg, application/pdf]
+permissions:
+  upload: [admin, member]
+  download: authenticated
+  delete: [admin]

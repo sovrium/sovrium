@@ -1,0 +1,134 @@
+# What is still to do, with whom and by when. A task may be about a person, a
+# company, a deal, or nothing at all; and it is kept for as long as you keep it.
+id: 4
+name: tasks
+label: '$t:tasks.one'
+labelPlural: '$t:tasks.many'
+fields:
+  - id: 1
+    name: title
+    label: '$t:field.what'
+    type: single-line-text
+    required: true
+  - id: 3
+    name: due_date
+    label: '$t:field.when'
+    type: date
+  - id: 4
+    name: status
+    label: '$t:field.status'
+    type: single-select
+    options:
+      - { value: To do, label: '$t:task.todo', color: '#e2e8f0' }
+      - { value: Done, label: '$t:task.done', color: '#dcfce7' }
+    default: To do
+  - id: 11
+    name: kind
+    label: '$t:field.kind'
+    type: single-select
+    options:
+      - { value: Call, label: '$t:kind.call' }
+      - { value: Email, label: '$t:kind.email' }
+      - { value: Meeting, label: '$t:kind.meeting' }
+      - { value: Visit, label: '$t:kind.visit' }
+      - { value: Other, label: '$t:kind.other' }
+  - id: 12
+    name: contact
+    label: '$t:contacts.one'
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  - id: 13
+    name: company
+    label: '$t:companies.one'
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    allowCreate: true
+  - id: 2
+    name: deal
+    label: '$t:deals.one'
+    type: relationship
+    relatedTable: deals
+    relationType: many-to-one
+    displayField: name
+  - id: 5
+    name: owner
+    label: '$t:field.who'
+    type: user
+    allowMultiple: false
+  - id: 14
+    name: notes
+    label: '$t:field.notes'
+    type: long-text
+  - id: 15
+    name: created_at
+    label: '$t:field.added'
+    type: created-at
+
+import:
+  fireEvents: false
+
+# The Today page reads these. "Mine" also lists the tasks nobody took, so none
+# falls between two people.
+views:
+  - id: open_tasks
+    name: Open tasks
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Done }
+    sorts:
+      - { field: due_date, direction: asc }
+  - id: my_open_tasks
+    name: Mine
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Done }
+        - or:
+            - { field: owner, operator: equals, value: $currentUser.id }
+            - { field: owner, operator: isEmpty }
+    sorts:
+      - { field: due_date, direction: asc }
+  # Due after today, or on no day at all: a task without a date is still a task.
+  - id: coming_tasks
+    name: Coming next
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Done }
+        - or:
+            - { field: due_date, operator: greaterThan, value: $today }
+            - { field: due_date, operator: isEmpty }
+    sorts:
+      - { field: due_date, direction: asc }
+  - id: my_coming_tasks
+    name: Mine, coming next
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Done }
+        - or:
+            - { field: due_date, operator: greaterThan, value: $today }
+            - { field: due_date, operator: isEmpty }
+        - or:
+            - { field: owner, operator: equals, value: $currentUser.id }
+            - { field: owner, operator: isEmpty }
+    sorts:
+      - { field: due_date, direction: asc }
+  - id: done_tasks
+    name: Done
+    filters:
+      and:
+        - { field: status, operator: equals, value: Done }
+    sorts:
+      - { field: due_date, direction: desc }
+
+permissions:
+  read: [admin, member, assistant, viewer]
+  create: [admin, member, assistant]
+  update: [admin, member, assistant]
+  delete: [admin, member, assistant]
+  fields:
+    - { field: notes, read: [admin, member, assistant, viewer] }

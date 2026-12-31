@@ -1,0 +1,49 @@
+# Read an invoice: on an expense whose receipt is a supplier's PDF invoice,
+# the text of the PDF is read and the AI picks out the supplier, the amount
+# and the date, which are written into the expense. Run from the expense's
+# drawer by whoever may edit it.
+#
+# Only a document with text in it can be read: a PDF, a Word file or a web
+# page. A photo of a receipt holds no text, so the run stops at the first
+# step, fails, and says so; attach the invoice as a PDF to have it read.
+name: read-an-invoice
+label: 'Read an invoice: fill an expense from its PDF'
+description: Read the supplier, amount and date of an expense from the PDF invoice attached to it.
+enabled: true
+trigger:
+  type: manual
+  label: Read the invoice
+  requiredRole: member
+actions:
+  - name: expense
+    type: record
+    operator: read
+    props:
+      table: expenses
+      id: '{{trigger.data.recordId}}'
+  - name: invoiceText
+    type: file
+    operator: extractText
+    props:
+      key: '{{expense.record.receipt.key}}'
+  - name: invoice
+    type: ai
+    operator: extract
+    props:
+      input: '{{invoiceText.text}}'
+      schema:
+        type: object
+        properties:
+          supplier: { type: string }
+          amount: { type: number }
+          date: { type: string, description: 'The invoice date, as YYYY-MM-DD' }
+  - name: fillTheExpense
+    type: record
+    operator: update
+    props:
+      table: expenses
+      id: '{{trigger.data.recordId}}'
+      data:
+        merchant: '{{invoice.result.supplier}}'
+        amount: '{{invoice.result.amount}}'
+        date: '{{invoice.result.date}}'

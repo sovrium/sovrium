@@ -1,0 +1,26 @@
+# The five people of the demo team, created as sign-in accounts before the rest, so
+# the lines below can name them.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD` from the
+# environment, so a password never lands in a file you might commit.
+users:
+  # Leads the sales.
+  - email: nora.quill@quillmoor.example
+    name: Nora Quill
+    role: admin
+  # Sells.
+  - email: tom.marsh@quillmoor.example
+    name: Tom Marsh
+    role: member
+  # Sells.
+  - email: lena.duval@quillmoor.example
+    name: Lena Duval
+    role: member
+  # Answers the phone and keeps the contacts; does not see amounts.
+  - email: omar.keane@quillmoor.example
+    name: Omar Keane
+    role: assistant
+  # Keeps the books; reads, changes nothing.
+  - email: ruth.vance@quillmoor.example
+    name: Ruth Vance
+    role: viewer

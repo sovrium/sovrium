@@ -1,0 +1,234 @@
+# One person: where she stands, what was sent, what she said, and the button
+# that makes sure nobody writes to her again.
+name: person
+path: /people/:id
+access: { require: [member], redirectTo: /sign-in }
+dataSource: { table: contacts, mode: single, param: id }
+meta:
+  title: $record.name · Tables Base App
+  description: '$t:people.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: $record.name }
+    slots:
+      before:
+        - type: link
+          content: '$t:people.many'
+          props: { href: /people, className: text-xs text-muted-foreground hover:text-foreground }
+      actions:
+        - type: button
+          content: '$t:action.they-answered'
+          size: sm
+          action: { action: openDialog, component: answer }
+        - type: button
+          content: '$t:person.put-in'
+          size: sm
+          variant: outline
+          visibility: { record: { field: state, in: [To contact, Later] } }
+          action: { action: openDialog, component: put-in-dialog }
+        - type: button
+          content: '$t:action.edit'
+          size: sm
+          variant: outline
+          action:
+            { type: navigate, path: '/people/$record.id?record=$record.id&drawer=contacts-record' }
+    children:
+      # A refusal is the first thing to read, before the address.
+      - type: alert
+        alertVariant: destructive
+        title: '$t:person.refused-title'
+        visibility: { record: { field: refused, eq: true } }
+        children:
+          - { type: text, element: p, content: '$t:person.refused-body' }
+      - type: container
+        visibility: { record: { field: not_started, isNotEmpty: true } }
+        props: { className: contents }
+        children:
+          - type: alert
+            alertVariant: warning
+            title: '$t:person.not-started'
+            visibility: { record: { field: refused, neq: true } }
+            children:
+              - { type: text, element: p, content: $record.not_started }
+      - type: grid
+        props: { className: 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]' }
+        children:
+          - type: container
+            props: { className: flex min-w-0 flex-col gap-8 max-lg:order-2 }
+            children:
+              - type: container
+                element: section
+                props: { aria-labelledby: messages-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - component: section-title
+                    vars: { id: messages-title, title: '$t:messages.many' }
+                  - type: table
+                    dataSource:
+                      table: messages
+                      filter: [{ field: contact, operator: eq, value: $record.id }]
+                      sort: [{ field: due_on, direction: desc }]
+                    readOnly: true
+                    phoneLayout: rows
+                    columns:
+                      - { field: subject, truncate: true }
+                      - { field: state }
+                      - { field: due_on, format: short-date }
+                      - { field: done_on, format: short-date }
+                      - { field: kind }
+                    onRowClick: { type: navigate, path: /messages/$record.id }
+                    emptyMessage: '$t:person.no-messages'
+              - type: container
+                element: section
+                props: { aria-labelledby: answers-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - component: section-title
+                    vars: { id: answers-title, title: '$t:answers.many' }
+                  - type: table
+                    dataSource:
+                      table: answers
+                      filter: [{ field: contact, operator: eq, value: $record.id }]
+                      sort: [{ field: received_on, direction: desc }]
+                    readOnly: true
+                    phoneLayout: rows
+                    columns:
+                      - { field: what_they_said }
+                      - { field: what_next }
+                      - { field: received_on, format: short-date }
+                    emptyMessage: '$t:person.no-answers'
+              - type: container
+                element: section
+                visibility:
+                  data:
+                    {
+                      table: follow_ups,
+                      filter: [{ field: contact, operator: eq, value: $param.id }],
+                    }
+                props: { aria-labelledby: follow-title, className: flex min-w-0 flex-col gap-3 }
+                children:
+                  - component: section-title
+                    vars: { id: follow-title, title: '$t:sequences.many' }
+                  - type: table
+                    dataSource:
+                      table: follow_ups
+                      filter: [{ field: contact, operator: eq, value: $record.id }]
+                      sort: [{ field: started_on, direction: desc }]
+                    readOnly: true
+                    phoneLayout: rows
+                    columns:
+                      - { field: sequence }
+                      - { field: state }
+                      - { field: why_stopped }
+                      - { field: started_on, format: short-date }
+                      - type: actions
+                        actions:
+                          - label: '$t:action.carry-on'
+                            visibleWhen: { field: state, eq: Paused }
+                            action:
+                              type: automation
+                              name: follow-up-resume
+                              await: true
+                              inputData: { recordId: $record.id }
+                              onError: { toast: { variant: error, message: '$t:action.failed' } }
+                          - label: '$t:action.stop'
+                            visibleWhen: { field: state, in: [In progress, Paused] }
+                            action:
+                              type: automation
+                              name: follow-up-stop
+                              await: true
+                              inputData: { recordId: $record.id }
+                              onError: { toast: { variant: error, message: '$t:action.failed' } }
+          - type: container
+            element: aside
+            props: { className: flex min-w-0 flex-col gap-6 max-lg:order-1 }
+            children:
+              - type: description-list
+                props: { className: wrap-anywhere }
+                items:
+                  - { term: '$t:field.state', field: state }
+                  - { term: '$t:field.email', field: email }
+                  - { term: '$t:field.phone', field: phone }
+                  - { term: '$t:companies.one', field: company }
+                  - { term: '$t:field.job-title', field: role }
+                  - { term: '$t:field.found-in', field: found_in }
+                  - { term: '$t:field.found-in-words', field: found_in_words }
+                  - { term: '$t:field.my-line', field: personal_line }
+                  - {
+                      term: '$t:field.last-written-on',
+                      detail: $record.last_written_on,
+                      format: long-date,
+                    }
+                  - {
+                      term: '$t:field.last-heard-on',
+                      detail: $record.last_heard_on,
+                      format: long-date,
+                    }
+                  - {
+                      term: '$t:field.write-again-on',
+                      detail: $record.write_again_on,
+                      format: long-date,
+                    }
+                  - { term: '$t:field.notes', field: notes }
+              - type: container
+                visibility: { record: { field: refused, neq: true } }
+                props:
+                  { className: flex flex-col items-start gap-2 rounded-lg border border-border p-4 }
+                children:
+                  - type: text
+                    element: p
+                    props: { className: text-sm text-muted-foreground }
+                    content: '$t:person.stop-why'
+                  - type: button
+                    content: '$t:action.do-not-write'
+                    size: sm
+                    variant: outline
+                    action:
+                      type: automation
+                      name: note-refusal
+                      await: true
+                      inputData: { recordId: $record.id }
+                      onSuccess: { toast: { variant: success, message: '$t:person.refusal-noted' } }
+                      onError: { toast: { variant: error, message: '$t:action.failed' } }
+      # Last on the page, away from the buttons of every day.
+      - type: container
+        props: { className: flex flex-wrap gap-2 border-t border-border pt-4 }
+        children:
+          - type: button
+            content: '$t:ui.delete'
+            size: sm
+            variant: ghost
+            confirm: { title: '$t:person.delete-title', message: '$t:person.delete-ask' }
+            action:
+              {
+                type: crud,
+                operation: delete,
+                table: contacts,
+                onSuccess: { type: navigate, navigate: /people },
+              }
+      - type: dialog
+        props: { id: put-in-dialog }
+        title: '$t:person.put-in'
+        children:
+          - type: form
+            dataSource: { table: contacts, mode: single, param: id }
+            action:
+              {
+                type: crud,
+                operation: update,
+                table: contacts,
+                submitLabel: '$t:person.put-in',
+                onSuccess: { toast: { message: '$t:person.put-in-done' } },
+              }
+            fields:
+              - { field: put_in, label: '$t:sequences.one' }
+      # What they said, and what comes next. Which person it is about is written
+      # here, on the page: the form accepts nobody else.
+      - type: dialog
+        props: { id: answer }
+        title: '$t:answer.title'
+        children:
+          - type: form
+            formRef: new-answer
+            classes: { parts: { title: hidden } }
+            inlinePrefill: { prefill: { contact: $parent.id }, lockPrefill: true }
+      - $ref: ./_contacts-record.yaml

@@ -1,0 +1,1840 @@
+# Frozen 0.41 snapshot of templates/expenses/app.yaml, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: halden-expenses
+version: 2.0.0
+description: "A small team's expense claims: each person files what they paid with its receipt and sees only their own claims, finance decides in the app with the receipt beside the claim, and approved claims are exported and marked repaid."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+  landingPath: /home
+  noAccessPath: /
+  roles:
+    - name: finance
+      description: Where an admin lands after signing in — the review queue.
+      defaultLanding: /review
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.16 160)
+    primary-hover: oklch(0.46 0.15 160)
+    primary-active: oklch(0.42 0.14 160)
+    primary-foreground: oklch(0.985 0.003 160)
+    primary-subtle: oklch(0.95 0.03 160)
+    primary-subtle-foreground: oklch(0.38 0.12 160)
+    ring: oklch(0.6 0.16 160)
+    background: oklch(0.985 0.003 160)
+    background-subtle: oklch(0.967 0.005 160)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 160)
+    foreground: oklch(0.21 0.008 160)
+    foreground-muted: oklch(0.45 0.012 160)
+    foreground-subtle: oklch(0.51 0.012 160)
+    foreground-disabled: oklch(0.71 0.012 160)
+    foreground-inverse: oklch(0.985 0.003 160)
+    border: oklch(0.925 0.008 160)
+    success: oklch(0.52 0.12 205)
+    warning: oklch(0.5 0.12 75)
+    error: oklch(0.53 0.17 25)
+    destructive-foreground: oklch(0.985 0.003 160)
+    chart-1: oklch(0.6 0.13 250)
+    chart-2: oklch(0.6 0.13 290)
+    chart-3: oklch(0.6 0.13 50)
+    chart-4: oklch(0.6 0.13 115)
+    chart-5: oklch(0.6 0.13 330)
+  darkColors:
+    primary: oklch(0.78 0.12 160)
+    primary-hover: oklch(0.83 0.09 160)
+    primary-active: oklch(0.87 0.07 160)
+    primary-foreground: oklch(0.16 0.006 160)
+    primary-subtle: oklch(0.28 0.06 160)
+    primary-subtle-foreground: oklch(0.9 0.06 160)
+    ring: oklch(0.72 0.13 160)
+    background: oklch(0.16 0.006 160)
+    background-subtle: oklch(0.19 0.007 160)
+    background-raised: oklch(0.21 0.008 160)
+    background-overlay: oklch(0.23 0.008 160)
+    background-inset: oklch(0.13 0.005 160)
+    foreground: oklch(0.95 0.005 160)
+    foreground-muted: oklch(0.75 0.01 160)
+    foreground-subtle: oklch(0.68 0.012 160)
+    foreground-disabled: oklch(0.45 0.01 160)
+    foreground-inverse: oklch(0.16 0.006 160)
+    border: oklch(0.3 0.01 160)
+    success: oklch(0.75 0.12 205)
+    warning: oklch(0.8 0.12 75)
+    error: oklch(0.72 0.14 25)
+    destructive-foreground: oklch(0.16 0.006 160)
+    chart-1: oklch(0.7 0.12 250)
+    chart-2: oklch(0.7 0.12 290)
+    chart-3: oklch(0.7 0.12 50)
+    chart-4: oklch(0.7 0.12 115)
+    chart-5: oklch(0.7 0.12 330)
+  colorRoles:
+    primary:
+      usage: "The one accent. Primary action fill, the current nav entry, the focus ring, the first chart series. Never a status and never a category."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: "Selected and current states on quiet surfaces — the current page, the claim opened in the drawer."
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "A claim Approved or Reimbursed, and nothing else."
+      pairsWith: foreground
+    warning:
+      usage: A claim waiting on a decision.
+      pairsWith: foreground
+    error:
+      usage: "A claim Rejected, a field that failed, a destructive action."
+      pairsWith: foreground
+  typeScale:
+    families:
+      mono:
+        family: Geist Mono Variable
+        fallback: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    steps:
+      display:
+        size: 2rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+        font: mono
+      h1:
+        size: 1.375rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.01em"
+        font: mono
+      h2:
+        size: 1.0625rem
+        lineHeight: 1.3
+        weight: 600
+        font: mono
+      h3:
+        size: 0.875rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 0.9375rem
+        lineHeight: 1.5
+      body:
+        size: 0.875rem
+        lineHeight: 1.5
+      bodySmall:
+        size: 0.8125rem
+        lineHeight: 1.45
+      caption:
+        size: 0.75rem
+        lineHeight: 1.4
+        font: mono
+      overline:
+        size: 0.6875rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.04em
+        font: mono
+  radius:
+    sm: 0.125rem
+    md: 0.25rem
+    lg: 0.375rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px rgb(20 20 30 / 0.06)
+    md: 0 4px 12px rgb(20 20 30 / 0.08)
+    lg: 0 12px 32px rgb(20 20 30 / 0.14)
+  badgeForm: outline-dot
+  density:
+    default: compact
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice:
+    personality:
+      - exact
+      - fair
+      - brief
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Add expense, Approve, Mark reimbursed."
+      - Every amount with its currency and two decimals; every claim with its date and who filed it.
+      - Say why a claim was rejected and what to do next.
+    avoid:
+      - "No exclamation marks, no \"Great!\" on an approved claim — it is the employee's money."
+      - Never suggest a claim is suspicious; state the policy it misses.
+      - "No finance jargon on the employee's side (no \"accrual\", no \"GL code\")."
+    tone:
+      empty: "Say what this list will hold, then the one action that fills it."
+      loading: "Name what is loading — your claims, the review queue — never a bare spinner."
+      error: State what did not save and the one thing that fixes it; keep what the person typed.
+      success: Confirm in past tense with the amount and what happens next.
+      destructive: Name the claim and its amount and whether it comes back.
+  principles:
+    - "Every amount shows its currency, two decimals, and aligns in a column."
+    - "An employee sees only their own claims, and the page says so plainly."
+    - "Colour means a decision — approved, waiting, rejected — or it is not used."
+    - "The receipt is one click from the claim, never a separate hunt."
+env:
+  - key: QONTO_LOGIN
+    description: "Login of your Qonto organisation, for the transaction pull."
+    required: false
+  - key: QONTO_SECRET_KEY
+    description: "Secret key of your Qonto organisation, for the transaction pull."
+    required: false
+tables:
+  - id: 1
+    name: expenses
+    fields:
+      - id: 1
+        name: description
+        type: single-line-text
+        required: true
+      - id: 2
+        name: amount
+        type: currency
+        currency: EUR
+        precision: 2
+        required: true
+      - id: 3
+        name: category
+        type: single-select
+        options:
+          - value: Software
+            color: "#3A84CA"
+          - value: Travel
+            color: "#8071C8"
+          - value: Meals
+            color: "#AB61A5"
+          - value: Equipment
+            color: "#BC662F"
+          - value: Other
+            color: "#7E8814"
+      - id: 4
+        name: expense_date
+        type: date
+      - id: 5
+        name: receipt
+        type: single-attachment
+        allowedFileTypes:
+          - image/jpeg
+          - image/png
+          - image/webp
+          - application/pdf
+        maxFileSize: 10485760
+      - id: 6
+        name: status
+        type: status
+        options:
+          - value: Pending
+            color: "#8A5700"
+          - value: Approved
+            color: "#007B89"
+          - value: Reimbursed
+            color: "#007B89"
+          - value: Rejected
+            color: "#BA3535"
+        default: Pending
+      - id: 7
+        name: submitted_by
+        type: created-by
+      - id: 8
+        name: created_at
+        type: created-at
+      - id: 9
+        name: kind
+        type: single-select
+        options:
+          - value: Receipt
+            color: "#6D7571"
+          - value: Invoice
+            color: "#6D7571"
+          - value: Mileage
+            color: "#6D7571"
+          - value: Per diem
+            color: "#6D7571"
+        default: Receipt
+      - id: 10
+        name: policy
+        type: single-select
+        options:
+          - value: Travel policy
+            color: "#6D7571"
+          - value: Meals policy
+            color: "#6D7571"
+          - value: Software policy
+            color: "#6D7571"
+          - value: Equipment policy
+            color: "#6D7571"
+          - value: Other spend
+            color: "#6D7571"
+      - id: 11
+        name: filer
+        type: user
+      - id: 12
+        name: decision_reason
+        type: long-text
+      - id: 13
+        name: reimbursed_at
+        type: date
+      - id: 14
+        name: queue_rank
+        type: formula
+        formula: "CASE WHEN status = 'Pending' THEN 0 ELSE 1 END"
+        resultType: number
+    views:
+      - id: review_queue
+        name: Review queue
+        filters:
+          and:
+            - field: status
+              operator: in
+              value:
+                - Pending
+                - Approved
+        sorts:
+          - field: queue_rank
+            direction: asc
+          - field: expense_date
+            direction: desc
+      - id: to_repay
+        name: To repay
+        filters:
+          and:
+            - field: status
+              operator: equals
+              value: Approved
+        sorts:
+          - field: expense_date
+            direction: asc
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+      delete:
+        - admin
+      fields:
+        - field: decision_reason
+          write:
+            - admin
+        - field: reimbursed_at
+          write:
+            - admin
+    rowLevelPermissions:
+      read:
+        when:
+          logic: or
+          conditions:
+            - field: filer
+              operator: eq
+              value: $currentUser.id
+            - field: submitted_by
+              operator: eq
+              value: $currentUser.id
+  - id: 2
+    name: bank_transactions
+    fields:
+      - id: 1
+        name: transaction_id
+        type: single-line-text
+      - id: 2
+        name: label
+        type: single-line-text
+      - id: 3
+        name: amount
+        type: decimal
+      - id: 4
+        name: settled_at
+        type: datetime
+    permissions:
+      read:
+        - admin
+forms:
+  - id: 1
+    name: add-expense
+    title: Add expense
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    submitTo:
+      table: expenses
+      storeSubmission: false
+    display:
+      submitLabel: Add expense
+    onSuccess:
+      type: redirect
+      url: /
+      delaySeconds: 0
+    fields:
+      - kind: table-field
+        column: receipt
+        label: Receipt
+        helpText: A photo or a PDF of the receipt.
+      - kind: table-field
+        column: description
+        required: true
+        label: Description
+      - kind: table-field
+        column: amount
+        required: true
+        label: Amount
+      - kind: table-field
+        column: expense_date
+        label: Date
+      - kind: table-field
+        column: category
+        label: Category
+      - kind: table-field
+        column: kind
+        label: Backed by
+automations:
+  - name: approve-expense
+    label: Expense — ask finance to decide
+    description: "Stamp a new claim with its filer, ask finance to decide, and record the outcome with its reason — a person's answer or fourteen days without one."
+    enabled: true
+    trigger:
+      type: record
+      table: expenses
+      events:
+        - create
+    actions:
+      - name: findClaim
+        type: record
+        operator: list
+        props:
+          table: expenses
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          limit: 1
+      - name: stampFiler
+        type: record
+        operator: update
+        props:
+          table: expenses
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            filer: "{{findClaim.result.record.submitted_by}}"
+      - name: askFinance
+        type: approval
+        operator: request
+        props:
+          approvers: all-admins
+          message: "\"{{trigger.data.record.description}}\", €{{trigger.data.record.amount}}. Approve?"
+          timeout: 14d
+          onTimeout: reject
+          onReject: continue
+      - name: decide
+        type: path
+        operator: branch
+        props:
+          mode: first-match
+          paths:
+            - name: approved
+              condition:
+                conditions:
+                  - field: "{{askFinance.result.decision}}"
+                    operator: equals
+                    value: approved
+              actions:
+                - name: markApproved
+                  type: record
+                  operator: update
+                  props:
+                    table: expenses
+                    filter:
+                      logic: and
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                        - field: status
+                          operator: equals
+                          value: Pending
+                    data:
+                      status: Approved
+            - name: timedOut
+              condition:
+                conditions:
+                  - field: "{{askFinance.result.resolvedBy}}"
+                    operator: equals
+                    value: timeout
+              actions:
+                - name: markTimedOut
+                  type: record
+                  operator: update
+                  props:
+                    table: expenses
+                    filter:
+                      logic: and
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                        - field: status
+                          operator: equals
+                          value: Pending
+                    data:
+                      status: Rejected
+                      decision_reason: No decision within 14 days — resubmit or contact finance
+            - name: rejectedByFinance
+              condition:
+                conditions:
+                  - field: "{{askFinance.result.resolvedBy}}"
+                    operator: equals
+                    value: user
+              actions:
+                - name: markRejected
+                  type: record
+                  operator: update
+                  props:
+                    table: expenses
+                    filter:
+                      logic: and
+                      conditions:
+                        - field: id
+                          operator: equals
+                          value: "{{trigger.data.record.id}}"
+                        - field: status
+                          operator: equals
+                          value: Pending
+                    data:
+                      status: Rejected
+                      decision_reason: Rejected by finance — ask finance why before you resubmit
+  - name: reject-with-reason
+    label: Expense — reject with its reason
+    description: Mark a waiting claim Rejected the moment finance writes why.
+    enabled: true
+    trigger:
+      type: record
+      table: expenses
+      events:
+        - update
+      watchFields:
+        - decision_reason
+      condition:
+        logic: and
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: equals
+            value: Pending
+          - field: "{{trigger.data.record.decision_reason}}"
+            operator: isNotEmpty
+    actions:
+      - name: markRejected
+        type: record
+        operator: update
+        props:
+          table: expenses
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            status: Rejected
+  - name: mark-reimbursed
+    label: Expense — date the repayment
+    description: "Write today's date on a claim the moment it is marked Reimbursed."
+    enabled: true
+    trigger:
+      type: record
+      table: expenses
+      events:
+        - update
+      watchFields:
+        - status
+      condition:
+        conditions:
+          - field: "{{trigger.data.record.status}}"
+            operator: equals
+            value: Reimbursed
+    actions:
+      - name: dateRepayment
+        type: record
+        operator: update
+        props:
+          table: expenses
+          filter:
+            conditions:
+              - field: id
+                operator: equals
+                value: "{{trigger.data.record.id}}"
+          data:
+            reimbursed_at: "{{today}}"
+  - name: qonto-transactions-to-table
+    trigger:
+      type: cron
+      expression: 0 7 * * *
+    actions:
+      - name: fetch
+        type: connection
+        operator: call
+        props:
+          connection: qonto
+          operation: list-transactions
+          params:
+            bank_account_id: your-bank-account-id
+            per_page: 100
+          paginate: all
+      - name: fresh
+        type: state
+        operator: filterNew
+        props:
+          input: "{{steps.fetch.data}}"
+          key: transaction_id
+          namespace: qonto
+      - name: fileEach
+        type: loop
+        operator: each
+        props:
+          items: "{{steps.fresh.items}}"
+          actions:
+            - name: fileTransaction
+              type: record
+              operator: create
+              props:
+                table: bank_transactions
+                data:
+                  transaction_id: "{{loop.item.transaction_id}}"
+                  label: "{{loop.item.label}}"
+                  amount: "{{loop.item.amount}}"
+                  settled_at: "{{loop.item.settled_at}}"
+pages:
+  - name: my-expenses
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: My expenses · Halden Expenses
+      description: "Your claims, what you are owed, and the decision each one waits for."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: receipt
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Halden Expenses
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: My expenses
+                        href: /
+                        icon: file-text
+                  - label: Finance
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Review
+                        href: /review
+                        icon: check-check
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                      - label: Reimburse
+                        href: /reimburse
+                        icon: arrow-left-right
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&filter=status:Approved
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: My expenses
+                        href: /
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1
+                          valuePath: pagination.total
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "font-mono text-[15px] font-semibold text-foreground"
+                    content: My expenses
+                  - type: container
+                    props:
+                      className: grow
+                  - type: button
+                    content: Add expense
+                    props:
+                      data-testid: add-expense
+                      className: "h-7 px-3 text-[13px]"
+                      interactions:
+                        click:
+                          modal: add-expense-dialog
+              - type: dialog
+                formRef: add-expense
+                props:
+                  id: add-expense-dialog
+                  title: Add expense
+                  description: "Finance decides, and the claim waits on this page until then."
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Waiting on a decision
+                        dataSource:
+                          table: expenses
+                          filter:
+                            - field: filer
+                              operator: eq
+                              value: $currentUser.id
+                            - field: status
+                              operator: eq
+                              value: Pending
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: "Approved, to be repaid"
+                        dataSource:
+                          table: expenses
+                          filter:
+                            - field: filer
+                              operator: eq
+                              value: $currentUser.id
+                            - field: status
+                              operator: eq
+                              value: Approved
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Repaid this quarter
+                        dataSource:
+                          table: expenses
+                          filter:
+                            - field: filer
+                              operator: eq
+                              value: $currentUser.id
+                            - field: status
+                              operator: eq
+                              value: Reimbursed
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Rejected
+                        dataSource:
+                          table: expenses
+                          filter:
+                            - field: filer
+                              operator: eq
+                              value: $currentUser.id
+                            - field: status
+                              operator: eq
+                              value: Rejected
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                  - type: container
+                    props:
+                      className: "flex items-center gap-2 text-[13px] text-muted-foreground"
+                    children:
+                      - type: icon
+                        props:
+                          name: lock
+                          size: 14
+                      - type: text
+                        element: span
+                        content: Only you and finance see your claims.
+                  - type: filter-bar
+                    publishes:
+                      bindTo: my-claims-filter
+                    fields:
+                      - name: description
+                        label: Search your claims
+                        kind: text
+                      - name: status
+                        label: Status
+                        kind: select
+                        options:
+                          - value: Pending
+                            label: Pending
+                          - value: Approved
+                            label: Approved
+                          - value: Reimbursed
+                            label: Reimbursed
+                          - value: Rejected
+                            label: Rejected
+                      - name: category
+                        label: Category
+                        kind: select
+                        options:
+                          - value: Software
+                            label: Software
+                          - value: Travel
+                            label: Travel
+                          - value: Meals
+                            label: Meals
+                          - value: Equipment
+                            label: Equipment
+                          - value: Other
+                            label: Other
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: my-claims
+                    dataSource:
+                      table: expenses
+                      bindTo: my-claims-filter
+                      sharedFilter: {}
+                      filter:
+                        - field: filer
+                          operator: eq
+                          value: $currentUser.id
+                      sort:
+                        - field: expense_date
+                          direction: desc
+                    columns:
+                      - field: expense_date
+                        label: Date
+                        format: short-date
+                      - field: description
+                        label: Description
+                      - field: category
+                        label: Category
+                        badgeForm: outline
+                      - field: receipt
+                        label: Receipt
+                        truncate: true
+                      - field: status
+                        label: Status
+                      - field: decision_reason
+                        label: Why
+                      - field: amount
+                        label: Amount
+                        format: currency
+                    onRowClick:
+                      action: openSheet
+                      component: my-claim
+                    pagination:
+                      pageSize: 25
+                    emptyMessage: "No expenses yet. Add what you paid for the company with its receipt; once finance approves it, you are repaid in the next monthly transfer."
+              - type: sheet
+                id: my-claim
+                drawerSide: right
+                drawerSize: md
+                canEdit: false
+                dataSource:
+                  table: expenses
+                props:
+                  title: Claim
+                recordFields:
+                  - name: description
+                    type: single-line-text
+                    label: Description
+                  - name: amount
+                    type: currency
+                    label: Amount
+                  - name: category
+                    type: single-select
+                    label: Category
+                  - name: expense_date
+                    type: date
+                    label: Date
+                  - name: status
+                    type: status
+                    label: Decision
+                  - name: receipt
+                    type: single-attachment
+                    label: Receipt
+                  - name: kind
+                    type: single-select
+                    label: Backed by
+                  - name: decision_reason
+                    type: long-text
+                    label: Why it was rejected
+                    visibleWhen:
+                      field: status
+                      eq: Rejected
+                  - name: reimbursed_at
+                    type: date
+                    label: Repaid on
+                    visibleWhen:
+                      field: status
+                      eq: Reimbursed
+  - name: review
+    path: /review
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Review · Halden Expenses
+      description: "The claims waiting on finance, spend by category and by month, and the decision on each."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: receipt
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Halden Expenses
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: My expenses
+                        href: /
+                        icon: file-text
+                  - label: Finance
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Review
+                        href: /review
+                        icon: check-check
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                      - label: Reimburse
+                        href: /reimburse
+                        icon: arrow-left-right
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&filter=status:Approved
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: My expenses
+                        href: /
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1
+                          valuePath: pagination.total
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "font-mono text-[15px] font-semibold text-foreground"
+                    content: Review
+                  - type: container
+                    props:
+                      className: grow
+                  - type: link
+                    props:
+                      href: /reimburse
+                      className: "inline-flex h-7 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-primary-hover"
+                    content: Mark repaid
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Waiting on you
+                        dataSource:
+                          table: expenses
+                          refreshMode: realtime
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Pending
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: "Approved, to repay"
+                        dataSource:
+                          table: expenses
+                          refreshMode: realtime
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Approved
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Spent this quarter
+                        dataSource:
+                          table: expenses
+                          refreshMode: realtime
+                          filter:
+                            - field: status
+                              operator: in
+                              value:
+                                - Pending
+                                - Approved
+                                - Reimbursed
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                      - type: kpi
+                        size:
+                          mobile: sm
+                          md: md
+                        label: Rejected
+                        dataSource:
+                          table: expenses
+                          refreshMode: realtime
+                          filter:
+                            - field: status
+                              operator: eq
+                              value: Rejected
+                        kpiAggregate:
+                          function: sum
+                          field: amount
+                        kpiFormat:
+                          type: currency
+                          options:
+                            currency: EUR
+                  - type: container
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          className: flex min-w-0 flex-col gap-1
+                          aria-label: Spend by category
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: "text-[14px] font-semibold text-foreground"
+                            content: Spend by category
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: Largest first · rejected claims left out
+                          - type: chart
+                            chartType: donut
+                            props:
+                              className: flex-1
+                            dataLabels: false
+                            dataSource:
+                              table: expenses
+                              refreshMode: realtime
+                              filter:
+                                - field: status
+                                  operator: in
+                                  value:
+                                    - Pending
+                                    - Approved
+                                    - Reimbursed
+                            chartAggregate:
+                              function: sum
+                              field: amount
+                              groupBy: category
+                              order: value-desc
+                            legend:
+                              position: right
+                      - type: container
+                        element: section
+                        props:
+                          className: flex min-w-0 flex-col gap-1
+                          aria-label: Spend by month
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: "text-[14px] font-semibold text-foreground"
+                            content: Spend by month
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: Claims by the date they were spent
+                          - type: chart
+                            chartType: bar
+                            props:
+                              className: flex-1
+                            dataSource:
+                              table: expenses
+                              refreshMode: realtime
+                              filter:
+                                - field: status
+                                  operator: in
+                                  value:
+                                    - Pending
+                                    - Approved
+                                    - Reimbursed
+                            chartAggregate:
+                              function: sum
+                              field: amount
+                              groupBy: expense_date
+                              interval: month
+                              color: primary
+                            yAxis:
+                              field: amount
+                              format: currency
+                  - type: text
+                    element: h2
+                    props:
+                      className: "pt-3 font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                    content: Claims
+                  - type: container
+                    element: div
+                    props:
+                      role: toolbar
+                      aria-label: Claim controls
+                      className: flex flex-wrap items-center gap-2
+                    children:
+                      - type: search-input
+                        placeholder: Search claims
+                        props:
+                          aria-label: Search claims
+                          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+                        publishes:
+                          bindTo: review-filter
+                          param: q
+                      - type: filter-bar
+                        publishes:
+                          bindTo: review-filter
+                        fields:
+                          - name: status
+                            label: Status
+                            kind: select
+                            options:
+                              - value: Pending
+                                label: Pending
+                              - value: Approved
+                                label: Approved
+                          - name: category
+                            label: Category
+                            kind: select
+                            options:
+                              - value: Software
+                                label: Software
+                              - value: Travel
+                                label: Travel
+                              - value: Meals
+                                label: Meals
+                              - value: Equipment
+                                label: Equipment
+                              - value: Other
+                                label: Other
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: review-queue
+                    dataSource:
+                      table: expenses
+                      view: review_queue
+                      bindTo: review-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: filer
+                        label: Filed by
+                      - field: description
+                        label: Description
+                      - field: expense_date
+                        label: Date
+                        format: short-date
+                      - field: receipt
+                        label: Receipt
+                        truncate: true
+                      - field: status
+                        label: Status
+                      - field: amount
+                        label: Amount
+                        format: currency
+                      - type: actions
+                        actions:
+                          - label: Approve
+                            icon: check
+                            visibleWhen:
+                              field: status
+                              eq: Pending
+                            action:
+                              type: fetch
+                              url: /api/tables/expenses/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  status: Approved
+                              onSuccess:
+                                type: toast
+                                message: Claim approved — it goes out in the next transfer
+                                variant: success
+                                refetch: review-queue
+                          - label: Reject
+                            icon: x
+                            variant: ghost
+                            visibleWhen:
+                              field: status
+                              eq: Pending
+                            action:
+                              action: openSheet
+                              component: claim-reason
+                    onRowClick:
+                      action: openSheet
+                      component: claim-decision
+                    pagination:
+                      pageSize: 25
+                    emptyMessage: "Nothing waits on you. Claims appear here the moment someone files one, with its receipt."
+                  - type: text
+                    element: h2
+                    props:
+                      className: "pt-3 font-mono text-[11px] font-medium uppercase tracking-wider text-foreground-subtle"
+                    content: Approval runs waiting on you
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: approval-runs
+                    dataSource:
+                      system:
+                        endpoint: /api/automations/approvals
+                        rowsKey: approvals
+                        idKey: approvalId
+                        query:
+                          status: pending
+                    columns:
+                      - field: message
+                        label: Claim
+                      - field: requestedAt
+                        label: Asked
+                        format: relative-date
+                      - field: expiresAt
+                        label: Rejected automatically
+                        format: short-date
+                      - type: actions
+                        actions:
+                          - label: Approve
+                            icon: check
+                            action:
+                              type: fetch
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/approve
+                              method: POST
+                              onSuccess:
+                                type: toast
+                                message: Approved — the claim is marked Approved
+                                variant: success
+                                refetch:
+                                  - approval-runs
+                                  - review-queue
+                          - label: Reject
+                            icon: x
+                            variant: ghost
+                            confirm: Reject this claim? The person who filed it is told to ask finance why.
+                            action:
+                              type: fetch
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/reject
+                              method: POST
+                              onSuccess:
+                                type: toast
+                                message: Rejected — the claim is marked Rejected
+                                variant: success
+                                refetch:
+                                  - approval-runs
+                                  - review-queue
+                    emptyMessage: No approval run waits on you. A claim filed in the app appears here until finance decides.
+              - type: sheet
+                id: claim-decision
+                drawerSide: right
+                drawerSize: md
+                canEdit: false
+                dataSource:
+                  table: expenses
+                props:
+                  title: Claim
+                recordFields:
+                  - name: description
+                    type: single-line-text
+                    label: Description
+                  - name: filer
+                    type: user
+                    label: Filed by
+                  - name: amount
+                    type: currency
+                    label: Amount
+                  - name: receipt
+                    type: single-attachment
+                    label: Receipt
+                  - name: category
+                    type: single-select
+                    label: Category
+                  - name: expense_date
+                    type: date
+                    label: Date
+                  - name: policy
+                    type: single-select
+                    label: Policy
+                  - name: status
+                    type: status
+                    label: Decision
+                  - name: decision_reason
+                    type: long-text
+                    label: Why it was rejected
+                    visibleWhen:
+                      field: status
+                      eq: Rejected
+                actions:
+                  - label: Approve
+                    visibleWhen:
+                      field: status
+                      eq: Pending
+                    action:
+                      type: fetch
+                      url: /api/tables/expenses/records/$record.id
+                      method: PATCH
+                      body:
+                        fields:
+                          status: Approved
+                      onSuccess:
+                        type: toast
+                        message: Claim approved — it goes out in the next transfer
+                        variant: success
+                        refetch: review-queue
+                  - label: Reject
+                    variant: ghost
+                    visibleWhen:
+                      field: status
+                      eq: Pending
+                    action:
+                      action: openSheet
+                      component: claim-reason
+              - type: sheet
+                id: claim-reason
+                drawerSide: right
+                drawerSize: md
+                canEdit: true
+                dataSource:
+                  table: expenses
+                props:
+                  title: Reject this claim
+                recordFields:
+                  - name: decision_reason
+                    type: long-text
+                    label: Why — the policy it misses and what to do next. Saving rejects the claim.
+  - name: reimburse
+    path: /reimburse
+    access:
+      require:
+        - admin
+      redirectTo: /sign-in
+    meta:
+      title: Reimburse · Halden Expenses
+      description: "The approved claims waiting for the transfer, to mark repaid."
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-lg:w-auto max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-lg:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: receipt
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Halden Expenses
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    groupLabel: "px-2.5 pt-0 pb-1.5 font-mono text-[10.5px] leading-[14px] tracking-wider text-foreground-subtle"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: My expenses
+                        href: /
+                        icon: file-text
+                  - label: Finance
+                    landmark: Workspace
+                    headingLevel: 2
+                    items:
+                      - label: Review
+                        href: /review
+                        icon: check-check
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&filter=status:Pending
+                          valuePath: pagination.total
+                      - label: Reimburse
+                        href: /reimburse
+                        icon: arrow-left-right
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1&filter=status:Approved
+                          valuePath: pagination.total
+              - type: sidebar
+                visibility:
+                  roles:
+                    - member
+                rail:
+                  below: lg
+                drawer:
+                  below: md
+                  label: Menu
+                clientSideNavigation: true
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                classes:
+                  parts:
+                    link: "h-8 gap-2.5 rounded-md px-2.5 text-[13.5px] leading-[var(--text-md--line-height)] text-muted-foreground"
+                    badge: "bg-transparent px-0 font-mono text-[11.5px]"
+                  states:
+                    current:
+                      link: bg-primary-subtle font-medium text-primary-subtle-foreground
+                groups:
+                  - landmark: Workspace
+                    items:
+                      - label: My expenses
+                        href: /
+                        icon: file-text
+                        badge:
+                          endpoint: /api/tables/expenses/records?limit=1
+                          valuePath: pagination.total
+              - type: container
+                props:
+                  className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-lg:hidden
+                children:
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "font-mono text-[15px] font-semibold text-foreground"
+                    content: Reimburse
+              - type: container
+                props:
+                  className: flex flex-col gap-3 px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: "text-[13px] text-muted-foreground"
+                    content: "Everything approved and not yet repaid, oldest first. Mark each claim repaid once the money has gone out; the person who filed it reads the date on their claim."
+                  - type: table
+                    props:
+                      id: to-repay
+                    dataSource:
+                      table: expenses
+                      view: to_repay
+                    columns:
+                      - field: filer
+                        label: Filed by
+                      - field: description
+                        label: Description
+                      - field: expense_date
+                        label: Date
+                        format: short-date
+                      - field: category
+                        label: Category
+                        badgeForm: outline
+                      - field: receipt
+                        label: Receipt
+                        truncate: true
+                      - field: amount
+                        label: Amount
+                        format: currency
+                      - type: actions
+                        actions:
+                          - label: Mark repaid
+                            icon: check
+                            action:
+                              type: fetch
+                              url: /api/tables/expenses/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  status: Reimbursed
+                              onSuccess:
+                                type: toast
+                                message: Marked repaid — the claim reads Reimbursed
+                                variant: success
+                                refetch: to-repay
+                    pagination:
+                      pageSize: 50
+                    emptyMessage: Nothing to repay. Claims appear here once finance approves them on Review.
+  - name: home
+    path: /home
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Halden Expenses
+      description: Halden Expenses.
+    components: []
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Halden Expenses
+      description: Sign in to Halden Expenses.
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: receipt
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Halden Expenses
+              - type: text
+                element: h1
+                props:
+                  className: "font-mono text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    type: role-landing
+badge:
+  placement: footer
+connections:
+  - name: qonto
+    type: apiKey
+    label: Qonto
+    description: "Qonto Business API, authenticated with the organization login and secret key"
+    props:
+      key: $env.QONTO_LOGIN:$env.QONTO_SECRET_KEY
+      header: Authorization
+    baseUrl: https://thirdparty.qonto.com/v2
+    operations:
+      - name: list-transactions
+        method: GET
+        path: /transactions
+        summary: "List the transactions of one bank account, completed ones by default"
+        params:
+          bank_account_id:
+            in: query
+            type: string
+            description: Takes precedence over iban
+          iban:
+            in: query
+            type: string
+            format: iban
+          "status[]":
+            in: query
+            type: array
+            items:
+              enum:
+                - pending
+                - completed
+                - declined
+          updated_at_from:
+            in: query
+            type: string
+            format: date-time
+          settled_at_from:
+            in: query
+            type: string
+            format: date-time
+          sort_by:
+            in: query
+            type: string
+            enum:
+              - settled_at:asc
+              - settled_at:desc
+          per_page:
+            in: query
+            type: integer
+            description: At most 100
+          current_page:
+            in: query
+            type: integer
+        pagination:
+          style: page
+          pageParam: current_page
+          itemsPath: transactions
+          nextPath: meta.next_page
+      - name: get-transaction
+        method: GET
+        path: "/transactions/{id}"
+        summary: Retrieve one transaction
+        params:
+          id:
+            in: path
+            type: string
+            required: true
+      - name: get-organization
+        method: GET
+        path: /organization
+        summary: "Retrieve the organization and its bank accounts, with their ids and IBANs"

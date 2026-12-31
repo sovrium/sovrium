@@ -1,0 +1,41 @@
+# Each new registration is posted, as JSON, to an address of your own: a chat
+# channel's incoming webhook, a spreadsheet script, a mailing-list tool. The
+# address is REGISTRATIONS_WEBHOOK_URL; unset, the step is skipped and nothing
+# leaves the server. The accessibility note is left out on purpose: it is for
+# the people running the workshop, not for another tool.
+name: post-registration
+label: 'New registration: post it to your own tool'
+description: Send each new registration to REGISTRATIONS_WEBHOOK_URL when it is set.
+enabled: true
+trigger:
+  type: record
+  table: workshop_registration_responses
+  events:
+    - create
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.REGISTRATIONS_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: findSession
+    type: record
+    operator: read
+    props:
+      table: workshops
+      id: '{{trigger.data.record.session}}'
+  - name: postRegistration
+    type: http
+    operator: post
+    props:
+      url: $env.REGISTRATIONS_WEBHOOK_URL
+      body:
+        name: '{{trigger.data.record.full_name}}'
+        email: '{{trigger.data.record.email}}'
+        track: '{{trigger.data.record.track}}'
+        session: '{{findSession.result.record.session_name}}'
+        source: '{{trigger.data.record.utm_source}}'

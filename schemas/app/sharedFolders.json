@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Path of a folder outside the app, relative to the folder that holds this config and written with '/' (e.g. '../../brand-kit'). Never absolute."
+      },
+      "title": "Shared Folders",
+      "description": "Folders outside this app that it may read, such as a brand kit or shared config used by several apps of one repository. A '$ref' may point into a listed folder, and a listed folder's 'public/' files are served after the app's own. Any other file outside the app is refused.",
+      "examples": [
+        [
+          "../../brand-kit",
+          "../../shared"
+        ]
+      ],
+      "minItems": 1
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

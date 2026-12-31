@@ -1,0 +1,26 @@
+# Where a quote stands today, in one word of the reader's language.
+name: quote-standing
+type: container
+render: transparent
+props: { className: contents }
+children:
+  - type: badge
+    content: '$t:standing.draft'
+    badgeVariant: secondary
+    visibility: { record: { field: standing, eq: draft } }
+  - type: badge
+    content: '$t:standing.waiting'
+    badgeVariant: info
+    visibility: { record: { field: standing, eq: waiting } }
+  - type: badge
+    content: '$t:standing.expired'
+    badgeVariant: warning
+    visibility: { record: { field: standing, eq: expired } }
+  - type: badge
+    content: '$t:standing.accepted'
+    badgeVariant: success
+    visibility: { record: { field: standing, eq: accepted } }
+  - type: badge
+    content: '$t:standing.refused'
+    badgeVariant: outline
+    visibility: { record: { field: standing, eq: refused } }

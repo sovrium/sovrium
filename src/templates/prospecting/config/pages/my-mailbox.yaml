@@ -1,0 +1,70 @@
+# How messages leave, with and without a mailbox connected, and what the app
+# does not do with it.
+name: my-mailbox
+path: /my-mailbox
+access: { require: [member], redirectTo: /sign-in }
+meta:
+  title: '$t:mailbox.tab'
+  description: '$t:mailbox.desc'
+  favicon: ./favicon.svg
+components:
+  - component: shell
+    vars: { heading: '$t:mailbox.title' }
+    children:
+      - type: container
+        props: { className: flex max-w-2xl flex-col gap-6 }
+        children:
+          - type: alert
+            title: '$t:mailbox.connected'
+            visibility: { runtime: email }
+            children:
+              - { type: text, element: p, content: '$t:mailbox.connected-body' }
+          - type: container
+            element: section
+            visibility: { unlessRuntime: email }
+            props:
+              {
+                aria-labelledby: today-title,
+                className: flex flex-col gap-2 rounded-lg border border-border bg-card p-4,
+              }
+            children:
+              - component: section-title
+                vars:
+                  { id: today-title, title: '$t:mailbox.without', text: '$t:mailbox.without-body' }
+          - type: container
+            element: section
+            visibility: { unlessRuntime: email }
+            props:
+              {
+                aria-labelledby: connect-title,
+                className: flex flex-col gap-2 rounded-lg border border-border bg-card p-4,
+              }
+            children:
+              - component: section-title
+                vars: { id: connect-title, title: '$t:mailbox.how', text: '$t:mailbox.how-body' }
+          - type: container
+            element: section
+            props: { aria-labelledby: never-title, className: flex flex-col gap-2 }
+            children:
+              - type: text
+                element: h2
+                props: { id: never-title, className: text-base font-semibold text-foreground }
+                content: '$t:mailbox.never'
+              - {
+                  type: text,
+                  element: p,
+                  props: { className: text-sm text-muted-foreground },
+                  content: '$t:mailbox.nothing-alone',
+                }
+              - {
+                  type: text,
+                  element: p,
+                  props: { className: text-sm text-muted-foreground },
+                  content: '$t:mailbox.not-read',
+                }
+              - {
+                  type: text,
+                  element: p,
+                  props: { className: text-sm text-muted-foreground },
+                  content: '$t:mailbox.not-followed',
+                }

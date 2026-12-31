@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "77d77c02-b4ca-4eb4-a538-dd3c3e380077",
+  "prevIds": [
+    "8481ef9e-518b-430f-927e-f8b6a7007fe8"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_definitions",
+        "automation_definitions_name_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_definitions_name_idx",
+        "n|idx|system.automation_definitions_name_idx",
+        "e|idx|system.automation_definitions_name_idx",
+        "n|rel|system.automation_definitions_name_idx"
+      ],
+      "reads": [
+        "e|tbl|system.automation_definitions",
+        "n|sch|system",
+        "e|col|system.automation_definitions.name"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_definitions",
+        "automation_definitions_name_uidx"
+      ],
+      "writes": [
+        "s|idx|system.automation_definitions_name_uidx",
+        "n|idx|system.automation_definitions_name_uidx",
+        "e|idx|system.automation_definitions_name_uidx",
+        "n|rel|system.automation_definitions_name_uidx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_definitions",
+        "n|sch|system",
+        "n|col|system.automation_definitions.name"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_definitions",
+        "name": "automation_definitions_name_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"system\",\"automation_definitions_name_idx\"]"
+    }
+  ]
+}

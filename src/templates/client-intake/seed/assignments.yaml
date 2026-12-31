@@ -1,0 +1,12 @@
+# This month's room safety check, asked of both practitioners: Tomas has
+# answered, Amara has not yet.
+records:
+  - key: as01
+    fields:
+      person: '@user:tomas.berg@brightwell.example'
+      form: 'room-safety-check'
+      answered_at: '{{today-2d 08:15}}'
+  - key: as02
+    fields:
+      person: '@user:amara.osei@brightwell.example'
+      form: 'room-safety-check'

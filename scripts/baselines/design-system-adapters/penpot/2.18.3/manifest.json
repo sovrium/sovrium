@@ -1,0 +1,87 @@
+{
+  "provider": "Penpot (.penpot export, binfile v3)",
+  "version": "2.18.3 (GitHub release, published 2026-10-06)",
+  "retrieved": "2026-10-19",
+  "pins": "The .penpot ZIP the Penpot page adapter writes and parses: manifest.json, files/<id>.json, pages/<page>.json, one JSON per shape, components, plugin-data; the shape, flex-layout and plugin-data schemas. The facts were also checked against one real v3 export, which is not kept.",
+  "sources": [
+    {
+      "url": "https://github.com/penpot/penpot/tree/2.18.3",
+      "what": "Penpot at tag 2.18.3 (MPL-2.0). Files fetched from raw.githubusercontent.com at the tag."
+    },
+    {
+      "url": "https://github.com/penpot/penpot-files/tree/be9b1c33ff7546f2a5246b4c52a96f1183c2fe35",
+      "what": "Penpot's official library and template repository at the commit fetched on 2026-10-19; most files there are the older binary v1 format, the sample is one of the ZIP (v3) ones. Read, not kept: the repository states no licence for the file."
+    }
+  ],
+  "files": [
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Container, shape, layout and plugin-data facts with a verdict and a source line each.",
+      "bytes": 7009,
+      "sha256": "ed3df789b05b277ab2a4acce0282db0356485853411fb29b53f3278c8106a9e8"
+    },
+    {
+      "path": "reference/binfile-v3.clj",
+      "origin": "upstream-verbatim",
+      "source": "https://raw.githubusercontent.com/penpot/penpot/2.18.3/backend/src/app/binfile/v3.clj",
+      "what": "The v3 exporter and importer: manifest schema, every entry path, read patterns.",
+      "bytes": 39127,
+      "sha256": "cd42c5d9df887aa5ebc64567062b1679ab36fda2d4d690096dbd5381eb7a3ae3",
+      "licence": "MPL-2.0",
+      "licenceNotice": "the MPL 2.0 header each file carries (https://mozilla.org/MPL/2.0/)"
+    },
+    {
+      "path": "reference/plugins-shape.cljs",
+      "origin": "upstream-verbatim",
+      "source": "https://raw.githubusercontent.com/penpot/penpot/2.18.3/frontend/src/app/plugins/shape.cljs",
+      "what": "The plugin API implementation: setPluginData stores under :plugin/<id>, setSharedPluginData under :shared/<namespace>.",
+      "bytes": 88772,
+      "sha256": "ce025185077ce673fd71e23299c0a04b0ef0eb747ac096eb6e41e1180bc13523",
+      "licence": "MPL-2.0",
+      "licenceNotice": "the MPL 2.0 header each file carries (https://mozilla.org/MPL/2.0/)"
+    },
+    {
+      "path": "reference/types-plugins.cljc",
+      "origin": "upstream-verbatim",
+      "source": "https://raw.githubusercontent.com/penpot/penpot/2.18.3/common/src/app/common/types/plugins.cljc",
+      "what": "The plugin-data schema (namespace keyword -> string map).",
+      "bytes": 1284,
+      "sha256": "2efef91793e158141ee37634b5f0194303974d8ded6a034b4d9e5aa7d69ffc2e",
+      "licence": "MPL-2.0",
+      "licenceNotice": "the MPL 2.0 header each file carries (https://mozilla.org/MPL/2.0/)"
+    },
+    {
+      "path": "reference/types-shape-layout.cljc",
+      "origin": "upstream-verbatim",
+      "source": "https://raw.githubusercontent.com/penpot/penpot/2.18.3/common/src/app/common/types/shape/layout.cljc",
+      "what": "Flex and grid layout attributes, item sizing.",
+      "bytes": 58840,
+      "sha256": "7abcfe29088a0abae8f26e805278c8c7aaffba8b7ecdb66143944b7d2b77662f",
+      "licence": "MPL-2.0",
+      "licenceNotice": "the MPL 2.0 header each file carries (https://mozilla.org/MPL/2.0/)"
+    },
+    {
+      "path": "reference/types-shape.cljc",
+      "origin": "upstream-verbatim",
+      "source": "https://raw.githubusercontent.com/penpot/penpot/2.18.3/common/src/app/common/types/shape.cljc",
+      "what": "The shape schema: shape types, attributes, component keys, plugin-data.",
+      "bytes": 34582,
+      "sha256": "a9d0c67df3adb3c125cb07f7f78ca1618da57b7abe4e28a2e125257abd72ed0a",
+      "licence": "MPL-2.0",
+      "licenceNotice": "the MPL 2.0 header each file carries (https://mozilla.org/MPL/2.0/)"
+    }
+  ],
+  "verified": [
+    "v3 is a ZIP with manifest.json {type: \"penpot/export-files\", version: 1}; entry paths per binfile-v3.clj.",
+    "The sample opens with unzip and carries the camelCase JSON the encoders write.",
+    "Plugin data keys: :plugin/<plugin-id> (private) and :shared/<namespace> (shared), from plugins-shape.cljs."
+  ],
+  "unverified": [
+    "How a namespaced plugin-data key is spelled in exported JSON: no penpot-files sample carries pluginData.",
+    "The sample predates 2.18.3 (data version 58, written by penpot/develop 2025-01-13); migrations.clj is not pinned.",
+    "Text content structure (text.cljc) and variants are not pinned."
+  ],
+  "repull": "curl the five reference files from raw.githubusercontent.com/penpot/penpot/<tag>/<path>; to check a fact against a real export, open a .penpot from penpot/penpot-files (first bytes PK\\x03\\x04) outside this repository. A new Penpot tag that changes binfile v3 or the shape schema is a NEW folder penpot/<tag>/."
+}

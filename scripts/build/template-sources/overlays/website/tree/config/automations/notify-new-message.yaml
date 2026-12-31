@@ -1,0 +1,23 @@
+# A contact message emails the studio's inbox, so nobody has to watch the
+# Messages page. Change `to` to your own address; sending needs SMTP (see
+# `.env.example`). Without it the message still lands in the table and the
+# run says why it sent nothing.
+name: notify-new-message
+label: Email the studio about a new message
+description: When someone sends the contact form, email the studio's inbox.
+enabled: true
+trigger:
+  type: form
+  form: contact
+actions:
+  - name: emailStudio
+    type: email
+    operator: send
+    props:
+      to: hello@kestrel-finch.example
+      replyTo: '{{trigger.data.email}}'
+      subject: 'New message from {{trigger.data.name}}'
+      body: |
+        <p><strong>{{trigger.data.name}}</strong> ({{trigger.data.email}}) wrote from the contact page:</p>
+        <p>{{trigger.data.message}}</p>
+        <p>Answer it, then mark it Answered on the Messages page.</p>

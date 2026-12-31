@@ -1,0 +1,126 @@
+# The persistent navigation, included at the top of every working page.
+#
+# One group per table, and inside it one entry per way of looking at that
+# table: the grid, then a board, a calendar or a gallery where the table has
+# one. The grid's own saved views (below reorder level, grouped by
+# warehouse…) sit in the Views switcher above its rows, so the sidebar stays
+# one line per page. What a stockkeeper does every day stays open; what she
+# opens now and then folds behind its group's label.
+#
+# The `sidebar` renders the entries as one navigation landmark of real links
+# and marks the current page with `aria-current`. Below the `md` breakpoint (a
+# phone) it leaves the layout and a menu button opens the same entries in a
+# drawer, so a table gets the whole width of the screen. Sign out sits in the
+# sidebar's own footer, so the phone's drawer carries it too.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    drawer:
+      below: md
+      label: Menu
+    # Sidebar clicks swap only the main region; revisited pages open from cache.
+    props:
+      className: flex min-h-0 flex-col gap-0.5 overflow-y-auto md:flex-1
+    # The app's name and the signed-in person's notifications sit in the
+    # sidebar's own header, so a phone's menu drawer carries them too: a
+    # mention in a product comment lands in the bell, and a click opens the
+    # product.
+    header:
+      - type: container
+        props:
+          className: mb-1 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: leaf
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            props:
+              className: flex-1
+            content: Copperleaf Tea Co.
+          - type: notification-bell
+            emptyLabel: Nothing new. A colleague who mentions you in a comment shows up here.
+            sourceHrefs:
+              products: /products?record={recordId}
+    groups:
+      - landmark: Tables
+        items:
+          - { label: Dashboard, href: /, icon: layout-dashboard }
+      - label: Products
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - { label: All products, href: /products, icon: table }
+          - { label: By category, href: /products/board, icon: kanban }
+          - { label: Product gallery, href: /products/gallery, icon: layout-grid }
+      - label: Stock movements
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - label: All movements
+            href: /movements
+            icon: table
+            badge:
+              endpoint: /api/tables/movements/records?limit=1
+              valuePath: pagination.total
+          - { label: Movement calendar, href: /movements/calendar, icon: calendar }
+          - { label: Record a delivery, href: /movements/record-delivery, icon: file-text }
+      # Counting the shelves, three ways in one place: one product at a time,
+      # a whole sheet at once, and the counts planned ahead.
+      - label: Counting
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - { label: Count the stock, href: /movements/stock-count, icon: clipboard-list }
+          - { label: Upload a stock count, href: /movements/count-upload, icon: upload }
+          - { label: Stock counts, href: /stock-counts, icon: calendar-range }
+      # The suppliers page opens for an admin only, so its entry is left out
+      # of a member's navigation (`capability`); the warehouses keep the
+      # group's heading for her.
+      - label: Suppliers and warehouses
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - { label: All suppliers, href: /suppliers, icon: table, capability: admin-console }
+          - { label: All warehouses, href: /warehouses, icon: warehouse }
+      # What a stockkeeper opens now and then, not every day: each group is
+      # folded behind its label (`collapsible`) unless it holds the page open.
+      - label: Planning
+        landmark: Tables
+        headingLevel: 2
+        collapsible: true
+        items:
+          - { label: Deliveries timeline, href: /movements/timeline, icon: gantt-chart }
+          - { label: Reorder lists, href: /reorder-lists, icon: list-checks }
+      - label: Corrections
+        landmark: Tables
+        headingLevel: 2
+        collapsible: true
+        items:
+          - { label: Corrections log, href: /corrections, icon: history }
+          - label: Deleted movements
+            href: /movements/trash
+            icon: trash-2
+            capability: admin-console
+      - label: Shared
+        landmark: Tables
+        headingLevel: 2
+        collapsible: true
+        items:
+          - { label: Public catalogue, href: /catalogue, icon: book-open }
+    footer:
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-xs text-muted-foreground
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in

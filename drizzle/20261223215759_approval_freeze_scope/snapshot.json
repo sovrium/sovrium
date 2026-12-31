@@ -1,0 +1,92 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b3b5d5a0-7e2e-4881-b965-01a7bbd72e6e",
+  "prevIds": [
+    "c03fcef0-d6d9-4364-989b-181804abb598"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_tables",
+        "freeze_scope"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_tables.freeze_scope",
+        "n|col|system.automation_approval_tables.freeze_scope",
+        "e|col|system.automation_approval_tables.freeze_scope"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_tables",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_approval_tables",
+        "automation_approval_tables_freeze_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_approval_tables_freeze_idx",
+        "n|idx|system.automation_approval_tables_freeze_idx",
+        "e|idx|system.automation_approval_tables_freeze_idx",
+        "n|rel|system.automation_approval_tables_freeze_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_tables",
+        "n|sch|system",
+        "n|col|system.automation_approval_tables.table_name",
+        "n|col|system.automation_approval_tables.freeze_scope"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "c08dd28499eb39c4"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_tables",
+        "name": "freeze_scope",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"system\",\"automation_approval_tables_freeze_idx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "table_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "freeze_scope",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    }
+  ]
+}

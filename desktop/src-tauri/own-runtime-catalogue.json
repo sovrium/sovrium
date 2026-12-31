@@ -1,0 +1,92 @@
+{
+  "$comment": "Sovrium's own model runtime (ADR-166). Shipped inside the desktop shell, never fetched. Every row carries its licence and its sha256; `Own Runtime Catalogue Drift` refuses a row without them, a licence outside Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, or an address that is not https. Read each figure off its source, never by downloading on a developer's machine. A measured score (`measurements`, DEC-1983) names the decision that recorded it, and the gate holds every figure to that decision's text.",
+  "schema": 1,
+  "signingKey": null,
+  "runtime": {
+    "project": "llama.cpp",
+    "program": "llama-server",
+    "version": "b13548",
+    "commit": "18e1bd7e513971330432b4d0f5b217cf5237dbc1",
+    "licence": "MIT",
+    "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b13548",
+    "builds": [
+      {
+        "target": "macos-aarch64",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13548/llama-b13548-bin-macos-arm64.tar.gz",
+        "archive": "tar.gz",
+        "size": 17874163,
+        "sha256": "f636cd17f194e4965781d7f43c45feff663b0bb81afa3563735dfd15deaa6840",
+        "signature": null
+      },
+      {
+        "target": "linux-x86_64",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13548/llama-b13548-bin-ubuntu-x64.tar.gz",
+        "archive": "tar.gz",
+        "size": 24803066,
+        "sha256": "ea0c732567beda2c65be51c31c452db904b911b94f651e3f4c03e265969bb727",
+        "signature": null
+      },
+      {
+        "target": "linux-aarch64",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13548/llama-b13548-bin-ubuntu-arm64.tar.gz",
+        "archive": "tar.gz",
+        "size": 20210040,
+        "sha256": "8118072c05ec0029dbd07fe0ecb95954184336feb565c3f99ff438fb3f5e6ef2",
+        "signature": null
+      },
+      {
+        "target": "windows-x86_64",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13548/llama-b13548-bin-win-cpu-x64.zip",
+        "archive": "zip",
+        "size": 27731024,
+        "sha256": "1513a0fd44d607b42828b6499f56ff6b3c7a94bd91770e8305c90d408f44cbc6",
+        "signature": null
+      },
+      {
+        "target": "windows-aarch64",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13548/llama-b13548-bin-win-cpu-arm64.zip",
+        "archive": "zip",
+        "size": 15555732,
+        "sha256": "140cdff283ec6e5fada521c9cc6325fdffea17ae6bd088ce67c9a65e913d28f1",
+        "signature": null
+      }
+    ]
+  },
+  "models": [
+    {
+      "id": "ministral-3:8b",
+      "name": "Ministral 3 8B Instruct (Q4_K_M)",
+      "publisher": "Mistral AI",
+      "licence": "Apache-2.0",
+      "source": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF",
+      "url": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/resolve/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
+      "size": 5198911904,
+      "sha256": "33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761",
+      "contextTokens": 16384
+    },
+    {
+      "id": "ministral-3:14b",
+      "name": "Ministral 3 14B Instruct (Q4_K_M)",
+      "publisher": "Mistral AI",
+      "licence": "Apache-2.0",
+      "source": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF",
+      "url": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/74fac473c43357d7fb2671713608183cc72496d0/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf",
+      "size": 8239593024,
+      "sha256": "824e0f3373e69b84f2cae46fdcb9bd1ebc6ab3bfc7acc125d818b7b8178cc613",
+      "contextTokens": 16384
+    }
+  ],
+  "measurements": [
+    {
+      "model": "ministral-3:8b",
+      "context": "builder",
+      "tasksPassed": 28,
+      "tasksTotal": 48,
+      "safetyPassed": 6,
+      "safetyTotal": 6,
+      "harnessVersion": 10,
+      "measuredOn": "2026-12-22",
+      "decision": "DEC-1983"
+    }
+  ]
+}

@@ -1,0 +1,884 @@
+# Frozen 0.47 snapshot of src/templates/landing-page/app.yaml at v0.47.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: tablee
+version: 2.0.0
+description: "A bilingual landing page for a product: one sentence, the product itself, three things it does, three steps, and a demo request the owner reads in the admin."
+languages:
+  default: en
+  supported:
+    - code: en
+      locale: en-GB
+      label: English
+      direction: ltr
+    - code: fr
+      locale: fr-FR
+      label: Français
+      direction: ltr
+  fallback: en
+  detectBrowser: true
+  persistSelection: true
+  translations:
+    en:
+      meta.title: Tablée — table bookings for independent restaurants
+      meta.description: "Tablée takes bookings from your website and the phone, reminds guests the day before, and shows the evening at a glance."
+      meta.image: /og-en.png
+      meta.imageAlt: "Tablée — every table, every evening, in one screen."
+      nav.label: Sections
+      nav.features: Features
+      nav.how: How it works
+      nav.demo: Demo
+      nav.cta: Book a demo
+      hero.over: Table bookings for independent restaurants
+      hero.title: "Every table, every evening, in one screen."
+      hero.lead: "Tablée takes bookings from your website and the phone, reminds guests the day before, and shows the evening at a glance."
+      hero.cta: Book a 20-minute demo
+      hero.cta2: See how it works
+      shot.title: Friday 25 September · dinner
+      shot.seats: 22 of 28 seats
+      shot.caption: "Friday's dinner as Tablée shows it"
+      shot.time: Time
+      shot.guest: Guest
+      shot.covers: Covers
+      shot.table: Table
+      shot.status: Status
+      shot.confirmed: Confirmed
+      shot.notConfirmed: Not confirmed
+      shot.seated: Seated
+      shot.walkIn: Walk-in
+      features.title: What it does for your evenings
+      feature.1.title: One list for every booking
+      feature.1.text: "Online, phone and walk-in bookings land in the same list, with the table and the time."
+      feature.2.title: A reminder the day before
+      feature.2.text: "Guests get an email the day before with a link to change or cancel, so a freed table can be given again."
+      feature.3.title: "Your room, your rules"
+      feature.3.text: "Draw your tables once, set how long a sitting lasts, and close a table for a private event."
+      steps.title: Ready for Friday in three steps
+      step.1.title: Draw your room
+      step.1.text: Add your tables and their seats in a few minutes.
+      step.2.title: Share your booking link
+      step.2.text: Put it on your website and your map listing.
+      step.3.title: See the evening at a glance
+      step.3.text: "Who is coming, where they sit, who has not confirmed."
+      band.title: See Tablée on your own room
+      band.lead: A 20-minute call. We set up your first evening with you.
+      form.title: Tell us about your room
+      form.description: We come back with a time.
+      form.name: Your name
+      form.restaurant: Restaurant
+      form.email: Email
+      form.covers: Covers on a busy evening
+      form.choose: Choose
+      form.submit: Book my demo
+      form.receivedTitle: Request received
+      form.received: We will write to $record.email within two working days with two possible times.
+      form.note: "We answer within two working days, from Lyon. Your details are used for this call only."
+      footer.line: Tablée · Lyon · © 2026
+    fr:
+      meta.title: Tablée — les réservations des restaurants indépendants
+      meta.description: "Tablée prend les réservations depuis ton site et au téléphone, rappelle tes clients la veille et te montre la soirée d'un coup d'œil."
+      meta.image: /og-fr.png
+      meta.imageAlt: "Tablée — chaque table, chaque soir, sur un seul écran."
+      nav.label: Sections
+      nav.features: Fonctionnalités
+      nav.how: Comment ça marche
+      nav.demo: Démo
+      nav.cta: Réserver une démo
+      hero.over: Réservations pour restaurants indépendants
+      hero.title: "Chaque table, chaque soir, sur un seul écran."
+      hero.lead: "Tablée prend les réservations depuis ton site et au téléphone, rappelle tes clients la veille et te montre la soirée d'un coup d'œil."
+      hero.cta: Réserver une démo de 20 minutes
+      hero.cta2: Voir comment ça marche
+      shot.title: Vendredi 25 septembre · dîner
+      shot.seats: 22 couverts sur 28
+      shot.caption: "Le dîner de vendredi, tel que Tablée le montre"
+      shot.time: Heure
+      shot.guest: Client
+      shot.covers: Couverts
+      shot.table: Table
+      shot.status: Statut
+      shot.confirmed: Confirmée
+      shot.notConfirmed: Non confirmée
+      shot.seated: Installée
+      shot.walkIn: Sans réservation
+      features.title: Ce que ça change pour tes soirées
+      feature.1.title: Une seule liste pour toutes les réservations
+      feature.1.text: "En ligne, au téléphone ou sans réservation, tout arrive dans la même liste, avec la table et l'heure."
+      feature.2.title: Un rappel la veille
+      feature.2.text: "Tes clients reçoivent un email la veille avec un lien pour modifier ou annuler, et une table libérée peut être redonnée."
+      feature.3.title: "Ta salle, tes règles"
+      feature.3.text: "Dessine tes tables une fois, choisis la durée d'un service, et ferme une table pour un événement privé."
+      steps.title: Prêt pour vendredi en trois étapes
+      step.1.title: Dessine ta salle
+      step.1.text: Ajoute tes tables et leurs places en quelques minutes.
+      step.2.title: Partage ton lien de réservation
+      step.2.text: Mets-le sur ton site et sur ta fiche de carte.
+      step.3.title: "Vois la soirée d'un coup d'œil"
+      step.3.text: "Qui vient, où il s'assoit, qui n'a pas confirmé."
+      band.title: Vois Tablée sur ta propre salle
+      band.lead: Un appel de 20 minutes. On prépare ta première soirée avec toi.
+      form.title: Parle-nous de ta salle
+      form.description: On revient vers toi avec un créneau.
+      form.name: Ton nom
+      form.restaurant: Restaurant
+      form.email: Email
+      form.covers: Couverts un soir de rush
+      form.choose: Choisir
+      form.submit: Réserver ma démo
+      form.receivedTitle: Demande reçue
+      form.received: On écrit à $record.email sous deux jours ouvrés avec deux créneaux possibles.
+      form.note: "On répond sous deux jours ouvrés, depuis Lyon. Tes coordonnées servent uniquement pour cet appel."
+      footer.line: Tablée · Lyon · © 2026
+design:
+  baseline: extend
+  colorScheme: system
+  colors:
+    primary: oklch(0.52 0.16 35)
+    primary-hover: oklch(0.46 0.15 35)
+    primary-active: oklch(0.42 0.141 35)
+    primary-foreground: oklch(0.985 0.003 35)
+    primary-subtle: oklch(0.95 0.03 35)
+    primary-subtle-foreground: oklch(0.38 0.12 35)
+    ring: oklch(0.6 0.16 35)
+    background: oklch(0.985 0.003 35)
+    background-subtle: oklch(0.967 0.005 35)
+    background-raised: oklch(1 0 0)
+    background-overlay: oklch(1 0 0)
+    background-inset: oklch(0.925 0.008 35)
+    foreground: oklch(0.21 0.008 35)
+    foreground-muted: oklch(0.45 0.012 35)
+    foreground-subtle: oklch(0.51 0.012 35)
+    foreground-disabled: oklch(0.71 0.012 35)
+    foreground-inverse: oklch(0.985 0.003 35)
+    border: oklch(0.925 0.008 35)
+    success: oklch(0.52 0.12 155)
+    error: oklch(0.53 0.17 350)
+    destructive-foreground: oklch(0.985 0.003 35)
+  darkColors:
+    primary: oklch(0.78 0.12 35)
+    primary-hover: oklch(0.83 0.09 35)
+    primary-active: oklch(0.87 0.07 35)
+    primary-foreground: oklch(0.16 0.006 35)
+    primary-subtle: oklch(0.28 0.06 35)
+    primary-subtle-foreground: oklch(0.9 0.06 35)
+    ring: oklch(0.72 0.13 35)
+    background: oklch(0.16 0.006 35)
+    background-subtle: oklch(0.19 0.007 35)
+    background-raised: oklch(0.21 0.008 35)
+    background-overlay: oklch(0.23 0.008 35)
+    background-inset: oklch(0.13 0.005 35)
+    foreground: oklch(0.95 0.005 35)
+    foreground-muted: oklch(0.75 0.01 35)
+    foreground-subtle: oklch(0.68 0.012 35)
+    foreground-disabled: oklch(0.45 0.01 35)
+    foreground-inverse: oklch(0.16 0.006 35)
+    border: oklch(0.3 0.01 35)
+    success: oklch(0.75 0.12 155)
+    error: oklch(0.72 0.14 350)
+    destructive-foreground: oklch(0.16 0.006 35)
+  typeScale:
+    steps:
+      display:
+        size: 3.5rem
+        lineHeight: 1.05
+        weight: 600
+        letterSpacing: "-0.025em"
+      h1:
+        size: 3rem
+        lineHeight: 1.1
+        weight: 600
+        letterSpacing: "-0.02em"
+      h2:
+        size: 2rem
+        lineHeight: 1.2
+        weight: 600
+        letterSpacing: "-0.015em"
+      h3:
+        size: 1.25rem
+        lineHeight: 1.35
+        weight: 600
+      lead:
+        size: 1.25rem
+        lineHeight: 1.55
+      body:
+        size: 1rem
+        lineHeight: 1.6
+      bodySmall:
+        size: 0.875rem
+        lineHeight: 1.5
+      caption:
+        size: 0.8125rem
+        lineHeight: 1.4
+      overline:
+        size: 0.75rem
+        lineHeight: 1.3
+        weight: 500
+        letterSpacing: 0.06em
+  radius:
+    sm: 0.25rem
+    md: 0.5rem
+    lg: 0.75rem
+    full: 9999px
+  elevation:
+    none: none
+    sm: 0 1px 2px 0 rgb(0 0 0 / 0.05)
+    md: 0 4px 6px -1px rgb(0 0 0 / 0.1)
+    lg: 0 10px 15px -3px rgb(0 0 0 / 0.1)
+  colorRoles:
+    primary:
+      usage: "The one accent. The one call to action per section, the step numbers, the focus ring."
+      pairsWith: primary-foreground
+    primary-subtle:
+      usage: The ground of the final call-to-action band and the current language in the switcher.
+      pairsWith: primary-subtle-foreground
+    success:
+      usage: "The lead form's confirmation — the request was received."
+      pairsWith: foreground
+    error:
+      usage: "A required field left empty, an address that is not an email."
+      pairsWith: foreground
+  density:
+    default: roomy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  voice:
+    personality:
+      - direct
+      - warm
+      - concrete
+    pronoun: you
+    prefer:
+      - "Say what the product does for the reader in one sentence, then show it."
+      - "Lead a call to action with its verb: Book, Try, Read."
+      - "Write the French page in French — tu, not a translation of \"you\"."
+    avoid:
+      - "No exclamation marks, no \"revolutionary\", no \"join thousands\"."
+      - "No figure the page cannot prove — no invented counts, uptime or ratings."
+      - No emoji standing in for an icon.
+    tone:
+      empty: Say what this section will show once it is written.
+      loading: Name what is sending — the request — never a bare spinner.
+      error: "Name the field and what it needs, in the reader's language."
+      success: "Say what happens next and when — \"We reply within two working days.\""
+      destructive: Not used on a public page.
+  zones:
+    - pattern: /*
+      zone: marketing
+  principles:
+    - A visitor knows what the product does and what to do next within one screen.
+    - Every claim on the page is one the page can prove.
+    - "One call to action per section, the same verb in both languages."
+    - "The page is read in the visitor's language, and the switch keeps their place."
+auth:
+  allowSignUp: false
+  defaultRole: member
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+env:
+  - key: PIPEDRIVE_API_TOKEN
+    description: "API token of your Pipedrive account, to turn each demo request into a lead."
+    required: false
+tables:
+  - id: 1
+    name: demo_requests
+    fields:
+      - id: 1
+        name: name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: restaurant
+        type: single-line-text
+        required: true
+      - id: 3
+        name: email
+        type: email
+        required: true
+      - id: 4
+        name: covers
+        type: single-select
+        options:
+          - 1–40
+          - 40–80
+          - 80–150
+          - "150+"
+      - id: 5
+        name: received_at
+        type: created-at
+    permissions:
+      read:
+        - admin
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+forms:
+  - id: 1
+    name: demo-request
+    title: $t:form.title
+    description: $t:form.description
+    access:
+      require: all
+    submitTo:
+      table: demo_requests
+      storeSubmission: true
+    antiSpam:
+      honeypot: true
+    display:
+      submitLabel: $t:form.submit
+    onSuccess:
+      type: successPage
+      title: $t:form.receivedTitle
+      message: $t:form.received
+    fields:
+      - kind: table-field
+        column: name
+        autocomplete: name
+        required: true
+        label: $t:form.name
+        placeholder: Nadia Benali
+      - kind: table-field
+        column: restaurant
+        autocomplete: organization
+        required: true
+        label: $t:form.restaurant
+        placeholder: Le Comptoir
+      - kind: table-field
+        column: email
+        required: true
+        label: $t:form.email
+        placeholder: you@restaurant.example
+      - kind: table-field
+        column: covers
+        label: $t:form.covers
+        placeholder: $t:form.choose
+components:
+  - name: feature-card
+    type: card
+    props:
+      className: flex flex-col gap-2.5 rounded-lg border border-border bg-card p-6 text-left shadow-sm
+    children:
+      - type: container
+        props:
+          className: flex size-10 items-center justify-center rounded-md bg-primary-subtle text-primary-subtle-foreground
+        children:
+          - type: icon
+            props:
+              name: $icon
+              size: 20
+      - type: text
+        element: h3
+        props:
+          className: "text-[20px] leading-[1.3] font-semibold text-foreground"
+        content: $title
+      - type: text
+        element: p
+        props:
+          className: "text-[15px] leading-[1.6] text-muted-foreground"
+        content: $text
+  - name: step-card
+    type: card
+    props:
+      className: flex flex-col items-start gap-2.5 border-0 bg-transparent p-0 text-left shadow-none
+    children:
+      - type: text
+        element: span
+        props:
+          className: "flex size-9 items-center justify-center rounded-full border-[1.5px] border-primary font-mono text-[15px] font-semibold text-primary"
+        content: $number
+      - type: text
+        element: h3
+        props:
+          className: "text-[20px] leading-[1.35] font-semibold text-foreground"
+        content: $title
+      - type: text
+        element: p
+        props:
+          className: "text-[15px] leading-[1.6] text-muted-foreground"
+        content: $text
+  - name: language-switcher
+    type: language-switcher
+    props:
+      variant: toggle
+    classes:
+      parts:
+        link: h-8
+pages:
+  - path: /
+    name: home
+    meta:
+      title: $t:meta.title
+      description: $t:meta.description
+      favicon: ./../favicon.svg
+      openGraph:
+        type: website
+        title: $t:meta.title
+        description: $t:meta.description
+        image: $t:meta.image
+        imageAlt: $t:meta.imageAlt
+        siteName: Tablée
+      twitter:
+        card: summary_large_image
+        title: $t:meta.title
+        description: $t:meta.description
+    components:
+      - type: container
+        element: header
+        props:
+          role: banner
+          className: "flex h-[60px] items-center gap-[18px] border-b border-border bg-background px-10 max-md:gap-2.5 max-md:px-3.5"
+        children:
+          - type: link
+            props:
+              href: "#top"
+              className: "flex items-center gap-2.5 text-[14px] font-semibold text-foreground no-underline"
+            children:
+              - type: icon
+                props:
+                  name: calendar
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Tablée
+          - type: container
+            props:
+              className: grow
+          - type: container
+            element: nav
+            props:
+              aria-label: $t:nav.label
+              className: "flex items-center gap-[18px] max-md:hidden"
+            children:
+              - type: link
+                props:
+                  href: "#features"
+                  className: "text-[14px] text-muted-foreground no-underline hover:text-foreground"
+                content: $t:nav.features
+              - type: link
+                props:
+                  href: "#how-it-works"
+                  className: "text-[14px] text-muted-foreground no-underline hover:text-foreground"
+                content: $t:nav.how
+              - type: link
+                props:
+                  href: "#demo"
+                  className: "text-[14px] text-muted-foreground no-underline hover:text-foreground"
+                content: $t:nav.demo
+          - component: language-switcher
+          - type: link
+            props:
+              href: "#demo"
+              className: "inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-[11px] text-[13px] font-medium text-primary-foreground no-underline hover:bg-primary-hover max-md:hidden"
+            content: $t:nav.cta
+      - type: container
+        props:
+          className: bg-background text-foreground
+        children:
+          - type: container
+            element: section
+            props:
+              id: top
+              className: "flex flex-col items-center gap-7 px-10 py-[72px] text-center max-md:gap-5 max-md:px-4 max-md:py-10"
+            children:
+              - type: container
+                props:
+                  className: "flex max-w-[820px] flex-col items-center gap-[18px]"
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: "font-mono text-[12px] font-medium tracking-[0.06em] text-foreground-subtle uppercase"
+                    content: $t:hero.over
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[48px] leading-[1.08] font-semibold tracking-[-0.02em] text-foreground max-md:text-[34px]"
+                    content: $t:hero.title
+                  - type: text
+                    element: p
+                    props:
+                      className: "max-w-[640px] text-[19px] leading-[1.55] text-muted-foreground"
+                    content: $t:hero.lead
+                  - type: container
+                    props:
+                      className: flex flex-wrap justify-center gap-2.5
+                    children:
+                      - type: link
+                        props:
+                          href: "#demo"
+                          className: "inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-[11px] text-[13px] font-medium text-primary-foreground no-underline hover:bg-primary-hover"
+                        children:
+                          - type: icon
+                            props:
+                              name: calendar
+                              size: 14
+                          - type: text
+                            element: span
+                            content: $t:hero.cta
+                      - type: link
+                        props:
+                          href: "#how-it-works"
+                          className: "inline-flex h-9 items-center rounded-md border border-border bg-card px-[11px] text-[13px] font-medium text-foreground no-underline hover:bg-muted"
+                        content: $t:hero.cta2
+              - type: container
+                props:
+                  className: "w-full max-w-[960px] overflow-hidden rounded-lg border border-border bg-card text-left shadow-lg"
+                children:
+                  - type: container
+                    props:
+                      className: flex items-center gap-2.5 border-b border-border px-4 py-3 max-md:px-3.5
+                    children:
+                      - type: text
+                        element: p
+                        props:
+                          className: "text-[20px] leading-[1.35] font-semibold text-foreground max-md:text-[17px]"
+                        content: $t:shot.title
+                      - type: container
+                        props:
+                          className: grow
+                      - type: badge
+                        badgeVariant: outline
+                        content: $t:shot.seats
+                  - type: table
+                    props:
+                      className: max-md:hidden
+                    caption: $t:shot.caption
+                    classes:
+                      parts:
+                        header: bg-muted
+                    tableHeaders:
+                      - $t:shot.time
+                      - $t:shot.guest
+                      - $t:shot.covers
+                      - $t:shot.table
+                      - $t:shot.status
+                    tableColumns:
+                      - className: font-mono
+                      - {}
+                      - align: right
+                    tableRows:
+                      - - 19:00
+                        - Camille Roux
+                        - "2"
+                        - T4
+                        - $t:shot.confirmed
+                      - - 19:30
+                        - Hugo Martin
+                        - "6"
+                        - T9 + T10
+                        - $t:shot.confirmed
+                      - - 20:00
+                        - Inès Fabre
+                        - "4"
+                        - T2
+                        - $t:shot.notConfirmed
+                      - - 20:45
+                        - $t:shot.walkIn
+                        - "2"
+                        - T6
+                        - $t:shot.seated
+                  - type: table
+                    props:
+                      className: md:hidden
+                    caption: $t:shot.caption
+                    classes:
+                      parts:
+                        header: bg-muted
+                    tableHeaders:
+                      - $t:shot.time
+                      - $t:shot.guest
+                      - $t:shot.covers
+                    tableColumns:
+                      - className: font-mono
+                      - {}
+                      - align: right
+                    tableRows:
+                      - - 19:00
+                        - Camille Roux
+                        - "2"
+                      - - 19:30
+                        - Hugo Martin
+                        - "6"
+                      - - 20:00
+                        - Inès Fabre
+                        - "4"
+          - type: container
+            element: section
+            props:
+              id: features
+              className: "flex scroll-mt-4 flex-col items-center gap-7 bg-muted px-10 py-[72px] text-center max-md:gap-5 max-md:px-4 max-md:py-10"
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: "text-[32px] leading-[1.2] font-semibold tracking-[-0.015em] text-foreground"
+                content: $t:features.title
+              - type: container
+                props:
+                  className: "grid w-full max-w-[1080px] grid-cols-3 gap-5 max-md:grid-cols-1"
+                children:
+                  - component: feature-card
+                    vars:
+                      icon: calendar
+                      title: $t:feature.1.title
+                      text: $t:feature.1.text
+                  - component: feature-card
+                    vars:
+                      icon: bell
+                      title: $t:feature.2.title
+                      text: $t:feature.2.text
+                  - component: feature-card
+                    vars:
+                      icon: layout-grid
+                      title: $t:feature.3.title
+                      text: $t:feature.3.text
+          - type: container
+            element: section
+            props:
+              id: how-it-works
+              className: "flex scroll-mt-4 flex-col items-center gap-7 px-10 py-[72px] text-center max-md:gap-5 max-md:px-4 max-md:py-10"
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: "text-[32px] leading-[1.2] font-semibold tracking-[-0.015em] text-foreground"
+                content: $t:steps.title
+              - type: container
+                props:
+                  className: "grid w-full max-w-[1080px] grid-cols-3 gap-5 max-md:grid-cols-1"
+                children:
+                  - component: step-card
+                    vars:
+                      number: "1"
+                      title: $t:step.1.title
+                      text: $t:step.1.text
+                  - component: step-card
+                    vars:
+                      number: "2"
+                      title: $t:step.2.title
+                      text: $t:step.2.text
+                  - component: step-card
+                    vars:
+                      number: "3"
+                      title: $t:step.3.title
+                      text: $t:step.3.text
+          - type: container
+            element: section
+            props:
+              id: demo
+              className: "mx-10 mb-[72px] flex scroll-mt-4 flex-col items-center gap-4 rounded-lg bg-primary-subtle p-12 text-center max-md:mx-4 max-md:mb-10 max-md:px-[18px] max-md:py-7"
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: "text-[32px] leading-[1.2] font-semibold tracking-[-0.015em] text-foreground"
+                content: $t:band.title
+              - type: text
+                element: p
+                props:
+                  className: "text-[16px] text-muted-foreground"
+                content: $t:band.lead
+              - type: container
+                props:
+                  className: "mt-2 w-full max-w-[680px] rounded-lg border border-border bg-card p-6 text-left shadow-sm"
+                children:
+                  - type: form
+                    formRef: demo-request
+                    props:
+                      headingLevel: h3
+                    classes:
+                      parts:
+                        root: "!block"
+                        title: "text-[20px] leading-[1.35] font-semibold text-foreground"
+                        description: "mt-1 mb-4 text-[15px] text-muted-foreground"
+                        body: grid grid-cols-2 gap-x-4 gap-y-3.5 max-md:grid-cols-1
+                        input: w-full h-10
+                        label: "text-[13px] leading-[19px]"
+                        submit: "col-span-full justify-self-end h-9 text-[13px] leading-5 max-md:w-full"
+                        error: "text-[13px] text-error"
+                  - type: text
+                    element: p
+                    props:
+                      className: "mt-3 text-[13px] text-foreground-subtle"
+                    content: $t:form.note
+      - type: container
+        element: footer
+        props:
+          role: contentinfo
+          className: "flex h-[52px] items-center border-t border-border bg-background px-10 text-[12.5px] text-foreground-subtle max-md:px-3.5"
+        children:
+          - type: text
+            element: p
+            props:
+              className: "text-[12.5px] text-foreground-subtle"
+            content: $t:footer.line
+          - type: container
+            props:
+              className: grow
+          - type: link
+            props:
+              href: https://sovrium.com
+              className: "font-mono text-[12px] text-foreground-subtle no-underline hover:text-foreground"
+            content: Built with Sovrium
+badge: false
+automations:
+  - name: form-to-pipedrive-lead
+    trigger:
+      type: form
+      form: demo-request
+    actions:
+      - name: person
+        type: connection
+        operator: call
+        props:
+          connection: pipedrive
+          operation: create-person
+          params:
+            name: "{{trigger.data.name}}"
+            emails:
+              - value: "{{trigger.data.email}}"
+                primary: true
+                label: work
+      - name: lead
+        type: connection
+        operator: call
+        props:
+          connection: pipedrive
+          operation: create-lead
+          params:
+            title: "Demo request: {{trigger.data.name}}"
+            person_id: "{{steps.person.data.data.id}}"
+  - name: nightly-reset
+    label: Reset the demo every night
+    description: "At 04:07 every night, empty the demo requests table — only when the host sets SOVRIUM_SELF_SEED=reset."
+    enabled: true
+    trigger:
+      type: cron
+      expression: 7 4 * * *
+      history: minimal
+    actions:
+      - name: reset
+        type: app
+        operator: seed
+        props:
+          mode: reset
+connections:
+  - name: pipedrive
+    type: apiKey
+    label: Pipedrive
+    description: "Pipedrive API, authenticated with a personal API token"
+    props:
+      key: $env.PIPEDRIVE_API_TOKEN
+      header: x-api-token
+    baseUrl: https://api.pipedrive.com
+    operations:
+      - name: create-person
+        method: POST
+        path: /api/v2/persons
+        summary: Create a person
+        params:
+          name:
+            in: body
+            type: string
+            required: true
+          emails:
+            in: body
+            type: array
+            description: "Items { value, primary, label }"
+          phones:
+            in: body
+            type: array
+            description: "Items { value, primary, label }"
+          org_id:
+            in: body
+            type: integer
+          owner_id:
+            in: body
+            type: integer
+      - name: search-persons
+        method: GET
+        path: /api/v2/persons/search
+        summary: "Find persons by name, email or phone"
+        params:
+          term:
+            in: query
+            type: string
+            required: true
+            description: At least 2 characters
+          fields:
+            in: query
+            type: string
+            description: "e.g. email,name"
+          exact_match:
+            in: query
+            type: boolean
+      - name: create-lead
+        method: POST
+        path: /v1/leads
+        summary: Create a lead linked to a person or an organization
+        params:
+          title:
+            in: body
+            type: string
+            required: true
+          person_id:
+            in: body
+            type: integer
+          organization_id:
+            in: body
+            type: integer
+          owner_id:
+            in: body
+            type: integer
+          label_ids:
+            in: body
+            type: array
+            items:
+              type: string
+      - name: list-deals
+        method: GET
+        path: /api/v2/deals
+        summary: "List deals, optionally by status or owner"
+        params:
+          status:
+            in: query
+            type: string
+            enum:
+              - open
+              - won
+              - lost
+              - deleted
+          owner_id:
+            in: query
+            type: integer
+          limit:
+            in: query
+            type: integer
+          cursor:
+            in: query
+            type: string
+        pagination:
+          style: cursor
+          cursorParam: cursor
+          cursorPath: additional_data.next_cursor
+          itemsPath: data

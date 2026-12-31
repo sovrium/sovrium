@@ -1,0 +1,4025 @@
+# Frozen 0.52 snapshot of src/templates/typeform-alternative/app.yaml at v0.52.0, $refs resolved.
+# Never edit: scripts/drift/check-config-compatibility.ts holds its digest.
+name: northlight
+displayName: Northlight
+version: 1.0.0
+description: "A research survey for product teams, one question per screen, with the summary of its answers and the panel of people to interview next."
+env:
+  - key: BASE_URL
+    description: The address people reach this app at; the links in the emails are built on it.
+    required: false
+    default: http://localhost:3000
+    secret: false
+  - key: NORTHLIGHT_TEAM_CALENDAR
+    description: "The research team calendar's secret iCal address. The interview booking hides the times it shows as busy. The default is a placeholder that cannot be read, so the booking offers every weekly hour until you set yours."
+    required: false
+    default: https://calendar.northlight.example/research-team.ics
+    secret: false
+  - key: RESEARCH_WEBHOOK_URL
+    description: "An address each new response is posted to as JSON. Unset, nothing is sent."
+    required: false
+  - key: NORTHLIGHT_SSO_CERT
+    description: "The SAML signing certificate (PEM) of your identity provider. With it, the sign-in page offers Sign in with SSO. Unset, sign-in is by email only."
+    required: false
+auth:
+  allowSignUp: false
+  defaultRole: member
+  loginPage: /sign-in
+  strategies:
+    - type: emailAndPassword
+      minPasswordLength: 8
+  sso:
+    - id: northlight
+      type: saml
+      label: Sign in with SSO
+      allowSignUp: false
+      saml:
+        entityId: https://research.northlight.example/saml
+        entryPoint: https://idp.northlight.example/saml/sso
+        cert: $env.NORTHLIGHT_SSO_CERT
+  apiKeys: true
+  twoFactor:
+    issuer: Northlight
+    backupCodes: true
+design:
+  baseline: extend
+  colorScheme: system
+  typeScale:
+    families:
+      title:
+        family: Inter
+        fallback: "Geist, system-ui, sans-serif"
+        url: /fonts/inter.css
+  colors:
+    chart-1: "#737373"
+  darkColors:
+    chart-1: "#d4d4d4"
+  badgeForm: outline-dot
+  density:
+    default: cozy
+    steps:
+      compact:
+        rowY: 5px
+        controlH: 36px
+        buttonH: 28px
+        gap: 7px
+        text: 11px
+      cozy:
+        rowY: 8px
+        controlH: 40px
+        buttonH: 32px
+        gap: 10px
+        text: 13px
+      roomy:
+        rowY: 14px
+        controlH: 44px
+        buttonH: 36px
+        gap: 16px
+        text: 14px
+  zones:
+    - pattern: /sign-in
+      zone: public
+      voice:
+        avoid:
+          - "No table, field or response vocabulary on a page a visitor reads once."
+    - pattern: /study
+      zone: public
+      voice:
+        prefer:
+          - "Say who asks and what happens to the answers, before asking anything."
+    - pattern: /privacy
+      zone: public
+    - pattern: /two-step
+      zone: public
+    - pattern: /forms/*
+      zone: public
+      voice:
+        prefer:
+          - "Ask one plain question at a time, in the words the respondent would use."
+        avoid:
+          - "No table, field or response vocabulary in a question."
+    - pattern: everything else
+      zone: product
+  voice:
+    personality:
+      - plain
+      - warm
+    pronoun: you
+    prefer:
+      - "Lead a button with its verb: Start, Next, Export CSV."
+      - "Every empty state says what the page will hold, then the one action that fills it."
+    avoid:
+      - No exclamation marks.
+      - No jargon the reader did not choose.
+    tone:
+      empty: "Say what this page will hold once people answer, and how to share the form."
+      error: "Name the answer that is missing or wrong, and how to fix it."
+      destructive: Name the response and say that it does not come back.
+languages:
+  default: en
+  detectBrowser: false
+  supported:
+    - code: en
+      locale: en-GB
+      label: English
+    - code: fr
+      locale: fr-FR
+      label: Français
+  translations:
+    en:
+      sovrium.form.required: Answer this question to go on
+      sovrium.form.saveForLater: Save and continue later
+      survey.title: How does your team run research?
+      survey.description: A few short questions about how your product team learns from its users.
+      survey.submit: Send my answers
+      survey.role: What is your role?
+      survey.teamSize: How many people work on your product?
+      survey.frequency: How often does your team talk to users?
+      survey.frequencyMin: Almost never
+      survey.frequencyMax: Every week
+      survey.lastStudy: When did you last run a study?
+      survey.methods: Which methods do you use?
+      survey.pickAny: Pick as many as apply.
+      survey.setting: Where do most of your interviews happen?
+      survey.ranking: "Rank these tasks, the hardest on top"
+      survey.tools: How well do your tools work?
+      survey.pain: What makes research hardest for you today?
+      survey.painPlaceholder: Type your answer here
+      survey.researchPlan: Share a research plan (optional)
+      survey.researchPlanHelp: A PDF of up to 10 MB. We read it only to prepare the interview.
+      survey.video: Or show us in a short video (optional)
+      survey.videoHelp: "Up to 50 MB, a minute or two is plenty."
+      survey.satisfaction: "In your role as {{role}}, how happy are you with the tools you use for research?"
+      survey.recommend: How likely are you to recommend those tools to a colleague?
+      survey.mayContact: May we contact you about your answers?
+      survey.joinPanel: Would you join a 30-minute follow-up interview?
+      survey.name: Your name
+      survey.email: Where can we reach you?
+      survey.emailHelp: We only use it to book the interview.
+      survey.street: Company street address
+      survey.city: City
+      survey.country: Country
+      survey.consentLabel: Sign the interview consent
+      survey.consentHelp: Only if you agreed to the follow-up interview.
+      survey.declinedTitle: Thanks for your time
+      survey.declinedMessage: Your answers help us understand how product teams do research.
+      survey.doneTitle: Thank you
+      survey.doneMessage: Your answers help us understand how product teams do research. Pick a time for your 30-minute interview now.
+      survey.bookNow: Book my interview
+      survey.backToStudy: Back to the study
+      maturity.leaderMessage: "Teams like yours talk to users every week and share what they learn. Tell us how you do it: the survey takes two minutes."
+      study.metaTitle: Help us understand product research · Northlight
+      study.metaDescription: "A two-minute survey for product teams about how they learn from their users, and what Northlight does with the answers."
+      study.signIn: Team sign-in
+      study.title: Help us understand product research
+      study.lead: "We are asking product teams how they learn from their users, and where it gets hard. The survey takes about two minutes and needs no account."
+      study.whoReads: "Your answers are read by Northlight's research team; people outside it who follow the study see the answers, never who gave them. If you agree to a follow-up interview, we use your name and email to book it and nothing else."
+      study.surveyRegion: The survey
+      study.quizHint: "Short on time? Two questions tell you how mature your team's research is."
+      study.quizLink: Take the maturity quiz
+      study.privacyLink: How we use your answers
+      survey.rolePlaceholder: Choose your role
+      survey.teamSizePlaceholder: Choose a team size
+      survey.methodsPlaceholder: Choose all that apply
+      maturity.startMessage: Teams that talk to users every week and share what they learn find their way faster. The survey takes two minutes.
+    fr:
+      sovrium.form.required: Réponds à cette question pour continuer
+      sovrium.form.saveForLater: Enregistrer et continuer plus tard
+      survey.title: Comment ton équipe mène-t-elle sa recherche ?
+      survey.description: Quelques questions courtes sur la façon dont ton équipe produit apprend de ses utilisateurs.
+      survey.submit: Envoyer mes réponses
+      survey.role: Quel est ton rôle ?
+      survey.teamSize: Combien de personnes travaillent sur ton produit ?
+      survey.frequency: À quelle fréquence ton équipe parle-t-elle aux utilisateurs ?
+      survey.frequencyMin: Presque jamais
+      survey.frequencyMax: Chaque semaine
+      survey.lastStudy: Quand as-tu mené ta dernière étude ?
+      survey.methods: Quelles méthodes utilises-tu ?
+      survey.pickAny: "Choisis toutes celles qui s'appliquent."
+      survey.setting: Où se déroulent la plupart de tes entretiens ?
+      survey.ranking: "Classe ces tâches, la plus difficile en haut"
+      survey.tools: Tes outils fonctionnent-ils bien ?
+      survey.pain: "Qu'est-ce qui rend la recherche la plus difficile pour toi aujourd'hui ?"
+      survey.painPlaceholder: Écris ta réponse ici
+      survey.researchPlan: Partage un plan de recherche (facultatif)
+      survey.researchPlanHelp: "Un PDF de 10 Mo au plus. On le lit seulement pour préparer l'entretien."
+      survey.video: Ou montre-le dans une courte vidéo (facultatif)
+      survey.videoHelp: 50 Mo au plus ; une minute ou deux suffisent.
+      survey.satisfaction: "Dans ton rôle de {{role}}, es-tu satisfait des outils que tu utilises pour la recherche ?"
+      survey.recommend: Recommanderais-tu ces outils à un collègue ?
+      survey.mayContact: On peut te contacter au sujet de tes réponses ?
+      survey.joinPanel: Accepterais-tu un entretien de suivi de 30 minutes ?
+      survey.name: Ton nom
+      survey.email: Où peut-on te joindre ?
+      survey.emailHelp: "On l'utilise seulement pour fixer l'entretien."
+      survey.street: "Adresse de l'entreprise"
+      survey.city: Ville
+      survey.country: Pays
+      survey.consentLabel: "Signe le consentement à l'entretien"
+      survey.consentHelp: "Seulement si tu as accepté l'entretien de suivi."
+      survey.declinedTitle: Merci pour ton temps
+      survey.declinedMessage: Tes réponses aident Northlight à comprendre comment les équipes produit font leur recherche.
+      survey.doneTitle: Merci
+      survey.doneMessage: Tes réponses aident Northlight à comprendre comment les équipes produit font leur recherche. Choisis dès maintenant un créneau pour ton entretien de 30 minutes.
+      survey.bookNow: Réserver mon entretien
+      survey.backToStudy: "Retour à l'étude"
+      study.metaTitle: Aide-nous à comprendre la recherche produit · Northlight
+      study.metaDescription: "Un questionnaire de deux minutes pour les équipes produit sur la façon dont elles apprennent de leurs utilisateurs, et ce que Northlight fait des réponses."
+      study.signIn: "Connexion de l'équipe"
+      study.title: Aide-nous à comprendre la recherche produit
+      study.lead: "On demande aux équipes produit comment elles apprennent de leurs utilisateurs, et où ça devient difficile. Le questionnaire prend environ deux minutes et ne demande aucun compte."
+      study.whoReads: "Tes réponses sont lues par l'équipe recherche de Northlight ; les personnes extérieures qui suivent l'étude voient les réponses, jamais qui les a données. Si tu acceptes un entretien de suivi, on utilise ton nom et ton e-mail pour le fixer, et rien d'autre."
+      study.surveyRegion: Le questionnaire
+      study.quizHint: Peu de temps ? Deux questions te disent où en est la recherche de ton équipe.
+      study.quizLink: Faire le quiz de maturité
+      study.privacyLink: "Ce qu'on fait de tes réponses"
+      survey.rolePlaceholder: Choisis ton rôle
+      survey.teamSizePlaceholder: "Choisis une taille d'équipe"
+      survey.methodsPlaceholder: "Choisis toutes celles qui s'appliquent"
+      maturity.leaderMessage: "Les équipes comme la tienne parlent aux utilisateurs chaque semaine et partagent ce qu'elles apprennent. Raconte comment tu fais : le questionnaire prend deux minutes."
+      maturity.startMessage: "Les équipes qui parlent aux utilisateurs chaque semaine et partagent ce qu'elles apprennent avancent plus vite. Le questionnaire prend deux minutes."
+consent:
+  purposes:
+    - id: measurement
+      label: Measuring visits
+      description: "Google Analytics counts visits to the check-in and the check-ins sent, never the answers."
+    - id: advertising
+      label: Advertising
+      description: "The Meta Pixel tells the newsletter campaign which posts brought a check-in, never the answers."
+  policyHref: /privacy
+buckets:
+  - name: research-plans
+    maxFileSize: 10485760
+    allowedMimeTypes:
+      - application/pdf
+  - name: video-answers
+    maxFileSize: 52428800
+    allowedMimeTypes:
+      - video/mp4
+      - video/webm
+      - video/quicktime
+  - name: signatures
+    allowedMimeTypes:
+      - image/png
+tables:
+  - id: 1
+    name: research_survey_responses
+    label: Response
+    labelPlural: Responses
+    fields:
+      - id: 1
+        name: role
+        label: Role
+        type: single-select
+        required: true
+        options:
+          - Product designer
+          - UX researcher
+          - Product manager
+          - Engineer
+          - Founder
+          - Other
+      - id: 2
+        name: team_size
+        label: Team size
+        type: single-select
+        required: true
+        options:
+          - 1–5
+          - 6–20
+          - 21–100
+          - More than 100
+      - id: 3
+        name: research_frequency
+        label: Research frequency
+        type: integer
+        required: true
+        min: 1
+        max: 7
+      - id: 4
+        name: methods
+        label: Methods used
+        type: multi-select
+        options:
+          - Interviews
+          - Surveys
+          - Usability tests
+          - Analytics
+          - Diary studies
+      - id: 5
+        name: biggest_pain
+        label: Biggest pain
+        type: long-text
+      - id: 6
+        name: satisfaction
+        label: Satisfaction
+        type: rating
+        required: true
+        max: 5
+      - id: 7
+        name: likely_to_recommend
+        label: Likely to recommend
+        type: integer
+        required: true
+        min: 0
+        max: 10
+      - id: 8
+        name: join_panel
+        label: Joined the panel
+        type: checkbox
+      - id: 9
+        name: email
+        label: Email
+        type: email
+      - id: 10
+        name: utm_source
+        label: Source
+        type: single-line-text
+      - id: 11
+        name: score
+        label: Score
+        type: formula
+        formula: research_frequency + satisfaction * 2
+        resultType: number
+        precision: 0
+      - id: 12
+        name: submitted
+        label: Submitted
+        type: created-at
+      - id: 13
+        name: last_study
+        label: Last study
+        type: date
+      - id: 14
+        name: interview_setting
+        label: Interview setting
+        type: single-select
+        options:
+          - Lab
+          - Office
+          - Remote
+          - Field
+      - id: 15
+        name: task_ranking
+        label: "Hardest tasks, ranked"
+        type: multi-select
+        options:
+          - Recruiting
+          - Scheduling
+          - Synthesis
+          - Sharing findings
+      - id: 16
+        name: tools_rating
+        label: Tools rated
+        type: json
+      - id: 17
+        name: research_plan
+        label: Research plan
+        type: single-attachment
+        bucket: research-plans
+      - id: 18
+        name: video_answer
+        label: Video answer
+        type: single-attachment
+        bucket: video-answers
+      - id: 19
+        name: may_contact
+        label: May contact
+        type: checkbox
+      - id: 20
+        name: company_street
+        label: Company street
+        type: single-line-text
+      - id: 21
+        name: company_city
+        label: Company city
+        type: single-line-text
+      - id: 22
+        name: company_country
+        label: Company country
+        type: single-line-text
+      - id: 23
+        name: interview_consent
+        label: Interview consent
+        type: signature
+        bucket: signatures
+      - id: 24
+        name: interview_priority
+        label: Interview priority
+        type: integer
+        min: 0
+        max: 2
+      - id: 25
+        name: segment
+        label: Segment
+        type: single-select
+        options:
+          - Heavy researcher
+          - Occasional researcher
+      - id: 26
+        name: volunteer_name
+        label: Volunteer name
+        type: single-line-text
+    views:
+      - id: all_responses
+        name: All responses
+        isDefault: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: joined_panel
+        name: Joined the panel
+        filters:
+          and:
+            - field: join_panel
+              operator: equals
+              value: true
+        sorts:
+          - field: submitted
+            direction: desc
+      - id: by_role
+        name: By role
+        sorts:
+          - field: submitted
+            direction: desc
+        groupBy:
+          field: role
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: volunteer_name
+          read:
+            - admin
+            - member
+          write: all
+        - field: email
+          read:
+            - admin
+            - member
+          write: all
+        - field: company_street
+          read:
+            - admin
+            - member
+          write: all
+        - field: company_city
+          read:
+            - admin
+            - member
+          write: all
+        - field: company_country
+          read:
+            - admin
+            - member
+          write: all
+        - field: research_plan
+          read:
+            - admin
+            - member
+          write: all
+        - field: video_answer
+          read:
+            - admin
+            - member
+          write: all
+        - field: interview_consent
+          read:
+            - admin
+            - member
+          write: all
+        - field: segment
+          read: authenticated
+          write:
+            - admin
+            - member
+  - id: 2
+    name: panel
+    label: Panelist
+    labelPlural: Panel
+    fields:
+      - id: 1
+        name: email
+        label: Email
+        type: email
+        required: true
+      - id: 2
+        name: response
+        label: Response
+        type: relationship
+        relatedTable: research_survey_responses
+        relationType: many-to-one
+        displayField: role
+      - id: 3
+        name: status
+        label: Status
+        type: single-select
+        required: true
+        options:
+          - value: Invited
+            color: "#64748b"
+          - value: Scheduled
+            color: "#2563eb"
+          - value: Done
+            color: "#16a34a"
+          - value: Declined
+            color: "#dc2626"
+        default: Invited
+      - id: 4
+        name: interview_slot
+        label: Interview slot
+        type: datetime
+        timeZone: local
+        timeFormat: 24-hour
+      - id: 5
+        name: interviewer
+        label: Interviewer
+        type: user
+      - id: 7
+        name: name
+        label: Name
+        type: single-line-text
+      - id: 8
+        name: self_booked
+        label: Booked through the form
+        type: checkbox
+      - id: 6
+        name: notes
+        label: Notes
+        type: long-text
+    views:
+      - id: all_panelists
+        name: All panelists
+        isDefault: true
+        sorts:
+          - field: interview_slot
+            direction: asc
+      - id: by_status
+        name: By status
+        sorts:
+          - field: interview_slot
+            direction: asc
+        groupBy:
+          field: status
+    permissions:
+      read: authenticated
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+      fields:
+        - field: name
+          read:
+            - admin
+            - member
+        - field: email
+          read:
+            - admin
+            - member
+        - field: notes
+          read:
+            - admin
+            - member
+  - id: 3
+    name: researchers
+    label: Researcher
+    labelPlural: Researchers
+    fields:
+      - id: 1
+        name: name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: account
+        label: Account
+        type: user
+        required: true
+      - id: 3
+        name: takes_from_score
+        label: Takes volunteers from score
+        type: integer
+        required: true
+        min: 0
+        max: 17
+    views:
+      - id: all_researchers
+        name: All researchers
+        isDefault: true
+        sorts:
+          - field: takes_from_score
+            direction: desc
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+      update:
+        - admin
+      delete:
+        - admin
+  - id: 4
+    name: interviews
+    label: Booking
+    labelPlural: Bookings
+    fields:
+      - id: 1
+        name: full_name
+        label: Name
+        type: single-line-text
+        required: true
+      - id: 2
+        name: email
+        label: Email
+        type: email
+        required: true
+      - id: 3
+        name: starts_at
+        label: Starts
+        type: datetime
+        timeZone: local
+        timeFormat: 24-hour
+      - id: 4
+        name: ends_at
+        label: Ends
+        type: datetime
+        timeZone: local
+        timeFormat: 24-hour
+      - id: 5
+        name: seat
+        label: Seat
+        type: integer
+      - id: 6
+        name: status
+        label: Status
+        type: single-select
+        options:
+          - value: confirmed
+            label: Confirmed
+          - value: cancelled
+            label: Cancelled
+      - id: 7
+        name: visitor_timezone
+        label: Volunteer time zone
+        type: single-line-text
+    unique:
+      - fields:
+          - starts_at
+          - seat
+    retention:
+      field: starts_at
+      days: 365
+    calendarFeed:
+      start: starts_at
+      end: ends_at
+      title: full_name
+    views:
+      - id: upcoming
+        name: "All bookings, by date"
+        isDefault: true
+        sorts:
+          - field: starts_at
+            direction: asc
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 5
+    name: research_maturity_responses
+    label: Quiz answer
+    labelPlural: Quiz answers
+    fields:
+      - id: 1
+        name: talks_to_users
+        label: Talks to users
+        type: single-line-text
+      - id: 2
+        name: shares_findings
+        label: Shares findings
+        type: single-line-text
+      - id: 3
+        name: may_contact
+        label: May contact
+        type: checkbox
+      - id: 4
+        name: score
+        label: Score
+        type: integer
+      - id: 5
+        name: taken
+        label: Taken
+        type: created-at
+    views:
+      - id: all_quiz_answers
+        name: All quiz answers
+        isDefault: true
+        sorts:
+          - field: taken
+            direction: desc
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+  - id: 6
+    name: interview_check_in_responses
+    label: Check-in
+    labelPlural: Check-ins
+    fields:
+      - id: 1
+        name: interview_rating
+        label: Interview rating
+        type: rating
+        max: 5
+      - id: 2
+        name: next_time
+        label: What to change
+        type: long-text
+      - id: 3
+        name: received
+        label: Received
+        type: created-at
+    views:
+      - id: all_check_ins
+        name: All check-ins
+        isDefault: true
+        sorts:
+          - field: received
+            direction: desc
+    permissions:
+      read:
+        - admin
+        - member
+      create:
+        - admin
+        - member
+      update:
+        - admin
+        - member
+      delete:
+        - admin
+forms:
+  - id: 1
+    name: research-survey
+    title: $t:survey.title
+    description: $t:survey.description
+    path: /survey
+    access:
+      require: all
+    layout: multi-step
+    submitTo:
+      table: research_survey_responses
+      mapping:
+        may_contact: may_contact
+        interview_priority: interview_priority
+    prefill:
+      utm_source: $query.utm_source
+    display:
+      logo:
+        src: /northlight-mark.svg
+        alt: Northlight
+      submitLabel: $t:survey.submit
+      timeToComplete: 2m
+      progress:
+        bar: true
+      questionNumbers: true
+    saveAndResume:
+      enabled: true
+      expiresIn: 14d
+    availability:
+      oneResponsePer: browser
+      maxSubmissions: 2000
+    meta:
+      description: A two-minute survey from Northlight about how your product team learns from its users.
+      image: /share/research-survey.png
+      imageAlt: The words How does your team run research? beside the Northlight mark
+    embed:
+      enabled: true
+    fields:
+      - kind: table-field
+        column: role
+        label: $t:survey.role
+        required: true
+        placeholder: $t:survey.rolePlaceholder
+      - kind: table-field
+        column: team_size
+        label: $t:survey.teamSize
+        required: true
+        placeholder: $t:survey.teamSizePlaceholder
+      - kind: table-field
+        column: research_frequency
+        label: $t:survey.frequency
+        scale:
+          min: 1
+          max: 7
+          minLabel: $t:survey.frequencyMin
+          maxLabel: $t:survey.frequencyMax
+        required: true
+      - kind: table-field
+        column: last_study
+        label: $t:survey.lastStudy
+      - kind: table-field
+        column: methods
+        label: $t:survey.methods
+        helpText: $t:survey.pickAny
+        placeholder: $t:survey.methodsPlaceholder
+      - kind: table-field
+        column: interview_setting
+        label: $t:survey.setting
+        options:
+          - value: Lab
+            label: Lab
+            image: /settings/lab.avif
+          - value: Office
+            label: Office
+            image: /settings/office.avif
+          - value: Remote
+            label: Remote
+            image: /settings/remote.avif
+          - value: Field
+            label: Field
+            image: /settings/field.avif
+      - kind: table-field
+        column: task_ranking
+        label: $t:survey.ranking
+        ranking: true
+      - kind: table-field
+        column: tools_rating
+        label: $t:survey.tools
+        matrix:
+          rows:
+            - value: recruiting_panel
+              label: Recruiting panel
+            - value: video_calls
+              label: Video calls
+            - value: note_taking
+              label: Note taking
+          columns:
+            - value: poor
+              label: Poor
+            - value: fair
+              label: Fair
+            - value: good
+              label: Good
+      - kind: table-field
+        column: biggest_pain
+        label: $t:survey.pain
+        placeholder: $t:survey.painPlaceholder
+        media:
+          type: image
+          src: /survey/synthesis-wall.avif
+          alt: A wall of sticky notes left after a research synthesis
+      - kind: table-field
+        column: research_plan
+        label: $t:survey.researchPlan
+        helpText: $t:survey.researchPlanHelp
+        accept: application/pdf
+        maxFileSize: 10485760
+      - kind: table-field
+        column: video_answer
+        label: $t:survey.video
+        helpText: $t:survey.videoHelp
+        accept: "video/mp4,video/webm,video/quicktime"
+        maxFileSize: 52428800
+      - kind: table-field
+        column: satisfaction
+        label: $t:survey.satisfaction
+        required: true
+      - kind: table-field
+        column: likely_to_recommend
+        label: $t:survey.recommend
+        scale:
+          preset: nps
+        required: true
+      - kind: standalone
+        name: may_contact
+        label: $t:survey.mayContact
+        inputType: checkbox
+      - kind: table-field
+        column: join_panel
+        label: $t:survey.joinPanel
+      - kind: table-field
+        column: volunteer_name
+        label: $t:survey.name
+        visibleWhen:
+          field: join_panel
+          operator: eq
+          value: true
+        requiredWhen:
+          field: join_panel
+          operator: eq
+          value: true
+      - kind: table-field
+        column: email
+        label: $t:survey.email
+        helpText: $t:survey.emailHelp
+        visibleWhen:
+          field: join_panel
+          operator: eq
+          value: true
+        requiredWhen:
+          field: join_panel
+          operator: eq
+          value: true
+      - kind: table-field
+        column: company_street
+        label: $t:survey.street
+        visibleWhen:
+          field: join_panel
+          operator: eq
+          value: true
+      - kind: table-field
+        column: company_city
+        label: $t:survey.city
+        width: half
+        visibleWhen:
+          field: join_panel
+          operator: eq
+          value: true
+      - kind: table-field
+        column: company_country
+        label: $t:survey.country
+        width: half
+        visibleWhen:
+          field: join_panel
+          operator: eq
+          value: true
+      - kind: table-field
+        column: utm_source
+        hidden: true
+      - kind: calculation
+        name: interview_priority
+        label: Interview priority
+        hidden: true
+        formula: "{{0}}"
+        cases:
+          - when:
+              and:
+                - field: join_panel
+                  operator: eq
+                  value: true
+                - field: research_frequency
+                  operator: gte
+                  value: 6
+            formula: "{{2}}"
+          - when:
+              field: join_panel
+              operator: eq
+              value: true
+            formula: "{{1}}"
+      - kind: signature
+        name: interview_consent
+        label: $t:survey.consentLabel
+        helpText: $t:survey.consentHelp
+        statement: I agree that Northlight records my interview and deletes the recording after a year.
+        bind:
+          column: interview_consent
+    steps:
+      - id: role
+        fields:
+          - role
+      - id: team-size
+        fields:
+          - team_size
+      - id: frequency
+        fields:
+          - research_frequency
+      - id: last-study
+        fields:
+          - last_study
+      - id: methods
+        fields:
+          - methods
+      - id: setting
+        fields:
+          - interview_setting
+      - id: priorities
+        fields:
+          - task_ranking
+      - id: tools
+        fields:
+          - tools_rating
+      - id: pain
+        fields:
+          - biggest_pain
+          - research_plan
+          - video_answer
+      - id: satisfaction
+        fields:
+          - satisfaction
+      - id: recommend
+        fields:
+          - likely_to_recommend
+      - id: panel
+        fields:
+          - may_contact
+          - join_panel
+          - volunteer_name
+          - email
+          - company_street
+          - company_city
+          - company_country
+          - interview_consent
+          - utm_source
+          - interview_priority
+    endings:
+      - when:
+          field: utm_source
+          operator: eq
+          value: community
+        onSuccess:
+          type: redirect
+          url: https://community.northlight.example/research
+      - when:
+          field: join_panel
+          operator: neq
+          value: true
+        onSuccess:
+          type: successPage
+          title: $t:survey.declinedTitle
+          message: $t:survey.declinedMessage
+          actions:
+            - label: $t:survey.backToStudy
+              action: navigate
+              url: /study
+    onSuccess:
+      type: successPage
+      title: $t:survey.doneTitle
+      message: $t:survey.doneMessage
+      actions:
+        - label: $t:survey.bookNow
+          action: navigate
+          url: /forms/book-an-interview
+        - label: $t:survey.backToStudy
+          action: navigate
+          url: /study
+  - id: 2
+    name: research-survey-2025
+    title: How did your team run research in 2025?
+    access:
+      require: all
+    submitTo:
+      table: research_survey_responses
+    availability:
+      closesAt: 2025-12-31T23:59:59Z
+      closedPage:
+        title: The 2025 survey is closed
+        message: "Thank you to everyone who answered last year. This year's survey takes two minutes."
+        cta:
+          label: "Answer this year's survey"
+          href: /survey
+    display:
+      logo:
+        src: /northlight-mark.svg
+        alt: Northlight
+    fields:
+      - kind: table-field
+        column: role
+        label: What is your role?
+        required: true
+      - kind: table-field
+        column: team_size
+        label: How many people work on your product?
+        required: true
+      - kind: table-field
+        column: research_frequency
+        label: How often does your team talk to users?
+        required: true
+      - kind: table-field
+        column: satisfaction
+        label: How happy are you with the tools you use for it?
+        required: true
+      - kind: table-field
+        column: likely_to_recommend
+        label: How likely are you to recommend those tools to a colleague?
+        required: true
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: "Your answers are kept with this year's."
+      actions:
+        - label: Back to the study
+          action: navigate
+          url: /study
+  - id: 3
+    name: research-maturity
+    title: How mature is your research?
+    description: "Two questions, and a short read on where your team stands."
+    access:
+      require: all
+    submitTo:
+      table: research_maturity_responses
+      mapping:
+        talks_to_users: talks_to_users
+        shares_findings: shares_findings
+        may_contact: may_contact
+    display:
+      logo:
+        src: /northlight-mark.svg
+        alt: Northlight
+      submitLabel: See my result
+    fields:
+      - kind: standalone
+        name: talks_to_users
+        label: How often do you talk to users?
+        inputType: radio
+        required: true
+        options:
+          - value: Every week
+            label: Every week
+          - value: Every month
+            label: Every month
+          - value: Rarely
+            label: Rarely
+      - kind: standalone
+        name: shares_findings
+        label: Do you share findings with the whole team?
+        inputType: radio
+        required: true
+        options:
+          - value: Always
+            label: Always
+          - value: Sometimes
+            label: Sometimes
+          - value: Never
+            label: Never
+      - kind: question-ref
+        form: research-survey
+        field: may_contact
+    quiz:
+      questions:
+        - name: talks_to_users
+          correct: Every week
+          points: 2
+        - name: shares_findings
+          correct: Always
+          points: 2
+      scoreColumn: score
+    endings:
+      - when:
+          field: $score
+          operator: gte
+          value: 4
+        onSuccess:
+          type: successPage
+          title: You run research like a leader
+          message: $t:maturity.leaderMessage
+          actions:
+            - label: Answer the survey
+              action: navigate
+              url: /survey
+            - label: Back to the study
+              action: navigate
+              url: /study
+    onSuccess:
+      type: successPage
+      title: A good start
+      message: $t:maturity.startMessage
+      actions:
+        - label: Answer the survey
+          action: navigate
+          url: /survey
+        - label: Back to the study
+          action: navigate
+          url: /study
+  - id: 4
+    name: book-an-interview
+    title: Book a 30-minute interview
+    description: Thirty minutes by video with someone from the research team. Pick the time that suits you.
+    access:
+      require: all
+    submitTo:
+      table: interviews
+    display:
+      logo:
+        src: /northlight-mark.svg
+        alt: Northlight
+      submitLabel: Book this time
+      welcome: {}
+    prefill:
+      email: $query.email
+    fields:
+      - kind: table-field
+        column: full_name
+        label: Your name
+        required: true
+      - kind: table-field
+        column: email
+        label: Your email address
+        required: true
+      - kind: section
+        heading: Before you book
+        description: "We record an interview only with your consent, and delete it after a year."
+      - kind: appointment
+        name: slot
+        label: Choose a time
+        bind:
+          start: starts_at
+          end: ends_at
+          seat: seat
+          status: status
+          timezone: visitor_timezone
+        email: email
+        timezone: Europe/London
+        duration: 30m
+        bufferAfter: 15m
+        minimumNotice: 24h
+        weeklyHours:
+          tuesday:
+            - from: 10:00
+              to: 12:00
+            - from: 14:00
+              to: 17:00
+          wednesday:
+            - from: 10:00
+              to: 12:00
+            - from: 14:00
+              to: 17:00
+          thursday:
+            - from: 10:00
+              to: 12:00
+            - from: 14:00
+              to: 17:00
+        busyTimes:
+          sources:
+            - name: team
+              url: $env.NORTHLIGHT_TEAM_CALENDAR
+          whenUnavailable: open
+        manage:
+          cancel: true
+          reschedule: true
+          until: 2h
+  - id: 5
+    name: interview-check-in
+    title: How was your interview?
+    description: Two short questions. Your answer helps us run the next interview better.
+    access:
+      require: all
+    layout: multi-step
+    submitTo:
+      table: interview_check_in_responses
+    emailQuestion:
+      enabled: true
+    analytics:
+      trackers:
+        - provider: google-analytics
+          id: G-7NRTH2LT4Q
+          consent: measurement
+        - provider: meta-pixel
+          id: "000000000000000"
+          consent: advertising
+    display:
+      logo:
+        src: /northlight-mark.svg
+        alt: Northlight
+      submitLabel: Send
+    fields:
+      - kind: table-field
+        column: interview_rating
+        label: How was your interview with Northlight?
+        required: true
+      - kind: table-field
+        column: next_time
+        label: What should we change for the next interview?
+    steps:
+      - id: rating
+        fields:
+          - interview_rating
+      - id: next-time
+        fields:
+          - next_time
+    onSuccess:
+      type: successPage
+      title: Thank you
+      message: We read every check-in before the next round of interviews.
+      actions:
+        - label: Back to the study
+          action: navigate
+          url: /study
+agents:
+  - name: insights
+    role: member
+    systemPrompt: "You are the research assistant of Northlight, a team that surveys product teams about\nhow they learn from their users. You summarise survey responses: each one gives a role,\na team size, how often the team talks to users, the methods used, what makes research\nhardest (in the respondent's words), and how happy they are with their tools.\n\nRules:\n- Summarise from the responses only; give counts when you can (\"4 of 15\").\n- Quote the respondents' own words for the pains, briefly, without names or emails.\n- Say plainly when the responses do not answer a question.\n"
+    permissions:
+      type: agent
+      trigger:
+        - admin
+        - member
+    tools:
+      tables:
+        - research_survey_responses
+      actions:
+        - record.read
+    limits:
+      maxActionsPerMinute: 20
+      maxTokensPerDay: 200000
+automations:
+  - name: add-to-panel
+    label: New volunteer — add to the panel
+    description: "Add each respondent who agreed to an interview to the panel, with an interviewer, and send the booking link."
+    enabled: true
+    trigger:
+      type: record
+      table: research_survey_responses
+      events:
+        - create
+    actions:
+      - name: onlyVolunteers
+        type: filter
+        operator: continue
+        props:
+          condition:
+            logic: and
+            conditions:
+              - field: "{{trigger.data.record.join_panel}}"
+                operator: equals
+                value: true
+              - field: "{{trigger.data.record.email}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: interviewer
+        type: record
+        operator: list
+        props:
+          table: researchers
+          filter:
+            conditions:
+              - field: takes_from_score
+                operator: lessThanOrEqual
+                value: "{{trigger.data.record.score}}"
+          sort:
+            - field: takes_from_score
+              direction: desc
+          limit: 1
+      - name: addPanelist
+        type: record
+        operator: create
+        props:
+          table: panel
+          data:
+            name: "{{trigger.data.record.volunteer_name}}"
+            email: "{{trigger.data.record.email}}"
+            response: "{{trigger.data.record.id}}"
+            status: Invited
+            interviewer: "{{interviewer.records.0.account}}"
+      - name: sendBookingLink
+        type: email
+        operator: send
+        props:
+          from: Northlight research <research@northlight.example>
+          to: "{{trigger.data.record.email}}"
+          subject: Choose a time for your interview
+          body: "<p>Hello,</p>\n<p>Thank you for agreeing to a 30-minute interview about how your team runs\nresearch. Pick a time that suits you:</p>\n<p><a href=\"$env.BASE_URL/forms/book-an-interview?email={{trigger.data.record.email}}\">Choose a time</a></p>\n<p>Northlight research</p>\n"
+  - name: book-from-the-form
+    label: New booking — schedule the panelist
+    description: "Move the panelist who booked through the form to Scheduled, with her interview's start."
+    enabled: true
+    trigger:
+      type: record
+      table: interviews
+      events:
+        - create
+    actions:
+      - name: panelist
+        type: record
+        operator: list
+        props:
+          table: panel
+          filter:
+            conditions:
+              - field: email
+                operator: equals
+                value: "{{trigger.data.record.email}}"
+              - field: status
+                operator: equals
+                value: Invited
+          limit: 1
+      - name: onlyAPanelist
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{panelist.records.0.id}}"
+                operator: isNotEmpty
+          onFalse: stop
+      - name: schedule
+        type: record
+        operator: update
+        props:
+          table: panel
+          id: "{{panelist.records.0.id}}"
+          data:
+            status: Scheduled
+            interview_slot: "{{trigger.data.record.starts_at}}"
+            self_booked: true
+  - name: notify-the-team
+    label: New response — email the team
+    description: Email research@northlight.example a short summary of each new response.
+    enabled: true
+    trigger:
+      type: record
+      table: research_survey_responses
+      events:
+        - create
+    actions:
+      - name: emailTheTeam
+        type: email
+        operator: send
+        props:
+          from: Northlight survey <survey@northlight.example>
+          to: research@northlight.example
+          subject: "New response: {{trigger.data.record.role}}, team of {{trigger.data.record.team_size}}"
+          body: "<p>A {{trigger.data.record.role}} from a team of {{trigger.data.record.team_size}}\nanswered the survey.</p>\n<p>Talks to users: {{trigger.data.record.research_frequency}} out of 7.\nSatisfaction: {{trigger.data.record.satisfaction}} out of 5.</p>\n<p>What makes research hardest: {{trigger.data.record.biggest_pain}}</p>\n"
+  - name: tag-the-segment
+    label: New response — tag its segment
+    description: "Set each new response's segment from how often the team talks to users."
+    enabled: true
+    trigger:
+      type: record
+      table: research_survey_responses
+      events:
+        - create
+    actions:
+      - name: heavyOrOccasional
+        type: record
+        operator: update
+        props:
+          table: research_survey_responses
+          id: "{{trigger.data.record.id}}"
+          data:
+            segment: "{{#if (gte trigger.data.record.research_frequency 6)}}Heavy researcher{{else}}Occasional researcher{{/if}}"
+  - name: post-the-response
+    label: New response — post it to your own tool
+    description: Post each new response to the address in RESEARCH_WEBHOOK_URL.
+    enabled: true
+    trigger:
+      type: record
+      table: research_survey_responses
+      events:
+        - create
+    actions:
+      - name: onlyWithAnAddress
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: $env.RESEARCH_WEBHOOK_URL
+                operator: isNotEmpty
+          onFalse: stop
+      - name: postResponse
+        type: http
+        operator: post
+        props:
+          url: $env.RESEARCH_WEBHOOK_URL
+          headers:
+            Content-Type: application/json
+          body:
+            role: "{{trigger.data.record.role}}"
+            team_size: "{{trigger.data.record.team_size}}"
+            research_frequency: "{{trigger.data.record.research_frequency}}"
+            satisfaction: "{{trigger.data.record.satisfaction}}"
+            biggest_pain: "{{trigger.data.record.biggest_pain}}"
+            source: "{{trigger.data.record.utm_source}}"
+  - name: interview-booked
+    label: Panelist scheduled — email the booking
+    description: Email a panelist her interview time when a member moves her to Scheduled.
+    enabled: true
+    trigger:
+      type: record
+      table: panel
+      events:
+        - update
+      watchFields:
+        - status
+    actions:
+      - name: onlyScheduledByHand
+        type: filter
+        operator: continue
+        props:
+          condition:
+            logic: and
+            conditions:
+              - field: "{{trigger.data.record.status}}"
+                operator: equals
+                value: Scheduled
+              - field: "{{trigger.data.record.self_booked}}"
+                operator: notEquals
+                value: true
+          onFalse: stop
+      - name: emailThePanelist
+        type: email
+        operator: send
+        props:
+          from: Northlight research <research@northlight.example>
+          to: "{{trigger.data.record.email}}"
+          subject: Your interview with Northlight is booked
+          body: "<p>Hello,</p>\n<p>Your 30-minute interview with the Northlight research team is booked for\n{{formatDate trigger.data.record.interview_slot \"EEEE d MMMM 'at' HH:mm\"}}.\nReply to this email if the time does not suit you.</p>\n<p>Northlight research</p>\n"
+  - name: interview-reminders
+    label: "Each morning — remind tomorrow's panelists"
+    description: Email each Scheduled panelist whose interview is within the next day.
+    enabled: true
+    trigger:
+      type: cron
+      expression: 0 8 * * *
+    actions:
+      - name: tomorrow
+        type: record
+        operator: list
+        props:
+          table: panel
+          filter:
+            logic: and
+            conditions:
+              - field: status
+                operator: equals
+                value: Scheduled
+              - field: interview_slot
+                operator: greaterThanOrEqual
+                value: "{{now}}"
+              - field: interview_slot
+                operator: lessThan
+                value: "{{addDays (now) 1}}"
+          fields:
+            - email
+            - interview_slot
+          limit: 200
+      - name: eachPanelist
+        type: loop
+        operator: each
+        props:
+          items: "{{tomorrow.records}}"
+          actions:
+            - name: remind
+              type: email
+              operator: send
+              props:
+                from: Northlight research <research@northlight.example>
+                to: "{{loop.item.email}}"
+                subject: Your interview with Northlight is tomorrow
+                body: "<p>Hello,</p>\n<p>A reminder: your 30-minute interview with the Northlight research team is\nat {{formatDate loop.item.interview_slot \"HH:mm\"}}. Reply to this email if the time no longer suits you.</p>\n<p>Northlight research</p>\n"
+  - name: send-the-check-in
+    label: Interview done — ask how it went
+    description: Email a panelist the check-in once her interview is marked Done.
+    enabled: true
+    trigger:
+      type: record
+      table: panel
+      events:
+        - update
+      watchFields:
+        - status
+    actions:
+      - name: onlyDone
+        type: filter
+        operator: continue
+        props:
+          condition:
+            conditions:
+              - field: "{{trigger.data.record.status}}"
+                operator: equals
+                value: Done
+          onFalse: stop
+      - name: askHowItWent
+        type: email
+        operator: send
+        props:
+          from: Northlight research <research@northlight.example>
+          to: "{{trigger.data.record.email}}"
+          subject: Thank you for your interview
+          body: "<p>Thank you for your time today.</p>{{{formQuestion \"interview-check-in\"}}}<p>Northlight research</p>"
+pages:
+  - name: home
+    path: /
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Summary · Northlight
+      description: "What the research survey has told you so far, question by question."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Research survey
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/research_survey_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Study page
+                        href: /study
+                        icon: globe
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/panel/records?limit=1
+                          valuePath: pagination.total
+                      - label: Interviews
+                        href: /panel/calendar
+                        icon: calendar
+                      - label: Bookings
+                        href: /interviews
+                        icon: calendar-check
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Summary
+                  - type: link
+                    props:
+                      href: /forms/research-survey
+                      className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+                    content: Open the survey
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                    children:
+                      - type: kpi
+                        label: Responses
+                        dataSource:
+                          table: research_survey_responses
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                      - type: kpi
+                        label: Average satisfaction
+                        dataSource:
+                          table: research_survey_responses
+                        kpiAggregate:
+                          function: avg
+                          field: satisfaction
+                        kpiFormat:
+                          type: number
+                          options:
+                            maximumFractionDigits: "1"
+                      - type: kpi
+                        label: Likely to recommend
+                        dataSource:
+                          table: research_survey_responses
+                        kpiAggregate:
+                          function: avg
+                          field: likely_to_recommend
+                        kpiFormat:
+                          type: number
+                          options:
+                            maximumFractionDigits: "1"
+                      - type: kpi
+                        label: Joined the panel
+                        dataSource:
+                          table: research_survey_responses
+                          filter:
+                            - field: join_panel
+                              operator: eq
+                              value: true
+                        kpiAggregate:
+                          function: count
+                        kpiFormat:
+                          type: number
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: From response to interview
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: From response to interview
+                      - type: grid
+                        props:
+                          className: grid grid-cols-1 gap-3 sm:grid-cols-3
+                        children:
+                          - type: kpi
+                            label: Answered the survey
+                            dataSource:
+                              table: research_survey_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: kpi
+                            label: On the panel
+                            dataSource:
+                              table: panel
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: kpi
+                            label: Panelists marked Done
+                            dataSource:
+                              table: panel
+                              filter:
+                                - field: status
+                                  operator: eq
+                                  value: Done
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Responses by role
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Responses by role
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: research_survey_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: role
+                          order: option
+                        height: 240
+                        emptyMessage: Each role appears here once someone answers.
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Responses by team size
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Responses by team size
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: research_survey_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: team_size
+                              order: option
+                            emptyMessage: Each team size appears here once someone answers.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: "Likely to recommend, 0 to 10"
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: "Likely to recommend, 0 to 10"
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: research_survey_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: likely_to_recommend
+                            emptyMessage: The spread of scores appears here once someone answers.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Where respondents came from
+                          className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Where respondents came from
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: research_survey_responses
+                            chartAggregate:
+                              function: count
+                              groupBy: utm_source
+                            emptyMessage: Add ?utm_source=newsletter to a survey link to see where answers come from.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: What makes research hardest
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: What makes research hardest
+                      - type: list
+                        dataSource:
+                          table: research_survey_responses
+                          filter:
+                            - field: biggest_pain
+                              operator: isNotEmpty
+                          sort:
+                            - field: submitted
+                              direction: desc
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: research_survey_responses-record
+                        listDisplay:
+                          maxItems: 6
+                          emptyMessage: No written answers yet. Share the survey at /forms/research-survey.
+                          itemTemplate:
+                            title: $record.biggest_pain
+                            metadata:
+                              - field: role
+                              - field: team_size
+                  - type: sheet
+                    id: research_survey_responses-record
+                    title: "$record.role, $record.team_size"
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: research_survey_responses
+  - name: research-survey-responses
+    path: /research_survey_responses
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Responses · Northlight
+      description: "Every completed research survey, a column per question."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Research survey
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/research_survey_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Study page
+                        href: /study
+                        icon: globe
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/panel/records?limit=1
+                          valuePath: pagination.total
+                      - label: Interviews
+                        href: /panel/calendar
+                        icon: calendar
+                      - label: Bookings
+                        href: /interviews
+                        icon: calendar-check
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Responses
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    visibility:
+                      roles:
+                        - admin
+                        - member
+                    children:
+                      - component: research-survey-responses-toolbar
+                  - type: container
+                    visibility:
+                      roles:
+                        - admin
+                        - member
+                    props:
+                      role: group
+                      aria-label: AI on the responses
+                      className: flex flex-col gap-2
+                    children:
+                      - type: button
+                        variant: outline
+                        size: sm
+                        props:
+                          className: self-start
+                        content: Summarise the responses
+                        action:
+                          action: openAiSummary
+                          table: research_survey_responses
+                          view: all_responses
+                          agent: insights
+                  - type: table
+                    visibility:
+                      roles:
+                        - admin
+                        - member
+                    showRowNumbers: true
+                    dataSource:
+                      table: research_survey_responses
+                      bindTo: research-survey-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: role
+                        label: Role
+                        frozen: true
+                      - field: team_size
+                        label: Team size
+                      - field: satisfaction
+                        label: Satisfaction
+                      - field: likely_to_recommend
+                        label: Recommend
+                      - field: score
+                        label: Score
+                      - field: join_panel
+                        label: Panel
+                      - field: email
+                        label: Email
+                      - field: segment
+                        label: Segment
+                      - field: utm_source
+                        label: Source
+                      - field: submitted
+                        label: Submitted
+                    summary:
+                      - field: role
+                        function: count
+                        label: Responses
+                      - field: satisfaction
+                        function: avg
+                        label: Average
+                      - field: likely_to_recommend
+                        function: avg
+                        label: Average
+                      - field: score
+                        function: avg
+                        label: Average
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: research_survey_responses-record
+                    emptyMessage: No responses yet.
+                    emptyDescription: Share the survey at /forms/research-survey; every completed survey lands here.
+                    noMatchMessage: No responses match these filters.
+                  - type: table
+                    visibility:
+                      roles:
+                        - viewer
+                    showRowNumbers: true
+                    dataSource:
+                      table: research_survey_responses
+                      bindTo: research-survey-responses-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: role
+                        label: Role
+                        frozen: true
+                      - field: team_size
+                        label: Team size
+                      - field: satisfaction
+                        label: Satisfaction
+                      - field: likely_to_recommend
+                        label: Recommend
+                      - field: score
+                        label: Score
+                      - field: join_panel
+                        label: Panel
+                      - field: segment
+                        label: Segment
+                      - field: utm_source
+                        label: Source
+                      - field: submitted
+                        label: Submitted
+                    summary:
+                      - field: role
+                        function: count
+                        label: Responses
+                      - field: satisfaction
+                        function: avg
+                        label: Average
+                      - field: likely_to_recommend
+                        function: avg
+                        label: Average
+                      - field: score
+                        function: avg
+                        label: Average
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: research_survey_responses-record
+                    emptyMessage: No responses yet.
+                    emptyDescription: Share the survey at /forms/research-survey; every completed survey lands here.
+                    noMatchMessage: No responses match these filters.
+                  - type: sheet
+                    id: research_survey_responses-record
+                    title: "$record.role, $record.team_size"
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: research_survey_responses
+  - name: all-forms
+    path: /all-forms
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Forms · Northlight
+      description: "Every form of the app, with its link and how many answers it has."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Research survey
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/research_survey_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Study page
+                        href: /study
+                        icon: globe
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/panel/records?limit=1
+                          valuePath: pagination.total
+                      - label: Interviews
+                        href: /panel/calendar
+                        icon: calendar
+                      - label: Bookings
+                        href: /interviews
+                        icon: calendar-check
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Forms
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Research survey
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Research survey
+                          - type: kpi
+                            label: Responses
+                            dataSource:
+                              table: research_survey_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: "Public, one question per screen. Its short address is /survey."
+                          - type: link
+                            props:
+                              href: /forms/research-survey
+                              className: self-start text-sm font-medium text-primary underline underline-offset-4
+                            content: Open the survey
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Research maturity quiz
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Research maturity quiz
+                          - type: kpi
+                            label: Quiz answers
+                            dataSource:
+                              table: research_maturity_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: "Public, two questions, scored on the server."
+                          - type: link
+                            props:
+                              href: /forms/research-maturity
+                              className: self-start text-sm font-medium text-primary underline underline-offset-4
+                            content: Open the quiz
+                          - type: link
+                            props:
+                              href: /all-forms/answers
+                              className: self-start text-sm font-medium text-primary underline underline-offset-4
+                            content: Read the quiz answers
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Interview booking
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Interview booking
+                          - type: kpi
+                            label: Bookings
+                            dataSource:
+                              table: interviews
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: "Public, linked from each volunteer's invitation email."
+                          - type: link
+                            props:
+                              href: /forms/book-an-interview
+                              className: self-start text-sm font-medium text-primary underline underline-offset-4
+                            content: Open the booking form
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Interview check-in
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Interview check-in
+                          - type: kpi
+                            label: Check-ins
+                            dataSource:
+                              table: interview_check_in_responses
+                            kpiAggregate:
+                              function: count
+                            kpiFormat:
+                              type: number
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: Sent by email once an interview is marked Done.
+                          - type: link
+                            props:
+                              href: /forms/interview-check-in
+                              className: self-start text-sm font-medium text-primary underline underline-offset-4
+                            content: Open the check-in
+                          - type: link
+                            props:
+                              href: /all-forms/answers
+                              className: self-start text-sm font-medium text-primary underline underline-offset-4
+                            content: Read the check-ins
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Research survey 2025
+                          className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Research survey 2025
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: "Closed since 31 December 2025. Its link shows a notice pointing to this year's survey."
+                          - type: link
+                            props:
+                              href: /forms/research-survey-2025
+                              className: self-start text-sm font-medium text-primary underline underline-offset-4
+                            content: See the closed notice
+  - name: answers
+    path: /all-forms/answers
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Quiz answers and check-ins · Northlight
+      description: The answers to the research maturity quiz and the interview check-in.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Research survey
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/research_survey_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Study page
+                        href: /study
+                        icon: globe
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/panel/records?limit=1
+                          valuePath: pagination.total
+                      - label: Interviews
+                        href: /panel/calendar
+                        icon: calendar
+                      - label: Bookings
+                        href: /interviews
+                        icon: calendar-check
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Quiz answers and check-ins
+                  - type: link
+                    props:
+                      href: /all-forms
+                      className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+                    content: Back to the forms
+              - type: container
+                props:
+                  className: flex flex-col gap-6 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      id: quiz-answers
+                      aria-label: Quiz answers
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Research maturity quiz
+                      - type: table
+                        dataSource:
+                          table: research_maturity_responses
+                        columns:
+                          - field: taken
+                            label: Taken
+                          - field: talks_to_users
+                            label: Talks to users
+                          - field: shares_findings
+                            label: Shares findings
+                          - field: score
+                            label: Score
+                          - field: may_contact
+                            label: May contact
+                        pagination:
+                          pageSize: 25
+                        emptyMessage: No quiz answers yet.
+                        emptyDescription: Share the quiz at /forms/research-maturity.
+                  - type: container
+                    element: section
+                    props:
+                      id: check-ins
+                      aria-label: Check-ins
+                      className: flex min-w-0 flex-col gap-2.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Interview check-ins
+                      - type: table
+                        dataSource:
+                          table: interview_check_in_responses
+                        columns:
+                          - field: received
+                            label: Received
+                          - field: interview_rating
+                            label: Interview rating
+                          - field: next_time
+                            label: What to change
+                        pagination:
+                          pageSize: 25
+                        emptyMessage: No check-ins yet.
+                        emptyDescription: The check-in is emailed to a panelist once her interview is marked Done.
+  - name: panel
+    path: /panel
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Panelists · Northlight
+      description: "The respondents who agreed to an interview, and where each one stands."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Research survey
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/research_survey_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Study page
+                        href: /study
+                        icon: globe
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/panel/records?limit=1
+                          valuePath: pagination.total
+                      - label: Interviews
+                        href: /panel/calendar
+                        icon: calendar
+                      - label: Bookings
+                        href: /interviews
+                        icon: calendar-check
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Panelists
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    visibility:
+                      roles:
+                        - admin
+                        - member
+                    children:
+                      - component: panel-toolbar
+                  - type: table
+                    visibility:
+                      roles:
+                        - admin
+                        - member
+                    showRowNumbers: true
+                    dataSource:
+                      table: panel
+                      bindTo: panel-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: email
+                        label: Email
+                        frozen: true
+                      - field: name
+                        label: Name
+                      - field: status
+                        label: Status
+                      - field: interview_slot
+                        label: Interview slot
+                      - field: interviewer
+                        label: Interviewer
+                      - field: response
+                        label: Response
+                    summary:
+                      - field: email
+                        function: count
+                        label: Panelists
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: panel-record
+                    emptyMessage: Nobody on the panel yet.
+                    emptyDescription: A respondent who agrees to an interview is added here as Invited.
+                    noMatchMessage: No panelists match these filters.
+                  - type: table
+                    visibility:
+                      roles:
+                        - viewer
+                    showRowNumbers: true
+                    dataSource:
+                      table: panel
+                      bindTo: panel-filter
+                      sharedFilter: {}
+                    columns:
+                      - field: status
+                        label: Status
+                        frozen: true
+                      - field: interview_slot
+                        label: Interview slot
+                      - field: interviewer
+                        label: Interviewer
+                    summary:
+                      - field: status
+                        function: count
+                        label: Panelists
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: panel-record
+                    emptyMessage: Nobody on the panel yet.
+                    emptyDescription: A respondent who agrees to an interview is added here as Invited.
+                    noMatchMessage: No panelists match these filters.
+                  - type: sheet
+                    id: panel-record
+                    title: "Panelist, $record.status"
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: panel
+  - name: panel-calendar
+    path: /panel/calendar
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Interviews · Northlight
+      description: "The follow-up interviews booked with the panel, by day."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Research survey
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/research_survey_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Study page
+                        href: /study
+                        icon: globe
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/panel/records?limit=1
+                          valuePath: pagination.total
+                      - label: Interviews
+                        href: /panel/calendar
+                        icon: calendar
+                      - label: Bookings
+                        href: /interviews
+                        icon: calendar-check
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Interviews
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    visibility:
+                      roles:
+                        - admin
+                        - member
+                    children:
+                      - component: panel-toolbar
+                  - type: event-calendar
+                    dataSource:
+                      table: panel
+                      bindTo: panel-filter
+                      sharedFilter: {}
+                    dateField: interview_slot
+                    labelField: name
+                    colorField: status
+                    defaultView: month
+                    calendarEvent:
+                      onEventClick:
+                        type: navigate
+                        path: /panel/calendar?record=$record.id
+                  - type: sheet
+                    id: panel-record
+                    title: "Panelist, $record.status"
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: panel
+  - name: interviews
+    path: /interviews
+    access:
+      require:
+        - admin
+        - member
+      redirectTo: /sign-in
+    meta:
+      title: Bookings · Northlight
+      description: "The interviews volunteers booked in the research team's free hours."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Research survey
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/research_survey_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Study page
+                        href: /study
+                        icon: globe
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/panel/records?limit=1
+                          valuePath: pagination.total
+                      - label: Interviews
+                        href: /panel/calendar
+                        icon: calendar
+                      - label: Bookings
+                        href: /interviews
+                        icon: calendar-check
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Bookings
+                  - type: link
+                    props:
+                      href: /forms/book-an-interview
+                      className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+                    content: Open the booking form
+              - type: container
+                props:
+                  className: flex flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: "The times volunteers booked themselves on the booking form. Every interview, including the ones the team set by hand, is on Interviews."
+                  - type: table
+                    showRowNumbers: true
+                    dataSource:
+                      table: interviews
+                    columns:
+                      - field: starts_at
+                        label: Starts
+                        frozen: true
+                      - field: full_name
+                        label: Name
+                      - field: email
+                        label: Email
+                      - field: status
+                        label: Status
+                      - field: visitor_timezone
+                        label: Time zone
+                    pagination:
+                      pageSize: 50
+                    onRowClick:
+                      action: openSheet
+                      component: interviews-record
+                    emptyMessage: No bookings yet.
+                    emptyDescription: "A volunteer books from the link in her invitation email, or from /forms/book-an-interview."
+                  - type: sheet
+                    id: interviews-record
+                    drawerSide: right
+                    drawerSize: md
+                    dataSource:
+                      table: interviews
+  - name: account
+    path: /account
+    access:
+      require: authenticated
+      redirectTo: /sign-in
+    meta:
+      title: Account · Northlight
+      description: Two-step sign-in and API keys for your account.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        props:
+          className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+        children:
+          - type: container
+            element: aside
+            props:
+              className: "flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents"
+            children:
+              - type: container
+                props:
+                  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: sidebar
+                visibility:
+                  roles:
+                    - admin
+                    - member
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                  - label: Research survey
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                        badge:
+                          endpoint: /api/tables/research_survey_responses/records?limit=1
+                          valuePath: pagination.total
+                      - label: All forms
+                        href: /all-forms
+                        icon: clipboard-list
+                      - label: Study page
+                        href: /study
+                        icon: globe
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                        badge:
+                          endpoint: /api/tables/panel/records?limit=1
+                          valuePath: pagination.total
+                      - label: Interviews
+                        href: /panel/calendar
+                        icon: calendar
+                      - label: Bookings
+                        href: /interviews
+                        icon: calendar-check
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: sidebar
+                visibility:
+                  roles:
+                    - viewer
+                drawer:
+                  below: md
+                  label: Menu
+                props:
+                  className: flex min-h-0 flex-col gap-0.5 md:flex-1
+                groups:
+                  - landmark: Forms
+                    items:
+                      - label: Summary
+                        href: /
+                        icon: chart-column
+                      - label: Responses
+                        href: /research_survey_responses
+                        icon: table
+                  - label: Panel
+                    landmark: Forms
+                    headingLevel: 2
+                    items:
+                      - label: Panelists
+                        href: /panel
+                        icon: users
+                footer:
+                  - type: link
+                    props:
+                      href: /account
+                      className: flex h-8 items-center px-2 text-sm text-foreground
+                    content: Account
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-8 w-full justify-start px-2 text-sm
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+          - type: container
+            element: div
+            props:
+              className: flex min-w-0 flex-1 flex-col overflow-y-auto
+            children:
+              - type: container
+                props:
+                  className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: "text-[15px] font-semibold text-foreground"
+                    content: Account
+              - type: container
+                props:
+                  className: flex max-w-lg flex-col gap-4 px-5 pb-5 pt-4
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Two-step sign-in
+                      className: flex flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Two-step sign-in
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: "After your password, you type a code from an authenticator app on your phone. Someone who learns your password still cannot open your account."
+                      - type: form
+                        visibility:
+                          when: authenticated
+                          condition:
+                            field: $user.twoFactorEnabled
+                            operator: eq
+                            value: false
+                        action:
+                          type: auth
+                          method: enableTwoFactor
+                          submitLabel: Turn on two-step sign-in
+                          onSuccess:
+                            navigate: /account
+                      - type: text
+                        element: p
+                        visibility:
+                          when: authenticated
+                          condition:
+                            field: $user.twoFactorEnabled
+                            operator: eq
+                            value: true
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Two-step sign-in is on for your account.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: API keys
+                      className: flex flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: API keys
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: "A key lets a script read the responses with your role, in an x-api-key header. It is shown once, when you make it, so select it and copy it before you leave the page."
+                      - type: form
+                        action:
+                          type: auth
+                          method: createApiKey
+                          submitLabel: Make an API key
+  - name: study
+    path: /study
+    meta:
+      title: $t:study.metaTitle
+      description: $t:study.metaDescription
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-8 px-5 py-10 text-foreground
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold
+            children:
+              - type: icon
+                props:
+                  name: clipboard-list
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Northlight
+              - type: link
+                props:
+                  href: /sign-in
+                  className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+                content: $t:study.signIn
+          - type: container
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-3xl font-semibold tracking-tight
+                content: $t:study.title
+              - type: text
+                element: p
+                props:
+                  className: max-w-md text-pretty text-base text-muted-foreground
+                content: $t:study.lead
+              - type: text
+                element: p
+                props:
+                  className: max-w-md text-pretty text-base text-muted-foreground
+                content: $t:study.whoReads
+          - type: container
+            element: section
+            props:
+              aria-label: $t:study.surveyRegion
+              className: rounded-lg border border-border bg-card p-5
+            children:
+              - type: form
+                formRef: research-survey
+          - type: container
+            props:
+              className: flex max-w-lg flex-col gap-1 text-sm text-muted-foreground
+            children:
+              - type: text
+                element: p
+                content: $t:study.quizHint
+              - type: link
+                props:
+                  href: /forms/research-maturity
+                  className: self-start font-medium text-primary underline underline-offset-4
+                content: $t:study.quizLink
+              - type: link
+                props:
+                  href: /privacy
+                  className: self-start font-medium text-primary underline underline-offset-4
+                content: $t:study.privacyLink
+  - name: privacy
+    path: /privacy
+    meta:
+      title: Privacy · Northlight
+      description: "What Northlight does with your survey answers, your interview and cookies."
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: mx-auto flex min-h-screen w-full max-w-lg flex-col gap-3 px-5 py-12 text-foreground
+        children:
+          - type: image
+            props:
+              src: /northlight-mark.svg
+              alt: Northlight
+              className: h-8 w-auto self-start
+          - type: text
+            element: h1
+            props:
+              className: mt-4 text-3xl font-semibold tracking-tight
+            content: How we use your answers
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: "Your survey answers are read by Northlight's research team; people outside it who follow the study see the answers, never who gave them. If you agree to an interview, your name, email and company address are used to book it and for nothing else, and the recording is deleted a year after the interview."
+          - type: text
+            element: h2
+            props:
+              className: mt-6 text-lg font-semibold
+            content: Cookies
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: "Opening the survey, the quiz or the booking sets no cookie, and none of them loads anything from another site. Going from one step to the next, in the survey or the interview check-in, sets a cookie for 30 minutes, so your earlier answers are still there when you send. Sending any of our forms sets one with a random number that does not name you, so an answer sent twice by mistake counts once; it goes when you close your browser. Sending the survey also sets one for a year, so the same browser answers it only once."
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: "Only the interview check-in can load Google Analytics (to count visits and check-ins sent) and the Meta Pixel (to tell our newsletter campaign which post brought a check-in), and only if you choose Accept all on the cookie notice. Refuse all keeps both off; neither ever receives your answers."
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: "To change your choice, clear this site's cookies and site data in your browser, then reload this page. The notice asks again."
+          - type: text
+            element: h2
+            props:
+              className: mt-6 text-lg font-semibold
+            content: Your data
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: "To read or delete what we hold about you, write to research@northlight.example."
+          - type: link
+            props:
+              href: /study
+              className: self-start text-sm font-medium text-primary underline underline-offset-4
+            content: Back to the study
+  - name: sign-in
+    path: /sign-in
+    meta:
+      title: Sign in · Northlight
+      description: Sign in to read the responses of Northlight.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: container
+                props:
+                  className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+                children:
+                  - type: icon
+                    props:
+                      name: clipboard-list
+                      size: 14
+                      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+                  - type: text
+                    element: span
+                    content: Northlight
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Sign in
+              - type: form
+                props:
+                  id: sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: email
+                  onSuccess:
+                    navigate: /
+                  onTwoFactor:
+                    navigate: /two-step
+              - type: form
+                props:
+                  id: sso-sign-in-form
+                action:
+                  type: auth
+                  method: login
+                  strategy: sso
+                  onSuccess:
+                    navigate: /
+  - name: two-step
+    path: /two-step
+    meta:
+      title: Enter your code · Northlight
+      description: The second sign-in step.
+      favicon: ./favicon.svg
+    components:
+      - type: container
+        element: div
+        props:
+          className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+        children:
+          - type: container
+            props:
+              className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: "text-[22px] font-semibold tracking-tight text-foreground"
+                content: Enter your code
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Open your authenticator app and type the six-digit code it shows for Northlight.
+              - type: form
+                action:
+                  type: auth
+                  method: verifyTwoFactor
+                  factor: totp
+                  onSuccess:
+                    navigate: /
+              - type: container
+                element: section
+                props:
+                  aria-label: Use a recovery code
+                  className: flex flex-col gap-3 border-t border-border pt-5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Lost your phone?
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: Type one of the recovery codes you saved when you turned on two-step sign-in. Each code works once.
+                  - type: form
+                    action:
+                      type: auth
+                      method: verifyTwoFactor
+                      factor: backupCode
+                      submitLabel: Sign in with a recovery code
+                      onSuccess:
+                        navigate: /
+              - type: link
+                props:
+                  href: /sign-in
+                  className: self-start text-sm font-medium text-primary underline underline-offset-4
+                content: Back to sign-in
+badge: false
+components:
+  - name: research-survey-responses-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Response controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search responses
+        props:
+          aria-label: Search responses
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: research-survey-responses-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Role
+          aria-label: Role
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: research_survey_responses
+          field: role
+        publishes:
+          bindTo: research-survey-responses-filter
+          field: role
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: research-survey-responses-filter
+        fieldsFrom:
+          table: research_survey_responses
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: research-survey-responses-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/research_survey_responses/export?format=csv
+              filename: research_survey_responses.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: research-survey-responses-filter
+              state: failed
+            action:
+              action: openImport
+              table: research_survey_responses
+          - type: button
+            label: New response
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: research-survey-responses-filter
+              state: failed
+            action:
+              action: openSheet
+              component: research_survey_responses-record
+  - name: panel-toolbar
+    type: container
+    element: div
+    props:
+      role: toolbar
+      aria-label: Panel controls
+      className: flex flex-wrap items-center gap-2
+    children:
+      - type: search-input
+        placeholder: Search panelists
+        props:
+          aria-label: Search panelists
+          className: "h-8 w-full sm:w-[150px] lg:w-[250px]"
+        publishes:
+          bindTo: panel-filter
+          param: q
+      - type: select
+        props:
+          placeholder: Status
+          aria-label: Status
+          className: h-8 w-auto
+        multiple: true
+        optionsFrom:
+          table: panel
+          field: status
+        publishes:
+          bindTo: panel-filter
+          field: status
+          operator: in
+      - type: filter-bar
+        publishes:
+          bindTo: panel-filter
+        fieldsFrom:
+          table: panel
+      - type: container
+        element: div
+        props:
+          className: flex items-center gap-2 sm:ml-auto
+        children:
+          - type: button
+            label: Export CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: panel-filter
+              state: failed
+            action:
+              type: fetch
+              mode: download
+              url: /api/tables/panel/export?format=csv
+              filename: panel.csv
+          - type: button
+            label: Import CSV
+            variant: outline
+            size: sm
+            disabledWhenRead:
+              channel: panel-filter
+              state: failed
+            action:
+              action: openImport
+              table: panel
+          - type: button
+            label: New panelist
+            variant: default
+            size: sm
+            disabledWhenRead:
+              channel: panel-filter
+              state: failed
+            action:
+              action: openSheet
+              component: panel-record

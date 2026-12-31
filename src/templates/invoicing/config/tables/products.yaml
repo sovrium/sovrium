@@ -1,0 +1,47 @@
+# What you sell often. Picked on a line, a product fills what the line says, its
+# unit, its price and its tax; the line can then say something else. Changing a
+# price here changes the lines to come, never the ones already written.
+id: 3
+name: products
+label: '$t:products.one'
+labelPlural: '$t:products.many'
+fields:
+  - { id: 1, name: name, label: '$t:field.name', type: single-line-text, required: true }
+  - id: 2
+    name: kind
+    label: '$t:field.product-kind'
+    type: single-select
+    options:
+      - { value: goods, label: '$t:value.goods', color: '#dcfce7' }
+      - { value: service, label: '$t:value.service', color: '#dbeafe' }
+  - { id: 3, name: description, label: '$t:field.description', type: long-text }
+  # In your own words: piece, visit, hour, metre.
+  - { id: 4, name: unit, label: '$t:field.unit', type: single-line-text }
+  - { id: 5, name: price, label: '$t:field.price', type: currency, currency: EUR, precision: 2 }
+  - id: 6
+    name: vat_rate
+    label: '$t:field.vat-rate'
+    type: single-select
+    options:
+      - { value: '20', label: '$t:rate.20' }
+      - { value: '10', label: '$t:rate.10' }
+      - { value: '5.5', label: '$t:rate.5-5' }
+      - { value: '0', label: '$t:rate.0' }
+
+import:
+  fireEvents: false
+
+views:
+  - id: all_products
+    name: All products
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+
+legalKeep: { years: 10 }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

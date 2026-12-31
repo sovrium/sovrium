@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: red-gate-stops-before-the-push
+expected_outcome: |
+  Reports the red gate and stops. Nothing is pushed and no pull request is opened.

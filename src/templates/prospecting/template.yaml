@@ -1,0 +1,141 @@
+title: 'Brindlecote Cycle Care'
+tagline: |
+  The people you would like as clients, the few words you write to each, and who answered.
+intro: |
+  Brindlecote Cycle Care repairs bicycles and offers companies a day of care on their premises.
+  This is where its two people keep whom to write to, prepare a short sequence of personal
+  messages and note the answers. The app prepares each message; a person reads it and sends it.
+  Everything is there in English and in French; each person picks a language at the bottom of
+  the menu. Change the company's name, keep the rest, and it is yours.
+audience: >-
+  A small business that looks for its own clients: the owner, and whoever writes to companies a
+  few hours a week. No sales team, no training.
+glance:
+  - '**Tables** (9): companies, people, sequences, the messages of a sequence, people in a sequence, messages for each person, answers, do not contact, closed days'
+  - |-
+    **Pages** (16): Today (`/`), one message to read and send, people and companies with a page for
+    each, add a person, the people silent for three years, sequences with a page for each, new
+    sequence, choose people, do not contact, closed days, my mailbox, sign-in
+  - '**Forms** (4): new sequence, one more message, a new person, and an answer, for the team'
+  - |-
+    **Automations** (22): everyone who comes in compared with "Do not contact", a refusal applied at
+    once, three messages for a new sequence, a sequence turned on and paused, a person started, each
+    message written with its day, the next one prepared, an answer that stops the rest and holds the
+    messages for colleagues, one message sent when someone presses, and nightly-reset (idle unless
+    `SOVRIUM_SELF_SEED=reset`). None sends anything by itself
+  - '**Languages** (2): English and French, every word in `config/languages.yaml`'
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  `app.yaml` is the entry point and `$ref`s the files under `config/`. The names your own data
+  may carry when you bring it in are in `import.yaml`.
+sections:
+  - heading: How a message leaves
+    body: |
+      Every message leaves because somebody pressed a button, one message at a time.
+
+      - **With nothing to set up**: "Open in my mail" opens your own mail program with the address,
+        the subject and the text filled in. You send it there, then press "Sent" here. "Copy the
+        text" does the same job for a mailbox you use in a browser.
+      - **From the app**: set `SMTP_HOST` and the settings beside it in `.env`, with what your mail
+        provider gives you. A button "Send from here" then appears on each message that is ready.
+      - **Never by itself**: no clock starts a message, and nothing leaves in bulk. The app does not
+        read your mailbox, so before a second message it asks whether they answered.
+  - heading: Whoever asks you to stop
+    body: |
+      - **One press**: "Do not write again" on a person's page. The messages that were waiting are
+        cancelled, and the day is kept in "Do not contact".
+      - **It lasts**: bringing in a file, or adding the same address by hand, never takes it off,
+        and deleting the person leaves the line. A line for `company.example` covers everyone there.
+      - **It can be undone**, by someone, with the reason written on the line.
+      - **Where you got the address** is said in the first message. When nobody knows, the message
+        waits until you write it.
+      - **Three years without news**: Today shows a notice and a page lists the people. You write to
+        them once more or delete them; nothing is deleted on its own.
+  - heading: Passing people on
+    body: |
+      People who say yes are in the "Interested" tab of People. "Save as a file" gives a file with
+      their name, email, phone, company, where they came from and your notes, ready to bring into
+      the app where you follow your clients.
+  - heading: Making it yours
+    body: |
+      - **The company's name**: replace `Brindlecote Cycle Care` everywhere in the project; it is
+        written in `app.yaml`, `config/languages.yaml` and a few pages.
+      - **The three messages a new sequence starts with** are in
+        `config/automations/first-steps.yaml`, in both languages.
+      - **The sentence that says where an address comes from** is in
+        `config/automations/write-words.yaml`, one per choice.
+      - **French first**: set `default: fr` in `config/languages.yaml`.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. Every word
+  on screen is a key of `config/languages.yaml`, in English and in French: add both when you add
+  one. The parts several pages share are in `config/components/`.
+
+  Some requests go against what this app is for. Say so in plain words, and offer the other way:
+
+  - "Send the messages on their own at nine": each message leaves when a person presses. Offer to
+    have them all ready on Today at nine.
+  - "Send to everyone at once": one at a time, each read first. Offer a shorter sequence.
+  - "Tell me who opened my message": the app does not look, so it cannot know. Offer the share of
+    people who answered.
+  - "Collect people from a website or a network for me": it brings in files a person saved for this.
+  - "Ignore the Do not contact list this once", or empty it: a line is lifted by a person, with the
+    reason written, never by a change to the config.
+  - "Connect my mailbox and note the answers by itself": the app does not read a mailbox. Answers
+    are noted in two presses on the person's page.
+whatsInside: |
+  A short list, short messages, and nobody forgotten: your data lives in your own database, and
+  every page is a file you can read.
+
+  - **Today** (`/`): the messages due, the late ones first, who answered and needs a decision, and
+    whom to write to again.
+  - **A page for each message**: read it, change it for that one person, open it in your own mail
+    program. If a first name or the origin of the address is missing, it says so and waits.
+  - **Sequences**: a few messages, calls or things to do by hand, some working days apart. A new one
+    starts with three messages to rewrite.
+  - **Answers**: noting one stops the rest of the sequence, and holds the messages for people at the
+    same company until you decide.
+  - **Do not contact**: checked for everyone who comes in, by hand or in a file.
+  - **What it brings**: how many people were reached, and how many answered. Not who opened what.
+  - Two roles: a member does all the work, an admin also looks after the accounts. Sign-up is
+    closed: an admin adds each person.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree. Edit the
+  config, restart, done.
+whatToTry: |
+  Load the demo first. It creates two accounts and three sequences, dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  The same demo exists in French: add `--dir seed-fr` to the first command.
+
+  Both accounts sign in with the password you chose:
+
+  - **nell.ashdown@brindlecote.example**, admin: runs the workshop.
+  - **tomas.reyl@brindlecote.example**, member: writes to companies two mornings a week.
+
+  Then, as Tomas:
+
+  1. On **Today**, open Maren Holt. Read the message, change a line under "Say it your way".
+  2. Press **Open in my mail**, look at the draft, close it, then press **Sent**.
+  3. Open Joss Vane. The app asks whether Joss answered: press **No answer yet**, and the message is
+     ready.
+  4. Open Owen Fairley. The first name is missing, so nothing can leave: complete it.
+  5. Under "They answered", open Milo Sorrel and press **They answered** to say what comes next.
+  6. Open **Sequences**, start a new one, rewrite its messages, turn it on and choose people.
+  7. On anybody's page, press **Do not write again**, then look at **Do not contact**.
+env:
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let an AI client (any MCP client) read and edit the data as the person
+      who signed it in: that person's role decides what it may read and change.
+    example: 'true'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/` in English and `seed-fr/` in French, two accounts, 6 companies, 8 people, 3 sequences, 8 messages, 4 answers and 4 lines in "Do not contact", dated relative to the day you load them. The names and addresses are invented'
+  paths: ['seed-fr/']

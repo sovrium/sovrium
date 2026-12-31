@@ -1,0 +1,94 @@
+# One line for each post on each network. In daily use the app writes them itself;
+# the demo loads without its automations, so they are written here.
+records:
+  - key: rooms-photo
+    fields:
+      post: '@posts.rooms'
+      network: '@networks.photo'
+      state: 'To publish'
+      base_text: 'Three rooms, three ferns. Start with the light you have, not with the plant you like.'
+  - key: rooms-work
+    fields:
+      post: '@posts.rooms'
+      network: '@networks.work'
+      state: 'To publish'
+      base_text: 'Three rooms, three ferns. Start with the light you have, not with the plant you like.'
+  - key: potting-photo
+    fields:
+      post: '@posts.potting'
+      network: '@networks.photo'
+      state: 'To publish'
+      base_text: 'We pot eight hundred ferns today. Come and see how it is done.'
+  - key: potting-village
+    fields:
+      post: '@posts.potting'
+      network: '@networks.village'
+      state: 'Published'
+      base_text: 'We pot eight hundred ferns today. Come and see how it is done.'
+      published_on: '{{today-1d 09:00}}'
+      likes: 23
+      comments: 5
+      figures_read_on: '{{today}}'
+  - key: ready-photo
+    fields:
+      post: '@posts.ready'
+      network: '@networks.photo'
+      state: 'To publish'
+      base_text: |-
+        The first ferns are on the tables, taller than last year by a hand.
+
+        They are here from Saturday.
+  - key: ready-work
+    fields:
+      post: '@posts.ready'
+      network: '@networks.work'
+      state: 'To publish'
+      base_text: |-
+        The first ferns are on the tables, taller than last year by a hand.
+
+        They are here from Saturday.
+  - key: gate-village
+    fields:
+      post: '@posts.gate'
+      network: '@networks.village'
+      state: 'To publish'
+      base_text: 'Tea is on us until eleven.'
+  - key: watering-photo
+    fields:
+      post: '@posts.watering'
+      network: '@networks.photo'
+      state: 'To publish'
+      base_text: 'Less than you think, and in the morning.'
+  - key: repotting-photo
+    fields:
+      post: '@posts.repotting'
+      network: '@networks.photo'
+      state: 'Published'
+      base_text: 'One pot larger, never two.'
+      published_on: '{{today-9d 09:00}}'
+      views: 812
+      likes: 96
+      comments: 14
+      shares: 9
+      clicks: 31
+      figures_read_on: '{{today-1d}}'
+  - key: repotting-work
+    fields:
+      post: '@posts.repotting'
+      network: '@networks.work'
+      state: 'Published'
+      base_text: 'One pot larger, never two.'
+      published_on: '{{today-9d 09:00}}'
+      views: 240
+      likes: 12
+      comments: 2
+      shares: 1
+      clicks: 8
+      figures_read_on: '{{today-1d}}'
+  - key: frost-work
+    fields:
+      post: '@posts.frost'
+      network: '@networks.work'
+      state: 'Published'
+      base_text: 'We lost a third of the camellias.'
+      published_on: '{{today-26d 09:00}}'

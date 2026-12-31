@@ -1,0 +1,84 @@
+# Asking for time off. It answers at /forms/time-off once signed in, and in
+# the desk at /ask/time-off (config/pages/ask-time-off.yaml), in two short
+# steps with Previous and Next, and ends on one confirmation.
+#
+# - The request names who asked without asking: `requester` is a hidden field
+#   the form fills from the signed-in account (`$user.id`), so a member can
+#   only ever ask for themselves.
+# - The questions follow the answers: planned leave asks who covers, sick
+#   leave asks for a doctor's note. Each rule sits in the same step as the
+#   type it depends on, so the question appears as soon as the type is picked.
+# - Every word is a `$t:` key (config/languages.yaml), so the form reads in
+#   French at /forms/time-off?lang=fr.
+#
+# A signed-out visitor is told to sign in rather than shown the form: a
+# request with nobody behind it could not be approved.
+id: 1
+name: time-off
+title: $t:timeOff.title
+description: $t:timeOff.description
+access:
+  require: authenticated
+  redirectTo: /sign-in
+layout: multi-step
+submitTo:
+  table: time_off_responses
+prefill:
+  requester: $user.id
+display:
+  submitLabel: $t:timeOff.submit
+fields:
+  - kind: table-field
+    column: team
+    label: $t:form.yourTeam
+    required: true
+  - kind: table-field
+    column: leave_type
+    label: $t:timeOff.leaveType
+    required: true
+  - kind: table-field
+    column: start_date
+    label: $t:timeOff.firstDay
+    required: true
+  - kind: table-field
+    column: end_date
+    label: $t:timeOff.lastDay
+    required: true
+  - kind: table-field
+    column: cover
+    label: $t:timeOff.cover
+    placeholder: $t:timeOff.coverPlaceholder
+    visibleWhen: { field: leave_type, operator: in, value: ['Annual leave', 'Unpaid leave'] }
+    requiredWhen: { field: leave_type, operator: in, value: ['Annual leave', 'Unpaid leave'] }
+  - kind: table-field
+    column: doctor_note
+    label: $t:timeOff.doctorNote
+    helpText: $t:timeOff.doctorNoteHelp
+    visibleWhen: { field: leave_type, operator: eq, value: 'Sick leave' }
+  - kind: table-field
+    column: note
+    label: $t:timeOff.note
+  - kind: table-field
+    column: requester
+    hidden: true
+steps:
+  - { id: dates, fields: [team, leave_type, start_date, end_date, cover, doctor_note, requester] }
+  - { id: details, fields: [note] }
+onSuccess:
+  type: successPage
+  title: $t:form.sent
+  message: $t:form.sentMessage
+  actions:
+    - { label: $t:form.toMyRequests, action: navigate, url: /my-requests }
+# A summary of the answers, shared with the reviewers (and the managers) at
+# /forms/time-off/results: how many asked for each kind of leave, and the
+# words the notes use most. It counts answers and names nobody; a member who
+# opens the address finds nothing there. Nothing shows before five requests
+# have been sent through the form. (The notes themselves are not listed: a
+# member reads only her own requests, and a list of the newest notes would
+# show other people's.)
+results:
+  audience: [admin, reviewer]
+  questions:
+    - { name: leave_type }
+    - { name: note }

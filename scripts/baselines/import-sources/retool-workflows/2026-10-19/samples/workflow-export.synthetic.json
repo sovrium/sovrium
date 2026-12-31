@@ -1,0 +1,172 @@
+{
+  "name": "Lead_intake",
+  "description": null,
+  "organizationId": 1,
+  "isEnabled": true,
+  "crontab": "",
+  "timezone": "Europe/Paris",
+  "blockData": [
+    {
+      "top": 0,
+      "left": 0,
+      "uuid": "00000000-0000-4000-8000-000000000001",
+      "pluginId": "startTrigger",
+      "blockType": "webhook",
+      "editorType": "JavascriptQuery",
+      "environment": "production",
+      "isMinimized": false,
+      "resourceName": "webhook",
+      "incomingOnSuccessEdges": []
+    },
+    {
+      "top": 0,
+      "left": 512,
+      "uuid": "00000000-0000-4000-8000-000000000002",
+      "pluginId": "normalize_lead",
+      "blockType": "code",
+      "editorType": "JavascriptQuery",
+      "environment": "production",
+      "isMinimized": false,
+      "resourceName": "JavascriptQuery",
+      "incomingOnSuccessEdges": [
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    },
+    {
+      "top": 0,
+      "left": 1024,
+      "uuid": "00000000-0000-4000-8000-000000000003",
+      "pluginId": "branch1",
+      "blockType": "conditional",
+      "editorType": "JavascriptQuery",
+      "environment": "production",
+      "isMinimized": false,
+      "resourceName": "JavascriptQuery",
+      "options": {
+        "conditions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "type": "if",
+            "statement": "normalize_lead.data.seats >= 50",
+            "outgoingPortId": "00000000-0000-4000-8000-000000000041"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000032",
+            "type": "else",
+            "statement": "",
+            "outgoingPortId": "00000000-0000-4000-8000-000000000042"
+          }
+        ]
+      },
+      "incomingPorts": [],
+      "outgoingPorts": [
+        {
+          "id": "00000000-0000-4000-8000-000000000041",
+          "name": "0",
+          "type": "conditional"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000042",
+          "name": "1",
+          "type": "conditional"
+        }
+      ],
+      "incomingOnSuccessEdges": [
+        "00000000-0000-4000-8000-000000000002"
+      ]
+    },
+    {
+      "top": -200,
+      "left": 1536,
+      "uuid": "00000000-0000-4000-8000-000000000004",
+      "pluginId": "insert_lead",
+      "blockType": "default",
+      "editorType": "SqlQueryUnified",
+      "environment": "production",
+      "isMinimized": false,
+      "resourceName": "00000000-0000-4000-8000-000000000900",
+      "incomingPorts": [
+        {
+          "portId": "00000000-0000-4000-8000-000000000041",
+          "blockId": "00000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "incomingOnSuccessEdges": []
+    },
+    {
+      "top": 200,
+      "left": 1536,
+      "uuid": "00000000-0000-4000-8000-000000000005",
+      "pluginId": "score_python",
+      "blockType": "code",
+      "editorType": "PythonQuery",
+      "environment": "production",
+      "isMinimized": false,
+      "resourceName": "PythonQuery",
+      "incomingPorts": [
+        {
+          "portId": "00000000-0000-4000-8000-000000000042",
+          "blockId": "00000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "incomingOnSuccessEdges": []
+    },
+    {
+      "top": 200,
+      "left": 2048,
+      "uuid": "00000000-0000-4000-8000-000000000006",
+      "pluginId": "notify_slack",
+      "blockType": "default",
+      "editorType": "RESTQuery",
+      "environment": "production",
+      "isMinimized": false,
+      "resourceName": "REST-WithoutResource",
+      "incomingOnSuccessEdges": [
+        "00000000-0000-4000-8000-000000000005"
+      ]
+    },
+    {
+      "top": 0,
+      "left": 2560,
+      "uuid": "00000000-0000-4000-8000-000000000007",
+      "pluginId": "response1",
+      "blockType": "webhookReturn",
+      "editorType": "JavascriptQuery",
+      "environment": "production",
+      "isMinimized": false,
+      "resourceName": "JavascriptQuery",
+      "options": {
+        "body": "{{ { ok: true } }}",
+        "status": "200"
+      },
+      "incomingOnSuccessEdges": [
+        "00000000-0000-4000-8000-000000000004",
+        "00000000-0000-4000-8000-000000000006"
+      ]
+    }
+  ],
+  "templateData": "[\"~#iR\",[\"^ \",\"n\",\"appTemplate\",\"v\",[\"^ \",\"isFetching\",false,\"plugins\",[\"~#iOM\",[\"startTrigger\",[\"~#iR\",[\"^ \",\"n\",\"pluginTemplate\",\"v\",[\"^ \",\"id\",\"startTrigger\",\"type\",\"datasource\",\"subtype\",\"JavascriptQuery\",\"namespace\",null,\"resourceName\",\"JavascriptQuery\",\"resourceDisplayName\",null,\"template\",[\"~#iOM\",[\"query\",\"return null\"]]]]],\"normalize_lead\",[\"~#iR\",[\"^ \",\"n\",\"pluginTemplate\",\"v\",[\"^ \",\"id\",\"normalize_lead\",\"type\",\"datasource\",\"subtype\",\"JavascriptQuery\",\"namespace\",null,\"resourceName\",\"JavascriptQuery\",\"resourceDisplayName\",null,\"template\",[\"~#iOM\",[\"query\",\"const b = startTrigger.data;\\nreturn { email: b.email.toLowerCase(), seats: Number(b.seats) };\"]]]]],\"branch1\",[\"~#iR\",[\"^ \",\"n\",\"pluginTemplate\",\"v\",[\"^ \",\"id\",\"branch1\",\"type\",\"datasource\",\"subtype\",\"JavascriptQuery\",\"namespace\",null,\"resourceName\",\"JavascriptQuery\",\"resourceDisplayName\",null,\"template\",[\"~#iOM\",[\"query\",\"\"]]]]],\"insert_lead\",[\"~#iR\",[\"^ \",\"n\",\"pluginTemplate\",\"v\",[\"^ \",\"id\",\"insert_lead\",\"type\",\"datasource\",\"subtype\",\"SqlQueryUnified\",\"namespace\",null,\"resourceName\",\"00000000-0000-4000-8000-000000000900\",\"resourceDisplayName\",null,\"template\",[\"~#iOM\",[\"query\",\"insert into leads (email, seats) values ({{ normalize_lead.data.email }}, {{ normalize_lead.data.seats }})\",\"runWhenModelUpdates\",false]]]]],\"score_python\",[\"~#iR\",[\"^ \",\"n\",\"pluginTemplate\",\"v\",[\"^ \",\"id\",\"score_python\",\"type\",\"datasource\",\"subtype\",\"PythonQuery\",\"namespace\",null,\"resourceName\",\"PythonQuery\",\"resourceDisplayName\",null,\"template\",[\"~#iOM\",[\"query\",\"return {\\\"score\\\": normalize_lead.data[\\\"seats\\\"] * 10}\"]]]]],\"notify_slack\",[\"~#iR\",[\"^ \",\"n\",\"pluginTemplate\",\"v\",[\"^ \",\"id\",\"notify_slack\",\"type\",\"datasource\",\"subtype\",\"RESTQuery\",\"namespace\",null,\"resourceName\",\"REST-WithoutResource\",\"resourceDisplayName\",null,\"template\",[\"~#iOM\",[\"query\",\"https://hooks.slack.example.com/services/T000/B000/XXXX\",\"type\",\"POST\",\"bodyType\",\"json\",\"body\",\"[{\\\"key\\\":\\\"text\\\",\\\"value\\\":\\\"Lead {{ normalize_lead.data.email }} scored {{ score_python.data.score }}\\\"}]\"]]]]],\"response1\",[\"~#iR\",[\"^ \",\"n\",\"pluginTemplate\",\"v\",[\"^ \",\"id\",\"response1\",\"type\",\"datasource\",\"subtype\",\"JavascriptQuery\",\"namespace\",null,\"resourceName\",\"JavascriptQuery\",\"resourceDisplayName\",null,\"template\",[\"~#iOM\",[\"query\",\"\"]]]]]]]]]]",
+  "triggerWebhooks": [
+    {
+      "name": "startTrigger",
+      "uuid": "startTrigger",
+      "inputSchema": {
+        "properties": []
+      },
+      "useHeaderApiKey": false,
+      "exampleInputJSON": "{\n  \"email\": \"lead@example.com\",\n  \"seats\": 60\n}"
+    }
+  ],
+  "customLibraries": [],
+  "createdBy": 1,
+  "protected": false,
+  "setupScripts": {
+    "python": {
+      "codeString": ""
+    },
+    "javascript": {
+      "codeString": ""
+    }
+  },
+  "subflows": []
+}

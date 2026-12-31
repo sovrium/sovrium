@@ -1,0 +1,196 @@
+{
+  "tool": "typeform",
+  "kinds": [
+    "forms"
+  ],
+  "version": "2026-10-19",
+  "retrieved": "2026-10-19",
+  "pins": "Typeform's Create API form definition (fields, logic jumps, hidden fields, variables, screens) and Responses API (answers, calculated score, file URLs), with pagination, auth and rate-limit facts.",
+  "pageContract": null,
+  "account": "A Typeform account on any plan with one form using logic jumps, a hidden field, a score variable and a file upload, plus at least three responses; a personal access token with forms:read and responses:read. Replaces samples/form.synthetic.json and samples/list-forms.synthetic.json with real captures and settles facts b3, c2, c3, d5, f3. The samples/*.real.json come from a free account, on 2026-10-20: the form definition, the filtered list, the empty responses envelope and, in samples/responses-pro-path.real.json, one response through the Pro logic path. They hold no file_upload field: the Create API answers 402 PAYMENT_REQUIRED for it on a free account.",
+  "sources": [
+    {
+      "url": "https://www.typeform.com/developers/get-started/",
+      "what": "Base URL (incl. EU data center hosts) and the 2 requests per second rate limit"
+    },
+    {
+      "url": "https://www.typeform.com/developers/get-started/personal-access-token/",
+      "what": "Personal access token, Authorization header"
+    },
+    {
+      "url": "https://www.typeform.com/developers/get-started/hands-on/",
+      "what": "cURL example with Authorization: Bearer {your_access_token}"
+    },
+    {
+      "url": "https://www.typeform.com/developers/get-started/scopes/",
+      "what": "Token scopes (forms:read, responses:read, ...)"
+    },
+    {
+      "url": "https://www.typeform.com/developers/create/reference/retrieve-forms/",
+      "what": "GET /forms parameters and response schema"
+    },
+    {
+      "url": "https://www.typeform.com/developers/create/reference/retrieve-form/",
+      "what": "GET /forms/{form_id} schema: field type enum, logic schema, hidden, variables, screens; read through its page-data JSON"
+    },
+    {
+      "url": "https://www.typeform.com/developers/create/logic-jumps/",
+      "what": "Logic Jumps walkthrough: field/hidden triggers, to targets, operators per field type, and/or nesting, ordering"
+    },
+    {
+      "url": "https://www.typeform.com/developers/responses/reference/retrieve-responses/",
+      "what": "GET /forms/{form_id}/responses parameters, response schema and the official example"
+    },
+    {
+      "url": "https://www.typeform.com/developers/responses/reference/get-a-file-from-a-response/",
+      "what": "File download endpoint, requires the personal access token"
+    },
+    {
+      "url": "https://community.typeform.com/typeform-developers-44/api-retrieve-response-file-2046",
+      "what": "Vendor community thread on file retention (moderator answer, not a reference page)"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "What the folder pins, the fetch surface and auth",
+      "bytes": 1945,
+      "sha256": "510c780e117a65ecc67228078b2c9baba3ab91fd593fb6cddaf6b59db68c94a9"
+    },
+    {
+      "path": "facts.md",
+      "origin": "authored",
+      "source": "this folder",
+      "what": "Endpoint, auth, pagination, rate-limit, field vocabulary, logic-jump and file facts with verdicts, and the verdict for the plan",
+      "bytes": 15856,
+      "sha256": "6419e29f4606b51f0478bdea81bde52bf437037c36685fe27ce61fb3ab16863b"
+    },
+    {
+      "path": "samples/list-forms.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://www.typeform.com/developers/create/reference/retrieve-forms/",
+      "what": "GET /forms response { total_items, page_count, items[] } with three forms, following the documented Forms schema (the reference has no example body)",
+      "bytes": 1599,
+      "sha256": "b75743fdd33b3dbe305d103eb44cffc53b4dbb0ad246e35332ddb6552d734504"
+    },
+    {
+      "path": "samples/form.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://www.typeform.com/developers/create/reference/retrieve-form/",
+      "what": "GET /forms/{form_id} response following the documented form schema and the logic-jumps walkthrough: 14 fields incl. a group with nested fields, choices, picture_choice, ranking, file_upload, statement, legal; hidden fields; score variable; logic with a hidden-field add, an and-group jump, a jump to a thank-you screen and an always fallback. Field ids and refs are the ones samples/responses.synthetic.json answers",
+      "bytes": 10108,
+      "sha256": "2f6ad945bbcd94127e1054d48696f7ed8b5b4c59ffee92776df757566947a3bb"
+    },
+    {
+      "path": "samples/responses.synthetic.json",
+      "origin": "synthetic",
+      "source": "https://www.typeform.com/developers/responses/reference/retrieve-responses/",
+      "what": "GET /forms/{form_id}/responses, written here to the documented shape: four responses of samples/form.synthetic.json (choice, choices, text, email, number, boolean, date and file_url answers, calculated.score, variables). Two answers name questions the form no longer holds, only the first item carries response_id, and the last is a visit that answered nothing, whose submitted_at is the year-1 placeholder.",
+      "bytes": 13205,
+      "sha256": "6287650cf42665425e5c917cb24479724feaf3d7a1dba7c42b6db3bc61596f76"
+    },
+    {
+      "path": "samples/form.real.json",
+      "origin": "captured",
+      "source": "Typeform free account, sandbox form sovrium-fixture-intake created through the Create API, read with a forms:read + responses:read personal token, captured 2026-10-20: GET /forms/{form_id}",
+      "what": "A form with short_text, email, multiple_choice (other allowed), number, dropdown, date, rating, nps, yes_no, phone_number, long_text, website and statement fields, two hidden fields, a score variable and logic (add-to-variable, conditional jump, always jump, hidden-field rule). Scrubbed: the account subdomain in _links.display (example.typeform.com) and the workspace id (SCRUBBED). Also replaced, by an invented value of the same length: the form and theme ids and the response token.",
+      "bytes": 4781,
+      "sha256": "911bb13c80f0070ef305678aec908d2acca89707c6e959b9527cc01ed5b81444"
+    },
+    {
+      "path": "samples/list-forms.real.json",
+      "origin": "captured",
+      "source": "Typeform free account, sandbox form sovrium-fixture-intake created through the Create API, read with a forms:read + responses:read personal token, captured 2026-10-20: GET /forms?search=sovrium-fixture",
+      "what": "The list envelope with one item. Scrubbed: the account subdomain. Also replaced, by an invented value of the same length: the form and theme ids and the response token.",
+      "bytes": 491,
+      "sha256": "b1ee73927b874e0563732f217f5bc7f172863bae314ab5c67055c1440e9ecb50"
+    },
+    {
+      "path": "samples/responses-empty.real.json",
+      "origin": "captured",
+      "source": "Typeform free account, sandbox form sovrium-fixture-intake created through the Create API, read with a forms:read + responses:read personal token, captured 2026-10-20: GET /forms/{form_id}/responses?page_size=2 before any submission",
+      "what": "The empty responses envelope, verbatim: items [], total_items 0, page_count 0.",
+      "bytes": 44,
+      "sha256": "e0ff1d8c0113a519dd10e3c2cea4d2499e4b8dc8bf257ab1739b8ff5ad5391a4"
+    },
+    {
+      "path": "samples/responses-pro-path.real.json",
+      "origin": "captured",
+      "source": "Typeform free account, sandbox form sovrium-fixture-intake after one fixture submission through the Pro logic path, GET /forms/{form_id}/responses with a forms:read + responses:read token, captured 2026-10-20",
+      "what": "One completed response: only the four answered fields (the jump skipped the rest), calculated.score 10 from the add action, a variables array, thankyou_screen_ref, response_type and status. Scrubbed: the account subdomain in metadata.referer and metadata.network_id. Also replaced, by an invented value of the same length: the form and theme ids and the response token.",
+      "bytes": 1203,
+      "sha256": "fe2f6a2d921e8765b117f94c14c4129bbe6ecf85a072542364dc9ff0175b30af"
+    }
+  ],
+  "verified": [
+    "a1-a3 base URL api.typeform.com (EU: api.eu.typeform.com or api.typeform.eu), Bearer personal access token, forms:read and responses:read scopes",
+    "a4-a9 GET /forms, GET /forms/{form_id} and GET /forms/{form_id}/responses shapes; response_id missing on 3 of 4 official example items; last ~30 min of responses may be absent",
+    "b1, b2, b4 responses page_size max 1000 with before/after cursors; forms page_size max 200 with page",
+    "c1 two requests per second per account; c4 error body shape",
+    "d1-d4, d6-d9 field type enum (27 types, no address), group/matrix nesting, choices, validations, hidden[], variables score and price, thank-you screen types",
+    "e1-e8 logic[] is exposed by GET /forms/{form_id}: field or hidden triggers, jump/add/subtract/multiply/divide/set actions, op enum, and/or nesting, first match wins",
+    "f1, f2, f4-f6, f8 answer type enum and value keys, file_url on api.typeform.com requiring the token, bulk file download endpoint",
+    "Choices and fields carry ids in a GET (real capture)",
+    "A scored form reads back as type quiz",
+    "Live response shape with calculated score and variables (real capture)"
+  ],
+  "unverified": [
+    "b3 whether the next before cursor is token or response_id",
+    "c2, c3 the 429 status, Retry-After and any lockout",
+    "f3 answer shape of phone_number, nps, matrix, contact_info, multi_format, signature, calendly, google_calendar",
+    "f7 file URL lifetime (community answer only)"
+  ],
+  "disproved": [],
+  "repull": "Fetch https://www.typeform.com/developers/page-data/{create/reference/retrieve-form,create/reference/retrieve-forms,responses/reference/retrieve-responses,responses/reference/get-a-file-from-a-response,create/logic-jumps,get-started}/page-data.json, re-extract result.data.content.operation and example.response, compare them with facts.md and the shape of samples/responses.synthetic.json; with the sandbox token, capture GET /forms, GET /forms/{id} and GET /forms/{id}/responses?page_size=3 and replace the synthetic samples.",
+  "fake": {
+    "realBaseUrl": "https://api.typeform.com",
+    "auth": {
+      "header": "Authorization",
+      "prefix": "Bearer "
+    },
+    "attachmentUrlPattern": "^https://(api\\.typeform\\.com/forms/[^/]+/responses/[^/]+/fields/[^/]+/files/|images\\.typeform\\.com/images/)",
+    "rateLimit": {
+      "status": 429,
+      "retryAfterHeader": false,
+      "body": {}
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/forms",
+        "sample": "samples/list-forms.synthetic.json",
+        "paginate": {
+          "style": "page",
+          "in": "query",
+          "itemsKey": "items",
+          "sizeParam": "page_size",
+          "cursorParam": "page",
+          "totalKey": "total_items",
+          "pageCountKey": "page_count"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/forms/{form_id}",
+        "sample": "samples/form.synthetic.json"
+      },
+      {
+        "method": "GET",
+        "path": "/forms/{form_id}/responses",
+        "sample": "samples/responses.synthetic.json",
+        "paginate": {
+          "style": "token",
+          "in": "query",
+          "itemsKey": "items",
+          "sizeParam": "page_size",
+          "cursorParam": "before",
+          "totalKey": "total_items",
+          "pageCountKey": "page_count",
+          "itemCursorKey": "token"
+        }
+      }
+    ]
+  }
+}
