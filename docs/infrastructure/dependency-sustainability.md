@@ -371,7 +371,7 @@ Summary of effort required to replace each critical dependency if needed:
 
 ## Advisories with no available fix
 
-Three are tolerated, in the desktop app's Rust dependencies, for one old copy no app contains. The
+Four are tolerated, in the desktop app's Rust dependencies, for one old copy no app contains. The
 two npm baselines of `Dependency Audit` (`.audit-ignore` and `desktop/.audit-ignore`) hold no entry,
 so every advisory `bun audit` reports fails the gate.
 
@@ -379,9 +379,10 @@ so every advisory `bun audit` reports fails the gate.
 | --------------------------------------- | ---------- | -------------------- | -------------- |
 | RUSTSEC-2026-0724 (GHSA-pw6x-mf6v-82h4) | `zbus`     | 4.4.0                | 5.19.1, 6.9.0  |
 | RUSTSEC-2026-0740                       | `zbus`     | 4.4.0                | 5.19.2, 6.10.0 |
+| RUSTSEC-2026-0752 (GHSA-jpqc-cvpm-8cx4) | `zbus`     | 4.4.0                | 5.19.3, 6.12.0 |
 | RUSTSEC-2026-0741                       | `zvariant` | 4.2.0                | 5.15.2         |
 
-The rule is the same for the three entries of `desktop/src-tauri/.audit-ignore`:
+The rule is the same for the four entries of `desktop/src-tauri/.audit-ignore`:
 
 - **Verdict**: tolerated only while no built app contains the copy. In `desktop/src-tauri/`,
   `cargo tree --locked --target all -i zbus@4.4.0` finds nothing to print, and neither does
