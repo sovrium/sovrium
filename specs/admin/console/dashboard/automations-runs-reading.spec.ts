@@ -575,8 +575,13 @@ const runFact = (page: Page, term: string): Locator =>
 /** A start with seconds on the reading day (READING-020). */
 const STARTED_TO_THE_SECOND = '2026-10-17T06:00:07Z'
 
-/** That start on the server-drawn run page: to the second, on the server's day. */
-const STARTED_ON_THE_RUN_PAGE = /^(Today|Oct 17,) 06:00:07$/
+/**
+ * That start on the run page, to the second. The server draws that page on its
+ * own real clock, which `page.clock` does not move. 2026 is over, so the start
+ * is always a day of another year there, and always carries its year. Keep this
+ * date in a past year: a day of the running year would read without it.
+ */
+const STARTED_ON_THE_RUN_PAGE = /^Oct 17, 2026, 06:00:07$/
 
 /**
  * `scope` shows the start as a `time` element whose `datetime` is the instant
@@ -1591,8 +1596,8 @@ test.describe('US-ADMIN-CONSOLE-DASHBOARD-AUTOMATIONS-RUNS-READING: reading the 
       await page.goto(`/_admin/runs/${await runStartedToTheSecond(executeQuery)}`)
 
       // THEN: its start reads to the second. The run page is drawn on the
-      // server, whose clock decides the day (the browser clock above does
-      // not reach it), so the day reads « Today » or the date.
+      // server's real clock (the browser clock above does not reach it), for
+      // which the start is a day of a past year, written with its year.
       const main = page.locator('#admin-surface-content')
       await expect(main.getByText(STARTED_ON_THE_RUN_PAGE)).toBeVisible()
 
