@@ -385,7 +385,7 @@ The rule is the same for the three entries of `desktop/src-tauri/.audit-ignore`:
 
 - **Verdict**: tolerated only while no built app contains the copy. In `desktop/src-tauri/`,
   `cargo tree --locked --target all -i zbus@4.4.0` finds nothing to print, and neither does
-  `zvariant@4.2.0`. The Linux app compiles `zbus` 5.19.2 and `zvariant` 5.15.2, which have the fixes.
+  `zvariant@4.2.0`. The Linux app compiles `zbus` 5.19.3 and `zvariant` 5.15.2, which have the fixes.
   The gate matches the id alone, so the compiled copies stay at those versions or above.
 - **Why the copy stays**: the `crypto-rust` feature of `keyring` names an optional crate that depends
   on `zbus` 4, so Cargo locks it without compiling it, and `cargo audit` reads the lockfile. The
